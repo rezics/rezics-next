@@ -468,25 +468,36 @@ test('a private saved intersection enrolls separately and all overlapping views 
       valid: '(,)',
     });
     await w.checked('POST', '/v1/grants', grant(w.owner.accountId));
-    const field = (name: string, label: string) => ({
-      id: crypto.randomUUID(),
-      name,
-      source: 'assignment',
-      required: false,
-      maximum: 1,
-      options: [{ id: crypto.randomUUID(), label, managerOnly: false }],
-    });
+    const field = { source: 'assignment', required: false, maximum: 1 };
+    const option = (label: string) => ({ id: crypto.randomUUID(), label, managerOnly: false });
+    const bugs = option('Bugs');
     await w.checked(
       'PUT',
       '/v1/realms/' + realmId + '/discussionFields',
       {
         policyRevision: 0,
-        fields: [field('Section', 'Bugs'), field('Topic', 'Translation')],
+        fields: [
+          {
+            ...field,
+            id: crypto.randomUUID(),
+            name: 'Section',
+            options: [bugs, { ...option('Editor'), parentId: bugs.id }],
+          },
+          { ...field, id: crypto.randomUUID(), name: 'Topic', options: [option('Translation')] },
+          {
+            ...field,
+            id: crypto.randomUUID(),
+            name: 'Verified',
+            source: 'approval',
+            options: [{ id: crypto.randomUUID(), subjectId: w.conceptId, managerOnly: true }],
+          },
+        ],
       },
       200,
     );
     const { policyRevision, fields } = await w.checked('GET', directory + '?fieldsOnly=yes', undefined, 200);
-    const choices = fields.map((entry: { options: [{ id: string }] }) => entry.options[0].id) as string[];
+    const [section, topic, verified] = fields;
+    const choices = [section.options[0].id, topic.options[0].id] as string[];
     const selection = { subjectId: w.conceptId, filters: choices.join(','), sort: 'oldest' };
     const save = {
       action: 'save',
@@ -512,14 +523,20 @@ test('a private saved intersection enrolls separately and all overlapping views 
     await w.checked('GET', path, undefined, 404);
     await w.checked('PUT', path, { action: 'remove', viewId, expectedRevision: 1 }, 404);
     const effect = createBoardWatchNoticeEffect(w.db.pool, w.kernel.testAccess, w.routeKey);
-    async function publish(filed = choices, subject = w.conceptId) {
+    async function publish({
+      filed = choices,
+      subject = w.conceptId,
+      title = 'A new report',
+      body = 'Translation',
+      question = false,
+    } = {}) {
       const { thread } = await w.checked('POST', '/v1/threads', {
         placeId: realmId,
-        title: 'A new report',
+        title,
         visibility: 'published',
-        body: fromPlainText('Translation'),
+        body: fromPlainText(body),
         licence: 'MIT',
-        subjectIds: [subject],
+        ...(question ? { question: true, subjectId: subject } : { subjectIds: [subject] }),
         classification: { policyRevision, choices: filed },
       });
       const post = thread.firstPost;
@@ -537,11 +554,78 @@ test('a private saved intersection enrolls separately and all overlapping views 
         },
       };
     }
+    const approval = await put({ ...save, name: 'Confirmed reports', selection: { filters: verified.options[0].id } });
+    await put({ action: 'subscribe', viewId: approval.viewId, expectedRevision: 1 }, 400);
+    expect(await list()).toContainEqual(
+      expect.objectContaining({ viewId: approval.viewId, supportsAlerts: false, subscribed: false }),
+    );
+    await put({ action: 'remove', viewId: approval.viewId, expectedRevision: 1 });
+
+    // An Editor report qualifies through its parent only if it is a question without a Topic.
+    const search = await put({
+      ...save,
+      name: 'Unfiled freeze questions',
+      selection: {
+        filters: section.options[0].id,
+        descendants: 'yes',
+        subjectId: w.conceptId,
+        questionsOnly: 'yes',
+        emptyFieldId: topic.id,
+        query: 'FrEeZe',
+      },
+    });
+    await put({ action: 'subscribe', viewId: search.viewId, expectedRevision: 1 });
+    const editor = { filed: [section.options[1].id], question: true };
+    const titleHit = { title: 'Why does the editor FREEZE?' };
+    const bodyHit = { body: 'It can freeze while saving.' };
+    for (const match of [titleHit, bodyHit]) {
+      expect(await (await publish({ ...editor, ...match })).deliver()).toEqual([{ kind: 'discussion_view' }]);
+    }
+    for (const miss of [
+      { title: 'Another editor question' },
+      { question: false },
+      { subject: w.schemeId },
+      { filed: [] },
+      { filed: [section.options[1].id, topic.options[0].id] },
+    ]) {
+      expect(await (await publish({ ...editor, ...titleHit, ...miss })).deliver()).toEqual([]);
+    }
+    // Dispatch the original event after an edit. Both the first publication and current text must qualify.
+    const absent = { title: 'A new report', body: 'Translation' };
+    for (const match of [titleHit, bodyHit]) {
+      for (const [before, after] of [
+        [absent, match],
+        [match, absent],
+      ] as const) {
+        const opening = await publish({ ...editor, ...before });
+        const { title, body } = { ...absent, ...after };
+        await w.checked(
+          'POST',
+          '/v1/posts/' + opening.post.id + '/revisions',
+          { ...('title' in match ? { title } : {}), body: fromPlainText(body), licence: 'MIT' },
+          200,
+          { headers: { 'if-match': JSON.stringify(opening.post.revisionId) } },
+        );
+        expect(await opening.deliver()).toEqual([]);
+      }
+    }
+    // The Subject key above must not be the only route to a descendant match.
+    await put({
+      ...save,
+      viewId: search.viewId,
+      expectedRevision: 2,
+      name: 'Bugs and subcategories',
+      selection: { filters: section.options[0].id, descendants: 'yes' },
+    });
+    await put({ action: 'subscribe', viewId: search.viewId, expectedRevision: 3 });
+    expect(await (await publish(editor)).deliver()).toEqual([{ kind: 'discussion_view' }]);
+    await put({ action: 'remove', viewId: search.viewId, expectedRevision: 4 });
+
     const earlier = await publish();
     await put({ action: 'subscribe', viewId, expectedRevision: 1 });
     expect(await earlier.deliver()).toEqual([]);
-    expect(await (await publish(choices.slice(0, 1))).deliver()).toEqual([]);
-    expect(await (await publish(choices, w.schemeId)).deliver()).toEqual([]);
+    expect(await (await publish({ filed: choices.slice(0, 1) })).deliver()).toEqual([]);
+    expect(await (await publish({ subject: w.schemeId })).deliver()).toEqual([]);
     const revised = await publish();
     await w.checked(
       'POST',
@@ -574,7 +658,7 @@ test('a private saved intersection enrolls separately and all overlapping views 
       });
       await put({ action: 'subscribe', viewId: another.viewId, expectedRevision: 1 });
     }
-    const late = await publish(choices.slice(1));
+    const late = await publish({ filed: choices.slice(1) });
     expect(await late.deliver()).toEqual([{ kind: 'discussion_view' }]);
     const overlap = await publish();
     expect(await overlap.deliver()).toEqual([{ kind: 'discussion_view' }]);
