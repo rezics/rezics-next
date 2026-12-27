@@ -1,3 +1,5 @@
+import { GamePlayLinks } from '../playlog-links';
+import { gameShelfType } from '../playlog';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { selectionGroups } from '../selection-identity';
 import { ResourceIdentifier } from '../../resource-identifier';
@@ -740,6 +742,15 @@ function ShelfEntryIdentity({
         </bdi>
       )}
       {edition?.peers && <ResourceIdentifier value={edition.id} peers={edition.peers} label={edition.title} />}
+      {!controls.selecting && gameShelfType(entry.subject?.type) && (
+        <GamePlayLinks
+          entry={entry}
+          locale={controls.locale}
+          name={edition?.name ?? titleOf(entry, controls.locale).text}
+          isCurrent={controls.isCurrent}
+          progressAdmitted={controls.progressAdmitted}
+        />
+      )}
       <ShelfWorkContextView entry={entry} locale={controls.locale} isCurrent={controls.isCurrent} />
       <LibraryOwnScore
         subjectId={entry.subjectId}
@@ -822,7 +833,9 @@ function GridView({ controls, size }: { controls: Controls; size: ShelfSize }) {
               secondary={
                 <>
                   <ShelfEntryIdentity entry={entry} controls={controls} />
-                  {edition && <span className="text-xs">{visibleStateLabel(entry)}</span>}
+                  {(edition || gameShelfType(entry.subject?.type)) && (
+                    <span className="text-xs">{visibleStateLabel(entry)}</span>
+                  )}
                   <TileProgress progress={progress} />
                   {notes}
                 </>

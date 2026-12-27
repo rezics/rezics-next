@@ -1,3 +1,4 @@
+import { gameRelease, gameShelfScope, gameShelfType } from '../playlog';
 import {
   libraryEntryStateWrite,
   libraryShelfType,
@@ -64,7 +65,7 @@ export type PersonalLibraryEntry = {
   finishedAt?: string | null;
   stateLabel?: string;
   stateOptions?: LibraryStateChoice[];
-  activeProgressSession?: ProgressLabelInput | null;
+  activeProgressSession?: (ProgressLabelInput & { activePlayId?: string }) | null;
   subject: LibrarySubject | null;
   personalScore?: number | null;
   priority?: number | null;
@@ -80,6 +81,7 @@ export type PersonalLibraryView =
       signedIn: true;
       type?: string;
       typeLabel?: string;
+      gameScope?: NonNullable<ReturnType<typeof gameShelfScope>>;
       state?: LibraryEntryStateWrite;
       stateLabel?: string;
       filterLabels?: Record<string, string>;
@@ -188,7 +190,14 @@ type RawEntry = {
   updatedAt: string;
   lastActivityAt?: string;
   finishedAt?: string | null;
-  activeProgressSession?: (ProgressLabelInput & { presentation?: NativeProgressPresentation }) | null;
+  activeProgressSession?:
+    | (ProgressLabelInput & {
+        id?: string;
+        subjectId?: string;
+        state?: string;
+        presentation?: NativeProgressPresentation;
+      })
+    | null;
   personalScore?: number | null;
   priority?: number | null;
   subject?: Parameters<typeof subjectOf>[0];
@@ -219,6 +228,14 @@ function shelfProgress(session: RawEntry['activeProgressSession']): ProgressLabe
 }
 
 function presentEntry(entry: RawEntry): ReloadedLibraryEntry {
+  const subject = subjectOf(entry.subject);
+  const session = entry.activeProgressSession;
+  const game = subject?.id === entry.subjectId && gameShelfType(subject.type);
+  if (subject && game === gameRelease && entry.subject?.description?.value.trim())
+    subject.description = entry.subject.description;
+  const progress: PersonalLibraryEntry['activeProgressSession'] = shelfProgress(session);
+  if (game && progress && session?.id && session.subjectId === entry.subjectId && session.state === 'active')
+    progress.activePlayId = session.id;
   return {
     subjectId: entry.subjectId,
     state: entry.state,
@@ -229,8 +246,8 @@ function presentEntry(entry: RawEntry): ReloadedLibraryEntry {
     updatedAt: entry.updatedAt,
     ...(entry.lastActivityAt === undefined ? {} : { lastActivityAt: entry.lastActivityAt }),
     ...(entry.finishedAt === undefined ? {} : { finishedAt: entry.finishedAt }),
-    activeProgressSession: shelfProgress(entry.activeProgressSession),
-    subject: subjectOf(entry.subject),
+    activeProgressSession: progress,
+    subject,
     ...(entry.subject && entry.facts ? { facts: entry.facts } : {}),
     ...(entry.personalScore !== undefined ? { personalScore: entry.personalScore } : {}),
     ...(entry.priority !== undefined ? { priority: entry.priority } : {}),
@@ -369,6 +386,7 @@ export function presentLibraryStateLabels(
   locale: string,
 ): PersonalLibraryView {
   if (!view.signedIn) return view;
+  const gameScope = release && gameShelfScope(release, view.type);
   const other = m.library_other({}, { locale: locale as Locale });
   const stateLabel =
     release && view.state
@@ -378,6 +396,7 @@ export function presentLibraryStateLabels(
       : undefined;
   return {
     ...view,
+    ...(gameScope && { gameScope }),
     ...(release && { filterLabels: shelfFilterLabels(release, view.type, locale) }),
     ...(view.state && { stateLabel: stateLabel?.text ?? other }),
     entries: view.entries.map((entry) => {

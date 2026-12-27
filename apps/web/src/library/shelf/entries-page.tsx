@@ -1,3 +1,4 @@
+import { GameShelfNavigation } from '../playlog-links';
 import { EmptyBookShelf } from '../../books/catalogue/empty-shelf';
 import { ShelfPagination, VisitedPages } from './shelf-pagination';
 import { Pagination, PaginationContent, PaginationItem, PaginationLink } from '@rezics/ui/shadcn/pagination';
@@ -352,7 +353,7 @@ export function PersonalLibraryPage({
     summary?.page.state === 'loaded' &&
     summary.page.summary.tabs.all.total === 1;
   const shelfDisplay: Display =
-    single &&
+    (single || !!page.gameScope) &&
     display.layoutSource === 'application' &&
     !display.layoutExplicit &&
     !display.sizeExplicit &&
@@ -580,6 +581,9 @@ export function PersonalLibraryPage({
           view={displayControls}
           actions={selection}
         />
+        {entriesAdmitted && page.gameScope && !page.readState && (
+          <GameShelfNavigation locale={locale} view={firstPage} scope={page.gameScope} />
+        )}
         {entriesAdmitted && !firstUse && (
           <ShelfTitleSearch
             view={firstPage}
