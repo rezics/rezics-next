@@ -461,9 +461,9 @@ export const RecoverLocalModel: Story = {
     await expect(dialog.queryByText(m.asset_tool_sample())).toBeNull();
     await userEvent.upload(dialog.getByLabelText(m.asset_tool_file()), lighthouse);
     const measurements = await dialog.findByText('192', { selector: 'dd' }, { timeout: 15_000 });
-    await userEvent.click(dialog.getByRole('button', { name: m.asset_tool_compare() }));
+    await userEvent.click(dialog.getByRole('button', { name: m.asset_tool_compare_visual() }));
     const first = within(dialog.getByRole('region', { name: m.asset_tool_model() + ' A' }));
-    const second = within(dialog.getByRole('region', { name: m.asset_tool_model() + ' B' }));
+    const second = within(dialog.getByRole('region', { name: m.asset_tool_visual() + ' B' }));
     const picker = second.getByLabelText(m.asset_tool_file());
     await expect(second.queryByText(m.asset_tool_sample())).toBeNull();
     await userEvent.upload(picker, incompleteModel());
