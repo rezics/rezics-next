@@ -71,11 +71,11 @@ export function knowledgePublicDocumentFixture(withdrawn = false, reports?: Repo
   };
 }
 
-function paragraph(id: string, text: string): DocumentNode {
+export function paragraph(id: string, text: string): DocumentNode {
   return { type: 'paragraph', attrs: { id }, content: [{ type: 'text', text }] };
 }
 
-function encoded(content: DocumentNode[]) {
+export function encoded(content: DocumentNode[]) {
   const body = normalizeDocument({ version: 'rezics-document-v1', profile: 'blocks', doc: { type: 'doc', content } });
   return btoa(serializeDocument(body));
 }
@@ -107,7 +107,7 @@ function analysis(hidden: boolean) {
   return { title: 'Who translated The Last Ferry?', references, canonicalBytes };
 }
 
-async function publishedDocument({
+export async function publishedDocument({
   canonicalBytes = knowledgeCanonicalBytes(),
   ...details
 }: { canonicalBytes?: string; [key: string]: unknown } = {}) {
