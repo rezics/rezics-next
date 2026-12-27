@@ -23,8 +23,10 @@ export function midnight(value: string, next = false) {
 }
 
 export function journalDay(position: MemoPosition, date: string): MemoPosition {
+  // Return to the chosen archive page. A write in the journal can fill a previously empty window.
+  const { resume: _, ...archive } = position.beforeJournal ?? position;
   return {
     ...firstMemos({ from: midnight(date), until: midnight(date, true) }),
-    beforeJournal: position.beforeJournal ?? position,
+    beforeJournal: archive,
   };
 }

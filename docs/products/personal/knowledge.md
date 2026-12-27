@@ -81,7 +81,9 @@ tags or pins leaves the text history and capture time intact.
   capture dates, including both dates. **Clear filters** returns to recent memos.
 - Use **Search my memos** for a phrase anywhere in the latest saved text.
   Case and repeated spaces do not matter. Keep the tag or dates when
-  changing the phrase. **Refresh list** checks again from the start.
+  changing the phrase. When you save a new memo, restore one or import a
+  group, Notes checks the list again from the start with those filters.
+  Use **Refresh list** to pick up changes made on another device.
 - Notes looks through a group at a time. **Pause search** keeps your place.
   Use **Retry this page** after an interruption or **Continue search** when a
   group has no matches. Only **End of search** means there is no more to check.

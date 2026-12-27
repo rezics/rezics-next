@@ -239,6 +239,16 @@ export function MemoWorkspace({
     setList(next);
   }
 
+  // A new capture can land before the cursor, including inside a window that search skipped.
+  function includeNewCaptures() {
+    if (place.active.beforeJournal) {
+      setRefresh((n) => n + 1);
+      return;
+    }
+    place.active = firstMemos(place.active.filters);
+    setTimeline((n) => n + 1);
+  }
+
   function replaceBody(value: DocumentSnapshot) {
     body.current = value;
     base.current = value;
@@ -379,10 +389,10 @@ export function MemoWorkspace({
     }
     // Edits and link changes keep their capture position, including on a continuation page.
     const created = change.kind === 'create';
-    if (created && !Object.keys(place.active.filters).length) {
-      place.active = firstMemos();
-      setTimeline((n) => n + 1);
-    } else if (!created || !place.active.beforeJournal || !operations.can('read')) setRefresh((n) => n + 1);
+    if (created || change.kind === 'restore') {
+      // A journal creation follows its acknowledged day after readback.
+      if (!created || !place.active.beforeJournal || !operations.can('read')) includeNewCaptures();
+    } else setRefresh((n) => n + 1);
     if (change.kind === 'trash') {
       reset();
       delete place.memoId;
@@ -456,7 +466,7 @@ export function MemoWorkspace({
             head={head}
             disabled={dirty || blocked}
             onImported={() => {
-              if (operations.current()) setRefresh((n) => n + 1);
+              if (operations.current()) includeNewCaptures();
             }}
           />
           <MemoHelp
@@ -884,7 +894,7 @@ export function MemoWorkspace({
                 place[list] = position;
               }}
               openId={head?.memoId}
-              key={list + timeline}
+              key={list === 'active' ? list + timeline : list}
               revision={refresh}
               locale={locale}
               operations={operations}

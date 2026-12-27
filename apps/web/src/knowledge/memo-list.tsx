@@ -129,6 +129,7 @@ export function MemoRows({
   const heading = useRef<HTMLHeadingElement>(null);
   const change = (next: MemoPosition) => {
     if (!operations.current()) return;
+    remember?.(next);
     setAddress(next);
     heading.current?.focus({ preventScroll: true });
     heading.current?.scrollIntoView({ block: 'nearest' });

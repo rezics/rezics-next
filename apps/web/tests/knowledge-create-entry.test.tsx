@@ -162,7 +162,8 @@ test('returning from a notebook cannot recall a private filter after the same vi
   const visit = memoReturn(client, viewer, () => true);
   const { journalDay } = await import('../src/knowledge/memo-days');
   const archive = firstMemos({ tag: 'Outline', q: 'ending' });
-  const active = journalDay(journalDay(archive, '2026-11-01'), '2025-10-16');
+  const scanned = { ...archive, resume: { cursor: 'after-128', examined: 128, windows: 1 } };
+  const active = journalDay(journalDay(scanned, '2026-11-01'), '2025-10-16');
   try {
     visit.remember({ active, trashed: firstMemos(), list: 'active', memoId: crypto.randomUUID() });
     expect(visit.previous()?.active.beforeJournal).toEqual(archive);

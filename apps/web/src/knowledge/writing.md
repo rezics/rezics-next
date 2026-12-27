@@ -28,6 +28,12 @@ position. No page, target list or draft enters route state, persistent storage o
 entry using an in-memory account. See [Knowledge workspaces](../../../../docs/knowledge-workspaces.md)
 for native ownership and deletion.
 
+A capture, restoration or group of saved imports can introduce results before
+the current search cursor. Start again with the applied filters for that list.
+Do this once per acknowledged group. Keep the current window for edits and
+read retries. Inside Journal, refresh the selected day for imports. On exit,
+return to the chosen archive page and search its skipped windows again.
+
 ## Journal in Notes
 
 The [Journal](memo-journal.tsx) is a view of the active personal timeline at
