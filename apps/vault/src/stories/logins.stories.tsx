@@ -28,8 +28,40 @@ export const LockProfile: Story = {
   },
 };
 export const PausedProfile: Story = {
-  name: 'Another account signed in',
+  name: 'Check the paired account while sync is paused',
   args: { page: 'logins', scenario: 'pausedProfile' },
+};
+
+export const PausedProfileSettings: Story = {
+  name: 'Find sync settings without locking Vault',
+  args: PausedProfile.args,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Vault profile · Personal' }));
+    const sheet = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    const profile = within(sheet);
+    const settings = profile.getByRole('button', { name: 'Open sync settings' });
+    await expect(profile.getByText('Paired account').parentElement).toHaveTextContent(
+      'sample-personal@example.invalid',
+    );
+    await expect(profile.getByText(/clears unsaved edits in all Vault tabs/)).toBeInTheDocument();
+    settings.focus();
+    await userEvent.keyboard('{Enter}');
+    const sync = await canvas.findByRole('region', { name: 'Sync and devices' });
+    await expect(sync).toHaveTextContent('sample-personal@example.invalid');
+    await expect(sync).toHaveTextContent('Account changed · sync paused');
+    await expect(canvas.getByRole('button', { name: 'Vault profile · Personal' })).toBeVisible();
+  },
+};
+
+export const MissingPairing: Story = {
+  name: 'Sync paused without a paired account identifier',
+  args: { page: 'logins', scenario: 'missingPairing' },
+};
+
+export const OfflineProfile: Story = {
+  name: 'Paired profile while offline',
+  args: { page: 'logins', scenario: 'offlineProfile' },
 };
 
 export const PausedSave: Story = {

@@ -53,9 +53,15 @@ destination when two profiles have the same nickname or contain vaults with the 
 
 Changing REZICS accounts leaves existing data on the device. The hosted browser selects
 separate storage for the newly signed-in account. If an open Vault detects a different browser
-account, it locks and pauses sync. After unlocking locally, check the original paired account before
-saving. Local edits can reach that account when sync resumes. Disconnecting in **Settings** locks
-Vault and removes the sync connection. Your local nickname and items remain.
+account, it locks and pauses sync. After unlocking locally, open the profile and check **Paired account**
+before saving. Local edits can reach that account when sync resumes. **Offline** alone does not tell
+you which account is signed in.
+
+When sync pauses after an account change, choose **Open REZICS Account** in REZICS Browser and
+use **Check again** to check the browser session. On the hosted site, choose **Manage or switch
+REZICS account**. **Open sync settings** lets you review the paired server and last sync without
+locking Vault. Disconnecting in **Settings** locks Vault and removes the sync connection.
+Your local nickname and items remain.
 
 ## Pair and resume sync
 
