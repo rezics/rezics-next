@@ -15583,6 +15583,8 @@
   "sidebar_show": "顯示上限",
   "sidebar_show_here": "在此分組中顯示",
   "sidebar_star": "將捷徑加上星號",
+  "sidebar_star_help": "在側邊欄或手機選單中，選取捷徑旁的星形按鈕即可加上星號。勾選「星號項目」可集中顯示已加上星號的捷徑。",
+  "sidebar_star_manage": "調整順序或移除星號",
   "sidebar_starred": "星號項目",
   "sidebar_unstar": "移除星號",
   "showcase_people_character": "角色介紹",

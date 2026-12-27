@@ -15583,6 +15583,8 @@
   "sidebar_show": "表示件数",
   "sidebar_show_here": "このセクションに表示",
   "sidebar_star": "ショートカットにスターを付ける",
+  "sidebar_star_help": "サイドバーかスマートフォンのメニューで、ショートカットの横の星を選びます。「スター付き」にチェックを入れると、スターを付けた項目がまとまって表示されます。",
+  "sidebar_star_manage": "並べ替えやスターの解除",
   "sidebar_starred": "スター付き",
   "sidebar_unstar": "スターを外す",
   "showcase_people_character": "キャラクター紹介",

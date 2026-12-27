@@ -15583,6 +15583,8 @@
   "sidebar_show": "Maximal anzeigen",
   "sidebar_show_here": "In diesem Abschnitt anzeigen",
   "sidebar_star": "Verknüpfung markieren",
+  "sidebar_star_help": "Wähle in der Seitenleiste oder im Menü auf dem Handy den Stern neben einer Verknüpfung. Setze das Häkchen bei „Markiert“, um markierte Verknüpfungen zusammen anzuzeigen.",
+  "sidebar_star_manage": "Reihenfolge ändern oder Markierungen entfernen",
   "sidebar_starred": "Markiert",
   "sidebar_unstar": "Markierung entfernen",
   "showcase_people_character": "Figurenprofil",

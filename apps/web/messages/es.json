@@ -15583,6 +15583,8 @@
   "sidebar_show": "Mostrar hasta",
   "sidebar_show_here": "Mostrar en esta sección",
   "sidebar_star": "Destacar acceso directo",
+  "sidebar_star_help": "Selecciona la estrella junto a un acceso directo en la barra lateral o en el menú del móvil. Marca «Destacados» para ver juntos los accesos destacados.",
+  "sidebar_star_manage": "Cambiar el orden o quitar estrellas",
   "sidebar_starred": "Destacados",
   "sidebar_unstar": "Quitar estrella",
   "showcase_people_character": "Perfil del personaje",

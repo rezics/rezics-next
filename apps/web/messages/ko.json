@@ -15583,6 +15583,8 @@
   "sidebar_show": "최대 표시 개수",
   "sidebar_show_here": "이 섹션에 표시",
   "sidebar_star": "바로가기에 별표 추가",
+  "sidebar_star_help": "사이드바나 휴대폰 메뉴에서 바로가기 옆의 별표를 선택하세요. ‘별표 표시’에 체크하면 별표가 있는 바로가기를 모아 볼 수 있습니다.",
+  "sidebar_star_manage": "순서 변경 또는 별표 삭제",
   "sidebar_starred": "별표 표시",
   "sidebar_unstar": "별표 삭제",
   "showcase_people_character": "캐릭터 소개",

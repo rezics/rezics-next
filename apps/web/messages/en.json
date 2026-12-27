@@ -15583,6 +15583,8 @@
   "sidebar_show": "Show up to",
   "sidebar_show_here": "Show in this section",
   "sidebar_star": "Star shortcut",
+  "sidebar_star_help": "Use the star beside a shortcut in the sidebar or phone menu. Check Starred to show starred shortcuts together.",
+  "sidebar_star_manage": "Reorder or remove stars",
   "sidebar_starred": "Starred",
   "sidebar_unstar": "Remove star",
   "showcase_people_character": "Character profile",

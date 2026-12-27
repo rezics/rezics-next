@@ -15583,6 +15583,8 @@
   "sidebar_show": "Afficher jusqu’à",
   "sidebar_show_here": "Afficher dans cette section",
   "sidebar_star": "Ajouter une étoile au raccourci",
+  "sidebar_star_help": "Dans la barre latérale ou le menu mobile, sélectionnez l’étoile à côté d’un raccourci. Cochez « Raccourcis étoilés » pour les regrouper.",
+  "sidebar_star_manage": "Modifier l’ordre ou retirer des étoiles",
   "sidebar_starred": "Raccourcis étoilés",
   "sidebar_unstar": "Retirer l’étoile",
   "showcase_people_character": "Profil du personnage",

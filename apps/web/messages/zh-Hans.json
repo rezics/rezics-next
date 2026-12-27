@@ -15583,6 +15583,8 @@
   "sidebar_show": "显示上限",
   "sidebar_show_here": "在此分组中显示",
   "sidebar_star": "为快捷方式加星标",
+  "sidebar_star_help": "在侧边栏或手机菜单中，选择快捷方式旁的星形按钮即可加星标。勾选“星标项目”可集中显示已加星标的快捷方式。",
+  "sidebar_star_manage": "调整顺序或移除星标",
   "sidebar_starred": "星标项目",
   "sidebar_unstar": "移除星标",
   "showcase_people_character": "角色资料",

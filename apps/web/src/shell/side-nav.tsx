@@ -215,7 +215,6 @@ function BrowseSection({
   personal: boolean;
   activity?: FeedDefinition | undefined;
 }) {
-  const { settings } = useContext(SidebarContext);
   const [more, setMore] = useState(false);
   const compact = section.limit > 0 && items.length > section.limit;
   const rows = compact && !more ? items.slice(0, section.limit) : items;
@@ -237,18 +236,10 @@ function BrowseSection({
       {() => (
         <ul className="grid min-w-0 gap-0.5 ps-2">
           {rows.map((item) => (
-            <li key={itemKey(item)} className="group/item flex min-w-0 items-center">
+            <li key={itemKey(item)} className="flex min-w-0 items-center">
               <SidebarResourceLink item={item} context={context} />
               {personal && !['recent', 'owned', 'joined', 'updates'].includes(section.id) && (
-                <span
-                  className={
-                    settings.favorites.includes(itemKey(item))
-                      ? undefined
-                      : 'md:opacity-0 md:group-hover/item:opacity-100 md:focus-within:opacity-100'
-                  }
-                >
-                  <StarAction item={itemKey(item)} />
-                </span>
+                <StarAction item={itemKey(item)} name={item.title} />
               )}
             </li>
           ))}
