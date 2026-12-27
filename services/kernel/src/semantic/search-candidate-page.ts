@@ -6,6 +6,7 @@ import type { Static } from 'typebox';
 import { CommandUnavailableError } from '../access/unavailable.ts';
 import { DEFAULT_REQUEST_DEADLINE_MS } from '../command/command.ts';
 import { REVIEW_DISCOVERY_PROGRESS, type ReviewDiscoveryProgress } from '../content/review-discovery-events.ts';
+import { taggedDataBytes } from '../database/statement-bytes.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { readUnaffectingProjectionSuffixes, type Envelope, type ProjectionSuffix } from '../events/log.ts';
 import { readPartitions } from '../partition/partition.ts';
@@ -16,6 +17,9 @@ import { holdsCurrentStatements } from '../search/current-leaf.ts';
 import type { CurrentRelationRelease } from '../search/disclosure/check.ts';
 import {
   BookAnchorSelectionPending,
+  COLLECTION_CANDIDATE_BATCH,
+  type CollectionCandidatePage,
+  type CollectionCandidateProjection,
   SUBJECT_CANDIDATE_BATCH,
   type BookCandidateContentClosing,
   type BookSourcePositions,
@@ -51,7 +55,12 @@ import {
 import { fencedIds, withoutFencedEntries, type CandidateSource } from './fences.ts';
 import { currentReadSnapshot, withReadStatement, withReadTransaction } from './read.ts';
 import type { PublicFilterBookKeyword } from './public-filter-source-contract.ts';
-import { ownsNativeBookKeywordReader, relationSource } from './search-relations.ts';
+import {
+  ownsNativeBookKeywordReader,
+  readRelationHeadersOnSnapshot,
+  relationSource,
+  type CollectionCandidateCharge,
+} from './search-relations.ts';
 import { indexedStatement, selectedRank } from './scope-leaf-selection.ts';
 import { currentTerms, searchVisibility } from './search-source-terms.ts';
 import { statementAgentIds, withoutErasedStatementAgents } from './search-statement-attribution.ts';
@@ -374,32 +383,38 @@ async function readCandidateContent(
     one,
     active,
     retainBookFingerprint,
+    collection,
   }: {
+    collection?: CollectionCandidateCharge;
     one?: { route: number; id: string } | undefined;
     active?: { digest: string; release: Release } | undefined;
     retainBookFingerprint?: (fingerprint: string) => void;
   } = {},
 ): Promise<boolean> {
   const keys = { routes: headers.map(({ route }) => route), subject_ids: headers.map(({ id }) => id) };
-  // Keep the bounded packet within one ordinary provenance batch even if every
-  // requested Subject has the maximum number of selected candidates.
-  const withProvenance = routeKey !== undefined && headers.length * (statementLimit - 1) <= 256;
+  // Reserve at most 32 + 5N rows per stream plus one sentinel per key.
+  // Keep the remaining room for routed headers, scores and live witnesses.
+  const limit = collection ? 1 + Math.floor(32 / headers.length) + 5 : Infinity;
+  const maxTerms = Math.min(termLimit, limit);
+  const maxStatements = Math.min(statementLimit, limit);
+  const withProvenance = routeKey !== undefined && (!!collection || headers.length * (statementLimit - 1) <= 256);
   const packet =
-    one || properties === bookFilterProperties
+    one || collection || properties === bookFilterProperties
       ? await nativeSourceQuery(
           client,
           candidateContent,
           {
             ...keys,
-            term_limit: termLimit,
+            term_limit: maxTerms,
             properties: [...properties],
-            property_limit: statementLimit,
+            property_limit: maxStatements,
             with_provenance: withProvenance,
             book_fingerprint: withProvenance && retainBookFingerprint !== undefined,
           },
           { name: 'semantic_search_candidate_content_v1' },
         )
       : undefined;
+  if (collection && packet && !collection(packet.length, packet)) return false;
   const termRows = packet
     ? packet.flatMap(({ stream, subject_id: id, kind, language, operation, body }) => {
         if (stream !== 0) return [];
@@ -408,7 +423,7 @@ async function readCandidateContent(
       })
     : await nativeSourceQuery(client, terms, { ...keys, term_limit: termLimit });
   const facts = Map.groupBy(termRows, (row) => row.id);
-  if ([...facts.values()].some((rows) => rows.length === termLimit)) return false;
+  if ([...facts.values()].some((rows) => rows.length >= maxTerms)) return false;
   for (const [id, rows] of facts) {
     const subject = id === null ? undefined : subjects.get(id);
     if (!subject) throw new Error('Unexpected Subject candidate terms');
@@ -438,26 +453,37 @@ async function readCandidateContent(
       throw new Error('Incomplete Subject candidate statement');
     return { ...row, route, subject_id, slot_id, candidate_id, property, ordinal, release, candidate_count };
   });
-  if (selected.some((row) => Number(row.candidate_count) >= statementLimit)) return false;
+  if (selected.some((row) => Number(row.candidate_count) >= maxStatements)) return false;
+  if (
+    collection &&
+    selected.some(
+      (row) =>
+        routeOf(row.subject_id) !== row.route || !subjects.has(row.subject_id) || !properties.includes(row.property),
+    )
+  )
+    throw new Error('Unexpected Collection statement');
   const visible: typeof selected = [];
   for (let offset = 0; offset < selected.length; offset += 256) {
     const batch = selected.slice(offset, offset + 256);
     if (!routeKey) visible.push(...batch);
     else if (packet && withProvenance) {
+      const key = (row: (typeof batch)[number]) => row.subject_id + '/' + row.candidate_id;
       const gone = await fencedIds(
         client,
         routeKey,
         batch.map((entry) => {
           if (!('candidate_source' in entry)) throw new Error('Incomplete Subject candidate provenance');
-          return { id: entry.candidate_id, source: entry.candidate_source as CandidateSource | null };
+          return { id: key(entry), source: entry.candidate_source as CandidateSource | null };
         }),
+        collection ? 'in-fence-read' : false,
       );
-      visible.push(...batch.filter(({ candidate_id }) => !gone.has(candidate_id)));
+      visible.push(...batch.filter((entry) => !gone.has(key(entry))));
     } else visible.push(...(await withoutFencedEntries(client, routeKey, batch)));
   }
   // The active pointer already proves this immutable base on the same snapshot.
   const digests = [...new Set(visible.map(({ release }) => release))].filter((digest) => digest !== active?.digest);
-  const releases = await readBaseReleases(client, digests);
+  const releases = await readBaseReleases(client, digests, !!collection, collection ? 1 : undefined);
+  if (collection && digests.some((digest) => !releases.get(digest))) return false;
   if (active) releases.set(active.digest, active.release);
   for (const digest of digests) if (!releases.has(digest)) releases.set(digest, await readRelease(client, digest));
   const normalized = visible.flatMap((row) => {
@@ -467,6 +493,7 @@ async function readCandidateContent(
     const statement = rank && indexedStatement({ ...row, rank }, release);
     return statement ? [{ row, release, statement }] : [];
   });
+  if (collection && new Set(normalized.flatMap(statementAgentIds)).size > SUBJECT_CANDIDATE_BATCH) return false;
   for (const { row, statement } of await withoutErasedStatementAgents(client, normalized))
     subjects.get(row.subject_id)!.statements.push(statement);
   const fingerprint = packet?.[0]?.book_fingerprint;
@@ -825,6 +852,111 @@ export function searchCandidatePage(
       ]),
     );
   }
+  /** All terminals and rating observations share the exact same owner snapshot. */
+  async function readCollectionCandidates(
+    input: readonly string[],
+    { activation, properties, keyword, global }: CollectionCandidateProjection,
+    deadline: number,
+    observe?: (client: PoolClient) => Promise<readonly unknown[]>,
+  ): Promise<CollectionCandidatePage | null> {
+    if (!routeKey || (global && !observe) || (keyword !== undefined && routeOf(keyword) === null)) return null;
+    const ids = [...input];
+    if (!ids.length || ids.length > COLLECTION_CANDIDATE_BATCH || new Set(ids).size !== ids.length)
+      throw new RangeError('Invalid Collection candidate batch');
+    const keys = ids.map((id) => {
+      const route = routeOf(id);
+      if (route === null) throw new TypeError('Invalid Collection terminal');
+      return { route, id };
+    });
+    const homes = [...new Set(keys.map(({ route }) => partitionOf(route)))];
+    const fields = [...new Set([...textProperties, ...properties])];
+    // SQL envelopes can each contain many native values. Charge the expanded projections
+    // once across all homes and both phases, in addition to the enclosing query meter.
+    let remainingRows = 64 + 16 * ids.length;
+    let remainingBytes = 4 * 1024 * 1024;
+    const charge: CollectionCandidateCharge = (rows, payload) => {
+      remainingRows -= rows;
+      remainingBytes -= taggedDataBytes(payload);
+      return remainingRows >= 0 && remainingBytes >= 0;
+    };
+    return withReadTransaction(
+      pool,
+      async (client) => {
+        const active = await activeRelease(client);
+        if (!active || active.digest !== activation.digest || active.head !== activation.head)
+          throw new CommandUnavailableError('contention', 0);
+        if (fields.some((field) => relationFacetProperty(active.release, field))) return null;
+        const rows = await readRelationHeadersOnSnapshot(client, keys, homes, 'source');
+        if (!rows || rows.owners.length !== homes.length || rows.subjects.length !== keys.length) return null;
+        if (!charge(rows.owners.length + rows.subjects.length, rows)) return null;
+        const owners = new Map(rows.owners.map((row) => [row.partitionNo, { ...row, position: BigInt(row.position) }]));
+        const headers = new Map(rows.subjects.map((row) => [row.id, row]));
+        const snapshots = new Map<number, SubjectSnapshot>();
+        const subjects = new Map<string, IndexedSubject>();
+        const revisions = new Map<string, number>();
+        for (const { id, route } of keys) {
+          const partition = partitionOf(route);
+          const owner = owners.get(partition);
+          if (!owner || owner.writeState !== 'active' || owner.movedTo !== null) return null;
+          const row = headers.get(id);
+          if (
+            !row ||
+            row.route !== route ||
+            !row.selection_ready ||
+            row.current_revision === null ||
+            row.visibility !== 'visible' ||
+            row.redirect !== null ||
+            (keyword !== undefined && row.type !== 'schema:Book')
+          )
+            return null;
+          const snapshot: SubjectSnapshot = snapshots.get(partition) ?? {
+            partition,
+            epoch: owner.epoch,
+            position: owner.position,
+            subjects: [],
+          };
+          const subject = candidateSubject(row);
+          if (keyword !== undefined) subject.relationFacetOverflow = ['schema:keywords'];
+          snapshot.subjects.push(subject);
+          snapshots.set(partition, snapshot);
+          subjects.set(id, subject);
+          revisions.set(id, row.current_revision);
+        }
+        if (!(await readCandidateContent(client, keys, subjects, fields, routeKey, { active, collection: charge })))
+          return null;
+        const witness =
+          keyword !== undefined
+            ? await relationSource(pool, routeKey).prepareCollectionKeyword(
+                client,
+                ids.map((id) => headers.get(id)!),
+                keyword,
+                active,
+                deadline,
+                owners,
+                charge,
+              )
+            : undefined;
+        if (keyword !== undefined && !witness) return null;
+        if (global) {
+          const figures = await observe!(client);
+          if (!charge(figures.length, figures)) return null;
+        }
+        return {
+          coverage: {
+            activation: { digest: active.digest, head: active.head },
+            properties: fields,
+            global,
+            ...(keyword !== undefined && { keyword }),
+          },
+          snapshots,
+          revisions,
+          ...(witness && { keyword: witness }),
+        };
+      },
+      deadline,
+    );
+  }
+
   const readAnchors: NonNullable<SubjectSource['readAnchors']> = async (ids, deadline, bookPositions) =>
     anchorsOnly((await read(ids, undefined, deadline, bookPositions))!);
   const readBookAnchorsOnSnapshot: NonNullable<SubjectSource['readBookAnchorsOnSnapshot']> = async (
@@ -838,5 +970,11 @@ export function searchCandidatePage(
     read(ids, textProperties, deadline);
   const readBookFilterCandidates: NonNullable<SubjectSource['readBookFilterCandidates']> = (ids, deadline) =>
     read(ids, bookFilterProperties, deadline);
-  return { readAnchors, readBookAnchorsOnSnapshot, readCandidateTerms, readBookFilterCandidates };
+  return {
+    readAnchors,
+    readBookAnchorsOnSnapshot,
+    readCandidateTerms,
+    readBookFilterCandidates,
+    readCollectionCandidates,
+  };
 }

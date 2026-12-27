@@ -25,6 +25,7 @@ import { installAccessClock } from './access-clock.ts';
 
 import {
   hasPretransactionReadSession,
+  hasQueryAccounting,
   withConnection,
   withBoundedReadConnection,
   withBoundedReadOnlyTransaction,
@@ -240,21 +241,21 @@ export function createAccess(config: AccessConfig): Access {
       };
       if (actor.kind === 'anonymous' && !attempt && !page && !nativeTime && !context.work)
         bindGlobalReadPreparation(permissions, actor, resource, context, permissionContext);
-      const evidence = await within(deadline, () =>
-        page
-          ? permissions.preparePage!(
-              actor,
-              action,
-              page,
-              attempt ? commandAccessContext(permissionContext, attempt) : permissionContext,
-            )
-          : permissions.prepare!(
-              actor,
-              action,
-              resource,
-              attempt ? commandAccessContext(permissionContext, attempt) : permissionContext,
-            ),
-      );
+      const point =
+        (action === 'realm:read' || action === 'definitions:read') &&
+        !attempt &&
+        !page &&
+        !nativeTime &&
+        !context.work &&
+        !standing &&
+        !hasPretransactionReadSession(context.pool) &&
+        !hasQueryAccounting(context.pool);
+      const preparation = attempt ? commandAccessContext(permissionContext, attempt) : permissionContext;
+      const evidence = await within(deadline, () => {
+        if (page) return permissions.preparePage!(actor, action, page, preparation);
+        if (point) return permissions.preparePoint(actor, action, resource, preparation);
+        return permissions.prepare!(actor, action, resource, preparation);
+      });
       if (typeof evidence !== 'object' || evidence === null) return null;
       prepared.set(evidence, {
         actor,

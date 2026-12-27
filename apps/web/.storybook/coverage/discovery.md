@@ -151,6 +151,9 @@ each have their own recovery.
 | apps/web/src/routes/search.tsx | Keep an exclusion while adding a Collection and deliberately switching back to Global | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionFromEditor |
 | apps/web/src/routes/search.tsx | Open standard Realm order without a discussion or Collection filter | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#RealmTopRated |
 | apps/web/src/routes/search.tsx | Resume a saved Collection search and edit the same ranked criteria | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#SavedCollectionOrder |
+| apps/web/src/routes/search.tsx | Choose a single check or continued checks for a large private Collection | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#PreparingCollection |
+| apps/web/src/routes/search.tsx | Pause while hidden, cross a 100-result boundary and return to the second same-title Work | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#PreparedCollectionReturn |
+| apps/web/src/routes/feeds_.$feedId.tsx | Stop checking an open saved search and distinguish an ordinary 503 or invalid delay | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#PreparingSavedCollection |
 | apps/web/src/routes/search.tsx | Open the 21st and 42nd matches and return to the same rows | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionFullPage |
 | apps/web/src/routes/search.tsx | Restart an injected continuation after changed evidence with the exact quantity, scope and population | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionChanged |
 | apps/web/src/routes/search.tsx | Offer the original Collection on native refusal without retrying or changing the population | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionPlanRefused |
@@ -159,10 +162,13 @@ The [scoped sessions](../../src/stories/discover/search/search-scoped-session.st
 use the routed Web reader and simulated Subject responses. In *Stories for a slower afternoon*,
 Nao Mizuno’s *The Atlas of Quiet Harbours* leads globally. *Islands Written in Blue* leads
 in *Readers Across Languages*. Card figures remain Global. The complete two-book order
-and the 42 matches both fit on one page. The 100-slot request covers at most 99 source
-placements and cannot produce a second page. Only the protocol stories marked above
-and under reader loss inject a short page with a continuation to exercise the Web controls.
-These examples show neither native capacity nor release qualification. [The native contract](../../../../docs/search/sources.md#search-within-one-collection)
+and the 42 matches both fit on one page. Only the small protocol examples marked above and
+under reader loss inject a short page with a continuation.
+
+The separate [preparation](../../src/search/scoped-search-session.md#check-a-collection-in-progress)
+fixture supplies 420 distinct Books in name order. Two different authors’ Works titled
+*Harbour Journal 100* occupy positions 100 and 101. Pages come from the simulated
+transport. They do not establish native capacity or release qualification. [The native contract](../../../../docs/search/sources.md#search-within-one-collection)
 owns complete selection, order, access and refusal. Custom questions are outside Search.
 
 ### Books and returning to results
@@ -234,6 +240,7 @@ a 403 denial. PageStory has no suspended visitor. Account revocation belongs to 
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/index.tsx | Retire personal feed content on suspension | member losing access | apps/web/src/stories/feeds/home/home-feed.stories.tsx#PersonalFeedRetired |
+| apps/web/src/routes/search.tsx | Ignore a late page-three response after the member checking a large Collection signs out | member losing access | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#PreparedCollectionSessionEnded |
 | apps/web/src/routes/search.tsx | Retire the complete private Collection on sign-out and retain the exact search for recovery | member losing access | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#PrivateCollectionSessionEnded |
 | apps/web/src/routes/search.tsx | Retire private results on credential loss during an injected continuation and keep the exact sign-in return | member losing access | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionCredentialRevoked |
 | apps/web/src/routes/search.tsx | Retire ranked results on denial during an injected continuation and retain the entered criteria | member losing access | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionReaderLoss |

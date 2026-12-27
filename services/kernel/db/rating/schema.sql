@@ -1587,6 +1587,13 @@ CREATE INDEX realm_rank_generation_population_idx ON rating.realm_rank_generatio
 
 
 --
+-- Name: realm_rank_local_scored_idx; Type: INDEX; Schema: rating; Owner: -
+--
+
+CREATE INDEX realm_rank_local_scored_idx ON rating.realm_rank USING btree (question_id, population_id, question_identity, prior_generation, prior_epoch, ((- score)), ((canonical_name IS NULL)), COALESCE(canonical_name, ''::text), subject_id);
+
+
+--
 -- Name: realm_rank_run_end_idx; Type: INDEX; Schema: rating; Owner: -
 --
 

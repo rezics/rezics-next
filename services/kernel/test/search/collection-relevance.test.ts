@@ -1,6 +1,10 @@
 import { expect, test } from 'bun:test';
-import { readCollectionRelevance } from '../../src/search/collection-relevance.ts';
-import { type OpenSearch, SearchUnavailableError } from '../../src/search/opensearch.ts';
+import {
+  closePreparedCollectionRelevance,
+  readCollectionRelevance,
+  readPreparedCollectionRelevance,
+} from '../../src/search/collection-relevance.ts';
+import { type OpenSearch, OpenSearchError, SearchUnavailableError } from '../../src/search/opensearch.ts';
 import { parseText } from '../../src/search/text.ts';
 
 const target = 'selected-subjects-g7';
@@ -156,3 +160,180 @@ for (const [reason, corrupt] of Object.entries(faults)) {
     await expect(readCollectionRelevance(fixture.input)).rejects.toThrow(SearchUnavailableError);
   });
 }
+
+function build() {
+  const { input, calls, page, closing } = selection();
+  const open = { pit_id: 'physical/reader-7=', _shards: { ...page._shards } };
+  const reply = { ...page, pit_id: open.pit_id as string | undefined };
+  const fault: { read?: Error; close?: Error } = {};
+  const search: OpenSearch = {
+    ...input.search,
+    async request<T>(...args: Parameters<OpenSearch['request']>) {
+      const [method, path] = args;
+      if (method === 'GET') return input.search.request<T>(...args);
+      calls.push(args);
+      if (method === 'POST' && path === `/${target}/_search/point_in_time`) return { status: 200, body: open as T };
+      if (method === 'POST' && path === '/_search/template') {
+        if (fault.read) throw fault.read;
+        return { status: 200, body: reply as T };
+      }
+      if (method === 'DELETE' && path === '/_search/point_in_time') {
+        if (fault.close) throw fault.close;
+        return { status: 200, body: { pits: [{ pit_id: open.pit_id, successful: true }] } as T };
+      }
+      throw new Error('Unexpected prepared request');
+    },
+  };
+  const read = (reader: string | null, ids = input.ids) =>
+    readPreparedCollectionRelevance({ ...input, search, reader, ids });
+  return { read, search, calls, open, reply, fault, closing, input };
+}
+
+test('no eligible keys open no PIT, a sole trailing match uses the ordinary catalogue query on one pinned reader', async () => {
+  const { read, calls, open, reply, search, input } = build();
+  expect(await read(null, [])).toEqual({ hits: [], reader: null });
+  expect(calls).toHaveLength(0);
+  const direct = selection();
+  direct.page.hits.hits = reply.hits.hits = [hit(other, 12, 42)];
+  const directHits = await readCollectionRelevance({ ...direct.input, ids: [other] });
+  const prepared = await read(null, [other]);
+  expect(prepared.hits).toEqual(directHits);
+  expect(prepared.reader).toBeTruthy();
+  expect(prepared.reader).not.toContain('Mizuno');
+  expect(prepared.reader).not.toContain(other);
+  expect(calls[1]![3]?.query).toEqual({ keep_alive: '5m', allow_partial_pit_creation: false });
+  const directParams = (direct.calls[1]![2] as { params: object }).params;
+  expect(calls[2]![2]).toEqual({
+    id: 'selected-subjects-scope-hits-v1',
+    params: { ...directParams, pit: { id: open.pit_id, keep_alive: '5m' } },
+  });
+  expect(calls[2]![3]?.query).toEqual(direct.calls[1]![3]?.query);
+  await closePreparedCollectionRelevance(search, prepared.reader!, input.deadline);
+  expect(calls.at(-1)?.slice(0, 3)).toEqual(['DELETE', '/_search/point_in_time', { pit_id: [open.pit_id] }]);
+});
+
+test('5,000 matches keep the original DFS corpus through an empty slice and preserve a late best score', async () => {
+  const { read, calls, open, reply } = build();
+  let reader: string | null = null;
+  const scores: unknown[] = [];
+  for (let start = 0; start < 5000; start += 100) {
+    if (start === 100) {
+      reply.hits.hits = [];
+      const empty = await read(reader, []);
+      expect(empty.hits).toEqual([]);
+      expect(empty.reader).toBeTruthy();
+      expect(calls.at(-2)?.[2]).toMatchObject({
+        params: { pit: { id: open.pit_id, keep_alive: '5m' }, has_filter: true, filter: { match_none: {} } },
+      });
+      reader = empty.reader;
+    }
+    const keys = Array.from({ length: 100 }, (_, offset) => id(start + offset + 1));
+    reply.hits.hits = keys.map((key) => hit(key, key === id(5000) ? 27.25 : 0.125));
+    if (start === 4900) reply.hits.hits.unshift(reply.hits.hits.pop()!);
+    const result = read(reader, keys);
+    keys.splice(0, keys.length);
+    const batch = await result;
+    reader = batch.reader;
+    scores.push(...batch.hits.map((item) => item.sort));
+  }
+  expect(scores).toHaveLength(5000);
+  expect(scores[0]).toEqual([0.125, id(1)]);
+  expect(scores[4900]).toEqual([27.25, id(5000)]);
+  expect(calls.filter(([, path]) => path.endsWith('/point_in_time'))).toHaveLength(1);
+  const searches = calls.filter(([, path]) => path === '/_search/template');
+  expect(searches).toHaveLength(51);
+  for (const [, , body, options] of searches) {
+    expect(body).toMatchObject({ params: { pit: { id: open.pit_id, keep_alive: '5m' } } });
+    expect(options?.query?.search_type).toBe('dfs_query_then_fetch');
+  }
+  expect(searches.at(-1)?.[2]).toMatchObject({
+    params: { filter: { terms: { id: Array.from({ length: 100 }, (_, i) => id(4901 + i)) } } },
+  });
+});
+
+test('refuse incomplete PIT creation and oversized readers before sending any text or keys', async () => {
+  for (const corrupt of [
+    (open: ReturnType<typeof build>['open']) => {
+      open._shards.total = open._shards.successful = 1;
+    },
+    (open: ReturnType<typeof build>['open']) => {
+      open.pit_id = 'r'.repeat(65_536);
+    },
+    (open: ReturnType<typeof build>['open']) => {
+      open.pit_id = '_all';
+    },
+  ]) {
+    const { read, calls, open } = build();
+    corrupt(open);
+    await expect(read(null)).rejects.toThrow(SearchUnavailableError);
+    expect(calls.map(([, path]) => path)).toEqual([`/${target}/_settings`, `/${target}/_search/point_in_time`]);
+  }
+});
+
+test('one missing shard invalidates scores even when every requested key came back', async () => {
+  const { read, reply } = build();
+  const { reader } = await read(null);
+  reply.hits.hits = [hit(other, 19)];
+  reply._shards.skipped = 1;
+  await expect(read(reader, [other])).rejects.toThrow(SearchUnavailableError);
+  reply._shards = { total: 1, successful: 1, failed: 0, skipped: 0 };
+  await expect(read(reader, [other])).rejects.toThrow(SearchUnavailableError);
+});
+
+const losses: Record<string, (fixture: ReturnType<typeof build>) => void> = {
+  'expired context': ({ fault }) => {
+    fault.read = new OpenSearchError(404, { error: { type: 'search_context_missing_exception' } });
+  },
+  'one lost shard context': ({ fault }) => {
+    fault.read = new OpenSearchError(500, {
+      error: { failed_shards: [{ reason: { type: 'search_context_missing_exception' } }] },
+    });
+  },
+  'rotated PIT': ({ reply }) => {
+    reply.pit_id = 'different-context';
+  },
+  'missing PIT': ({ reply }) => {
+    reply.pit_id = undefined;
+  },
+  'recreated physical index': ({ closing }) => {
+    closing.uuid = 'different-index';
+  },
+  'absent authorized key': ({ reply }) => {
+    reply.hits.hits = [];
+  },
+};
+for (const [reason, lose] of Object.entries(losses)) {
+  test(`restart the whole build without adopting another reader on ${reason}`, async () => {
+    const fixture = build();
+    const { reader } = await fixture.read(null);
+    fixture.reply.hits.hits = [hit(other, 16)];
+    lose(fixture);
+    await expect(fixture.read(reader, [other])).rejects.toMatchObject({ code: 'search_restart_required' });
+    expect(fixture.calls.filter(([, path]) => path.endsWith('/point_in_time'))).toHaveLength(1);
+  });
+}
+
+test('an expired reader cannot reseed an empty slice and failed cleanup cannot undo a seal', async () => {
+  const { read, calls, fault, search, input } = build();
+  const { reader } = await read(null);
+  const before = calls.length;
+  const expired = JSON.parse(reader!);
+  expired[expired.length - 1] = Date.now() - 1;
+  await expect(read(JSON.stringify(expired), [])).rejects.toMatchObject({ code: 'search_restart_required' });
+  await expect(read('missing', [])).rejects.toMatchObject({ code: 'search_restart_required' });
+  expect(calls).toHaveLength(before);
+  fault.close = new SearchUnavailableError();
+  await closePreparedCollectionRelevance(search, reader!, input.deadline);
+  await closePreparedCollectionRelevance(search, reader!, Date.now() - 1);
+  expect(calls).toHaveLength(before + 1);
+});
+
+test('an empty renewal distinguishes a missing native resource from a temporary refusal', async () => {
+  const { read, fault } = build();
+  const { reader } = await read(null);
+  const refused = new OpenSearchError(429, { error: { type: 'rejected_execution_exception' } });
+  fault.read = refused;
+  await expect(read(reader, [])).rejects.toBe(refused);
+  fault.read = new OpenSearchError(404, { error: { type: 'resource_not_found_exception' } });
+  await expect(read(reader, [])).rejects.toMatchObject({ code: 'search_restart_required' });
+});

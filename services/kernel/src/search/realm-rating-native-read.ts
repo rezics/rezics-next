@@ -3,6 +3,7 @@ import type { Pool } from 'pg';
 import { withBoundedReadOnlyTransaction } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type {
+  CatalogueObservation,
   RealmRankOrderObservation,
   RealmRankOrderSource,
   RealmRankScoredCanonicalKey,
@@ -104,15 +105,50 @@ function scoredHit(
   return hit;
 }
 
+type LocalPoint = Awaited<ReturnType<RealmRankOrderSource['catalogue']['read']>>['points'][number];
+
+function localHit(
+  point: LocalPoint,
+  context: RealmRatingContext,
+  index: string,
+  phase: 'scored' | 'unscored',
+): RealmRatingHit {
+  if (
+    point.updating ||
+    (phase === 'scored') !== point.scored ||
+    !Number.isSafeInteger(point.securityRevision) ||
+    point.securityRevision < 0
+  )
+    throw notReady();
+  const hit: RealmRatingHit = {
+    id: point.subjectId,
+    index,
+    partition: point.partition,
+    securityRevision: point.securityRevision,
+    matched: [],
+    sort: point.scored ? [point.figure!.score!, point.name, point.subjectId] : [point.name, point.subjectId],
+    ratingPhase: phase,
+    position: point.position,
+    threshold: 5,
+    figure:
+      point.figure === null
+        ? null
+        : { ...point.figure, questionId: context.questionId, populationId: context.populationId },
+  };
+  normalizeRealmRatingHit(hit, context);
+  return hit;
+}
+
 /**
- * Retain one native scored head per home through predicate refills. The global
+ * Seek the complete local index, or retain one routed head per home through refills. The global
  * continuation is a comparison key, independent of the home being sought.
  * Every occupied canonical or scored home must prove its current coverage,
  * including empty reads. Only an empty native seek retires a frontier.
  */
 export function createRealmRatingScoredReader(input: {
-  native: Pick<RealmRankOrderSource, 'readScoredCanonicalHeads' | 'readScoredCanonicalPartition'>;
-  observed: RealmRankOrderObservation;
+  native: Pick<RealmRankOrderSource, 'readScoredCanonicalHeads' | 'readScoredCanonicalPartition'> &
+    Partial<Pick<RealmRankOrderSource, 'catalogue'>>;
+  observed: CatalogueObservation;
   query: RealmRatingQuery;
   context: RealmRatingContext;
   after: RealmRankScoredCanonicalKey | null;
@@ -121,6 +157,24 @@ export function createRealmRatingScoredReader(input: {
   reserve: (rows: number) => void;
 }): (size: number) => Promise<RealmRatingHit[]> {
   const { native, observed, query, context } = input;
+  if (observed.placement) {
+    const catalogue = native.catalogue;
+    if (!catalogue) throw notReady();
+    let after = input.after && { id: input.after.subjectId, name: input.after.name, score: input.after.score };
+    const index = subjectIndexName(input.prefix, context.searchGeneration);
+    return async (size) => {
+      if (!Number.isInteger(size) || size < 1 || size > input.size) throw notReady();
+      const { points } = await catalogue.read(
+        query.authority!.actor,
+        { phase: 'scored', after, limit: size },
+        observed,
+        { deadline: query.deadline, reserve: input.reserve },
+      );
+      const last = points.at(-1);
+      if (last) after = { id: last.subjectId, name: last.name, score: String(last.figure!.score) };
+      return points.map((point) => localHit(point, context, index, 'scored'));
+    };
+  }
   const publications = new Map(observed.scoredHomes.map((home) => [home.partition, home]));
   const canonical = new Map(observed.canonicalPopulation.homes.map((home) => [home.partition, home]));
   const partitions = new Set([...canonical.keys(), ...publications.keys()]);
@@ -291,7 +345,7 @@ function canonicalHit(
 
 type CanonicalReader = {
   native: RealmRankOrderSource;
-  observed: RealmRankOrderObservation;
+  observed: CatalogueObservation;
   query: RealmRatingQuery;
   context: RealmRatingContext;
   prefix: string;
@@ -305,7 +359,7 @@ type CanonicalReader = {
 };
 
 /**
- * Merge occupied canonical homes, retaining at most 16 rows per home plus the
+ * On the routed path merge occupied homes, retaining at most 16 rows per home plus the
  * requested raw window. Initial seeks cost P*min(16,B) rows; each refill follows
  * a consumed buffer, never rescans a prefix. At most P+B seeks and 16P+16B
  * reserved rows per call, with P <= 4096 and B <= 200. Native reobservations add
@@ -317,6 +371,20 @@ async function canonicalWindow(input: CanonicalReader, request: RealmCanonicalRe
   const after = realmRatingNameAfter(request);
   const limit = Math.min(BATCH_SIZE, request.size);
   const index = subjectIndexName(input.prefix, context.searchGeneration);
+  if (observed.placement) {
+    // A sparse name probe can inspect up to B already scored rows. Keep the
+    // whole requested survivor allowance available before attempting it.
+    const size = request.size;
+    const probe = !request.exhaustionOnly && input.budget.window(2 * size) === 2 * size;
+    const raw = await native.catalogue.read(
+      query.authority!.actor,
+      { phase: 'unscored', after, limit: size, probe },
+      observed,
+      { deadline: query.deadline, reserve: input.budget.reserve },
+    );
+    input.budget.consume(raw.skipped);
+    return { hits: raw.points.map((p) => localHit(p, context, index, 'unscored')), exhausted: raw.exhausted };
+  }
   type Frontier = {
     home: RealmRankOrderObservation['canonicalPopulation']['homes'][number];
     after: NameKey | null;
@@ -430,7 +498,7 @@ export async function discloseRealmRatingWindow(input: {
   prefix: string;
   query: RealmRatingQuery;
   context: RealmRatingContext;
-  observed: RealmRankOrderObservation;
+  observed: CatalogueObservation;
   hits: RealmRatingHit[];
 }): Promise<RealmRatingHit[]> {
   const { pool, query, context, observed, hits } = input;

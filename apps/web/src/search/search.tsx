@@ -596,7 +596,10 @@ export function SearchPage({
       : state;
     return hrefForState?.(fixed) ?? discoverySearchHref(locale, fixed);
   };
-  const recoverable = ['unavailable', 'index-not-ready', 'source-not-ready'].includes(data?.recovery?.status ?? '');
+  const preparingCollection = data?.recovery?.status === 'collection-preparing';
+  const recoverable =
+    preparingCollection ||
+    ['unavailable', 'index-not-ready', 'source-not-ready'].includes(data?.recovery?.status ?? '');
   // Freshness is sampled for each read. The native cursor and admitted addresses own window continuity.
   const windowNavigation = useSearchWindow({
     cursor: committedState.cursor,
@@ -608,7 +611,8 @@ export function SearchPage({
     recoverable,
     isCurrent,
     enabled: !filtersOnly && isCurrent(),
-    resultReturn: standalone,
+    // Allow Previous during preparation without consuming the pending Back-to-row focus.
+    resultReturn: standalone && !preparingCollection,
   });
   const filterApplicability =
     data?.refinementApplicability ??
@@ -953,7 +957,8 @@ export function SearchPage({
           : (selectedLanguage?.canonical ?? value)
         : initialOptionsPending || data?.recovery?.status === 'loading'
           ? m.candidate_loading({}, options)
-          : data?.recovery?.status === 'index-not-ready' ||
+          : preparingCollection ||
+              data?.recovery?.status === 'index-not-ready' ||
               data?.recovery?.status === 'source-not-ready' ||
               (data?.refinement?.initial?.status === 'preparing' && !recoveredLabels?.[property])
             ? m.search_constraint_identity_value_preparing({}, options)

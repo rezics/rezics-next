@@ -8,6 +8,7 @@ import type { PublicFigureView } from '../rating/public-figure-http.ts';
 import type { RealmRankFigureProof } from '../rating/realm-rank.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import { decodeSearchCursor, encodeSearchCursor, type SearchCursorBinding } from './cursor.ts';
+import { collectionOpening } from './collection-candidates.ts';
 import { checkHits, type CurrentRelationRelease, type Hit } from './disclosure/check.ts';
 import { compileFilter } from './filter.ts';
 import { normalizePublicRatingFigure, type PublicRatingEpoch } from './rating-source.ts';
@@ -84,7 +85,7 @@ async function select(
   const { source, filter, currentText, spoilerThreshold } = input;
   const homes = Map.groupBy(ids, subjectPartition);
   // A terms snapshot covers labels, aliases, descriptions and language fallback across homes.
-  // Statement filters, requested facts and Global order need the complete rated source.
+  // Keep display facts on the full reader when no projection deadline was supplied.
   const terms =
     ids.length &&
     input.termsDeadline !== undefined &&
@@ -92,27 +93,45 @@ async function select(
     [...predicate.clauses.values()].every((leaf) => leaf.facet === 'type')
       ? await source.readCandidateTerms?.(ids, input.termsDeadline)
       : undefined;
-  if (terms && terms.size !== homes.size) unready();
+  const projection = terms
+    ? undefined
+    : await collectionOpening(
+        source,
+        ids,
+        input.termsDeadline,
+        input.release,
+        predicate,
+        input.order.kind === 'global',
+        spoilerThreshold,
+      );
+  const snapshots = terms ?? projection?.page.snapshots;
+  if (snapshots && snapshots.size !== homes.size) unready();
   const openings = new Map<number, Awaited<ReturnType<SubjectSource['read']>>>();
   const hits: Hit[] = [];
   const anchors = [];
   for (const [partition, keys] of homes) {
-    const snapshot = terms ? (terms.get(partition) ?? unready()) : await source.read(partition, keys);
+    const snapshot = snapshots ? (snapshots.get(partition) ?? unready()) : await source.read(partition, keys);
     const subjects = validateRequestSourceSnapshot(snapshot, partition, keys);
     openings.set(partition, snapshot);
     for (const id of keys) {
       const subject = subjects.get(id);
       if (!subject || subject.visibility !== 'visible' || subject.redirect !== null) changed();
       hits.push({ id, partition, securityRevision: subject.securityRevision, matched: [] });
-      anchors.push([snapshot.epoch ?? null, subject]);
+      anchors.push([snapshot.epoch ?? null, subject, ...(projection ? [projection.page.revisions.get(id)!] : [])]);
     }
   }
   const observed: SubjectSource = {
     ...source,
     count: source.count.bind(source),
+    ...(projection?.prepareRelationFacets && { prepareRelationFacets: projection.prepareRelationFacets }),
     async read(partition, keys) {
       const opening = openings.get(partition);
-      if (!opening || !isDeepStrictEqual(keys, homes.get(partition))) return source.read(partition, keys);
+      if (!opening || !isDeepStrictEqual(keys, homes.get(partition))) {
+        // An advanced anchor needs another complete cut. A full home read has
+        // different coverage and cannot certify this projection on its own.
+        if (projection) unready();
+        return source.read(partition, keys);
+      }
       openings.delete(partition);
       return opening;
     },

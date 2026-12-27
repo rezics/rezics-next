@@ -6,6 +6,7 @@ import {
   preparePublicSubjectObservation,
   type AnonymousSubjectReadObservation,
 } from '../../src/access/anonymous-subject-read.ts';
+import { readCollectionReaderCut } from '../../src/access/collection-reader-cut.ts';
 import { mintReadTime } from '../../src/command/command.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { bindCommandHistoryEvidence } from '../../src/history/command-evidence.ts';
@@ -22,6 +23,49 @@ import { configureTestReceiptKeys } from '../support/receipt-keys.ts';
 const pool = createPool(process.env.DATABASE_URL!);
 const action = 'subject:read';
 afterAll(() => pool.end());
+
+test('a prepared Collection detects both denial transitions even without a write between turns', async () => {
+  const route = 0x1250;
+  const accountId = newId(route);
+  await pool.query(
+    `INSERT INTO access.account (route,account_id,kind,state,transaction_id)
+     VALUES ($1,$2,'actor','active',$3)`,
+    [route, accountId, newId(route)],
+  );
+  const deny = (valid: string) =>
+    pool.query(
+      `INSERT INTO access.resource_denial(route,resource_id,subject_id,action,reason,valid,transaction_id)
+       VALUES (1,$1,$2,$3,'resource',$4,$5)`,
+      [newId(1), accountId, action, valid, newId(1)],
+    );
+  await deny('[1969-12-31T23:59:59Z,1970-01-01T00:00:00Z)');
+  let instant = -2000;
+  const clock = () => new Date(instant);
+  const access = admittedAccess({ actions: productionActions(), clock });
+  const context = { pool, deadline: Date.now() + 10_000, charge() {} };
+  const login = () => authenticateAccount(access, context, { accountId, clientId: 'collection-cut', scopes: [action] });
+  const actor = await login();
+  const read = (viewer = actor) => readCollectionReaderCut(access, viewer, context, clock);
+  const before = await read();
+  expect(before?.validUntil).toBe(-1000);
+  instant = -1000;
+  const denied = await read();
+  expect(denied?.validUntil).toBe(0);
+  expect(denied?.basis).not.toBe(before?.basis);
+  instant = 0;
+  const lifted = await read();
+  expect(lifted?.validUntil).toBeGreaterThan(0);
+  expect(lifted?.basis).not.toBe(denied?.basis);
+  instant = 1000;
+  expect((await read(await login()))?.basis).toBe(lifted?.basis);
+  expect(await read({ ...actor })).toBeNull();
+
+  // An unscheduled denial changes only the recipient version. Both next transitions are null.
+  await deny('(,)');
+  const changed = await read();
+  expect(changed).not.toBeNull();
+  expect(changed?.basis).not.toBe(lifted?.basis);
+});
 
 test('Subject read grant and denial boundaries change exact decisions without advancing owner witnesses', async () => {
   configureTestReceiptKeys(pool);
