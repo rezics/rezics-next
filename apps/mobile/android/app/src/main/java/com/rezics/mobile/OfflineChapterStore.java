@@ -21,6 +21,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicLongArray;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import org.json.JSONException;
@@ -45,6 +46,8 @@ final class OfflineChapterStore {
     );
     // The Activity and plugin instances share the same bounded set of slots.
     private static final Object FILE_LOCK = new Object();
+    // Previews live only in this process. A new copy in the same slot invalidates even an identical pin.
+    private static final AtomicLongArray COPY_REVISIONS = new AtomicLongArray(MAX_CHAPTERS);
 
     private final List<AtomicFile> files = new ArrayList<>(MAX_CHAPTERS);
     private final String origin;
@@ -80,6 +83,12 @@ final class OfflineChapterStore {
 
     record Entry(String href, String publicationTitle, String chapterTitle) {}
 
+    record CopyInfo(Chapter chapter, Entry entry, String sourceRevisionId, int slot, long revision) {
+        boolean current() {
+            return COPY_REVISIONS.get(slot) == revision;
+        }
+    }
+
     static final class FullException extends IOException {
         FullException() {
             super("The offline chapter library is full");
@@ -90,7 +99,12 @@ final class OfflineChapterStore {
     record LocalPosition(String revision, Position position) {}
 
     // The retained chapter belongs to the origin. Each viewer owns only their own position in it.
-    private record Download(Chapter chapter, JSONObject manifest, Map<String, LocalPosition> positions) {}
+    private record Download(Chapter chapter, JSONObject manifest, Map<String, LocalPosition> positions) {
+        Entry entry() {
+            JSONObject occurrence = manifest.optJSONObject("resolution").optJSONObject("occurrence");
+            return new Entry(chapter.href(), text(manifest, "publicationTitle"), text(occurrence, "title"));
+        }
+    }
 
     private record StoredDownload(AtomicFile file, Download download) {}
 
@@ -173,12 +187,20 @@ final class OfflineChapterStore {
             List<Entry> entries = new ArrayList<>(MAX_CHAPTERS);
             for (AtomicFile file : filesByRecentUpdate()) {
                 Download download = readDownload(file);
-                if (download == null) continue;
-                JSONObject manifest = download.manifest();
-                JSONObject occurrence = manifest.optJSONObject("resolution").optJSONObject("occurrence");
-                entries.add(new Entry(download.chapter().href(), text(manifest, "publicationTitle"), text(occurrence, "title")));
+                if (download != null) entries.add(download.entry());
             }
             return entries;
+        }
+    }
+
+    CopyInfo inspect(Chapter chapter) throws IOException {
+        synchronized (FILE_LOCK) {
+            StoredDownload stored = find(chapter);
+            if (stored == null) return null;
+            int slot = files.indexOf(stored.file());
+            Download download = stored.download();
+            String sourceRevision = text(download.manifest().optJSONObject("resolution"), "sourceRevisionId");
+            return new CopyInfo(chapter, download.entry(), sourceRevision, slot, COPY_REVISIONS.get(slot));
         }
     }
 
@@ -199,17 +221,20 @@ final class OfflineChapterStore {
         if (!matchesManifest(chapter, manifest)) throw new IllegalArgumentException("Invalid offline chapter");
         synchronized (FILE_LOCK) {
             AtomicFile available = null;
+            Map<String, LocalPosition> positions = new LinkedHashMap<>();
             for (AtomicFile file : files) {
                 Download previous = readDownload(file);
                 if (previous == null) {
                     if (available == null) available = file;
                 } else if (chapter.equals(previous.chapter())) {
-                    writeDownload(file, new Download(chapter, manifest, previous.positions()));
-                    return;
+                    available = file;
+                    positions = previous.positions();
+                    break;
                 }
             }
             if (available == null) throw new FullException();
-            writeDownload(available, new Download(chapter, manifest, new LinkedHashMap<>()));
+            COPY_REVISIONS.incrementAndGet(files.indexOf(available));
+            writeDownload(available, new Download(chapter, manifest, positions));
         }
     }
 
@@ -218,6 +243,7 @@ final class OfflineChapterStore {
             StoredDownload stored = find(chapter);
             if (stored == null) return;
             AtomicFile file = stored.file();
+            COPY_REVISIONS.incrementAndGet(files.indexOf(file));
             file.delete();
             try (FileInputStream remaining = file.openRead()) {
                 throw new IOException("Could not remove offline chapter");
