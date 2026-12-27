@@ -13001,7 +13001,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
             params: {};
             query: { cursor?: string; limit?: string | number; };
             response: {
-              200: { viewer: { accountId: string; clientId: string; }; actions: { open: boolean; close: boolean; }; exposureGroups: { group: string; open: boolean; at: string; }[]; next: string | null; };
+              200: { viewer: { accountId: string; clientId: string; }; actions: { open: boolean; close: boolean; }; exposureGroups: { group: string; grantOnly: boolean; open: boolean; at: string; }[]; next: string | null; };
               400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
               401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
               403: ProblemDocument<'forbidden'>;
