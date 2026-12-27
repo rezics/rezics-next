@@ -412,7 +412,7 @@ function communityRows<T extends NativeCommunityThread>(
           replyStatus: acceptedAnswer ? 'answered' : 'unaccepted',
           latestReply: { postId: latest.id, at: latest.createdAt },
         }
-      : { replyStatus: 'no-replies' };
+      : thread.activity ?? { replyStatus: 'no-replies' };
     return [
       {
         kind: rowKind,
