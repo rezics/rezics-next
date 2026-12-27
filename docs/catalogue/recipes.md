@@ -116,6 +116,38 @@ original amount. The checklist never creates a candidate, saves automatically or
   with at most 127 characters per signed decimal and 126 digits per target. Checks are keyed by
   statement in this reading. Unrelated recipe and candidate growth adds no work or requests.
 
+### Follow the method
+
+From **Ingredients → Cooking checklist** on a Global recipe, open the checklist under
+**Selected now**. Choose servings or a family version, then **Cook step by step**. Use the
+large **Previous** and **Next** controls or the left and right arrow keys. **All steps**
+lets you jump directly to a numbered instruction, including a second identical paragraph.
+Check off ingredients here or in the ordinary checklist. They share one set of checks.
+
+- The guide shows the selected instruction text as written. Ingredient amounts cover
+  the whole dish. Never distribute an amount among steps by matching words, alter a time
+  or interpret an unavailable unit. A [shopping total](#review-a-shopping-total) carries
+  no information about which use is complete.
+- **Pause** or Escape returns to the same checklist. **Resume cooking** picks up the
+  instruction with the current servings, version and checks. Closing the disclosure and
+  visiting the shopping list keep the place in this reading. **Start over** starts at the
+  first instruction for this visit. **Finish** closes the guide and clears this recipe's
+  place. It leaves ingredient checks alone.
+- **Save step in tab** replaces the one bookmark in this tab. It saves only the reader
+  and source identifiers and the step location. **Clear saved step** removes it without
+  moving. On a fresh visit the bookmark restores no amounts, notes or checks. Choose
+  servings again and reopen a [family version](#compare-family-versions) if needed.
+  Storage failure still permits pausing during the visit. A changed reading requires a
+  fresh choice. See the [repeated instruction example](../research/product-visits/cookmode.md).
+- Opening the guide reads one public document on demand for the selected statement.
+  Verify its identity, language, availability and digest against the current Subject.
+  Use the same identified text paragraphs as the recipe overview. If a block or inline
+  object prevents a complete plain-text reading, use the original recipe. A failed
+  document request offers retry. A missing method leaves the ingredient list alone.
+  A bookmark must match the viewer, Subject, revision, selected statement, digest
+  and language-specific block. Discard the mounted guide with its checklist on a new
+  reading. No polling, automatic storage, background timers or catalogue writes.
+
 ### Compare family versions
 
 On a Global Recipe follow **Cooking checklist** under Ingredients or choose **Cook or correct recipe**
