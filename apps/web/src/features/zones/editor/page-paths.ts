@@ -1,4 +1,4 @@
-import { platformRegistry, walkStructuralContent, type ZonePage } from '@rezics/composition';
+import { platformRegistry, walkStructuralContent, type CompositionNode, type ZonePage } from '@rezics/composition';
 import type { ZoneConfigurationResponse, ZoneConfigureInput } from './model';
 
 export function byRoute(a: ZonePage, b: ZonePage) {
@@ -25,11 +25,9 @@ export function renamePage(page: ZonePage, saved: ZonePage | undefined, route: s
   return pagePaths(page, route, aliases);
 }
 
-/** Update local references once, after paths settle. No prefix replacement or cross-site rewriting. */
-export function pageLinksForSave(saved: ZoneConfigurationResponse, draft: ZoneConfigureInput): ZoneConfigureInput {
-  const next = structuredClone(draft);
+export function pathChanges(saved: ZoneConfigurationResponse, pages: ZonePage[]) {
   const routes = new Map<string, string>();
-  for (const page of next.configuration.pages) {
+  for (const page of pages) {
     const previous = saved.configuration.pages.find(({ id }) => id === page.id);
     if (!previous) continue;
     for (const path of [previous.route, ...(previous.aliases ?? [])]) {
@@ -37,23 +35,57 @@ export function pageLinksForSave(saved: ZoneConfigurationResponse, draft: ZoneCo
         routes.set(path, page.route);
     }
   }
+  return routes;
+}
+
+/** Site-relative links in a grid have no locale prefix. Keep suffixes opaque during renames. */
+export function* localLinks(zoneId: string, nodes: Iterable<CompositionNode>) {
+  const prefix = '/zones/' + zoneId;
+  for (const { type, props } of nodes) {
+    if (type === 'Section' && typeof props.moreRoute === 'string' && props.moreRoute) {
+      yield {
+        block: props.id,
+        index: -1,
+        label: props.title,
+        path: props.moreRoute,
+        suffix: '',
+        replace(path: string) {
+          if (path) props.moreRoute = path;
+          else delete props.moreRoute;
+        },
+      };
+    }
+    if (type !== 'LinkGrid' || !Array.isArray(props.links)) continue;
+    for (const [index, link] of props.links.entries()) {
+      if (typeof link?.href !== 'string' || !link.href.startsWith(prefix)) continue;
+      const rest = link.href.slice(prefix.length);
+      const address = rest.split(/[?#]/, 1)[0]!;
+      if (address && !address.startsWith('/')) continue;
+      const path = address.slice(1);
+      if (path === 'subjects' || path.startsWith('subjects/')) continue;
+      yield {
+        block: props.id,
+        index,
+        label: link.label as unknown,
+        path,
+        suffix: rest.slice(address.length),
+        replace(path: string, suffix: string) {
+          link.href = prefix + (path ? '/' + path : '') + suffix;
+        },
+      };
+    }
+  }
+}
+
+/** Update local references once, after paths settle. No prefix replacement or cross-site rewriting. */
+export function pageLinksForSave(saved: ZoneConfigurationResponse, draft: ZoneConfigureInput): ZoneConfigureInput {
+  const next = structuredClone(draft);
+  const routes = pathChanges(saved, next.configuration.pages);
   if (!routes.size) return next;
-  const prefix = '/zones/' + saved.zone.id;
   for (const { document } of next.configuration.pages) {
-    for (const { type, props } of walkStructuralContent(platformRegistry, document.content)) {
-      if (type === 'Section' && typeof props.moreRoute === 'string') {
-        const route = routes.get(props.moreRoute);
-        if (route === '') delete props.moreRoute;
-        else if (route !== undefined) props.moreRoute = route;
-      } else if (type === 'LinkGrid' && Array.isArray(props.links)) {
-        for (const link of props.links) {
-          if (typeof link?.href !== 'string' || !link.href.startsWith(prefix + '/')) continue;
-          const relative = link.href.slice(prefix.length + 1);
-          const [path] = relative.split(/[?#]/, 1);
-          const route = routes.get(path!);
-          if (route !== undefined) link.href = prefix + (route ? '/' + route : '') + relative.slice(path!.length);
-        }
-      }
+    for (const link of localLinks(saved.zone.id, walkStructuralContent(platformRegistry, document.content))) {
+      const route = routes.get(link.path);
+      if (route !== undefined) link.replace(route, link.suffix);
     }
   }
   return next;

@@ -1,0 +1,264 @@
+import type { ZonePage } from '@rezics/composition';
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Button } from '@rezics/ui/shadcn/button';
+import { useRef, useState } from 'react';
+import { m } from '../../../paraglide/messages.js';
+import { CataloguePageNavigation } from '../../../search/catalogue-page-navigation';
+import { validZoneFocus } from '../../../zones/visit';
+import type { EditorState } from './model';
+import type { GuideLink, GuideReview } from './guide-links';
+
+const windowSize = 5;
+const path = (route: string) => (route ? '/' + route : m.zone_home());
+const key = (link: GuideLink) => [link.source.id, link.block, link.index].join(':');
+
+function description(link: GuideLink) {
+  switch (link.issue) {
+    case 'missing':
+      return m.zone_links_missing();
+    case 'hidden':
+      return m.zone_links_hidden();
+    case 'heading':
+      return m.zone_links_heading();
+    case 'section':
+      return m.zone_links_section();
+    case 'unchecked':
+      return m.zone_links_unchecked();
+  }
+}
+
+type Repair = (link: GuideLink, route: string, suffix: string) => void;
+
+function Destination({
+  review,
+  link,
+  onRepair,
+  disabled,
+}: {
+  review: GuideReview;
+  link: GuideLink;
+  onRepair: Repair;
+  disabled: boolean;
+}) {
+  const choices = review.choices.filter(({ page }) => link.index >= 0 || (page !== link.source && page.route));
+  const [id, choose] = useState(link.target?.id);
+  const [node, focus] = useState('');
+  const target = choices.find((item) => item.page.id === id);
+  const headings = link.index >= 0 ? target?.headings.filter((item) => validZoneFocus(item.node)) : undefined;
+  const suffix = node ? '?focus=' + node : '';
+  if (!choices.length) return <p>{m.zone_links_add()}</p>;
+  return (
+    <div className="space-y-3 py-2">
+      <ChoiceField
+        wrap
+        label={m.zone_links_target()}
+        value={target?.page.id ?? ''}
+        disabled={disabled}
+        items={[{ value: '', label: '—' }, ...choices.map(({ page }) => ({ value: page.id, label: path(page.route) }))]}
+        onValueChange={(value) => {
+          choose(value);
+          focus('');
+        }}
+      />
+      {!!headings?.length && (
+        <ChoiceField
+          wrap
+          label={m.zone_links_location()}
+          value={node}
+          disabled={disabled}
+          items={[
+            { value: '', label: m.zone_links_top() },
+            ...headings.map((heading) => ({
+              value: heading.node,
+              label: heading.text + ' · ' + heading.node,
+              lang: heading.lang,
+            })),
+          ]}
+          onValueChange={focus}
+        />
+      )}
+      {target && (
+        <p className="wrap-anywhere">
+          <bdi dir="ltr">
+            /{target.page.route}
+            {suffix}
+          </bdi>
+        </p>
+      )}
+      <Button
+        className="ui-control"
+        disabled={disabled || !target || (target.page.route === link.path && suffix === link.suffix)}
+        onClick={() => {
+          if (target) onRepair(link, target.page.route, suffix);
+        }}
+      >
+        {m.zone_links_replace()}
+      </Button>
+    </div>
+  );
+}
+
+export function GuideReferences({
+  review,
+  selected,
+  checks,
+  disabled,
+  editable,
+  onRepair,
+  onPreview,
+}: {
+  review: GuideReview;
+  selected: ZonePage;
+  checks: EditorState['guestChecks'] | undefined;
+  disabled: boolean;
+  editable: boolean;
+  onRepair: Repair;
+  onPreview: (target: ZonePage) => void;
+}) {
+  const [position, setPosition] = useState(1);
+  const [editing, setEditing] = useState<string>();
+  const region = useRef<HTMLDetailsElement>(null);
+  const issues = new Set(review.issues);
+  const incoming = review.links.filter((link) => link.target === selected && link.source !== selected);
+  const links = [
+    ...new Set([
+      ...issues,
+      ...incoming,
+      ...review.links.filter((link) => link.rewrite !== undefined),
+      ...review.links.filter((link) => link.source === selected),
+      ...review.links,
+    ]),
+  ];
+  const count = Math.ceil(links.length / windowSize);
+  const current = Math.min(count, position);
+  function move(number: number) {
+    setEditing(undefined);
+    setPosition(number);
+    requestAnimationFrame(() => {
+      const summary = region.current?.querySelector('summary');
+      summary?.focus();
+      summary?.scrollIntoView({ block: 'center' });
+    });
+  }
+  return (
+    <NativeDisclosure
+      id="zone-references"
+      ref={region}
+      className="scroll-mt-24 border-b [&>div]:space-y-2"
+      label={
+        <>
+          {m.zone_links_title({ count: incoming.length })}
+          {issues.size > 0 && (
+            <span className="ms-2 text-destructive">{m.zone_links_issues({ count: issues.size })}</span>
+          )}
+        </>
+      }
+    >
+      <p className="text-muted-foreground">{m.zone_links_scope()}</p>
+      <ol className="divide-y">
+        {links.slice((current - 1) * windowSize, current * windowSize).map((link) => {
+          const id = key(link);
+          const target = link.target;
+          const guest = target && checks?.get(target.id);
+          const open = editing === id;
+          return (
+            <li key={id} className="space-y-1 py-3 wrap-anywhere">
+              <p>
+                <strong>
+                  <bdi>{path(link.source.route)}</bdi>
+                </strong>{' '}
+                · <bdi lang={link.label.lang}>{link.label.text}</bdi>
+              </p>
+              <p className="text-xs text-muted-foreground">
+                <bdi dir="ltr">
+                  {link.index < 0 ? 'Section' : 'LinkGrid'} · {link.block}
+                  {link.index >= 0 && ' · ' + (link.index + 1)}
+                </bdi>
+              </p>
+              <p>
+                <bdi dir="ltr">
+                  /{link.path}
+                  {link.suffix}
+                </bdi>
+                {link.alias && target && (
+                  <>
+                    {' '}
+                    · {m.zone_links_alias()} → <bdi>{path(target.route)}</bdi>
+                  </>
+                )}
+              </p>
+              {link.rewrite !== undefined && (
+                <p>
+                  {m.zone_links_save()} →{' '}
+                  <bdi dir="ltr">
+                    /{link.rewrite}
+                    {link.suffix}
+                  </bdi>
+                </p>
+              )}
+              {link.issue && (
+                <p className={issues.has(link) ? 'font-medium text-destructive' : 'text-muted-foreground'}>
+                  {description(link)}
+                </p>
+              )}
+              {guest && (
+                <p>
+                  {m.zone_editor_route()} ·{' '}
+                  {guest === 'open'
+                    ? m.zone_guide_opened()
+                    : guest === 'missing'
+                      ? m.zone_guide_closed()
+                      : m.zone_guide_unknown()}
+                </p>
+              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {editable && (
+                  <Button
+                    className="ui-control"
+                    variant="outline"
+                    disabled={disabled}
+                    aria-expanded={open}
+                    onClick={() => setEditing(open ? undefined : id)}
+                  >
+                    {open ? m.action_cancel() : m.zone_links_change()}
+                  </Button>
+                )}
+                {target && checks && link.issue !== 'hidden' && (
+                  <Button className="ui-control" variant="link" disabled={disabled} onClick={() => onPreview(target)}>
+                    {m.zone_links_preview()}
+                  </Button>
+                )}
+              </div>
+              {open && editable && (
+                <Destination
+                  link={link}
+                  review={review}
+                  disabled={disabled}
+                  onRepair={(...args) => {
+                    onRepair(...args);
+                    move(1);
+                  }}
+                />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {count > 1 && (
+        <CataloguePageNavigation
+          page={current}
+          pages={count}
+          onPageChange={move}
+          disabled={disabled}
+          labels={{
+            navigation: m.zone_links_target(),
+            previous: m.search_window_previous(),
+            next: m.search_window_next(),
+            page: (page) => m.library_window_number({ page }),
+          }}
+        />
+      )}
+    </NativeDisclosure>
+  );
+}
