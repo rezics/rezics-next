@@ -1,5 +1,6 @@
 import { routeOf } from '../route/route.ts';
 import { FACET_PREPARATION_LIFETIME_MS } from './facet-discovery-native.ts';
+import { isTypeFacetCapture } from './public-filter-capture-dependencies.ts';
 import { bookBindingStep, bookCostShare, type BindingStep } from '../request/book-binding-steps.ts';
 import {
   DISCOVERY_BOOK_RANK_CUT_KEYS,
@@ -538,6 +539,8 @@ function validateDefinition(definition: CustodyDefinition<PublicCanonicalCapture
   requireValue(hasExactPublicFilterMeaning(definition.meaning));
   const input = definition.capture;
   requireValue(Object.hasOwn(input, 'filterDocument') && Object.hasOwn(input, 'text'));
+  if ('typeFacet' in input)
+    requireValue(isTypeFacetCapture(input) && definition.dependencyKeys.some((key) => key.kind === 'type'));
   if ('purpose' in input) {
     validatePublicSuggestionInput(input);
     // Source resolves complete prefix/order/name dependencies; custody does not invent callback keys.
@@ -857,6 +860,17 @@ export async function readPublicFilterRepairSettlement(
     const subjectPublication =
       publicationRepair.getStore()?.job === input.execution && !('representation' in initial.definition.capture);
     const q = input.queried;
+    const typeFacet = isTypeFacetCapture(initial.definition.capture);
+    if (
+      'typeFacet' in initial.definition.capture &&
+      (!typeFacet ||
+        subjectPublication ||
+        q.snapshot.kind !== 'prepared' ||
+        !/subjects-g[1-9][0-9]*$/.test(q.consumer.physicalTarget) ||
+        initial.definition.readDefinition !== q.consumer.readDefinition ||
+        !initial.definition.dependencyKeys.some((key) => key.kind === 'type'))
+    )
+      throw new Failure('binding_mismatch');
     const statementFacet =
       !subjectPublication && q.snapshot.kind === 'prepared' && 'facetPopulation' in initial.definition.capture
         ? initial.definition.capture.facetPopulation
@@ -947,6 +961,7 @@ export async function readPublicFilterRepairSettlement(
       }>(stateRow.consumer_work);
       if (
         work.bootstrap.id !== state.bootstrap ||
+        (typeFacet && work.facetPopulation !== undefined) ||
         (statementFacet && work.facetPopulation !== statementFacet) ||
         !isDeepStrictEqual(work.bootstrap.covered, retained.covered) ||
         !isDeepStrictEqual(work.queried, q)
@@ -1588,11 +1603,10 @@ export async function readPublicFilterRepairSettlement(
       }
       if (replacing) throw new Failure('identity_pending');
       let receipt = proof;
-      // Two independent statement properties can legitimately repair the same
-      // Subject. Keep the original Source proof and verify the later write
-      // under these shared locks before reading its exact live engine version.
+      // Independent facet captures may repair the same Subject. Keep each original
+      // Source proof and verify the later write before reading its exact live version.
       if (
-        statementFacet &&
+        (statementFacet || typeFacet) &&
         !isDiscoveryRepairWriterReceipt(receipt) &&
         writer &&
         writer.repair_locator !== receipt.locator
@@ -2263,6 +2277,7 @@ export function createPublicFilterCustody(
       );
       const input = meaning ? { ...snapshot, definition: { ...snapshot.definition, meaning } } : snapshot;
       validateDefinition(input.definition);
+      if ('typeFacet' in input.definition.capture) requireValue(/subjects-g[1-9][0-9]*$/.test(input.physicalTarget));
       text(input.consumerGeneration);
       text(input.projectionGeneration);
       canonicalDiscoveryCatalogue(input.catalogue ?? null);

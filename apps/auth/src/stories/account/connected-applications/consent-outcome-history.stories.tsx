@@ -6,10 +6,11 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router';
-import { AuthShell } from '../../../frame';
+import { ConnectedApplicationReview } from '../../../connected-application-review-view';
+import { AuthPage, AuthShell } from '../../../frame';
 import { Route } from '../../../routes/consent';
 import { m } from '../../../paraglide/messages.js';
-import { button, waitFor } from '../../support/auth-story';
+import { button, populatedInventory, waitFor } from '../../support/auth-story';
 
 export default {
   title: 'Account/Connected Applications/Consent Outcome History',
@@ -17,6 +18,7 @@ export default {
 };
 type Mode =
   | 'signed-out'
+  | 'initial-not-found'
   | 'not-found'
   | 'failed'
   | 'loading'
@@ -48,8 +50,22 @@ function Visit({ mode }: { mode: Mode }) {
       path: '/consent',
       component: Route.options.component!,
     });
+    // The same app name appears under a different client and account in this independent inventory.
+    const security = createRoute({
+      getParentRoute: () => parent,
+      path: '/security',
+      component: () => (
+        <AuthPage heading={m.auth_security_heading()}>
+          <ConnectedApplicationReview
+            account={{ accountId: replacement.account_id, email: replacement.email }}
+            source={populatedInventory}
+            operation={{ blocked: true, begin: () => null }}
+          />
+        </AuthPage>
+      ),
+    });
     return createRouter({
-      routeTree: parent.addChildren([consent]),
+      routeTree: parent.addChildren([consent, security]),
       history: createMemoryHistory({
         initialEntries: [`/consent?client_id=story-consent&scope=${encodeURIComponent(scope)}`],
       }),
@@ -100,6 +116,7 @@ function Visit({ mode }: { mode: Mode }) {
             })
           : Response.json({ code: 'unavailable' }, { status: 503 });
       }
+      if (mode === 'initial-not-found') return Response.json({}, { status: 404 });
       if (++reads === 1 || (mode === 'recovered' && reads > 2)) return Response.json(review);
       if (mode === 'loading')
         return new Promise<Response>((resolve) => {
@@ -159,9 +176,29 @@ export const SignedOutUnknown = {
   render: () => <Visit mode="signed-out" />,
   play: ({ canvasElement }: { canvasElement: HTMLElement }) => reachHistory(canvasElement),
 };
+export const ApplicationNotFound = {
+  render: () => <Visit mode="initial-not-found" />,
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await waitFor(() => button(canvasElement, m.auth_consent_check_request()));
+    if (canvasElement.textContent?.includes(m.auth_consent_history_unknown()))
+      throw new Error('A failed lookup alone cannot establish an earlier submission.');
+  },
+};
 export const NotFoundUnknown = {
   render: () => <Visit mode="not-found" />,
-  play: ({ canvasElement }: { canvasElement: HTMLElement }) => reachHistory(canvasElement),
+  play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
+    await reachHistory(canvasElement);
+    await waitFor(() => button(canvasElement, m.auth_consent_check_request()));
+    if (
+      !canvasElement.textContent?.includes(m.auth_consent_history_unknown()) ||
+      !canvasElement.querySelector('a[href="/security#connections"]') ||
+      button(canvasElement, m.auth_consent_approve()) ||
+      ['reader@example.test', 'Reading companion', 'story-consent'].some((value) =>
+        canvasElement.textContent?.includes(value),
+      )
+    )
+      throw new Error('Keep the notice and Connected apps link without exposing the former review.');
+  },
 };
 export const ReadFailedUnknown = {
   render: () => <Visit mode="failed" />,
@@ -247,7 +284,7 @@ export const IndependentReadRecovery = {
   render: () => <Visit mode="recovered" />,
   play: async ({ canvasElement }: { canvasElement: HTMLElement }) => {
     await reachHistory(canvasElement);
-    (await waitFor(() => button(canvasElement, m.auth_consent_review_current()))).click();
+    (await waitFor(() => button(canvasElement, m.auth_consent_check_request()))).click();
     await waitFor(() => button(canvasElement, m.auth_consent_approve()));
     if (!canvasElement.textContent?.includes(m.auth_consent_history_unknown()))
       throw new Error('A recovered current review must retain earlier uncertainty');
