@@ -1,12 +1,12 @@
 import { expect, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
-import { newId, routeOf } from '../../src/route/route.ts';
+import { routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
-import { capture } from '../support/growth.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
+import { seedResourceDenial } from './support/disclosure-fixtures.ts';
 
-test('managed filters combine the Thread question flag with public acceptance of the exact selected revision', async () => {
+test('managed filters distinguish visible replies from an exact accepted revision and the question flag', async () => {
   const w = await realmBoardWorld({ acceptedAnswers: true });
   try {
     const grant = {
@@ -75,18 +75,23 @@ test('managed filters combine the Thread question flag with public acceptance of
     await list(realmId, 'fieldsOnly=yes&' + open, 400);
     await list(realmId, 'threadId=' + ordinary.id + '&questionsOnly=yes', 400);
     await list(realmId, 'answerStatus=unaccepted', 400);
+    await list(realmId, 'replyStatus=unknown', 400);
+    await list(realmId, 'replyStatus=answered&' + accepted, 400);
 
     const { post } = await w.checked('POST', '/v1/threads/' + ordinary.id + '/posts', {
       body: fromPlainText('Try restoring the saved model.'),
       licence: 'MIT',
       visibility: 'published',
     });
-    const measured = await capture(w.db, () => ids(both + '&' + open));
-    expect(measured.value.sort()).toEqual([ordinary.id, question.id].sort());
-    // A discussion with a reply and one without any reply need the same selection check.
-    expect(
-      measured.capture.statements.some((sql) => /FROM content\.post\b[^;]*ORDER BY created_at, post_id/i.test(sql)),
-    ).toBe(false);
+    expect((await ids(both + '&' + open)).sort()).toEqual([ordinary.id, question.id].sort());
+    expect(await ids(both + '&replyStatus=no-replies')).toEqual([question.id]);
+    expect(await ids(both + '&replyStatus=unaccepted&questionsOnly=yes')).toEqual([]);
+    const replied = await list(realmId, both + '&replyStatus=unaccepted');
+    expect(replied.discussions).toMatchObject([
+      { id: ordinary.id, activity: { replyStatus: 'unaccepted', latestReply: { postId: post.id } } },
+    ]);
+    const latestReply = replied.discussions[0].activity.latestReply;
+    expect(Date.parse(latestReply.at)).toBe(Date.parse(post.createdAt));
     await w.checked(
       'PUT',
       '/v1/threads/' + ordinary.id + '/accepted-answer',
@@ -106,7 +111,15 @@ test('managed filters combine the Thread question flag with public acceptance of
       200,
       { headers: { 'if-match': JSON.stringify(post.revisionId) } },
     );
-    const answered = expect.objectContaining({ id: ordinary.id, question: false, hasAcceptedAnswer: true });
+    // Editing the head neither moves the reply nor changes the exact version the author selected.
+    const answered = expect.objectContaining({
+      id: ordinary.id,
+      question: false,
+      hasAcceptedAnswer: true,
+      acceptedAnswer: { postId: post.id, revisionId: post.revisionId },
+      activity: { replyStatus: 'answered', latestReply },
+    });
+    expect((await list(realmId, both + '&replyStatus=answered')).discussions).toEqual([answered]);
     expect((await list(realmId, both + '&' + accepted)).discussions).toEqual([answered]);
     expect((await list(realmId, both)).discussions).toContainEqual(answered);
     await w.checked('POST', '/v1/platform/exposure/realm_discussion_directory:open', undefined, 200);
@@ -123,18 +136,18 @@ test('managed filters combine the Thread question flag with public acceptance of
     const reader = await w.person();
     await w.checked('POST', '/v1/grants', { ...grant, subject: { kind: 'account', id: reader.accountId } });
     expect(await ids(accepted, reader.bearer)).toEqual([ordinary.id]);
-    await w.db.admin.query(
-      `INSERT INTO access.resource_denial(route,resource_id,subject_id,action,reason,valid,transaction_id)
-       VALUES ($1,$2,$3,'post:read','resource','(,)',$4)`,
-      [routeOf(post.id), post.id, reader.accountId, newId(routeOf(post.id)!)],
-    );
+    await seedResourceDenial(w.db.admin, routeOf(post.id)!, post.id, reader.accountId, ['post:read']);
     expect(await ids(accepted, reader.bearer)).toEqual([]);
+    expect(await ids('replyStatus=answered', reader.bearer)).toEqual([]);
     const denied = await shared(reader.bearer);
-    expect(denied.discussions).toEqual([expect.objectContaining({ id: ordinary.id })]);
-    expect(denied.discussions[0]).not.toHaveProperty('hasAcceptedAnswer');
-    expect((await list(realmId, 'filters=' + general, 200, reader.bearer)).discussions[0]).not.toHaveProperty(
-      'hasAcceptedAnswer',
-    );
+    const privatePage = await list(realmId, 'filters=' + general + '&replyStatus=no-replies', 200, reader.bearer);
+    for (const page of [denied, privatePage]) {
+      expect(page.discussions).toEqual([
+        expect.objectContaining({ id: ordinary.id, activity: { replyStatus: 'no-replies' } }),
+      ]);
+      expect(page.discussions[0]).not.toHaveProperty('hasAcceptedAnswer');
+      expect(page.discussions[0]).not.toHaveProperty('acceptedAnswer');
+    }
     expect(await ids('filters=' + general + '&' + open, reader.bearer)).toEqual([ordinary.id]);
     expect(await ids(accepted)).toEqual([ordinary.id]);
 
@@ -156,7 +169,10 @@ test('managed filters combine the Thread question flag with public acceptance of
     );
     await w.checked('GET', '/v1/posts/' + post.id + '/revisions/' + post.revisionId, undefined, 200);
     expect(await ids(accepted)).toEqual([]);
-    expect((await shared(w.owner.bearer)).discussions[0]).not.toHaveProperty('hasAcceptedAnswer');
+    const withdrawn = (await shared(w.owner.bearer)).discussions[0];
+    expect(withdrawn).not.toHaveProperty('hasAcceptedAnswer');
+    expect(withdrawn).not.toHaveProperty('acceptedAnswer');
+    expect(withdrawn.activity).toEqual({ replyStatus: 'unaccepted', latestReply });
     expect(await ids('filters=' + general + '&' + open)).toEqual([ordinary.id]);
 
     // Together with the ordinary Thread, these publish a full rejected window on

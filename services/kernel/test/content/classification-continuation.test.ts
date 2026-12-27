@@ -3,12 +3,14 @@ import { fromPlainText } from '@rezics/document';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { projectDiscussionClassification } from '../../src/content/classification-maintenance.ts';
 import readiness from '../../src/content/classification-ready.sql';
-import { routeOf } from '../../src/route/route.ts';
+import type { PublicDiscussionResponse } from '../../src/content/classification-schemas.ts';
+import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
 import { seedResourceDenial } from './support/disclosure-fixtures.ts';
+import { replayDiscussionEvents } from './support/discussion-place-seed.ts';
 import { observeSql } from './support/sql-observer.ts';
 
-test('managed windows use first publication for both immediate and delayed openings', async () => {
+test('managed windows preserve publication order and paginate the reader’s visible activity independently', async () => {
   const w = await realmBoardWorld({ acceptedAnswers: true });
   const { admin, pool } = w.db;
   try {
@@ -67,8 +69,7 @@ test('managed windows use first publication for both immediate and delayed openi
     for (let i = 1; i <= 13; i++) initial.push(await publish('Report ' + i));
     const boardId = initial[0]!.boardId;
     const status = () => readiness.run(pool, { route: routeOf(boardId)!, board_id: boardId });
-    const before = await status();
-    expect(before?.ready).toBe(true);
+    expect((await status())?.ready).toBe(true);
     const ids = (page: Record<string, unknown>) => (page.discussions as { id: string }[]).map((item) => item.id);
     const oldest = directory + '?filters=' + reports + '&sort=oldest';
     const newest = browse + '?filters=' + reports + '&sort=newest';
@@ -76,8 +77,85 @@ test('managed windows use first publication for both immediate and delayed openi
     const invalid = async (path: string) =>
       expect((await w.call('GET', path, undefined, viewer)).value.code).toBe('invalid_cursor');
 
+    // The oldest report sits outside the first publication window. A reply must move it
+    // across that boundary only for readers who can still read the reply.
+    const firstReport = initial[0]!;
+    const respond = () =>
+      w.checked('POST', '/v1/threads/' + firstReport.id + '/posts', {
+        licence: 'MIT',
+        body: fromPlainText('A new development on an older report.'),
+      });
+    // The ninth denied reply will put proof of absence just beyond the first batch of eight.
+    for (let index = 0; index < 8; index++) {
+      const { post } = await respond();
+      await seedResourceDenial(admin, routeOf(post.id)!, post.id, reader.accountId, ['post:read']);
+    }
+    const { post: reply } = await respond();
+    const partitions = new Map<number, number>();
+    for (const { id } of initial) {
+      const route = routeOf(id)!;
+      partitions.set(partitionOf(route), route);
+    }
+    for (const route of partitions.values()) await replayDiscussionEvents(pool, route);
+    const before = await status();
+    expect(before?.ready).toBe(true);
+    const active = browse + '?filters=' + reports + '&sort=active';
+    async function walk(path: string, bearer?: string, start?: string) {
+      const discussions: PublicDiscussionResponse['discussions'] = [];
+      const cursors = new Set<string>();
+      let suffix = start ? more(start) : '';
+      for (;;) {
+        const response = await w.kernel.handle(
+          new Request('http://kernel.test' + path + suffix, {
+            headers: bearer ? { authorization: 'Bearer ' + bearer } : {},
+          }),
+        );
+        expect(response.status).toBe(200);
+        const page = (await response.json()) as PublicDiscussionResponse;
+        discussions.push(...page.discussions);
+        if (!page.nextCursor) return { discussions, firstCursor: cursors.values().next().value };
+        expect(cursors.has(page.nextCursor)).toBe(false);
+        cursors.add(page.nextCursor);
+        expect(cursors.size).toBeLessThan(2 * initial.length);
+        suffix = more(page.nextCursor);
+      }
+    }
+    const publishedIds = initial.map(({ id }) => id).reverse();
+    const bumped = [firstReport.id, ...publishedIds.slice(0, -1)];
+    const personal = await walk(active, reader.bearer);
+    expect(ids(personal)).toEqual(bumped);
+    expect(ids(await get(newest))).toEqual(publishedIds.slice(0, 12));
+    const visible = personal.discussions[0]!.activity;
+    expect(visible).toMatchObject({ replyStatus: 'unaccepted', latestReply: { postId: reply.id } });
+    expect(Date.parse(visible.latestReply!.at)).toBe(Date.parse(reply.createdAt));
+    expect(personal.firstCursor).toBeString();
+    await invalid(newest + more(personal.firstCursor!));
+    await invalid(active + '&replyStatus=no-replies' + more(personal.firstCursor!));
+
+    await seedResourceDenial(admin, routeOf(reply.id)!, reply.id, reader.accountId, ['post:read']);
+    const denied = await walk(active, reader.bearer);
+    expect(ids(denied)).toEqual(publishedIds);
+    expect(denied.discussions.at(-1)!.activity).toEqual({ replyStatus: 'no-replies' });
+    const disclosed = JSON.stringify(denied.discussions);
+    expect(disclosed).not.toContain(reply.id);
+    expect(disclosed).not.toContain(visible.latestReply!.at);
+    const guest = await walk(active);
+    expect(ids(guest)).toEqual(bumped);
+    expect(guest.discussions[0]!.activity).toEqual(visible);
+    await invalid(active + more(guest.firstCursor!));
+    expect(ids(await walk(active + '&replyStatus=unaccepted', reader.bearer))).toEqual([]);
+    expect(ids(await walk(active + '&replyStatus=unaccepted'))).toEqual([firstReport.id]);
+
     const first = await get(oldest);
     expect(ids(first)).toEqual(initial.slice(0, 12).map((item) => item.id));
+    expect(first.coverage).toBe('incomplete');
+    expect(first.discussions[0].activity).toEqual({ replyStatus: 'unknown' });
+    const noReplies = oldest.replace(directory, browse) + '&replyStatus=no-replies';
+    const sparse = await get(noReplies);
+    expect(sparse.discussions).toEqual([]);
+    expect(sparse.nextCursor).toBeString();
+    expect(ids(await walk(noReplies, reader.bearer, sparse.nextCursor))).toEqual(initial.map(({ id }) => id));
+    await invalid(noReplies.replace('no-replies', 'unaccepted') + more(sparse.nextCursor));
     const trace = observeSql(pool);
     const duringAppend = async () => {
       await status();
