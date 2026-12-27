@@ -26,6 +26,7 @@ import readIdentity from '../semantic/read-subject-identity.sql';
 import { seal, unseal, type KeyRing } from '../tokens/seal.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 import readFreshness from './aggregate-read-freshness.sql';
+import { createRankTailSource, readRankTail } from './realm-rank-tail.ts';
 import { createRankObservations } from './realm-rank-observation.ts';
 import type {
   RealmRankScoredOpening,
@@ -152,6 +153,8 @@ export interface RealmRankOrderSource {
         }>)[];
     }>
   >;
+  /** Standard-question complement after scored exhaustion. No raw repeats are returned. */
+  readUnscoredCanonicalPartition: RealmRankOrderSource['readCanonicalPartition'];
   listScoredPartitions(
     actor: Actor,
     input: Readonly<{ realmId: string; questionId: string }>,
@@ -701,6 +704,14 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
     observe: capture,
     readScoredCanonicalHeads,
     readScoredCanonicalPartition,
+
+    readUnscoredCanonicalPartition: createRankTailSource(
+      (actor, request, expected, deadline) =>
+        checked(actor, request, expected, deadline, request.partition, (client, epoch, home) =>
+          readRankTail(client, request, expected, { epoch, position: BigInt(home.position) }),
+        ),
+      (...args) => source.proveFigures(...args),
+    ),
 
     async readCanonicalPartition(actor, input, observation, { deadline }) {
       if (input.realmId !== observation.populationId || input.questionId !== observation.question.id)

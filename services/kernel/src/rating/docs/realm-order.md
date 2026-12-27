@@ -18,7 +18,7 @@ Unavailable authority, data or moved homes fail closed.
 [Search](../../search/realm-rating-native.md) composes `createRealmRatingNativeSource` with Rating's
 `createRealmRankOrderSource`. Rating supplies selected-question observations, the complete scored opening
 (`readScoredCanonicalHeads`), single-home refills (`readScoredCanonicalPartition`) and name/ID candidates with complete figure proofs
-(`readCanonicalPartition`). Semantic's `subjectSource.canonicalNames` supplies current population
+(`readCanonicalPartition` and `readUnscoredCanonicalPartition`). Semantic's `subjectSource.canonicalNames` supplies current population
 observations and bounded name/ID seeks independently of background ID-key inventory. Missing or stale
 canonical coverage yields `index_not_ready`, even on an empty page. Search owns the finite cross-partition
 merge, predicate evaluation, text/analyzer/Boolean semantics, current disclosure, admission,
@@ -44,8 +44,10 @@ Term head changes and privileged fact minimization/removal refresh this key in t
 population counts and generations extend `semantic.partition_subjects`; they do not introduce another catalogue.
 The partition frontier includes internal hidden/redirected candidates: it never grants Subject read access.
 `readCanonicalPartition` reobserves the selected Realm/question and complete native figure evidence even for empty
-reads and inactive priors. Scored candidates stay explicit and must be charged when walking the complement.
-These primitives do not replace current Subject disclosure or prove the complete Search predicate.
+reads and inactive priors. It returns raw rows including any scores. After scored exhaustion, the
+standard-question [unscored seek](../cost-realm-order.md#unscored-canonical-seek) uses certified adjacency
+within a home to omit scored runs under the same active prior. Both paths require Search’s current Subject
+disclosure and complete predicate. No rank boundary grants access or extends a public continuation.
 
 Native reads restart on any population-home position change.
 
