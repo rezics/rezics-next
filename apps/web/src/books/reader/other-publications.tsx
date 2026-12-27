@@ -39,13 +39,7 @@ export function OtherPublications({
         open={open}
         onOpenChange={setOpen}
         title={label}
-        description={
-          <>
-            <bdi className="font-medium text-foreground wrap-anywhere">{title}</bdi>
-            <br />
-            {m.book_reader_try_help({}, { locale })}
-          </>
-        }
+        description={m.book_reader_try_help({}, { locale })}
         closeLabel={m.action_cancel({}, { locale })}
         finalFocus={() => trigger.current ?? false}
       >
@@ -54,7 +48,7 @@ export function OtherPublications({
             subjectId={subjectId}
             locale={locale}
             workReturn={workReturn}
-            otherThan={catalogueId}
+            otherThan={{ catalogueId, title }}
           />
         )}
       </ResponsiveDialog>
