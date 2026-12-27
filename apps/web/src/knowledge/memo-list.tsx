@@ -203,7 +203,7 @@ export function MemoRows({
   return (
     <section className="min-w-0" aria-label={title}>
       <div className="flex flex-wrap items-center gap-x-1 pb-1">
-        <h2 ref={heading} tabIndex={-1} className="mr-auto scroll-mt-28 text-base font-semibold">
+        <h2 ref={heading} tabIndex={-1} className="mr-auto scroll-mt-32 text-base font-semibold lg:scroll-mt-44">
           {title}
         </h2>
         {journal && writeToday && (
