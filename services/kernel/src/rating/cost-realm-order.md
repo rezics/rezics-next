@@ -6,7 +6,8 @@ not a proxy for complete Search ordering.
 
 ## Native order primitives and complete Search readiness
 
-`createRealmRankOrderSource` supplies scored canonical-name heads and single-home refills.
+`createRealmRankOrderSource` supplies [co-located keysets](#co-located-standard-catalogue)
+and routed canonical-name heads and single-home refills.
 Search owns its binding into `realm-rating-native.ts`, complete predicate execution, merge and disclosure. The
 Semantic fixed-cut ID-key rebuild inventory is separate. The bounds below cover delivered Rating source, not
 integration, release, successful complete Search pages or native acceptance. The rebuild scheduling binding
@@ -273,6 +274,42 @@ selections, costing `12 + 5(A_R + A_Q)` statements when nonempty and `10 + 5(A_R
 Charge [Realm](../community/realm-read.ts) and [definitions](../semantic/eligibility.ts) decisions on
 every selection. Search, Library, authentication and Subject disclosure are additional. These source
 counts do not establish physical plans, whole-page budget compliance or release qualification.
+
+## Co-located standard catalogue
+
+Let T be the [standard selection](#native-order-primitives-and-complete-search-readiness) cost including both
+live authorities. A [local capture](realm-rank-local-homes.sql) costs T + 1 statements. One topology row
+certifies placement, including on an empty read. For P occupied, S retained and U distinct homes in
+their union, the inventory returns max(1,U) rows. Charge P+S inputs, up to 2U partition and coverage
+points and, with an active prior, P pending-prefix probes and U−P retained-only emptiness probes.
+Rows, digest work and transport remain linear in U. The ordered union can sort U keys. At routed
+admission without complete placement charge the unsuccessful local capture as well.
+
+One [local window](realm-rank-local.ts) costs two captures, BEGIN and COMMIT and the following work.
+
+- Score or raw name seek, B ≤ 200. One ordered statement and one [point batch](realm-rank-figures.sql)
+  when nonempty. Charge at most B ordered keys, 4H home points for H touched homes and 3B keyed points.
+  The new `realm_rank_local_scored_idx` uses the same exact prefix and strict score/name tuple as the
+  routed canonical seek, omitting the leading partition. `subject_canonical_local_seek` starts directly
+  at the missing flag, C name and UUID. Each seek costs O(log N + B) index work before exact points.
+  Each source row has one extra B-tree entry and corresponding maintenance on key changes and removal.
+  No additional projection or cross-home writer exists.
+- Difficult active complement, possibly after the name seek. One lateral [walk](realm-rank-tail.ts)
+  opens one survivor per occupied home. Charge up to 2P steps and 3P proof IDs, with one statement per
+  256 proof IDs rounded up. Sort at most P heads and retain the first B for merging. Every other home
+  already has B earlier competitors. Each consumed buffer can trigger one more walk and at most one
+  point batch, with at most B−1 refills of b ≤ 16. The local run bounds above apply to each walk.
+  For each exact batch add four home points per distinct home in that batch, then three points per ID.
+  Retention is O(P+S+B), comparisons O(P log P + B²). A long run within a home adds no extra walk.
+  A sparse probe spends its own allowance before this work. All proofs and local refills share the
+  same snapshot and selection pair.
+
+Search additionally charges opening observation, before and after each phase, and closing observation.
+With one phase and one nonempty direct window this is six captures plus four statements, before
+Search generation, Subject access, predicates, hydration and other owners. Rejections, terminal reads
+and further phases have their own costs. This does not establish the [full page budgets](../../../../docs/search/filtered-list-cost.md#budgets).
+Qualification needs physical plans for both generic continuation keys, same-home probes, all-home
+gates and the lateral walk, including current and revoked authority, topology change and deadline.
 
 ## Scored-only compatibility page
 

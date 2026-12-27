@@ -439,7 +439,8 @@ function appendSearchSourceRelations(subject: IndexedSubject, related: SearchSou
 export function subjectSource(
   pool: Pool,
   routeKey?: Uint8Array,
-): Omit<SubjectSource, 'read'> &
+): Omit<SubjectSource, 'read' | 'readCollectionCandidates'> &
+  Partial<Pick<ReturnType<typeof searchCandidatePage>, 'readCollectionCandidates'>> &
   SubjectSourceKeyPages & {
     read(
       partition: number,

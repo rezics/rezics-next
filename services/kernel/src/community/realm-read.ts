@@ -5,6 +5,8 @@ import {
   isDiscussionReadSnapshot,
 } from './domain-ports.ts';
 import { preparedStatementClient } from '../database/native-source-query.ts';
+import { correlateSql } from '../database/pg-parameters.ts';
+import { memoizedValue } from '../memoized.ts';
 import type { ResourceEligibility } from '../access/index.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -83,7 +85,7 @@ async function readVisibleRealm<T>(
   const now = deps.deadlineNow ?? systemCommunityAmbient.deadlineNow;
   if (route === null || !Number.isFinite(context.deadline) || now() >= context.deadline) return null;
   try {
-    const readHead = await prepareObservedRealm(deps, actor, { route, id: realmId }, context.deadline);
+    const readHead = await prepareObservedRealm(deps, actor, { route, id: realmId }, context.deadline, true);
     return await withBoundedReadConnection(
       deps.pool,
       context.deadline,
@@ -130,16 +132,43 @@ export async function allowRealmRead(
 
 type BindingRow = Awaited<ReturnType<typeof bindingRead.run>>;
 
-function readEligibility(identity: Resource, observe?: (point: ObservedRealm) => void): ResourceEligibility {
+// These projections use the same Realm anchor. A false public floor leaves the
+// private grant branch available. A changed lifecycle or a protected ban vetoes both.
+function currentHead() {
+  const headOperands = { route: '$1', id: '$2', at: '$3' };
+  return `SELECT head.*, b.realm_version, head.visibility = 'public' AS public_floor
+  FROM (${correlateSql(read, headOperands)}) head
+  JOIN (${correlateSql(bindingRead, { ...headOperands, subject: 'NULL' })}) b ON b.realm_id = head.realm_id
+  WHERE b.context_id IS NOT DISTINCT FROM $4::uuid AND b.realm_version = $5::text
+    AND CASE WHEN head.visibility = 'protected' AND cardinality($6::uuid[]) > 0 THEN
+      NOT EXISTS (${correlateSql(currentReadBan, { route: '$1', realm_id: '$2', at: '$3', account_ids: '$6' })})
+      ELSE true END`;
+}
+
+function readEligibility(
+  identity: Resource,
+  observe?: (point: ObservedRealm) => void,
+  point = false,
+): ResourceEligibility {
   const resource = Object.freeze({ route: identity.route, id: identity.id });
   const native = realmEligibilityAccessWork<{ binding: BindingRow; unmetered: boolean }>(resource);
   return createResourcePublicEligibility({
     resource,
     action: 'realm:read',
+    point,
     work: native.work,
-    prepare(context) {
+    async prepare(context) {
+      const parameters = { ...resource, at: 'infinity', subject: null };
+      if (context.preparePoint) {
+        const binding = await context.preparePoint(
+          deadlineClient(context.pool, context.deadline),
+          bindingRead,
+          parameters,
+        );
+        if (!binding) throw realmReadDeniedError();
+        return { unmetered: true, binding };
+      }
       return native.prepare(context, async (dispatch) => {
-        const parameters = { ...resource, at: 'infinity', subject: null };
         return {
           unmetered: !context.work,
           binding: await dispatch(
@@ -151,9 +180,20 @@ function readEligibility(identity: Resource, observe?: (point: ObservedRealm) =>
         };
       });
     },
-    verify(context) {
+    async verify(context) {
+      const { client, actor, at, evidence } = context;
+      if (context.readPoint) {
+        const previous = evidence.binding;
+        if (!previous || previous.realm_id !== resource.id) throw realmReadDeniedError();
+        const row = await context.readPoint<RealmRow & { realm_version: string }>(
+          memoizedValue(currentHead, currentHead),
+          [resource.route, resource.id, at, previous.context_id, previous.realm_version, realmReadBanAccounts(actor)],
+        );
+        if (!row) throw realmReadDeniedError();
+        observe?.({ row, version: row.realm_version });
+        return row.visibility === 'public';
+      }
       return native.verify(context, async (dispatch) => {
-        const { client, actor, at, evidence } = context;
         const parameters = { ...resource, at };
         const binding = { ...resource, at, subject: null };
         // Only these two points share an instant and snapshot. The earlier binding,
@@ -227,11 +267,16 @@ async function prepareObservedRealm(
   actor: Actor,
   resource: { route: number; id: string },
   deadline: number,
+  point = false,
 ) {
   let current: ObservedRealm | null = null;
-  const eligibility = readEligibility(resource, (point) => {
-    current = point;
-  });
+  const eligibility = readEligibility(
+    resource,
+    (observed) => {
+      current = observed;
+    },
+    point,
+  );
   const check = await accessCheck(
     deps.access,
     actor,

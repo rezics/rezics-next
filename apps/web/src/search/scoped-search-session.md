@@ -48,3 +48,22 @@ Subject catalogue with the exact population and any Collection scope. A change i
 or request invalidates the previous observation. Keep the sign-in return for a credential
 challenge, clear protected results on denial and offer explicit restart on changed evidence.
 Never change to Global or reuse an earlier window in place of denied results.
+
+## Check a Collection in progress
+
+On the full signed-in Collection POST, [Search](search-application.ts) recognizes a committed
+preparation step only with all four signals. Require HTTP 503, `index_not_ready`,
+`Search-Preparation: collection` and a valid `Retry-After` in seconds. A date, malformed
+delay or missing marker keeps ordinary manual recovery. The reader cannot infer progress
+from size, role, elapsed time or an unavailable index.
+
+[Check once](search-recovery-view.tsx) reopens the same window after the wait. **Keep checking**
+opts into one further read per marked reply while the tab is visible and online. Start the
+delay when the browser receives the response, with a one-second minimum. Resume a due
+check once on return. **Stop checking** disarms future reads. The mounted [saved Feed](../feeds/search-reader.tsx)
+uses the same control. Previews, facet reads and background comparisons never subscribe.
+
+Each check re-enters the ordinary reader boundary. A new window, changed reader or unmarked
+answer ends the subscription. No progress token enters the address or history. Preserve
+the exact filters and order. Only a ready page adds a visited position or restores the
+[original result](search-window/result-return.ts) on Back. Allow Previous during the wait.

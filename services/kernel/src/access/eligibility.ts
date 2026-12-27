@@ -6,11 +6,22 @@ import type { AccessClient, AccessContext, Actor, Resource } from '../request/ac
 import { authoritativeTimeValue, type AuthoritativeTime } from '../command/command.ts';
 import type { PreparedAccessCheckInvocation } from '../request/access.ts';
 import type { AccessWork } from './work.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import type { StandardQueryV1 } from 'reylo';
 
 declare const resourceEligibility: unique symbol;
 /** Server capability only; serialized input and structural copies carry no authority. */
 export type ResourceEligibility = { readonly [resourceEligibility]: true };
 export type ResourceIdentity = Readonly<Pick<Resource, 'route' | 'id'>>;
+/** A fixed owner statement on the resource anchor. One row supplies the public
+ * floor and owner data. No row vetoes the read, including any private grant. */
+export type ReadEligibilityPoint = <Row>(text: string, values: readonly unknown[]) => Promise<Row | null>;
+type PreparationClock = { databaseAt: string; observedAt: number };
+type PrepareEligibilityPoint = <Input, Output>(
+  client: AccessClient,
+  query: StandardQueryV1<Input, Output, 'postgres'> & { readonly sql: string },
+  input: NoInfer<Input>,
+) => Promise<Output>;
 export type ResourceEligibilityPrepareContext = Readonly<{
   actor: Actor;
   action: string;
@@ -19,6 +30,7 @@ export type ResourceEligibilityPrepareContext = Readonly<{
   deadline: number;
   time?: AuthoritativeTime;
   work?: AccessWorkAccounting;
+  preparePoint?: PrepareEligibilityPoint;
 }>;
 export type ResourceEligibilityVerifyContext<E> = Readonly<{
   client: AccessClient;
@@ -31,8 +43,11 @@ export type ResourceEligibilityVerifyContext<E> = Readonly<{
   deadline: number;
   time?: AuthoritativeTime;
   work?: AccessWorkAccounting;
+  readPoint?: ReadEligibilityPoint;
 }>;
 export type ResourceEligibilityOptions<E> = Readonly<{
+  /** Opt in only when the same verifier can use the owner's single current point. */
+  point?: boolean;
   /** Native owner declarations for these SAME callbacks, not an alternate evaluator. */
   work?: Readonly<{
     prepare: AccessWorkProducer<ResourceEligibilityPrepareContext, E>;
@@ -52,7 +67,7 @@ export type ResourceEligibilityOptions<E> = Readonly<{
   verify(context: ResourceEligibilityVerifyContext<E>): Promise<boolean>;
 }>;
 
-type Binding = Readonly<{ actor: Actor; action: string; resource: Resource; deadline: number }>;
+type Binding = Readonly<{ actor: Actor; action: string; resource: Resource; deadline: number; point?: boolean }>;
 export type PreparedEligibilityVerify = ((
   client: AccessClient,
   at: string,
@@ -60,11 +75,14 @@ export type PreparedEligibilityVerify = ((
   work?: AccessWorkAccounting,
 ) => Promise<boolean>) & {
   bound?(input: PreparedAccessCheckInvocation): AccessWork | undefined;
+  point?: (client: AccessClient, at: string, read: ReadEligibilityPoint) => Promise<boolean>;
+  clock?: PreparationClock;
 };
 type Verify = PreparedEligibilityVerify;
 type Capability = {
   resource: ResourceIdentity;
   action: string;
+  point: boolean;
   prepare(context: ResourceEligibilityPrepareContext, work?: AccessWorkAccounting): Promise<Verify>;
 };
 const capabilities = new WeakMap<ResourceEligibility, Capability>();
@@ -90,6 +108,7 @@ export function createResourceAnonymousEligibility<E>(options: ResourceEligibili
     Object.freeze({
       resource: Object.freeze({ route: options.resource.route, id: options.resource.id }),
       action: options.action,
+      point: options.point === true,
       async prepare(context: ResourceEligibilityPrepareContext, work?: AccessWorkAccounting) {
         const evidence = await accessEvidence(
           () =>
@@ -125,6 +144,16 @@ export function createResourceAnonymousEligibility<E>(options: ResourceEligibili
             )) === true
           );
         };
+        if (context.preparePoint && !work && !context.time) {
+          preparedVerify.point = (client, at, readPoint) =>
+            within(context.deadline, () =>
+              accessEvidence(
+                () => verify(Object.freeze({ ...inputFor(client, at), readPoint })),
+                false,
+                context.deadline,
+              ),
+            );
+        }
         if (work && context.work === work && context.time && producer) {
           preparedVerify.bound = (input) => {
             if (input.work !== work || input.time !== context.time) return undefined;
@@ -203,6 +232,24 @@ export async function prepareAnonymousEligibility(
   )
     throw new Error('Invalid resource eligibility capability');
   const resource = Object.freeze({ route: binding.resource.route, id: binding.resource.id });
+  let clock: PreparationClock | undefined;
+  let dispatched = false;
+  const preparePoint: PrepareEligibilityPoint = async (client, query, input) => {
+    if (dispatched) throw new Error('Repeated eligibility preparation');
+    dispatched = true;
+    const observedAt = Date.now();
+    const { rows } = await client.query<(string | null)[]>({
+      text: `SELECT clock_timestamp()::text, owner_point.* FROM (${query.sql.trim().replace(/;$/, '')}) owner_point`,
+      values: nativeQueryValues(query, input),
+      rowMode: 'array',
+      types: { getTypeParser: () => (value: string) => value },
+    });
+    if (rows.length > 1) throw new Error('Invalid eligibility preparation');
+    const databaseAt = rows[0]?.[0];
+    if (rows.length && !databaseAt) throw new Error('Missing eligibility preparation time');
+    if (databaseAt) clock = { observedAt, databaseAt };
+    return query['~standard'].query.decode(rows.map((row) => row.slice(1)));
+  };
   const verify = await capability.prepare(
     Object.freeze({
       actor: binding.actor,
@@ -210,6 +257,7 @@ export async function prepareAnonymousEligibility(
       resource,
       pool: context.pool,
       deadline: binding.deadline,
+      ...(binding.point && capability.point && { preparePoint }),
       ...(context.time ? { time: context.time } : {}),
       ...(context.work ? { work: context.work } : {}),
     }),
@@ -226,5 +274,9 @@ export async function prepareAnonymousEligibility(
       ...(work ? { work } : {}),
     });
   if (verify.bound) result.bound = verify.bound;
+  if (verify.point && clock) {
+    result.point = verify.point;
+    result.clock = clock;
+  }
   return result;
 }

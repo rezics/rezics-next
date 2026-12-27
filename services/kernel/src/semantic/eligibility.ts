@@ -19,7 +19,7 @@ import type {
 import { addAccessWork, EMPTY_ACCESS_WORK, type AccessWork, type AccessWorkProducer } from '../access/work.ts';
 import { AccessUnavailableError, classifyUnavailability, throwAccessUnavailable } from '../access/unavailable.ts';
 import type { Pool, PoolClient, QueryResultRow } from 'pg';
-import { nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
+import { nativeQueryValues, nativeSourceQuery, preparedStatementClient } from '../database/native-source-query.ts';
 import { hasPretransactionReadSession, hasQueryAccounting, withBoundedReadConnection } from '../database/pool.ts';
 import {
   prepareReadDecisions,
@@ -289,14 +289,19 @@ export function globalReadEligibility(action: GlobalReadAction): ResourceEligibi
   const resource = { route: 0, id: GLOBAL_CONTEXT };
   const prepare = measured<Prepare, { kind: string } | null>(
     ({ resource }) => pointWork(resource, bytes({ kind: 'community' }), true),
-    async ({ pool, resource: identity, deadline }) => {
+    async ({ pool, resource: identity, deadline, preparePoint }) => {
       const shared = globalReadPreparation(pool);
       if (shared?.context !== undefined) return { value: shared.context, usage: EMPTY_ACCESS_WORK };
       const row =
         (await withBoundedReadConnection(
           pool,
           deadline,
-          (client) => point(client, contextPublicEvidence, { route: identity.route, context_id: identity.id }),
+          (client) => {
+            const input = { route: identity.route, context_id: identity.id };
+            return preparePoint
+              ? preparePoint(client, contextPublicEvidence, input)
+              : point(client, contextPublicEvidence, input);
+          },
           eligibilityReadOptions(deadline),
         )) ?? null;
       if (row && shared) shared.context = row;
@@ -327,9 +332,17 @@ export function globalReadEligibility(action: GlobalReadAction): ResourceEligibi
   return createResourcePublicEligibility({
     resource,
     action,
+    point: action === 'definitions:read',
     work: { prepare: prepare.producer, verify: verify.producer },
     prepare: prepare.run,
-    verify: verify.run,
+    async verify(context) {
+      if (!context.readPoint) return verify.run(context);
+      const current = await context.readPoint<{ public_floor: boolean }>(
+        `SELECT EXISTS (${contextPublicExists.sql.trim().replace(/;$/, '')}) AS public_floor`,
+        nativeQueryValues(contextPublicExists, { route: context.resource.route, context_id: context.resource.id }),
+      );
+      return current?.public_floor === true;
+    },
   });
 }
 

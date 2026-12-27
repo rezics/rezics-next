@@ -248,6 +248,20 @@ The evidence deadline guards elapsed time on the database clock only. That time 
 
 Permission preparation keeps its database-time observation. The final anonymous read with a configured clock uses the current ACL formula to check the database deadline. The formula's cost is covered by [`test/access/growth-permission.test.ts`](../../test/access/growth-permission.test.ts).
 
+For a single [visible Realm](../community/realm-read.ts) or [Global definitions](../semantic/eligibility.ts)
+read, the native owner can [supply its current row to the formula](permission-point.ts) on its own resource
+anchor. Each action keeps an independent earlier observation. The Realm must still have the same context
+and lifecycle version, with a current head and no applicable protected-read ban. A missing binding vetoes
+any grant. Global needs an active Context at preparation. Its current existence supplies the public floor.
+The existing evaluator intersects that floor with catalogue admission and keeps the scoped grant branch
+and denials. Realm keeps its declared policy profile and Global keeps its SQL decision.
+
+Only ordinary unmetered reads with a configured clock and an anonymous or direct human reader without
+group operands can combine the final statement. Both the owner and ACL use the same fresh kernel instant.
+The anonymous preparation observes database time with the earlier owner row. A direct human reads time
+and checks for a complete empty inverse on the account anchor. Other coverage requires the ordinary inverse
+and any necessary role proofs. A failed observation cannot trigger another dispatch or authorize a later visit.
+
 For a single unmetered statement observing public Subject inputs, the native
 [anonymous reader](anonymous-subject-read.ts) can bind preparation and disclosure to the
 same database observation. The exact app must own the ordinary callbacks and a configured

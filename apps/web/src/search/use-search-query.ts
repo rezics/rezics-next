@@ -157,7 +157,12 @@ export function useSearchQuery(
   ]);
   useEffect(() => {
     const restored = (event: PageTransitionEvent) => {
-      if (enabled && event.persisted) void query.refetch({ cancelRefetch: true });
+      if (
+        enabled &&
+        event.persisted &&
+        client.getQueryData<typeof query.data>(queryKey)?.recovery?.status !== 'collection-preparing'
+      )
+        void query.refetch({ cancelRefetch: true });
     };
     window.addEventListener('pageshow', restored);
     return () => window.removeEventListener('pageshow', restored);
@@ -168,7 +173,9 @@ export function useSearchQuery(
     const next = query.isSuccess && query.data.recovery?.status === 'ready' ? current : undefined;
     if (revealed !== next) setRevealed(next);
   }
-  const waiting = !currentWindow || (query.isFetching && revealed !== current);
+  // Keep the current preparation control mounted through a check, never a previous result.
+  const preparing = query.data?.recovery?.status === 'collection-preparing';
+  const waiting = !currentWindow || (query.isFetching && revealed !== current && !preparing);
   const [retrying, setRetrying] = useState<{ window: typeof current }>();
   useLoadingFeedback(enabled && matches && query.isFetching && (waiting || retrying?.window === current));
   const data = waiting
@@ -186,6 +193,11 @@ export function useSearchQuery(
     checkSpelling: bookFamilyRecovery && matches ? () => setSpellingFor(addressKey) : undefined,
     retry: () => {
       if (!enabled || !matches) return;
+      if (preparing) {
+        if (lifetime.current === current && address.isCurrent() && currentWindow)
+          void query.refetch({ cancelRefetch: false });
+        return;
+      }
       const retry = { window: current };
       setRetrying(retry);
       void query.refetch().finally(() => setRetrying((active) => (active === retry ? undefined : active)));

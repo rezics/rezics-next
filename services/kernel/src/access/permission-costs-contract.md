@@ -99,6 +99,16 @@ fixed or empty inverse/assignment relations, after committed setup; unknown plan
 
 ## Final permission check
 
+For [current Realm and Global definitions reads](authorization-contract.md#evaluator-time) in a standard
+[Realm ranking selection](../rating/realm-rank.ts), count both actions independently. Each qualifying action
+uses one earlier owner point and one current owner statement with the ACL. A direct human also spends one
+account statement on time and complete empty inverse coverage. This gives **2 + 2 anonymous** and
+**3 + 3 direct human** statements per selection, including Community and Semantic eligibility. The Realm
+statement contains the head, exact revision, lifecycle binding and conditional ban lookup. Global reads the
+exact active Context. Count the same grant and denial probes as the ordinary formula. Nonempty or unknown
+inverse coverage adds the full inverse read. Group operands, delegation, commands and metered reads keep
+their ordinary final checks. Authentication, question and ranking data, gates and disclosure are additional.
+
 - Touches: `permission-check.sql` re-probes the exact direct, active-accounts and admitted group role keys at evaluator T using the grant and role-grant B-tree companions and `resource_denial_permission`; Global grant reads use `resource_grant_pkey_lookup`. Scope and optional principal grants intersect; denials and expired/missing group proofs fail closed. One result per requested id (one id for a single check), no writes or inverse/role rereads. The verified domain floor supplies public eligibility; anonymous input has no subject keys and does not scan denials.
 - Bound: `Q`: one formula statement (plus time when not supplied and optional domain verifier); O(1+J) bounded probe rows, O(1) result. Integrated P+Q: constant rows/statements in G, logarithmic blocks at fixed J; at most linear in admitted J through cap1000 per identity. Role expansion adds R-dependent probes, not H/O enumeration. Permission and operator evidence use the shared real-time TTL helper; elapsed evidence returns 503 without effects. No added reads.
 - Growth check: `test/access/growth-evaluator.test.ts`: independent G and K checks, production pool, K through cap1000. `test/access/access-deadlines.test.ts`.

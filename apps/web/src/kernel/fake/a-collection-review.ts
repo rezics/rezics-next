@@ -82,9 +82,13 @@ export type CollectionSearchOutcome =
   | 'standalone'
   | 'long'
   | 'windowed'
+  | 'preparing'
+  | 'prepared'
+  | 'index-wait'
+  | 'invalid-delay'
   | 'revoked'
   | 'unsupported';
-export type PrivateCollectionReads = { authenticated: boolean; input: SearchInput }[];
+export type PrivateCollectionReads = { authenticated: boolean; input: SearchInput; at: number }[];
 export type BookListScenario =
   | 'ready'
   | 'empty'
@@ -99,6 +103,7 @@ export type BookListScenario =
       query: string;
       outcome: CollectionSearchOutcome;
       privateReads?: PrivateCollectionReads | undefined;
+      releaseResponse?: Promise<void> | undefined;
     };
 let activeBookList: BookListScenario | undefined;
 let directory: 'sample' | 'many' | undefined;
@@ -112,6 +117,25 @@ function selectedCatalogue() {
 function collectionSearch() {
   return typeof activeBookList === 'object' && 'collection' in activeBookList ? activeBookList : undefined;
 }
+
+// The two adjacent authors have identically titled books across the first page boundary.
+export function preparedBook(index: number): ReviewItem {
+  const book = reviewArchiveBook(index);
+  return {
+    ...book,
+    id: reviewId(6000 + index),
+    labels: { en: `Harbour Journal ` + String(index === 100 ? 100 : index + 1).padStart(3, '0') },
+    words: 115600 + index,
+    description: `A year on the waterfront, told through the harbour keeper’s letters.`,
+  };
+}
+
+const preparedCursors = [
+  'prepared /+== summer',
+  'prepared /+== autumn',
+  'prepared /+== winter',
+  'prepared /+== spring',
+];
 
 function canReadCollection(request: Request, input: SearchInput) {
   const search = collectionSearch();
@@ -470,19 +494,21 @@ function* searchEntries(input: SearchInput, { offset = 0, facetsOnly = false } =
       ));
   const scoped = collectionSearch();
   const catalogue =
-    scoped?.outcome === 'long'
-      ? Array.from({ length: reviewArchiveSize }, (_, index) => reviewArchiveBook(index))
-          .filter((item) => item.labels.en!.startsWith('The '))
-          .slice(0, 42)
-      : scoped && scoped.outcome !== 'standalone'
-        ? collectionRows(scoped.collection, 'en').map((member) => reviewItemMap.get(member.subjectId!)!)
-        : editor
-          ? [...reviewItemMap.values()]
-          : (selectedCatalogue() ?? [
-              ...(activeBookList === 'ready' ? classicCatalogueBooks : reviewBooks),
-              ...reviewLiterary,
-              ...(typeof activeBookList === 'object' && 'editions' in activeBookList ? activeBookList.editions : []),
-            ]);
+    scoped?.outcome === 'prepared'
+      ? Array.from({ length: 420 }, (_, index) => preparedBook(index))
+      : scoped?.outcome === 'long'
+        ? Array.from({ length: reviewArchiveSize }, (_, index) => reviewArchiveBook(index))
+            .filter((item) => item.labels.en!.startsWith('The '))
+            .slice(0, 42)
+        : scoped && scoped.outcome !== 'standalone'
+          ? collectionRows(scoped.collection, 'en').map((member) => reviewItemMap.get(member.subjectId!)!)
+          : editor
+            ? [...reviewItemMap.values()]
+            : (selectedCatalogue() ?? [
+                ...(activeBookList === 'ready' ? classicCatalogueBooks : reviewBooks),
+                ...reviewLiterary,
+                ...(typeof activeBookList === 'object' && 'editions' in activeBookList ? activeBookList.editions : []),
+              ]);
   const entries = catalogue.filter(accepts);
   const ranked = input.sort === 'rating' && activeBookList !== 'ready' && !selectedCatalogue();
   // IDs ascend from the ordinary titles through archive ID 1000 and up. Its suffix starts at
@@ -694,7 +720,7 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const scoped = collectionSearch();
   if (scoped?.privateReads) {
     const authenticated = request.headers.has('authorization');
-    scoped.privateReads.push({ authenticated, input });
+    scoped.privateReads.push({ authenticated, input, at: Date.now() });
     if (!authenticated || storyAccountId() !== scoped.accountId) return { status: 404, code: 'not_found' };
   }
   if (!canReadCollection(request, input)) return { status: 403, code: 'forbidden' };
@@ -719,7 +745,23 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     )
       return { status: 422, code: 'unsupported_query' };
     if (scoped.outcome === 'interrupted') return { status: 503, code: 'dependency_unavailable' };
-    if (input.cursor && (scoped.outcome === 'restart' || input.cursor !== bookReviewCursor || !ranked))
+    if (scoped.outcome === 'preparing' || scoped.outcome === 'index-wait' || scoped.outcome === 'invalid-delay')
+      return {
+        status: 503,
+        code: 'index_not_ready',
+        headers: {
+          'cache-control': 'private, no-store',
+          'retry-after': scoped.outcome === 'invalid-delay' ? 'later' : '1',
+          ...(scoped.outcome === 'index-wait' ? {} : { 'search-preparation': 'collection' }),
+        },
+      };
+    const prepared = scoped.outcome === 'prepared';
+    if (
+      input.cursor &&
+      (prepared
+        ? !preparedCursors.includes(input.cursor)
+        : scoped.outcome === 'restart' || input.cursor !== bookReviewCursor || !ranked)
+    )
       return { status: 409, code: 'search_restart_required' };
     const locale = input.languages[0]!;
     const all = [...searchEntries(input)];
@@ -732,10 +774,11 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       : input.sort || input.text
         ? all
         : all.sort(byName);
-    // Inject a short continuation only for window lifecycle stories. At 100 requested slots,
-    // today's source cap leaves no second Collection page. The ordinary visit gets the full set.
-    const split = ranked && !!input.text && scoped.outcome === 'windowed' ? 1 : input.limit!;
-    const rows = input.cursor ? ordered.slice(split, split + input.limit!) : ordered.slice(0, split);
+    // Only the small protocol examples inject a short window. The prepared visit uses the full limit.
+    const size = ranked && !!input.text && scoped.outcome === 'windowed' ? 1 : input.limit!;
+    const page = input.cursor ? (prepared ? preparedCursors.indexOf(input.cursor) + 1 : 1) : 0;
+    const rows = ordered.slice(page * size, (page + 1) * size);
+    if (scoped.releaseResponse) await scoped.releaseResponse;
     return {
       status: 200,
       subjects: rows.map((entry) => ({
@@ -748,7 +791,7 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
         facts: reviewFacts(entry),
         figure: rating(entry),
       })),
-      next: !input.cursor && ordered.length > split ? bookReviewCursor : null,
+      next: ordered.length > (page + 1) * size ? (prepared ? preparedCursors[page]! : bookReviewCursor) : null,
       as_of: reviewDate,
     };
   }
@@ -887,6 +930,11 @@ const facetsAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
 };
 
 function reviewEntry(id: string) {
+  if (collectionSearch()?.outcome === 'prepared') {
+    const index = Number(id.slice(-12)) - 6000;
+    if (Number.isInteger(index) && index >= 0 && index < 420 && reviewId(6000 + index) === id)
+      return preparedBook(index);
+  }
   if (typeof activeBookList === 'object' && !('collection' in activeBookList)) {
     const items = 'catalogue' in activeBookList ? activeBookList.catalogue : activeBookList.editions;
     const item = items.find((item) => item.id === id);
