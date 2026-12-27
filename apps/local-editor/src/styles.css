@@ -164,6 +164,7 @@
 }
 
 @media (height < 28rem) {
+  .find-dialog,
   .proof-dialog {
     @apply gap-1 rounded-2xl p-2;
   }
