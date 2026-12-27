@@ -1,5 +1,8 @@
 import { afterAll, expect, test } from 'bun:test';
+import { createHash } from 'node:crypto';
 import { Pool } from 'pg';
+import cleanup from '../../src/library/members-preparation-cleanup.sql';
+import orderedIdle from '../../src/library/members-preparation-ordered-idle.sql';
 import { newId } from '../../src/route/route.ts';
 import {
   readMembersPreparationIdlePage,
@@ -83,17 +86,62 @@ test('native due seek covers sparse routes, tied instants, exact expiry and reti
     }
     const atDeadline = '8000-01-01T00:00:00.000001Z';
     const recent = '8000-01-01T00:00:00.000002Z';
-    async function add(state: 'live' | 'retired', row: Row) {
+    async function add(state: 'live' | 'retired', row: Row, mode: 'queued' | 'ordered' = 'queued') {
       await connection.query(
         `INSERT INTO library.members_preparation
           (route, owner_account_id, collection_id, episode_id, canonical_basis, basis_digest,
-           state, last_read_at, workflow_id, reserved_incarnation, reserved_generation)
-         VALUES ($1,$2,$3,$4,'{}',decode(repeat('00',32),'hex'),$5,$6,$7,'i','g')`,
-        [row.route, row.ownerAccountId, row.collectionId, row.episodeId, state, row.lastReadAt, row.episodeId],
+           state, last_read_at, workflow_id, reserved_incarnation, reserved_generation, mode, observation, ordered_source)
+         VALUES ($1,$2,$3,$4,'{}',decode(repeat('00',32),'hex'),$5,$6,$7,'i','g',$8,$9,
+                 CASE WHEN $8 = 'ordered' THEN repeat('a',64) END)`,
+        [
+          row.route,
+          row.ownerAccountId,
+          row.collectionId,
+          row.episodeId,
+          state,
+          row.lastReadAt,
+          mode === 'queued' ? row.episodeId : null,
+          mode,
+          mode === 'ordered' ? '{}' : null,
+        ],
       );
     }
     await add('live', locator(0, recent));
+    // Neither ordered range may send private locators to the queued sweep, even at exact expiry.
+    const ordered = locator(32, atDeadline);
+    await add('live', ordered, 'ordered');
+    await add('retired', locator(33, cutoff), 'ordered');
     expect(await sweep()).toEqual({ pages: [1], episodes: [] });
+
+    // Seek directly to this episode even if other tests have older ordered headers.
+    const startToken = createHash('md5').update(ordered.episodeId).digest('hex');
+    const due = await orderedIdle.run(connection, { cutoff, start: startToken });
+    const epoch = due.find((row) => row.episodeId === ordered.episodeId)?.epoch;
+    if (!epoch) throw new Error('Missing ordered expiry selection');
+    const control = [ordered.route, ordered.ownerAccountId];
+    await connection.query(
+      'INSERT INTO library.members_preparation_owner (route,owner_account_id,live_count) VALUES ($1,$2,1)',
+      control,
+    );
+    const exact = {
+      route: ordered.route,
+      owner_account_id: ordered.ownerAccountId,
+      collection_id: ordered.collectionId,
+      episode_id: ordered.episodeId,
+      at: cutoff,
+      mode: 'ordered',
+      epoch,
+    };
+    expect((await cleanup.run(connection, { ...exact, mode: 'queued', epoch: null }))?.retired).toBe(false);
+    expect((await cleanup.run(connection, { ...exact, epoch: epoch + 1 }))?.retired).toBe(false);
+    expect((await cleanup.run(connection, { ...exact, at: '8000-01-02T00:00:00Z' }))?.retired).toBe(false);
+    expect((await cleanup.run(connection, exact))?.retired).toBe(true);
+    expect((await cleanup.run(connection, exact))?.retired).toBe(true);
+    const count = await connection.query(
+      'SELECT live_count FROM library.members_preparation_owner WHERE route=$1 AND owner_account_id=$2',
+      control,
+    );
+    expect(count.rows[0]?.live_count).toBe(0);
     const expired = Array.from({ length: 64 }, (_, i) => locator(i % 2 === 0 ? 0 : 65535, atDeadline));
     for (const row of expired) await add('live', row);
     expired.sort((left, right) => left.route - right.route || left.ownerAccountId.localeCompare(right.ownerAccountId));

@@ -3,7 +3,7 @@ import { DBOS } from '@dbos-inc/dbos-sdk';
 import { LifecycleDeniedError } from '../access/contract/errors.ts';
 import { authoritativeTimeValue, commandTime } from '../command/command.ts';
 import { enqueueIntent, runOperationalTransaction, type OperationalTransaction } from '../command/operational.ts';
-import { withConnection } from '../database/pool.ts';
+import { withBoundedReadConnection, withConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import type { WorkContext } from '../work/registry.ts';
@@ -28,6 +28,8 @@ import { requireLibraryDomain, requireLibraryMembersPreparation } from './domain
 import ownerLock from './members-preparation-owner-lock.sql';
 import cleanup from './members-preparation-cleanup.sql';
 import idle from './members-preparation-idle.sql';
+import orderedIdle from './members-preparation-ordered-idle.sql';
+import { expireOrderedPreparations } from './members-preparation-expiry.ts';
 import drainHeader from './members-preparation-drain.sql';
 import drainResults from './members-preparation-results-drain.sql';
 import reset from './members-preparation-reset.sql';
@@ -435,7 +437,11 @@ export async function runMembersPreparationStep(
   }
 }
 
-async function cleanupEpisode(deps: Dependencies, locator: PreparationLocator): Promise<void> {
+async function cleanupEpisode(
+  deps: Dependencies,
+  locator: PreparationLocator,
+  scope: { mode: 'queued' } | { mode: 'ordered'; epoch: number; deadline: number },
+): Promise<void> {
   if (!validPreparationLocator(locator)) throw new TypeError('Invalid members preparation locator');
   try {
     await runOperationalTransaction(
@@ -443,25 +449,29 @@ async function cleanupEpisode(deps: Dependencies, locator: PreparationLocator): 
       {
         mode: 'work-step',
         partition: partitionOf(locator.route),
-        kind: 'library.membersPreparation.cleanup',
+        kind: scope.mode === 'queued' ? 'library.membersPreparation.cleanup' : 'library.ordered.cleanup',
         accounts: [locator.ownerAccountId],
         workClient: deps.client,
         clock: deps.clock,
-        deadline: workStepDeadline(),
+        deadline: scope.mode === 'queued' ? workStepDeadline() : scope.deadline,
       },
       async (tx) => {
         const key = { route: locator.route, owner_account_id: locator.ownerAccountId };
         if (!(await ownerLock.run(tx, key))) return;
-        const time = commandTime(tx);
-        if (!time) throw new TypeError('Missing cleanup native time');
-        const exact = { ...key, collection_id: locator.collectionId, episode_id: locator.episodeId };
-        const retired = await cleanup.run(tx, { ...exact, at: authoritativeTimeValue(time) });
+        const exact = exactKey(locator);
+        const retired = await cleanup.run(tx, {
+          ...exact,
+          mode: scope.mode,
+          epoch: scope.mode === 'ordered' ? scope.epoch : null,
+          at: nativeTime(tx),
+        });
         if (!retired?.retired) return;
         const removed = await drainResults.run(tx, exact);
-        const drained = await drainHeader.run(tx, exact);
+        const drained = await drainHeader.run(tx, { ...exact, mode: scope.mode });
         if (!drained) {
           if (!removed.length) throw new Error('Retired preparation cleanup made no progress');
-          await continueEpisode(tx, locator, `cleanup:${removed.at(-1)!.subjectId}`, true);
+          // Ordered residuals remain indexed as retired for the next maintenance tick.
+          if (scope.mode === 'queued') await continueEpisode(tx, locator, `cleanup:${removed.at(-1)!.subjectId}`, true);
         }
       },
     );
@@ -548,7 +558,7 @@ export async function registerMembersPreparationWork(context: WorkContext): Prom
     (invocation, locator) => runMembersPreparationStep(deps, invocation, locator),
     MEMBERS_SELECTED_CHILDREN(),
   );
-  const drain = DBOS.registerStep((locator: PreparationLocator) => cleanupEpisode(deps, locator), {
+  const drain = DBOS.registerStep((locator: PreparationLocator) => cleanupEpisode(deps, locator, { mode: 'queued' }), {
     name: 'library.membersPreparation.cleanup',
     ...COMMAND_STEP_RETRIES,
   });
@@ -588,9 +598,28 @@ export async function registerMembersPreparationWork(context: WorkContext): Prom
   const captureCutoff = DBOS.registerStep(async () => deps.clock().toISOString(), {
     name: 'library.membersPreparation.idleCutoff',
   });
+  const expireOrdered = DBOS.registerStep(
+    async (cutoff: string) => {
+      const deadline = workStepDeadline();
+      await expireOrderedPreparations(
+        cutoff,
+        deadline,
+        (input) => withBoundedReadConnection(deps.pool, deadline, (connection) => orderedIdle.run(connection, input)),
+        (row, until) => cleanupEpisode(deps, row, { mode: 'ordered', epoch: row.epoch, deadline: until }),
+      );
+    },
+    { name: 'library.membersPreparation.orderedExpiry', ...COMMAND_STEP_RETRIES },
+  );
   DBOS.registerWorkflow(
-    async () =>
-      segment({ root: DBOS.workflowID!, segment: 0, partition: 0, after: null, cutoff: await captureCutoff() }),
+    async () => {
+      const cutoff = await captureCutoff();
+      // Append after the existing sequence so recorded queued pages keep their step identities.
+      try {
+        await segment({ root: DBOS.workflowID!, segment: 0, partition: 0, after: null, cutoff });
+      } finally {
+        await expireOrdered(cutoff);
+      }
+    },
     { name: 'library.membersPreparation.idle' },
   );
   await deps.client.applySchedules([
