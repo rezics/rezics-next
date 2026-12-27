@@ -1,4 +1,5 @@
 import { parseCatalogueJson } from '@rezics/definitions/catalogue';
+import { knowledgeIdPattern, sha256Pattern } from '../public-address';
 import * as v from 'valibot';
 
 export const stages = ['queue', 'reading', 'cited'] as const;
@@ -75,6 +76,26 @@ export const defaultView: View = {
   group: 'status',
 };
 
+const uuid = v.pipe(v.string(), v.regex(knowledgeIdPattern));
+// Reserve space even when every row holds an exact reference and every text field needs escaping.
+export function portableBlock(id: string) {
+  return !!id && new TextEncoder().encode(JSON.stringify(id)).length <= 258;
+}
+const reference = v.strictObject({
+  notebookId: uuid,
+  target: v.variant('kind', [
+    v.strictObject({ kind: v.literal('document'), documentId: uuid }),
+    v.strictObject({
+      kind: v.literal('revision'),
+      documentId: uuid,
+      revisionId: uuid,
+      sha256: v.pipe(v.string(), v.regex(sha256Pattern)),
+      blockId: v.optional(v.pipe(v.string(), v.maxLength(256), v.check(portableBlock))),
+    }),
+  ]),
+});
+export type RowReference = v.InferOutput<typeof reference>;
+
 const record = v.strictObject({
   id: serial,
   title: v.pipe(
@@ -91,6 +112,7 @@ const record = v.strictObject({
   year: v.nullable(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(9999))),
   status: v.picklist(stages),
   answers: v.optional(answers),
+  reference: v.optional(reference),
 });
 const format = 'rezics.research-table.v1';
 const file = v.strictObject({
@@ -155,6 +177,13 @@ export function readTable(bytes: Uint8Array): ResearchTable {
     ids.add(id);
   }
   return table;
+}
+
+export function writeTable(table: ResearchTable, includeReferences: boolean) {
+  const rows = includeReferences ? table.rows : table.rows.map(({ reference: _, ...row }) => row);
+  const json = JSON.stringify({ ...table, rows });
+  readTable(new TextEncoder().encode(json));
+  return json;
 }
 
 export function updateStudy(table: ResearchTable, study: Study): ResearchTable {
