@@ -36,7 +36,9 @@ inventory or single-home figure proof, including empty requests. Within the open
 question authority and prior state on both sides of its own bounded transaction. That transaction validates
 local ownership, position, generation and coverage. Rating releases the pages together only after comparing
 both full inventories again. A changed caption, lifecycle, prior, publication or source home restarts the read.
-Denied Realm or question provenance fails closed.
+Denied Realm or question provenance fails closed. After that check, [one fresh statement](../realm-rank-prior.sql)
+observes the population home, pending work and optional prior together. Home epoch and position, active
+prior epoch and prior generation remain distinct. Missing or moved homes refuse the selection.
 Retired questions cannot supply new observations. Pending population work cannot prove eligibility, including an
 empty scored set or an inactive prior. Exact figure proofs preserve score zero and withhold below-threshold figures.
 Canonical observation homes include each occupied native Subject partition's committed generation and source-home

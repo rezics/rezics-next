@@ -28,8 +28,8 @@ import { seal, unseal, type KeyRing } from '../tokens/seal.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 import readFreshness from './aggregate-read-freshness.sql';
 import { createRankTailSource, readRankTail } from './realm-rank-tail.ts';
-import readPriorInput from './population-prior-input-read.sql';
-import { nativeQueryValues } from '../database/native-source-query.ts';
+import readRankPrior from './realm-rank-prior.sql';
+import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
 import figureStatement from './realm-rank-figures.sql';
 import {
   createFigureSource,
@@ -564,19 +564,29 @@ async function readPriorObservation(
   deadline: number,
 ): Promise<PriorObservation> {
   const route = routeOf(realmId)!;
-  return observe(pool, partitionOf(route), deadline, async (client, epoch, home) => {
-    const freshness = await readFreshness.run(client, { route, population_id: realmId });
-    if (!freshness) throw new Error('Rating prior freshness is unavailable');
-    const prior = await readPriorInput.run(client, { route, question_id: questionId, population_id: realmId });
-    return {
-      epoch: prior?.epoch ?? 0,
-      generation: prior?.generation ?? '0',
-      active: prior?.startCount != null,
-      identity: prior?.questionIdentity ?? null,
-      updating: freshness.updating,
-      home: { partition: partitionOf(route), epoch, position: home.position.toString() },
-    };
-  });
+  const partition = partitionOf(route);
+  return withBoundedReadConnection(
+    pool,
+    deadline,
+    async (client) => {
+      const row = await nativeSourceQuery(client, readRankPrior, {
+        partition_no: partition,
+        route,
+        question_id: questionId,
+        population_id: realmId,
+      });
+      if (!row || row.writeState === 'moved') throw new ProblemError('partition_unavailable');
+      return {
+        epoch: row.epoch ?? 0,
+        generation: row.generation ?? '0',
+        active: row.active,
+        identity: row.identity,
+        updating: row.updating,
+        home: { partition, epoch: row.homeEpoch, position: row.position },
+      };
+    },
+    readOptions,
+  );
 }
 
 function authorityDigest(actor: Actor): string {
