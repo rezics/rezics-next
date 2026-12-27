@@ -695,6 +695,178 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           };
         };
         "knowledge": {
+          "memos": {
+            "get": { // knowledge_memo.list
+              body: unknown;
+              headers: unknown;
+              params: { accountId: string; };
+              query: { limit?: string | number; cursor?: string; state?: 'active' | 'trashed'; };
+              response: {
+                200: { items: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; savedAt: string; excerpt: string; createdAt: string; originalCapturedAt: string | null; deletedAt: string | null; restoreUntil: string | null; }[]; next: string | null; };
+                400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                404: ProblemDocument<'not_found'>;
+                409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+                412: ProblemDocument<'precondition_failed'>;
+                413: ProblemDocument<'content_too_large'>;
+                500: ProblemDocument<'internal_error'>;
+                503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+              };
+              error: never;
+            };
+            "post": { // knowledge_memo.create
+              body: { pinned?: boolean; tags?: string[]; body: import('@rezics/document').DocumentSnapshot; originalCapturedAt?: string; };
+              headers: { "idempotency-key": string; };
+              params: { accountId: string; };
+              query: unknown;
+              response: {
+                200: { memoId: string; revisionId: string; versionId: string; };
+                400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                404: ProblemDocument<'not_found'>;
+                409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+                412: ProblemDocument<'precondition_failed'>;
+                413: ProblemDocument<'content_too_large'>;
+                422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+                429: ProblemDocument<'rate_limited'>;
+                500: ProblemDocument<'internal_error'>;
+                503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+              };
+              error: never;
+            };
+            ":memoId": {
+              "get": { // knowledge_memo.read
+                body: unknown;
+                headers: unknown;
+                params: { accountId: string; memoId: string; };
+                query: { revisionId?: string; };
+                response: {
+                  200: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; createdAt: string; originalCapturedAt: string | null; savedAt: string; body: import('@rezics/document').DocumentSnapshot; sha256: string; subjectIds: (string | null)[]; };
+                  400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                  401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                  403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                  404: ProblemDocument<'not_found'>;
+                  409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+                  412: ProblemDocument<'precondition_failed'>;
+                  413: ProblemDocument<'content_too_large'>;
+                  500: ProblemDocument<'internal_error'>;
+                  503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+                };
+                error: never;
+              };
+              "put": { // knowledge_memo.revise
+                body: { pinned?: boolean; tags?: string[]; expectedVersionId: string; body?: import('@rezics/document').DocumentSnapshot; link?: { add: string; } | { remove: number; }; };
+                headers: { "idempotency-key": string; };
+                params: { accountId: string; memoId: string; };
+                query: unknown;
+                response: {
+                  200: { memoId: string; revisionId: string; versionId: string; };
+                  400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                  401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                  403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                  404: ProblemDocument<'not_found'>;
+                  409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+                  412: ProblemDocument<'precondition_failed'>;
+                  413: ProblemDocument<'content_too_large'>;
+                  422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+                  429: ProblemDocument<'rate_limited'>;
+                  500: ProblemDocument<'internal_error'>;
+                  503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+                };
+                error: never;
+              };
+              "history": {
+                "get": { // knowledge_memo.history
+                  body: unknown;
+                  headers: unknown;
+                  params: { accountId: string; memoId: string; };
+                  query: { limit?: string | number; cursor?: string; };
+                  response: {
+                    200: { items: { revisionId: string; savedAt: string; excerpt: string; }[]; next: string | null; };
+                    400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                    401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                    403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                    404: ProblemDocument<'not_found'>;
+                    409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+                    412: ProblemDocument<'precondition_failed'>;
+                    413: ProblemDocument<'content_too_large'>;
+                    500: ProblemDocument<'internal_error'>;
+                    503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+                  };
+                  error: never;
+                };
+              };
+              "$restore": {
+                "post": { // knowledge_memo.restore
+                  body: { expectedVersionId: string; };
+                  headers: { "idempotency-key": string; };
+                  params: { accountId: string; memoId: string; };
+                  query: unknown;
+                  response: {
+                    200: { memoId: string; revisionId: string; versionId: string; };
+                    400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                    401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                    403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                    404: ProblemDocument<'not_found'>;
+                    409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+                    412: ProblemDocument<'precondition_failed'>;
+                    413: ProblemDocument<'content_too_large'>;
+                    422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+                    429: ProblemDocument<'rate_limited'>;
+                    500: ProblemDocument<'internal_error'>;
+                    503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+                  };
+                  error: never;
+                };
+              };
+              "$trash": {
+                "post": { // knowledge_memo.trash
+                  body: { expectedVersionId: string; };
+                  headers: { "idempotency-key": string; };
+                  params: { accountId: string; memoId: string; };
+                  query: unknown;
+                  response: {
+                    200: { memoId: string; revisionId: string; versionId: string; };
+                    400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                    401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                    403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                    404: ProblemDocument<'not_found'>;
+                    409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+                    412: ProblemDocument<'precondition_failed'>;
+                    413: ProblemDocument<'content_too_large'>;
+                    422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
+                    429: ProblemDocument<'rate_limited'>;
+                    500: ProblemDocument<'internal_error'>;
+                    503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'> | ProblemDocument<'rate_limit_unavailable'>;
+                  };
+                  error: never;
+                };
+              };
+            };
+            "$search": {
+              "post": { // knowledge_memo.search
+                body: { q?: string; tag?: string; pinned?: boolean; from?: string; until?: string; order?: 'newest' | 'oldest'; limit?: number; cursor?: string; };
+                headers: unknown;
+                params: { accountId: string; };
+                query: unknown;
+                response: {
+                  200: { items: { memoId: string; revisionId: string; versionId: string; pinned: boolean; tags: string[]; savedAt: string; excerpt: string; createdAt: string; originalCapturedAt: string | null; deletedAt: string | null; restoreUntil: string | null; }[]; next: string | null; examined: number; };
+                  400: ProblemDocument<'invalid_request'> | ProblemDocument<'invalid_cursor'>;
+                  401: ProblemDocument<'authentication_required'> | ProblemDocument<'invalid_credentials'>;
+                  403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
+                  404: ProblemDocument<'not_found'>;
+                  409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
+                  412: ProblemDocument<'precondition_failed'>;
+                  413: ProblemDocument<'content_too_large'>;
+                  500: ProblemDocument<'internal_error'>;
+                  503: ProblemDocument<'overloaded'> | ProblemDocument<'deadline_exceeded'> | ProblemDocument<'partition_unavailable'> | ProblemDocument<'transaction_retry_exhausted'> | ProblemDocument<'dependency_unavailable'>;
+                };
+                error: never;
+              };
+            };
+          };
           "notebooks": {
             "get": { // knowledge_notebook.owned_list
               body: unknown;
@@ -7175,7 +7347,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
           };
           "documents": {
             "post": { // knowledge_document.create
-              body: { title: string; language?: string | null; body: unknown; references?: { id: string; role: 'about' | 'cites' | 'explains' | 'inspired-by' | 'uses'; sourceBlockId?: string; target: { kind: 'subject'; subjectId: string; } | { kind: 'fact'; subjectId: string; property: string; statementId: string; revision: number; release: string; } | { kind: 'document'; documentId: string; } | { kind: 'conversation'; conversationId: string; revisionId: string; messageId: string; } | { kind: 'revision'; documentId: string; revisionId: string; sha256: string; blockId?: string; } | null; }[]; licence: string; subjectIds: string[]; expectedStructureRevisionId: string; parentPlacementId: string | null; };
+              body: { title: string; language?: string | null; body: unknown; references?: { id: string; role: 'about' | 'cites' | 'explains' | 'inspired-by' | 'uses'; sourceBlockId?: string; target: { kind: 'subject'; subjectId: string; } | { kind: 'fact'; subjectId: string; property: string; statementId: string; revision: number; release: string; } | { kind: 'document'; documentId: string; } | { kind: 'conversation'; conversationId: string; revisionId: string; messageId: string; } | { kind: 'revision'; documentId: string; revisionId: string; sha256: string; blockId?: string; } | null; }[]; licence: string; subjectIds: string[]; expectedStructureRevisionId: string; parentPlacementId: string | null; requireUnshared?: true; };
               headers: { "idempotency-key": string; };
               params: { id: string; };
               query: unknown;
@@ -7186,7 +7358,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
                 403: ProblemDocument<'forbidden'> | ProblemDocument<'platform_closed'>;
                 404: ProblemDocument<'not_found'>;
                 409: ProblemDocument<'stale_cursor'> | ProblemDocument<'media_unavailable'>;
-                412: ProblemDocument<'precondition_failed'>;
+                412: (ProblemDocument<'precondition_failed'> & { "reason"?: 'notebook_shared'; });
                 413: ProblemDocument<'content_too_large'>;
                 422: ProblemDocument<'idempotency_conflict'> | ProblemDocument<'too_many_events'>;
                 429: ProblemDocument<'rate_limited'>;

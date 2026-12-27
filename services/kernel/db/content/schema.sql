@@ -1447,6 +1447,24 @@ $$;
 
 
 --
+-- Name: guard_memo_revision(); Type: FUNCTION; Schema: content; Owner: -
+--
+
+CREATE FUNCTION content.guard_memo_revision() RETURNS trigger
+    LANGUAGE plpgsql
+    AS $$
+BEGIN
+    IF TG_OP = 'DELETE' AND EXISTS (
+        SELECT 1 FROM content.knowledge_memo
+        WHERE route = OLD.route AND memo_id = OLD.memo_id
+          AND purge_started_at IS NOT NULL AND head_revision_id IS NULL AND NOT legal_hold
+    ) THEN RETURN OLD; END IF;
+    RAISE EXCEPTION 'Memo revisions are immutable' USING ERRCODE = '23514';
+END;
+$$;
+
+
+--
 -- Name: guard_operation_identity(); Type: FUNCTION; Schema: content; Owner: -
 --
 
@@ -4659,6 +4677,78 @@ CREATE TABLE content.knowledge_lifecycle_restore (
     CONSTRAINT knowledge_lifecycle_restore_route_check CHECK (((route >= 0) AND (route <= 65535))),
     CONSTRAINT knowledge_lifecycle_restore_started_at_check CHECK (isfinite(started_at)),
     CONSTRAINT knowledge_lifecycle_restore_state_check CHECK ((state = ANY (ARRAY['running'::text, 'complete'::text, 'expired'::text, 'purged'::text, 'superseded'::text])))
+);
+
+
+--
+-- Name: knowledge_memo; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.knowledge_memo (
+    route integer NOT NULL,
+    memo_id uuid NOT NULL,
+    owner_account_id uuid NOT NULL,
+    version_id uuid NOT NULL,
+    head_revision_id uuid,
+    pinned boolean DEFAULT false NOT NULL,
+    tags text[] DEFAULT '{}'::text[] NOT NULL,
+    folded_text text NOT NULL COLLATE pg_catalog."C",
+    created_at timestamp with time zone NOT NULL,
+    original_captured_at timestamp with time zone,
+    captured_at timestamp with time zone GENERATED ALWAYS AS (COALESCE(original_captured_at, created_at)) STORED NOT NULL,
+    deleted_at timestamp with time zone,
+    purge_order uuid DEFAULT gen_random_uuid() NOT NULL,
+    purge_started_at timestamp with time zone,
+    legal_hold boolean DEFAULT false NOT NULL,
+    CONSTRAINT knowledge_memo_check CHECK (((original_captured_at >= '0001-01-01 00:00:00+00'::timestamp with time zone) AND (original_captured_at <= created_at))),
+    CONSTRAINT knowledge_memo_check1 CHECK ((route = ((get_byte(uuid_send(memo_id), 10) * 256) + get_byte(uuid_send(memo_id), 11)))),
+    CONSTRAINT knowledge_memo_check2 CHECK ((route = ((get_byte(uuid_send(owner_account_id), 10) * 256) + get_byte(uuid_send(owner_account_id), 11)))),
+    CONSTRAINT knowledge_memo_check3 CHECK ((route = ((get_byte(uuid_send(version_id), 10) * 256) + get_byte(uuid_send(version_id), 11)))),
+    CONSTRAINT knowledge_memo_check4 CHECK (((head_revision_id IS NOT NULL) OR (purge_started_at IS NOT NULL))),
+    CONSTRAINT knowledge_memo_created_at_check CHECK (isfinite(created_at)),
+    CONSTRAINT knowledge_memo_deleted_at_check CHECK (isfinite(deleted_at)),
+    CONSTRAINT knowledge_memo_folded_text_check CHECK (((octet_length(folded_text) >= 1) AND (octet_length(folded_text) <= 4194304))),
+    CONSTRAINT knowledge_memo_purge_started_at_check CHECK (isfinite(purge_started_at)),
+    CONSTRAINT knowledge_memo_route_check CHECK (((route >= 0) AND (route <= 65535))),
+    CONSTRAINT knowledge_memo_tags_check CHECK (((cardinality(tags) <= 12) AND (array_position(tags, NULL::text) IS NULL)))
+);
+
+
+--
+-- Name: knowledge_memo_revision; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.knowledge_memo_revision (
+    route integer NOT NULL,
+    memo_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    created_at timestamp with time zone NOT NULL,
+    canonical_bytes bytea NOT NULL,
+    body_sha256 bytea NOT NULL,
+    excerpt text NOT NULL,
+    subject_ids uuid[] DEFAULT '{}'::uuid[] NOT NULL,
+    CONSTRAINT knowledge_memo_revision_body_sha256_check CHECK ((octet_length(body_sha256) = 32)),
+    CONSTRAINT knowledge_memo_revision_canonical_bytes_check CHECK (((octet_length(canonical_bytes) >= 1) AND (octet_length(canonical_bytes) <= 2097152))),
+    CONSTRAINT knowledge_memo_revision_check CHECK ((route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11)))),
+    CONSTRAINT knowledge_memo_revision_created_at_check CHECK (isfinite(created_at)),
+    CONSTRAINT knowledge_memo_revision_excerpt_check CHECK (((char_length(excerpt) >= 1) AND (char_length(excerpt) <= 160))),
+    CONSTRAINT knowledge_memo_revision_subject_ids_check CHECK (((cardinality(subject_ids) <= 16) AND (array_position(subject_ids, NULL::uuid) IS NULL)))
+);
+
+
+--
+-- Name: knowledge_memo_tag; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.knowledge_memo_tag (
+    route integer NOT NULL,
+    memo_id uuid NOT NULL,
+    slot smallint NOT NULL,
+    owner_account_id uuid NOT NULL,
+    tag_key text NOT NULL COLLATE pg_catalog."C",
+    captured_at timestamp with time zone NOT NULL,
+    CONSTRAINT knowledge_memo_tag_slot_check CHECK (((slot >= 1) AND (slot <= 12))),
+    CONSTRAINT knowledge_memo_tag_tag_key_check CHECK (((char_length(tag_key) >= 1) AND (char_length(tag_key) <= 96)))
 );
 
 
@@ -7909,6 +7999,30 @@ ALTER TABLE ONLY content.knowledge_lifecycle_restore
 
 
 --
+-- Name: knowledge_memo knowledge_memo_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.knowledge_memo
+    ADD CONSTRAINT knowledge_memo_pkey PRIMARY KEY (route, memo_id);
+
+
+--
+-- Name: knowledge_memo_revision knowledge_memo_revision_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.knowledge_memo_revision
+    ADD CONSTRAINT knowledge_memo_revision_pkey PRIMARY KEY (route, memo_id, revision_id);
+
+
+--
+-- Name: knowledge_memo_tag knowledge_memo_tag_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.knowledge_memo_tag
+    ADD CONSTRAINT knowledge_memo_tag_pkey PRIMARY KEY (route, memo_id, slot);
+
+
+--
 -- Name: knowledge_notebook knowledge_notebook_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -9494,6 +9608,62 @@ CREATE INDEX knowledge_lifecycle_restore_pending ON content.knowledge_lifecycle_
 
 
 --
+-- Name: knowledge_memo_active; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_memo_active ON content.knowledge_memo USING btree (route, owner_account_id, captured_at DESC, memo_id DESC) WHERE ((deleted_at IS NULL) AND (purge_started_at IS NULL));
+
+
+--
+-- Name: knowledge_memo_due; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX knowledge_memo_due ON content.knowledge_memo USING btree (deleted_at, route, purge_order) WHERE ((deleted_at IS NOT NULL) AND (NOT legal_hold));
+
+
+--
+-- Name: knowledge_memo_history; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_memo_history ON content.knowledge_memo_revision USING btree (route, memo_id, created_at DESC, revision_id DESC);
+
+
+--
+-- Name: knowledge_memo_owner; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_memo_owner ON content.knowledge_memo USING btree (route, owner_account_id, memo_id);
+
+
+--
+-- Name: knowledge_memo_pin; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_memo_pin ON content.knowledge_memo USING btree (route, owner_account_id, pinned, captured_at DESC, memo_id DESC) WHERE ((deleted_at IS NULL) AND (purge_started_at IS NULL));
+
+
+--
+-- Name: knowledge_memo_tag_capture; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE UNIQUE INDEX knowledge_memo_tag_capture ON content.knowledge_memo_tag USING btree (route, owner_account_id, tag_key, captured_at DESC, memo_id DESC);
+
+
+--
+-- Name: knowledge_memo_trash; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_memo_trash ON content.knowledge_memo USING btree (route, owner_account_id, deleted_at DESC, memo_id DESC) WHERE ((deleted_at IS NOT NULL) AND (purge_started_at IS NULL));
+
+
+--
+-- Name: knowledge_memo_unheld; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX knowledge_memo_unheld ON content.knowledge_memo USING btree (route, owner_account_id, memo_id) WHERE (NOT legal_hold);
+
+
+--
 -- Name: knowledge_notebook_erasure_owner; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -10630,6 +10800,13 @@ CREATE TRIGGER imported_field_immutable BEFORE DELETE OR UPDATE ON content.impor
 --
 
 CREATE TRIGGER knowledge_document_account_fence BEFORE INSERT OR UPDATE ON content.knowledge_document FOR EACH ROW EXECUTE FUNCTION content.guard_knowledge_account_fence();
+
+
+--
+-- Name: knowledge_memo_revision knowledge_memo_revision_immutable; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER knowledge_memo_revision_immutable BEFORE DELETE OR UPDATE ON content.knowledge_memo_revision FOR EACH ROW EXECUTE FUNCTION content.guard_memo_revision();
 
 
 --
@@ -11865,6 +12042,30 @@ ALTER TABLE ONLY content.knowledge_lifecycle_frontier
 
 ALTER TABLE ONLY content.knowledge_lifecycle_restore
     ADD CONSTRAINT knowledge_lifecycle_restore_route_notebook_id_root_documen_fkey FOREIGN KEY (route, notebook_id, root_document_id) REFERENCES content.knowledge_document(route, notebook_id, document_id) ON DELETE CASCADE;
+
+
+--
+-- Name: knowledge_memo knowledge_memo_head_fk; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.knowledge_memo
+    ADD CONSTRAINT knowledge_memo_head_fk FOREIGN KEY (route, memo_id, head_revision_id) REFERENCES content.knowledge_memo_revision(route, memo_id, revision_id) DEFERRABLE INITIALLY DEFERRED;
+
+
+--
+-- Name: knowledge_memo_revision knowledge_memo_revision_route_memo_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.knowledge_memo_revision
+    ADD CONSTRAINT knowledge_memo_revision_route_memo_id_fkey FOREIGN KEY (route, memo_id) REFERENCES content.knowledge_memo(route, memo_id);
+
+
+--
+-- Name: knowledge_memo_tag knowledge_memo_tag_route_memo_id_fkey; Type: FK CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.knowledge_memo_tag
+    ADD CONSTRAINT knowledge_memo_tag_route_memo_id_fkey FOREIGN KEY (route, memo_id) REFERENCES content.knowledge_memo(route, memo_id) ON DELETE CASCADE;
 
 
 --
