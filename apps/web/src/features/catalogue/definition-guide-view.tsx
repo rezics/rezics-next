@@ -1259,6 +1259,21 @@ function ActiveGuide({
   );
 }
 
+function GuideEditorEntry({ href, locale }: { href: string; locale: string }) {
+  const o = { locale: locale as never };
+  const hint = useId();
+  return (
+    <p className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm">
+      <span id={hint} className="text-muted-foreground">
+        {m.rwguilder_draft({}, o)}
+      </span>
+      <a href={href} aria-describedby={hint} className={cn(linkClassName, 'px-0 text-sm underline underline-offset-4')}>
+        {m.rwguilder_editor({}, o)}
+      </a>
+    </p>
+  );
+}
+
 export function DefinitionGuideContent({
   address,
   locale,
@@ -1332,11 +1347,13 @@ export function DefinitionGuideContent({
       )}
     >
       <header className="space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-x-3">
-          <a className={cn(linkClassName, 'px-0 text-sm')} href={back ?? `/${locale}/catalogue/new`}>
-            {back ? m.guide_back({}, o) : m.catalogue_create_title({}, o)}
+        {back ? (
+          <GuideEditorEntry href={back} locale={locale} />
+        ) : (
+          <a className={cn(linkClassName, 'px-0 text-sm')} href={`/${locale}/catalogue/new`}>
+            {m.catalogue_create_title({}, o)}
           </a>
-        </div>
+        )}
         <PageHeading tabIndex={-1} className={recoveryClassName}>
           {m.guide_title({}, o)}
         </PageHeading>
@@ -1547,11 +1564,8 @@ export function DefinitionGuideContent({
         {m.definition_publication_title({}, o)}
       </a>
       {back && read?.ok && (
-        <footer className="flex min-w-0 flex-wrap items-center justify-between gap-x-5 gap-y-2 border-t pt-4">
-          <p className="min-w-0 flex-1 basis-60 text-sm text-muted-foreground">{m.rwguilder_draft({}, o)}</p>
-          <a className={buttonVariants({ variant: 'outline', className: actionClassName })} href={back}>
-            {m.rwguilder_editor({}, o)}
-          </a>
+        <footer className="border-t pt-4">
+          <GuideEditorEntry href={back} locale={locale} />
         </footer>
       )}
     </article>

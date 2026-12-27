@@ -28,6 +28,13 @@ The next page is always a fresh native request. A dependency failure exposes an 
 opaque cursor, even when no successful read remains. Signed-out/revoked access, unavailable dependencies, empty
 terminal pages and concealed empty pages with continuation have separate outcomes.
 
+Opening **My ratings** from a review keeps the editor in its original tab. On the ratings page, retry
+an unavailable sign-in check through the browser session query. If the signed-in reader's access check
+failed, retry that observation's exposure query. A refusal ends recovery. Once admitted, retry a failed
+page preparation or inventory read at the same audience and cursor. A completed preparation failure
+can explain a failed page move without supplying an account, answers, action advice or a return target.
+Only a matching current read can commit that move. None of these retries sends a rating command.
+
 An admitted editable question uses its integer minimum, maximum and step. Retired questions allow only the delivered
 Clear action. Merged-source, identity-pending and read-only rows explain the current limitation without command or readback
 controls. Read-only answers retain their original pair, scale, zero or nonzero units, change time and admitted Subject
