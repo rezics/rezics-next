@@ -1,6 +1,6 @@
 import { initials } from '@rezics/ui/avatar-initials';
 import { Avatar, AvatarFallback, AvatarImage } from '@rezics/ui/shadcn/avatar';
-import { Link2Icon, UploadIcon, Undo2Icon } from 'lucide-react';
+import { ExternalLinkIcon, Link2Icon, UploadIcon, Undo2Icon } from 'lucide-react';
 import {
   useEffect,
   useId,
@@ -245,8 +245,10 @@ function ImageUpload({
 function RulesPreview({
   rules,
   comparing,
+  reviewLink,
 }: {
   rules: RealmPresentationOptional<RealmRulesSummary>;
+  reviewLink?: string;
   comparing?: RealmRulesSummary | undefined;
 }) {
   const router = useRouter({ warn: false });
@@ -264,21 +266,24 @@ function RulesPreview({
       <p id={id + '-title'} className={comparing?.title === rules.value.title ? 'sr-only' : 'font-medium'} dir="auto">
         {rules.value.title}
       </p>
-      {rules.value.summary && (
+      {rules.value.summary && (!reviewLink || rules.value.summary !== comparing?.summary) && (
         <p dir="auto" className="max-w-prose whitespace-pre-wrap text-muted-foreground">
           {rules.value.summary}
         </p>
       )}
-      {(!comparing || comparing.sections.length > 0 || rules.value.sections.length > 0) && (
+      {(reviewLink || !comparing || comparing.sections.length > 0 || rules.value.sections.length > 0) && (
         <ReportChoices key={href} sections={rules.value.sections} />
       )}
       <div className="flex min-w-0 flex-wrap items-start gap-x-5">
         <a
           href={href}
+          target={reviewLink ? '_blank' : undefined}
+          rel={reviewLink ? 'noopener noreferrer' : undefined}
           aria-describedby={id + '-title ' + id + '-return'}
           className="inline-flex min-w-0 ui-control items-center rounded-sm text-sm font-medium text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           onClick={(event) => {
             if (
+              reviewLink ||
               !router ||
               event.defaultPrevented ||
               event.button ||
@@ -292,11 +297,12 @@ function RulesPreview({
             void router.navigate({ href });
           }}
         >
-          {m.realm_appearance_open_revision()}
+          {reviewLink ?? m.realm_appearance_open_revision()}
+          {reviewLink && <ExternalLinkIcon className="ms-1 size-4" aria-hidden />}
         </a>
         <NativeDisclosure key={href} label={m.rwrealmrevision_address()}>
           <p id={id + '-return'} className="text-sm text-muted-foreground">
-            {m.rwrealmrevision_return()}
+            {reviewLink ? m.revision_history_new_tab() : m.rwrealmrevision_return()}
           </p>
           <Textarea
             aria-label={m.rwrealmrevision_address()}
@@ -308,6 +314,54 @@ function RulesPreview({
             onFocus={(event) => event.currentTarget.select()}
           />
         </NativeDisclosure>
+      </div>
+    </div>
+  );
+}
+
+function SameTitleRules({
+  current,
+  proposed,
+  preview,
+}: {
+  current: RealmRulesSummary;
+  proposed: RealmRulesSummary;
+  preview: boolean;
+}) {
+  function side(rules: RealmRulesSummary, other: RealmRulesSummary, label: string, link: string) {
+    return (
+      <section aria-label={label} className="min-w-0 space-y-1">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm">
+          <h4 className="font-semibold">{label}</h4>
+          <ResourceIdentifier
+            label={m.realm_rules_authoring_revision()}
+            value={rules.revisionId}
+            peers={[other.revisionId]}
+          />
+        </div>
+        <RulesPreview rules={{ state: 'available', value: rules }} comparing={other} reviewLink={link} />
+      </section>
+    );
+  }
+
+  return (
+    <div className="min-w-0 space-y-2 wrap-anywhere">
+      <p className="font-medium" dir="auto">
+        {current.title || m.realm_rules_authoring_title_unknown()}
+      </p>
+      {current.summary && current.summary === proposed.summary && (
+        <p className="max-w-prose whitespace-pre-wrap text-muted-foreground" dir="auto">
+          {current.summary}
+        </p>
+      )}
+      <div className="grid min-w-0 gap-3 md:grid-cols-2 md:gap-6">
+        {side(current, proposed, m.realm_rules_authoring_attached(), m.realm_rules_authoring_read())}
+        {side(
+          proposed,
+          current,
+          preview ? m.realm_rules_linked() : m.realm_appearance_draft(),
+          preview ? m.realm_rules_read_linked() : m.realm_appearance_open_revision(),
+        )}
       </div>
     </div>
   );
@@ -909,6 +963,22 @@ export function RealmAppearanceSettings({
       return undefined;
     return usedReference(slot) ? m.realm_appearance_reference_pending() : m.realm_appearance_preview_after_save();
   }
+  const linked = selection?.candidate?.kind === 'rules' ? selection.candidate.rules : null;
+  const attached = snapshot.rules.value;
+  const replacement = (rules: RealmRulesSummary | null) =>
+    attached &&
+    rules &&
+    attached.title === rules.title &&
+    (attached.postId !== rules.postId || attached.revisionId !== rules.revisionId)
+      ? rules
+      : null;
+  const compareLink = replacement(linked);
+  // A conflict needs a fresh read. An uncertain save still owns the original attempt.
+  const compareDraft =
+    changes.rules && !rulesAuthoringActive && state.phase !== 'conflict' && state.phase !== 'uncertain'
+      ? replacement(draft.rules.value)
+      : null;
+
   function referenceEditor(slot: RealmImageSlot | 'rules') {
     if (!selection || selection.slot !== slot) return null;
     return (
@@ -964,7 +1034,11 @@ export function RealmAppearanceSettings({
         ) : null}
         {selection.candidate?.kind === 'rules' ? (
           <>
-            <RulesPreview rules={{ state: 'available', value: selection.candidate.rules }} />
+            {compareLink && attached ? (
+              <SameTitleRules current={attached} proposed={compareLink} preview />
+            ) : (
+              <RulesPreview rules={{ state: 'available', value: selection.candidate.rules }} />
+            )}
             <p className="text-sm text-muted-foreground">{m.realm_appearance_rules_help()}</p>
           </>
         ) : null}
@@ -1221,7 +1295,20 @@ export function RealmAppearanceSettings({
         data-appearance-slot="rules"
       >
         {slotHeader('rules', rulesChanged ? m.realm_appearance_unsaved() : null, Boolean(draft.presentation.rules))}
-        <RulesPreview rules={draft.rules} />
+        {compareLink && compareDraft && attached ? (
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 text-sm">
+            {m.realm_appearance_draft()}
+            <ResourceIdentifier
+              label={m.realm_rules_authoring_revision()}
+              value={compareDraft.revisionId}
+              peers={[compareLink.revisionId, attached.revisionId]}
+            />
+          </div>
+        ) : compareDraft && attached ? (
+          <SameTitleRules current={attached} proposed={compareDraft} preview={false} />
+        ) : rulesChanged || !compareLink ? (
+          <RulesPreview rules={draft.rules} />
+        ) : null}
         {referenceEditor('rules')}
         {clearConfirmation('rules')}
       </div>
@@ -1314,7 +1401,8 @@ export function RealmAppearanceSettings({
       {snapshot.canManage && adapter.prepareRules && (
         <div className="min-w-0" hidden={reviewing} data-rules-authoring-owner>
           <RealmRulesAuthoringPanel
-            selectionChanged={rulesChanged}
+            selectionChanged={rulesChanged && !compareDraft}
+            comparedRules={compareLink ?? compareDraft}
             settingsPending={hasDraftWork || !control.editable() || Boolean(selection || clear)}
             realmId={realmId}
             snapshot={snapshot}
