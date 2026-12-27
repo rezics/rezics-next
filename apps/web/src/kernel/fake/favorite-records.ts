@@ -121,8 +121,6 @@ export function withholdSavedPost(postId: string) {
 
 export function prepareSavedLinks(locale?: string, archive = false) {
   const rows: Link[] = locale ? readingList(locale) : savedLinks();
-  positions.clear();
-  interruptNextRead = false;
   if (archive) {
     const start = Date.parse(rows[0]!.savedAt);
     const recent = Array.from({ length: 180 }, (_, index) => {
@@ -137,8 +135,39 @@ export function prepareSavedLinks(locale?: string, archive = false) {
     });
     rows.unshift(...recent);
   }
+  return installSavedLinks(rows, locale);
+}
+
+export function prepareSavedCollection(locale: string, note: string, visible: () => boolean) {
+  const source = { family: 'collection', id: collection.id, title: collection.title };
+  return installSavedLinks(
+    [
+      {
+        id: crypto.randomUUID(),
+        get target() {
+          return visible() ? source : null;
+        },
+        audience: 'private',
+        note,
+        savedAt: '2026-11-24T08:00:00.000Z',
+      },
+      {
+        id: crypto.randomUUID(),
+        target: { family: 'subject', id: subject.id, title: subject.labels.en },
+        audience: 'private',
+        note: null,
+        savedAt: '2026-11-23T10:00:00.000Z',
+      },
+    ],
+    locale,
+  );
+}
+
+function installSavedLinks(rows: Link[], locale = 'en') {
+  positions.clear();
+  interruptNextRead = false;
   visit = rows;
-  language = locale ?? 'en';
+  language = locale;
   return () => {
     if (visit === rows) {
       visit = undefined;
@@ -169,6 +198,18 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
+    path: '/v1/contentFavorites/states',
+    story: ({ request }) => {
+      if (!visit || !request.headers.has('authorization')) return;
+      const query = new URL(request.url).searchParams;
+      if (query.get('family') !== 'collection' || query.has('postIds')) return;
+      const saved = visit.find(({ target }) => target?.family === 'collection' && target.id === query.get('id'));
+      if (!saved) return;
+      return { status: 200, available: true, favorite: { id: saved.id, audience: saved.audience }, posts: [] };
+    },
+  },
+  {
+    method: 'GET',
     path: '/v1/contentFavorites',
     story: ({ request }) => {
       if (!visit) return;
@@ -177,7 +218,7 @@ export const routes: FakeRoute[] = [
       const entries = visit.map(({ id, target, savedAt, audience, note }) => ({
         id,
         audience,
-        target,
+        target: target ? { family: target.family, id: target.id } : null,
         resource: target,
         subjectId: target?.family === 'subject' ? target.id : null,
         addedAt: savedAt,

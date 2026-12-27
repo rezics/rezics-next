@@ -27,7 +27,7 @@ import { LastLaunchFailure } from '../launch-diagnostics';
 import { MinecraftMods } from './mods';
 import { MinecraftAccountsPage, MinecraftModTargets, MinecraftModResources } from './collection';
 import type { DesktopApi } from '../../shared/desktop';
-import { MinecraftAccount, type MinecraftAccountApi } from './account';
+import { MinecraftAccount, MinecraftLaunchSetup, type MinecraftAccountApi } from './account';
 import { MinecraftFolderImport } from './folder';
 import { MinecraftContentPanel } from './content';
 import { MinecraftPacks, PackImport, type PackImportApi } from './packs';
@@ -298,6 +298,7 @@ export const minecraftFrontend = {
   },
   instance: {
     LaunchRecovery: LastLaunchFailure,
+    LaunchSetup: MinecraftLaunchSetup,
     Icon: Blocks,
     canLaunch: (instance: Instance) => instance.minecraft?.prepared === true,
     metadata(instance: Instance) {
