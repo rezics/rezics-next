@@ -6,11 +6,82 @@ import {
   createRealmSubjectLifecycle,
   projectRealmSubjectIdentityMappings,
 } from '../../src/content/realm-subject-lifecycle.ts';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import writeOpening from '../../src/content/realm-subject-opening-write.sql';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
+import { readTestRealmSubjectIdentityMappings } from './realm-identity-reader.ts';
+import { observeSql } from './support/sql-observer.ts';
 
 const deadline = () => Date.now() + 60_000;
 const zero = '00000000-0000-0000-0000-000000000000';
+
+test.serial(
+  'a full opening and its replacement use bounded batches and resume after a failed second write',
+  async () => {
+    const world = await realmBoardWorld();
+    try {
+      const { pool, admin } = world.db;
+      const realm = world.realm.realmId as string;
+      const lifecycle = createRealmSubjectLifecycle({ pool, readIdentityMappings: readTestRealmSubjectIdentityMappings });
+      const store = createRealmSubjectCandidates(pool);
+      // Unresolved but routable originals exercise null mappings and signed deltas across 128 homes.
+      const originals = [world.conceptId, ...Array.from({ length: 127 }, (_, i) => newId(16 * i))];
+      const { thread } = await world.checked('POST', '/v1/threads', {
+        placeId: realm,
+        subjectIds: originals,
+        title: 'Wide opening',
+        body: fromPlainText('Initial links.'),
+        licence: 'MIT',
+        visibility: 'published',
+      });
+      const state = async () =>
+        (await admin.query<{ original_id: string; active: boolean; published: string }>(
+          `SELECT original_id,active,thread_published_at::text AS published
+           FROM content.realm_subject_candidate WHERE route=$1 AND realm_id=$2 AND thread_id=$3 ORDER BY original_id`,
+          [routeOf(realm), realm, thread.id],
+        )).rows;
+      const trace = observeSql(pool);
+      try {
+        expect(await lifecycle.repairPage()).toEqual({ examined: 1, failures: 0 });
+        expect(trace.records.filter((row) => row.statement === writeOpening.sql)).toHaveLength(2);
+        expect(trace.records.length).toBeLessThan(160);
+        const first = await state();
+        expect(first.map((row) => row.original_id)).toEqual(originals.toSorted());
+        expect(await store.observe(realm, deadline())).toMatchObject({ unresolved: '127', revision: '129' });
+
+        const replacements = Array.from({ length: 128 }, (_, i) => newId(16 * (i + 128)));
+        await world.checked(
+          'POST',
+          `/v1/posts/${thread.firstPost.id}/revisions`,
+          { body: fromPlainText('Replacement links.'), licence: 'MIT', subjectIds: replacements },
+          200,
+          { headers: { 'if-match': JSON.stringify(thread.firstPost.revisionId) } },
+        );
+        trace.armFault({
+          match: { statement: writeOpening.sql, occurrence: 2 },
+          boundary: 'after',
+          error: new Error('Interrupt after the second set write, before generation accounting'),
+        });
+        expect(await lifecycle.repairPage()).toEqual({ examined: 1, failures: 1 });
+        const interrupted = await state();
+        const unresolved = interrupted.filter((row) => row.active && row.original_id !== world.conceptId).length;
+        expect((await store.observe(realm, deadline()))?.unresolved).toBe(String(unresolved));
+        expect(await lifecycle.repairPage()).toEqual({ examined: 1, failures: 0 });
+        expect(await lifecycle.repairPage()).toEqual({ examined: 0, failures: 0 });
+        const last = await state();
+        expect(last.filter((row) => row.active).map((row) => row.original_id)).toEqual(replacements.toSorted());
+        expect(last.filter((row) => !row.active).map((row) => row.original_id)).toEqual(originals.toSorted());
+        expect(last.every((row) => row.published === first[0]!.published)).toBe(true);
+        expect(await store.observe(realm, deadline())).toMatchObject({ unresolved: '128', revision: '387' });
+      } finally {
+        await trace.close();
+      }
+    } finally {
+      await world.close();
+    }
+  },
+  120_000,
+);
 
 test.serial(
   'identity work between opening links preserves the next census and live writes and rejects stale mappings',

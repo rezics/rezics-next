@@ -15,6 +15,7 @@ import {
   createRealmSubjectCandidates,
   observeRealmSubjectIdentities,
   projectRealmSubjectIdentity,
+  REALM_SUBJECT_WRITE_LIMIT,
   realmSubjectHome,
   realmSubjectRoute,
   type CandidateVersion,
@@ -491,7 +492,6 @@ export function createRealmSubjectLifecycle(input: {
   ) {
     const thread = native.thread;
     const route = realmSubjectRoute(realm);
-    await candidates.initialize(realm, deadline);
     if (!(await candidates.fence(realm, thread, source, deadline))) return false;
     // The latest event may omit an original from a superseded intermediate
     // revision. Reconcile the active set too, without scanning old tombstones.
@@ -514,7 +514,7 @@ export function createRealmSubjectLifecycle(input: {
     }
     const originals = uniqueIds([...native.subjects, ...removed]);
     const active = new Set(native.active ? native.subjects : []);
-    for (const part of chunks(originals, 100)) {
+    for (const part of chunks(originals, REALM_SUBJECT_WRITE_LIMIT)) {
       const batch = await observeRealmSubjectIdentities(
         pool,
         part,
@@ -523,25 +523,20 @@ export function createRealmSubjectLifecycle(input: {
         deadline,
         { realm, thread, active },
       );
-      for (const [index, original] of part.entries()) {
-        const { terminal, identityEpoch, discussionType } = batch.identities[index]!;
-        const candidate: RealmSubjectCandidate = {
-          realm,
-          original,
-          terminal,
-          identityEpoch,
-          thread,
-          createdAt: native.createdAt,
-          publishedAt: native.publishedAt,
-          opening: native.opening,
-          revision: native.revision,
-          board: native.board,
-          kind: native.kind,
-          active: active.has(original),
-          discussionType,
-        };
-        await candidates.write(candidate, source, 'live', deadline, batch.prior.get(original));
-      }
+      const links: RealmSubjectCandidate[] = part.map((original, index) => ({
+        realm,
+        original,
+        thread,
+        createdAt: native.createdAt,
+        publishedAt: native.publishedAt,
+        opening: native.opening,
+        revision: native.revision,
+        board: native.board,
+        kind: native.kind,
+        active: active.has(original),
+        ...batch.identities[index]!,
+      }));
+      if (!(await candidates.writeLiveBatch(links, source, deadline, batch.prior))) return false;
       await batch.verify();
     }
     return obsolete.length < 129;
