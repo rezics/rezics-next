@@ -11,6 +11,8 @@ import { agentPath } from '../features/pages/agent';
 import { agentPageQuery } from '../features/pages/agent-queries';
 import { useProfileReading } from '../accounts/public-profile/reader-presentation/adapter';
 import { SubjectLink, subjectPageMessages, viewTabLabels } from '../features/pages/route-support';
+import { AuthorBooksLink, BookDirectory, literaryOrigin } from '../accounts/public-profile/book-directory';
+import { profileAuthor } from '../accounts/public-profile/book-credits';
 import { PublicProfilePage } from '../accounts/public-profile/page';
 import { publicAccountProfileBinding } from './accounts/-public-profile-binding';
 import { m } from '../paraglide/messages.js';
@@ -27,7 +29,8 @@ const publicOrigin = createIsomorphicFn()
 // An agent's page is its own address: never inside a Realm or a Zone, whatever venue the agent speaks in.
 // readAgentPage(...) is called by the shared public query factory so SSR and hydration use the same cache entry.
 export const Route = createFileRoute('/@{$handle}')({
-  staticData: { publicCache: true },
+  staticData: { publicCache: true, readingWindowSearch: /^(booksBy|bookCursor)$/ },
+  shouldReload: true,
   loader: async ({ params, location, context }) => {
     const locale = getLocale();
     const query = agentPageQuery(params.handle, locale, location.searchStr);
@@ -83,7 +86,7 @@ function AgentRoute() {
     handle,
     locale,
     path: { kind: 'overview' },
-    enabled: !withdrawal && data.kind === 'page',
+    enabled: !withdrawal && data.kind === 'page' && !data.bookCredits,
     owner: data,
   });
   const retryAddress = useRef<string | null>(null);
@@ -110,15 +113,30 @@ function AgentRoute() {
         }}
       />
     );
+  const params = new URLSearchParams(searchStr);
+  const author = profileAuthor(data.page);
+  const via = literaryOrigin(params, locale);
+  if (author && data.bookCredits)
+    return (
+      <BookDirectory
+        key={publicHref}
+        author={author}
+        locale={locale}
+        via={via}
+        credits={data.bookCredits}
+        later={params.has('bookCursor')}
+      />
+    );
   return (
     <>
-      {new URLSearchParams(searchStr).get('viewUnavailable') === '1' && (
+      {(params.get('viewUnavailable') === '1' || params.has('booksBy') || params.has('bookCursor')) && (
         <p role="status" className="mb-4 text-sm text-muted-foreground">
           {m.public_account_view_unavailable()}
         </p>
       )}
       <PublicProfilePage
         profile={publicAccountProfileBinding}
+        accountActions={author && <AuthorBooksLink author={author} via={via} locale={locale} />}
         overviewSearch
         page={data.page}
         verification={data.verification}
