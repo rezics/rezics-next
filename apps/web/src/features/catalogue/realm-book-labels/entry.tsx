@@ -4,7 +4,7 @@ import { useOperationAdmission } from '../../../kernel/exposure';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { useSession } from '../../../session/query';
 import { searchContentSubjects } from '../../../threads/content-subject-search';
-import { pollSubjectLookup } from '../../../threads/community-poll-subject';
+import { classifySubjectInput } from '../../../subject/pasted-reference';
 import { RealmBookLabelView, type RealmLabelTransport } from './view';
 
 export function RealmBookLabels({ book, title }: { book: string; title: string }) {
@@ -25,7 +25,7 @@ export function RealmBookLabels({ book, title }: { book: string; title: string }
             })
           : Promise.resolve({ kind: 'denied' }),
       search(text, signal) {
-        const input = pollSubjectLookup(text, window.location.origin);
+        const input = classifySubjectInput(text, window.location.origin);
         // A pasted identity can go straight to native review even when Search is closed.
         if (input.kind === 'exact')
           return Promise.resolve([
