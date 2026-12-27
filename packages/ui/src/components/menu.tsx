@@ -112,7 +112,7 @@ export function MenuTriggerSlot() {
 
 type NavigationClick = Pick<
   globalThis.MouseEvent,
-  'target' | 'button' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'preventDefault'
+  'target' | 'button' | 'metaKey' | 'ctrlKey' | 'altKey' | 'shiftKey' | 'preventDefault' | 'eventPhase'
 >;
 
 function navigationLink(event: NavigationClick) {
@@ -296,6 +296,8 @@ export function Menu({
     const address = navigationAddress ?? anchor.ownerDocument.URL;
     const staysHere = anchor.href === new URL(address, anchor.baseURI).href;
     if (staysHere) event.preventDefault();
+    // Unmounting a custom sheet in capture detaches the link before its router can handle the click.
+    else if (customContent && formRef.current === 'sheet' && event.eventPhase === Event.CAPTURING_PHASE) return;
     dismissNavigation(staysHere);
   };
   const navigationHandlers = useRef({ dismissNavigation, closeAfterNavigation });
@@ -308,11 +310,17 @@ export function Menu({
       if (navigationHandlers.current.dismissNavigation()) event.preventDefault();
     };
     const link = (event: globalThis.MouseEvent) => navigationHandlers.current.closeAfterNavigation(event);
+    // Route-owned portals and the sheet can delegate their clicks to different React roots.
+    const afterLink = (event: globalThis.MouseEvent) => {
+      if (event.composedPath().includes(node)) link(event);
+    };
     node.addEventListener(navigationSelection, selection);
     node.addEventListener('click', link, true);
+    if (formRef.current === 'sheet') node.ownerDocument.addEventListener('click', afterLink);
     return () => {
       node.removeEventListener(navigationSelection, selection);
       node.removeEventListener('click', link, true);
+      node.ownerDocument.removeEventListener('click', afterLink);
     };
   }, []);
   const ignoreOpeningDismiss = (reason: string | undefined) =>
