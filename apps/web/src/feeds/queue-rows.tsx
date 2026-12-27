@@ -1,0 +1,180 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { Checkbox } from '@rezics/ui/shadcn/checkbox';
+import { Check, ListChecks, Star, Undo2 } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { m } from '../paraglide/messages.js';
+import { getLocale } from '../paraglide/runtime.js';
+import { useReaderCurrentOrigin } from '../session/reader';
+import { setIssuesRead } from './issue-marks';
+import type { QueueRow } from './issue-queue';
+import { IssueStar } from './issue-star';
+import { setIssueStar } from './issue-stars';
+import { operations } from './update-read';
+
+type Props = {
+  rows: QueueRow[];
+  handles: Map<string, string>;
+  open: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
+};
+
+export function QueueRows({ rows, handles, open }: Props) {
+  const origin = useReaderCurrentOrigin('queue-page', operations);
+  const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
+  const [items, setItems] = useState(rows);
+  const [selected, select] = useState<string[]>();
+  const [pending, setPending] = useState(false);
+  const [failed, setFailed] = useState<string>();
+  const list = useRef<HTMLOListElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const focus = useRef<'start' | 'cancel' | 'done'>(null);
+  const unread = items.filter((item) => !item.read);
+
+  useLayoutEffect(() => {
+    const intent = focus.current;
+    focus.current = null;
+    if (intent === 'start') list.current?.querySelector<HTMLElement>('[role=checkbox]')?.focus();
+    if (intent === 'cancel') trigger.current?.focus();
+    if (intent === 'done') list.current?.querySelector<HTMLElement>('li:last-child a')?.focus({ preventScroll: true });
+  }, [selected]);
+
+  const current = () => origin.current(0);
+  async function apply(keys: string[], change: { read: boolean } | { starred: boolean; item: QueueRow }) {
+    if (!keys.length || pending || !current() || !origin.subject) return;
+    setPending(true);
+    const ok =
+      'read' in change
+        ? await setIssuesRead(keys, change.read, current)
+        : await setIssueStar(origin.subject, change.item.accountId, change.item.threadId, change.starred, current);
+    if (!current()) return;
+    setPending(false);
+    setFailed(ok ? undefined : keys[0]);
+    if (!ok) return;
+    setItems(
+      items.map((item) =>
+        !keys.includes(item.key)
+          ? item
+          : 'read' in change
+            ? { ...item, read: change.read }
+            : { ...item, starred: change.starred },
+      ),
+    );
+    if (selected) {
+      focus.current = 'done';
+      select(undefined);
+    }
+  }
+
+  return (
+    <>
+      {unread.length > 1 && (
+        <div className="mb-2 flex flex-wrap items-center gap-2">
+          <Button
+            ref={trigger}
+            variant="outline"
+            size="sm"
+            className="ui-control"
+            disabled={pending}
+            onClick={() => {
+              setFailed(undefined);
+              focus.current = selected ? 'cancel' : 'start';
+              select(selected ? undefined : unread.filter((item) => !item.starred).map((item) => item.key));
+            }}
+          >
+            {!selected && <ListChecks aria-hidden />}
+            {selected ? m.action_cancel() : m.feeds_queue_select()}
+          </Button>
+          {selected && <span className="text-sm text-muted-foreground">{m.feeds_queue_except()}</span>}
+        </div>
+      )}
+      <ol className="divide-y border-y" ref={list}>
+        {items.map((item) => {
+          const action = item.read ? m.feeds_queue_mark_unread() : m.feeds_queue_mark_read();
+          const label = item.title + ' · ' + handles.get(item.accountId);
+          const title = (
+            <>
+              <bdi className="text-base font-semibold leading-snug group-hover:underline">{item.title}</bdi>
+              <span className="text-sm font-normal text-muted-foreground">
+                <bdi>{handles.get(item.accountId)}</bdi> ·{' '}
+                <time dateTime={item.at}>{date.format(new Date(item.at))}</time>
+              </span>
+            </>
+          );
+          return (
+            <li key={item.key} className="min-w-0 py-2 wrap-anywhere">
+              {selected ? (
+                <label className="flex min-h-11 items-center gap-3">
+                  <Checkbox
+                    checked={selected.includes(item.key)}
+                    disabled={pending || item.read}
+                    onCheckedChange={(checked) =>
+                      select(checked ? [...selected, item.key] : selected.filter((key) => key !== item.key))
+                    }
+                  />
+                  <span className="grid min-w-0 flex-1 gap-1">{title}</span>
+                  {item.starred && <Star className="size-4" fill="currentColor" aria-label={m.feeds_queue_starred()} />}
+                  {item.read && <span className="text-sm">{m.feeds_queue_read()}</span>}
+                </label>
+              ) : (
+                <div className="flex min-w-0 items-center gap-1">
+                  <h2 className="min-w-0 flex-1">
+                    <a
+                      className="group grid min-h-11 w-fit scroll-m-20 gap-1"
+                      href={item.href}
+                      data-history-return-key={item.key}
+                      onClick={(event) => open(event, item.href)}
+                    >
+                      {title}
+                    </a>
+                  </h2>
+                  <IssueStar
+                    title={label}
+                    pending={pending}
+                    starred={item.starred}
+                    change={() => void apply([item.key], { item, starred: !item.starred })}
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="ui-control max-w-[35%] whitespace-normal"
+                    disabled={pending}
+                    focusableWhenDisabled
+                    aria-label={action + ' · ' + label}
+                    title={action}
+                    onClick={() => void apply([item.key], { read: !item.read })}
+                  >
+                    {item.read ? <Undo2 aria-hidden /> : <Check aria-hidden />}
+                    <span className="hidden sm:inline">{action}</span>
+                  </Button>
+                </div>
+              )}
+              {!selected && failed === item.key && (
+                <p role="alert" className="text-sm">
+                  {m.feeds_queue_save_error()}
+                </p>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {selected && (
+        <div className="my-3 flex flex-wrap items-center justify-end gap-2">
+          {failed && (
+            <p role="alert" className="text-sm">
+              {m.feeds_queue_save_error()}
+            </p>
+          )}
+          <Button variant="outline" className="ui-control" disabled={pending} onClick={() => trigger.current?.click()}>
+            {m.action_cancel()}
+          </Button>
+          <Button
+            className="ui-control"
+            disabled={pending || !selected.length}
+            onClick={() => void apply(selected, { read: true })}
+          >
+            {m.feeds_queue_apply({ count: selected.length })}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}

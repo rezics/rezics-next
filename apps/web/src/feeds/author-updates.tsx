@@ -21,6 +21,8 @@ import { SidebarContext } from '../shell/sidebar-controls';
 import { firstPosition, targetPosition, type Position } from './reading';
 import { operations, Retry, useUpdateRead } from './update-read';
 import { IssueInbox, type InboxPosition, type InboxVisit } from './issue-inbox';
+import { ArchiveStar } from './issue-star';
+import type { QueueFilter } from './issue-queue';
 import { ReadingQueue, type QueueVisit } from './reading-queue';
 import type { Issue } from './next-issue';
 
@@ -100,7 +102,7 @@ export function AuthorUpdates() {
     const last = returns.get(router);
     return last?.owner === owner && last.key === router.history.location.state.__TSR_key ? last : undefined;
   });
-  const [initialMarked, setInitialMarked] = useState(false);
+  const [initialFilter, setInitialFilter] = useState<QueueFilter>('unread');
   const inboxVisit = resume && 'inbox' in resume ? resume : undefined;
   const [position, move] = useState<InboxPosition>(() => inboxVisit?.inbox ?? { offset: 0, scans: {} });
   const [selected, select] = useState(() => {
@@ -155,7 +157,7 @@ export function AuthorUpdates() {
   }
   function switchTo(id: string) {
     if (resume && 'queue' in resume) returns.delete(router);
-    setInitialMarked(false);
+    setInitialFilter('unread');
     setInput('');
     setHandle('');
     setInvalid(false);
@@ -286,16 +288,16 @@ export function AuthorUpdates() {
           <p role="status">{m.candidate_loading()}</p>
         ) : queue ? (
           <ReadingQueue
-            key={JSON.stringify(ids)}
+            key={JSON.stringify([owner, ids, directory.data.map((author) => author.id)])}
             owner={owner}
             ids={ids}
             authors={directory.data}
             resume={resume && 'queue' in resume && returns.get(router) === resume ? resume : undefined}
             remember={(visit) => returns.set(router, visit)}
-            initialMarked={initialMarked}
-            refresh={(marked) => {
+            initialFilter={initialFilter}
+            refresh={(filter) => {
               returns.delete(router);
-              setInitialMarked(marked);
+              setInitialFilter(filter);
               refresh();
             }}
           />
@@ -355,7 +357,7 @@ export function AuthorUpdates() {
       )}
       {author && (
         <Issues
-          key={author.id}
+          key={JSON.stringify([owner, author.id])}
           accountId={author.id}
           saved={saved}
           owner={owner}
@@ -525,6 +527,7 @@ function Issues({
               )}
               <div className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
                 <time dateTime={item.at}>{date.format(new Date(item.at))}</time>
+                {saved && <ArchiveStar accountId={accountId} threadId={item.threadId} title={item.title} />}
                 {save && saved && (
                   <Button
                     variant="ghost"
