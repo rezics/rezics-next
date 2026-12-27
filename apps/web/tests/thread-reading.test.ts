@@ -104,6 +104,31 @@ test('a guest can read the discussion, follow its Realm and continue past a spar
   expect(empty).not.toContain(m.thread_posts_empty());
 });
 
+test('Questions carries a linked Subject list only from a current public Realm discussion', async () => {
+  const reading = await readingPage();
+  const { realmId: id, title } = realm.realm;
+  const subject = {
+    id: '01a17a3b-0884-721b-91ef-d7ffd7bb58e4',
+    label: 'The Little Prince',
+    labels: {},
+    types: ['schema:Book'],
+    cover: null,
+  };
+  const page: ThreadReadingPage = {
+    ...reading,
+    thread: { ...reading.thread, placeId: id, subjectIds: [subject.id] },
+    subjects: [subject],
+    realm: { id, title, visibility: 'public' },
+    publicationPlace: { kind: 'realm', id },
+  };
+  const origin = `/en/realms/${id}?view=classification&type=schema%3ABook&subject=${subject.id}&directoryCursor=books&threadCursor=threads`;
+  const html = await render(page, undefined, true, origin);
+  expect(html).toContain(`/questions?realm=${id}&amp;placeReturn=${encodeURIComponent(origin)}`);
+  const protectedPage: ThreadReadingPage = { ...page, realm: { id, title, visibility: 'protected' } };
+  expect(await render(protectedPage, undefined, true, origin)).not.toContain('threadCursor');
+  expect(await render(page, undefined, false, origin)).not.toContain('threadCursor');
+});
+
 test('an unavailable locator can restart the thread or return to its exact Global row', async () => {
   const page: ThreadReadingPage = {
     ...(await readingPage()),

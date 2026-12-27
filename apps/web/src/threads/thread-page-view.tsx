@@ -162,9 +162,23 @@ function readingDestinations({
   publicationReturnCurrent = true,
 }: ReadingContextProps) {
   const publication = page.publicationPlace;
-  const origin =
+  const destination =
     publicationReturnCurrent && publication
       ? publicationReturnForPlace(placeReturn, publication.id, getLocale())
+      : undefined;
+  // A protected discussion can still return to its Board. Only a public opening can supply a classified list.
+  const classified =
+    destination && new URL(destination, 'https://rezics.invalid').searchParams.get('view') === 'classification';
+  const origin =
+    !classified ||
+    (page.realm?.visibility === 'public' &&
+      page.realm.id === publication?.id &&
+      page.thread.kind === 'discussion' &&
+      page.thread.visibility === 'published' &&
+      page.thread.availability === 'available' &&
+      page.thread.firstPost.visibility === 'published' &&
+      page.thread.firstPost.availability === 'available')
+      ? destination
       : undefined;
   const directoryReturn =
     publicationReturnCurrent && page.hasPoll
