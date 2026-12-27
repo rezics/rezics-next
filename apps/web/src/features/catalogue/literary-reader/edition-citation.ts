@@ -63,19 +63,8 @@ function publicationDate(value: unknown, locale: string) {
   if (parts.every(Number.isSafeInteger)) return { 'date-parts': [parts] };
 }
 
-/** Project the selected Subject's disclosed bibliography in native contributor order. */
-export function editionCitation({
-  subject,
-  related,
-  definitions,
-  directions,
-  digest,
-  reader,
-  locale,
-}: EditionCitationInput) {
-  const grain = literaryGrain(subject.type, definitions);
-  if (grain !== 'work' && grain !== 'edition') return;
-
+// The entry action and the bibliography must admit exactly the same directional facts.
+export function citationFields({ subject, related, definitions, directions, digest, reader }: EditionCitationInput) {
   const properties = definitions.types[subject.type]?.properties ?? [];
   const statements = (property: string, datatype: string) => {
     const definition = definitions.properties[property];
@@ -96,12 +85,7 @@ export function editionCitation({
     );
   };
   const values = (property: string, datatype: string) => statements(property, datatype).map(valueOf);
-  const languageStatements = statements(LANGUAGE_PROPERTY, 'string');
-  const editionLanguages = grain === 'edition' ? recordedEditionLanguages(languageStatements) : [];
-  const primaryLanguage = primaryEditionLanguage(editionLanguages);
-  const original = grain === 'work' ? originalLanguage(subject) : undefined;
-  const itemLocale = grain === 'edition' ? (primaryLanguage ?? baseLocale) : locale;
-  const creditNames = (property: string) =>
+  const creditNames = (property: string, itemLocale: string) =>
     statements(property, 'wikibase-item').flatMap((statement) => {
       const target = valueOf(statement);
       if (typeof target !== 'string' || !Object.hasOwn(related, target)) return [];
@@ -111,19 +95,39 @@ export function editionCitation({
       const name = (creditedAs && text(valueOf(creditedAs))) ?? text(pageText(summary.labels, itemLocale).text);
       return name ? [name] : [];
     });
-  const names = (property: string) => {
-    const credits = creditNames(property);
-    // The catalogue supplies display names, with no reliable given/family split.
-    return credits.length ? credits.map((literal) => ({ literal })) : undefined;
-  };
-
   const first = <T>(items: readonly unknown[], read: (value: unknown) => T | undefined): T | undefined => {
     for (const item of items) {
       const value = read(item);
       if (value !== undefined) return value;
     }
   };
-  const publishers = creditNames('schema:publisher');
+  return {
+    statements,
+    creditNames,
+    values,
+    first,
+    published: (locale: string) =>
+      first(values('schema:datePublished', 'time'), (value) => publicationDate(value, locale)),
+  };
+}
+
+export function editionCitation(input: EditionCitationInput) {
+  const { subject, definitions, digest, locale } = input;
+  const grain = literaryGrain(subject.type, definitions);
+  if (grain !== 'work' && grain !== 'edition') return;
+  const { statements, creditNames, values, first, published } = citationFields(input);
+  const languageStatements = statements(LANGUAGE_PROPERTY, 'string');
+  const editionLanguages = grain === 'edition' ? recordedEditionLanguages(languageStatements) : [];
+  const primaryLanguage = primaryEditionLanguage(editionLanguages);
+  const original = grain === 'work' ? originalLanguage(subject) : undefined;
+  const itemLocale = grain === 'edition' ? (primaryLanguage ?? baseLocale) : locale;
+  const names = (property: string) => {
+    const credits = creditNames(property, itemLocale);
+    // The catalogue supplies display names, with no reliable given/family split.
+    return credits.length ? credits.map((literal) => ({ literal })) : undefined;
+  };
+
+  const publishers = creditNames('schema:publisher', itemLocale);
   const language =
     grain === 'edition'
       ? cslEditionLanguage(primaryLanguage)
@@ -142,7 +146,7 @@ export function editionCitation({
     editor: names('schema:editor'),
     contributor: names('schema:contributor'),
     publisher: publishers.join('; ') || undefined,
-    issued: first(values('schema:datePublished', 'time'), (value) => publicationDate(value, itemLocale)),
+    issued: published(itemLocale),
     language,
     ISBN: grain === 'edition' ? first(values('schema:isbn', 'external-id'), text) : undefined,
     'number-of-pages': grain === 'edition' ? first(values('schema:numberOfPages', 'quantity'), pageCount) : undefined,

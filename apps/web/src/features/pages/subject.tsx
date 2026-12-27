@@ -63,6 +63,7 @@ import { StoryArcProfileEntry } from '../catalogue/story-arc-profile-entry';
 import { MangaProfileEntry } from '../catalogue/manga-profile-entry';
 import { LiteraryProfileEntry } from '../catalogue/literary-profile-entry';
 import { LiteraryReaderEntry } from '../catalogue/literary-reader/entry';
+import { publicCitationReading } from '../catalogue/cite/source';
 import { SubjectCitations } from '../catalogue/subject-citation';
 import { literaryGrain, literaryReaderType } from '../catalogue/literary-reader/model';
 import { isSeriesReturn, literaryAddress } from '../catalogue/literary-reader/navigation';
@@ -1392,21 +1393,7 @@ export function SubjectPage({
           locale,
         ])}
         admission={readingAdmission}
-        publicSource={
-          publicOverview &&
-          !framed &&
-          !read.account &&
-          !page.board &&
-          (!page.viewer ||
-            ('state' in page.viewer &&
-              page.viewer.state === 'anonymous' &&
-              page.viewer.context === candidateContext)) &&
-          read.subject.context === candidateContext &&
-          (!page.context || page.context.population.kind === 'global') &&
-          page.catalogue.digest === read.subject.release
-            ? page
-            : undefined
-        }
+        publicSource={!framed && publicCitationReading(page, read) ? page : undefined}
         subject={read.subject}
         related={read.related}
         definitions={page.catalogue.definitions}
