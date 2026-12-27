@@ -86,10 +86,17 @@ export function RevisionProvenance({
     />
   );
   const subjectsById = new Map(subjects.map((subject) => [subject.id, subject] as const));
-  const unresolvedSubjectIds = revision.subjectIds.filter((id) => {
+  // Use positions in this revision, even when only some titles are available.
+  const subjectRows = revision.subjectIds.map((id, index) => {
     const subject = subjectsById.get(id);
-    return !subject || !subjectTitle(subject, locale);
+    const title = subject && subjectTitle(subject, locale);
+    if (title?.trim()) return { id, named: true, label: title };
+    const unavailable = m.discussion_provenance_details_subject_unavailable();
+    const label = revision.subjectIds.length === 1 ? unavailable : `${formatNumber(index + 1)} · ${unavailable}`;
+    return { id, named: false, label };
   });
+  const unresolved = subjectRows.filter((row) => !row.named);
+  const unresolvedSubjectIds = unresolved.map(({ id }) => id);
   const hasExactSourceDetails = unresolvedSubjectIds.length > 0 || !!citation;
   if (!showLicence && !reviewTarget && !revision.subjectIds.length && !citation && !citationWithheld && !review)
     return null;
@@ -120,21 +127,17 @@ export function RevisionProvenance({
         <div className="space-y-1">
           <p className="font-medium">{m.thread_provenance_subjects()}</p>
           <ul className="space-y-1">
-            {revision.subjectIds.map((id) => {
-              const subject = subjectsById.get(id);
-              const title = subject ? subjectTitle(subject, locale) : null;
-              return (
-                <li key={id} className="break-words [overflow-wrap:anywhere]">
-                  {title ? (
-                    <a href={subjectHref({ id, label: title }, locale).href} className="underline underline-offset-4">
-                      {title}
-                    </a>
-                  ) : (
-                    m.discussion_provenance_details_subject_unavailable()
-                  )}
-                </li>
-              );
-            })}
+            {subjectRows.map(({ id, named, label }) => (
+              <li key={id} className="break-words [overflow-wrap:anywhere]">
+                {named ? (
+                  <a href={subjectHref({ id, label }, locale).href} className="underline underline-offset-4">
+                    {label}
+                  </a>
+                ) : (
+                  label
+                )}
+              </li>
+            ))}
           </ul>
         </div>
       ) : null}
@@ -178,11 +181,11 @@ export function RevisionProvenance({
             {m.discussion_provenance_details_heading()}
           </NativeDisclosureSummary>
           <dl className="mt-2 space-y-2 [overflow-wrap:anywhere]">
-            {unresolvedSubjectIds.map((id) => (
+            {unresolved.map(({ id, label }) => (
               <div key={id}>
-                <dt className="font-medium">{m.thread_provenance_subjects()}</dt>
+                <dt className="font-medium">{label}</dt>
                 <dd>
-                  <ResourceIdentifier label={m.thread_provenance_subjects()} value={id} peers={unresolvedSubjectIds} />
+                  <ResourceIdentifier label={label} value={id} peers={unresolvedSubjectIds} />
                 </dd>
               </div>
             ))}

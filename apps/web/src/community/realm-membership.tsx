@@ -47,6 +47,59 @@ import {
 
 export type { RealmMembershipCompletion } from './realm-community/completion';
 
+export type RealmMembershipCheck = { status: 'loading' | 'unavailable'; retry: () => Promise<unknown> };
+
+/** Keep keyboard intent above the public and personal homes, which have separate lifetimes. */
+export function useRealmMembershipCheck({
+  check,
+  scope,
+  currentReader,
+  pageRoot,
+}: {
+  check: RealmMembershipCheck | null | undefined;
+  scope: string;
+  currentReader: boolean;
+  pageRoot: React.RefObject<HTMLElement | null>;
+}) {
+  const capture = useRealmCompletionFocus();
+  const pending = useRef<{ scope: string; focus: RealmCompletionFocus } | null>(null);
+  useEffect(() => {
+    const intent = pending.current;
+    if (!intent || !currentReader || check?.status === 'loading') return;
+    pending.current = null;
+    if (intent.scope !== scope) return intent.focus.cancel();
+    const membership = pageRoot.current?.querySelector<HTMLElement>('[data-slot="realm-membership"]');
+    intent.focus.restore(membership ?? null);
+  }, [scope, currentReader, check?.status, pageRoot]);
+
+  if (!check) return null;
+  return (
+    <section
+      data-slot="realm-membership"
+      tabIndex={-1}
+      aria-label={m.realm_membership_label()}
+      className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2 text-sm @3xl/realm:justify-end"
+    >
+      <p role="status">
+        {check.status === 'loading' ? m.realm_membership_loading() : m.realm_membership_unavailable()}
+      </p>
+      {check.status === 'unavailable' ? (
+        <Button
+          className="ui-control"
+          type="button"
+          variant="outline"
+          onClick={(event) => {
+            pending.current = { scope, focus: capture(event) };
+            void check.retry();
+          }}
+        >
+          {m.realm_membership_retry()}
+        </Button>
+      ) : null}
+    </section>
+  );
+}
+
 type MembershipOperation = {
   caller: RealmMembershipCaller;
   kind: 'command' | 'check';

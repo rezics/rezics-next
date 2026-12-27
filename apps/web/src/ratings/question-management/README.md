@@ -57,6 +57,11 @@ ordinary departure guard then sees the saved review. Recheck the visit and read 
 the commit and select the exact returned ID without the previous directory cursor. Other moves
 still require the existing draft decision. An uncertain result cannot select a question.
 
+A fresh creation carries focus across the route remount for that navigation only. Focus the
+admitted question heading once, or the recovery action if its first opening or read failed.
+Moving focus, pressing Tab, using the pointer or changing account cancels the request. A retry,
+another selection or a later visit to the same address cannot replay it.
+
 Opening this private route can [refresh a credential](../../../docs/auth.md#token-refresh) before
 binding a new visit. Disable speculative preparation. Management reads, history and commands
 remain bound to the original episode and cannot refresh into a different one. If preparation

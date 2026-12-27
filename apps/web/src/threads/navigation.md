@@ -53,10 +53,14 @@ or account coordinates. A visitor can share the public conversation they are rea
 
 Opening an [Inbox reply](../inbox/README.md#scanning-and-filtering-notices) requires the exact admitted
 post in the current thread. The URL carries its post locator and fragment. The originating Inbox
-history entry supplies only a return control on that post. If the post is unavailable, keep the way
+history entry supplies only a return control on that post. If the first read fails temporarily or
+the resolved position expires, retry in the same history entry and locate the post again. Keep the
+return only for that exact address, entry and reader. A page cursor without a target post instead
+offers a first-page restart in the same order. If the post is unavailable, keep the way
 back and suppress unrelated replies. When the current read still admits the opening, focus the
-discussion title with the status and offer a link to that exact opening post. Leave the reader
-there until they choose a destination. While the exact post owns focus, compensate for initial layout
+discussion title with the status and offer a link to that exact opening post. When the whole discussion
+is unavailable, focus that explanation and offer only the return. Leave the reader there until they
+choose a destination. While the exact post owns focus, compensate for initial layout
 movement above it. Stop at reader input, navigation, a different focus or loss of admission.
 
 Build the byline from this window’s public authors. Never carry identity details over from a private notice.

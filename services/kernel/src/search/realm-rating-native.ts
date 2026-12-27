@@ -38,6 +38,8 @@ type Dependencies = {
   source?: SubjectSource;
 };
 
+const MAX_SEEKS = 6 * 4096 + 600;
+const MAX_ROWS = 51 * 4096 + 9600;
 const notReady = () => new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
 
 function remaining(query: RealmRatingQuery): number {
@@ -171,9 +173,18 @@ export function createRealmRatingNativeSource(deps: Dependencies): RealmRatingSo
     if (++budget[phase] > 3) throw notReady();
     const root = budget;
     return {
+      canProbe(homes: number) {
+        // A one-head probe reserves one row and one seek per occupied home.
+        return (
+          deps.source !== undefined &&
+          root.candidates < root.candidateLimit &&
+          root.seeks + homes <= MAX_SEEKS &&
+          root.rows + homes <= MAX_ROWS
+        );
+      },
       reserve(rows: number) {
         remaining(query);
-        if (++root.seeks > 6 * 4096 + 600 || (root.rows += rows) > 51 * 4096 + 9600) throw notReady();
+        if (++root.seeks > MAX_SEEKS || (root.rows += rows) > MAX_ROWS) throw notReady();
       },
       window(size: number) {
         const available = Math.min(size, root.candidateLimit - root.candidates);
@@ -296,39 +307,31 @@ export function createRealmRatingNativeSource(deps: Dependencies): RealmRatingSo
       run(query, async () => {
         const { native, observed } = await current(query, context);
         predicateReady(query);
-        const budget = work(query, context, 'unscored', request.size);
-        const hits: RealmRatingHit[] = [];
-        let frontier: SearchFrontier = request;
-        while (hits.length < request.size) {
-          const raw = await readRealmRatingCanonical({
+        const page = await readRealmRatingCanonical(
+          {
             native,
             observed,
             query,
             context,
-            request: { ...frontier, size: budget.window(request.size - hits.length) },
             prefix: deps.prefix,
-            reserve: budget.reserve,
-          });
-          budget.consume(raw.length);
-          // Only a complete empty canonical seek certifies exhaustion. Predicate
-          // rejects continue internally under the SAME allowance and source cut.
-          if (raw.length === 0) break;
-          hits.push(
-            ...(await discloseRealmRatingWindow({
-              pool: deps.pool,
-              search: requestSearch(deps.search, query),
-              source: deps.source,
-              prefix: deps.prefix,
-              query,
-              context,
-              observed,
-              hits: raw,
-            })),
-          );
-          frontier = { ratingPhase: 'unscored', after: raw.at(-1)!.sort };
-        }
+            budget: work(query, context, 'unscored', request.size),
+            disclose: (hits) =>
+              discloseRealmRatingWindow({
+                pool: deps.pool,
+                search: requestSearch(deps.search, query),
+                source: deps.source,
+                prefix: deps.prefix,
+                query,
+                context,
+                observed,
+                hits,
+                verifyRepeat: request.repeatOnly === true,
+              }),
+          },
+          request,
+        );
         const refreshed = await current(query, context);
-        return { context: refreshed.context, hits };
+        return { context: refreshed.context, ...page };
       }),
   };
 }

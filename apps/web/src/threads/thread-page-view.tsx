@@ -106,9 +106,9 @@ import {
 
 const Route = getRouteApi('/threads/$id_/$slug');
 
-export function ThreadRouteError(props: ErrorComponentProps) {
+export function ThreadRouteError({ fromInbox, ...props }: ErrorComponentProps & { fromInbox: boolean }) {
   const { id } = Route.useParams();
-  const { placeReturn, pollReturn, subjectReturn, post, sort } = Route.useSearch();
+  const { placeReturn, pollReturn, subjectReturn, post, sort, cursor } = Route.useSearch();
   // A replacement credential can retire the first load before any page has been admitted.
   const loaded = Route.useLoaderData();
   if (
@@ -117,6 +117,16 @@ export function ThreadRouteError(props: ErrorComponentProps) {
       (props.error instanceof Error && props.error.name === 'CancelledError'))
   )
     return <ThreadPage />;
+  // Reloading an Inbox link resolves its post locator against the current discussion again.
+  if (fromInbox && post && cursor === undefined)
+    return (
+      <ClosedErrorPage
+        {...props}
+        genericRecovery={
+          isThreadPageCursorError(props.error) ? m.thread_post_notice_position_expired() : m.thread_post_notice_retry()
+        }
+      />
+    );
   return isThreadPageCursorError(props.error) ? (
     <ThreadPageError
       sort={sort}
@@ -756,11 +766,17 @@ export function ThreadPage() {
       page.thread.firstPost.availability === 'available' &&
       page.thread.firstPost.id !== post
         ? {
-            title: page.thread.title ?? m.threads_untitled(),
+            isCurrent: isCallbackCurrent,
             href: threadLocation(locale, page.thread, undefined, page.thread.firstPost.id),
           }
         : undefined;
-    return <UnavailableInboxPost back={origin.control} opening={opening} isCurrent={isCallbackCurrent} />;
+    return (
+      <UnavailableInboxPost
+        back={origin.control}
+        title={opening ? (page.thread.title ?? m.threads_untitled()) : m.thread_post_unavailable()}
+        opening={opening}
+      />
+    );
   }
   return (
     <AuthoringDepartureProvider sessionBound="subject">

@@ -53,6 +53,8 @@ export const Selected: Story = {
     await expect(canvas.queryByRole('link', { name: m.subject_sources() })).toBeNull();
     evidence.focus();
     expect(evidence).toHaveFocus();
+    const review = within(canvas.getByRole('region', { name: m.value_decision() }));
+    await expect(review.getByText(m.value_accepted())).toBeVisible();
     await expect(canvas.getByText(m.value_change_unavailable())).toBeVisible();
     expect(canvas.queryByRole('link', { name: m.rwhistref_link({ revision: '2' }) })).toBeNull();
     const navigation = within(canvas.getByRole('navigation', { name: m.value_why() }));
@@ -96,8 +98,19 @@ export const ContinueReview: Story = {
     await expect(canvas.queryByText('UNSELECTED PRIVATE ALTERNATIVE')).toBeNull();
   },
 };
-export const ReviewDenied: Story = { args: { scenario: 'review-denied' } };
-export const ReviewUnavailable: Story = { args: { scenario: 'review-error' } };
+
+const readWithoutReview: NonNullable<Story['play']> = async ({ canvas, args }) => {
+  const review = await canvas.findByRole('region', { name: m.value_decision() });
+  const reason = args.scenario === 'review-denied' ? m.value_metadata_denied() : m.value_metadata_unavailable();
+  await expect(review).toHaveTextContent(reason);
+  await expect(canvas.getByText('9780156012195')).toBeVisible();
+  const history = canvas.getByRole('region', { name: m.value_change() });
+  await expect(history).toHaveTextContent(m.value_change_unavailable());
+  await expect(history).not.toHaveTextContent(reason);
+};
+
+export const ReviewDenied: Story = { args: { scenario: 'review-denied' }, play: readWithoutReview };
+export const ReviewUnavailable: Story = { args: { scenario: 'review-error' }, play: readWithoutReview };
 export const Unresolved: Story = { args: { scenario: 'unresolved' } };
 export const NoLongerSelected: Story = { args: { scenario: 'not-selected' } };
 export const UnknownValue: Story = { args: { scenario: 'somevalue' } };
