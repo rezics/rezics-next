@@ -14661,6 +14661,7 @@
   "search_book_tags": "Öffentliche Tags",
   "search_book_tags_help": "Bücher müssen alle erforderlichen Tags tragen und dürfen keinen der ausgeschlossenen Tags tragen.",
   "search_book_words": "Wörter",
+  "search_choices_from_results": "Einige Optionen fehlen noch. Die Vorschläge stammen von dieser Seite. Beim Anwenden werden alle passenden Einträge durchsucht.",
   "search_choose_kinds": "Ergebnistypen wählen",
   "search_close_filters": "Filter schließen",
   "search_constraint_expression": "Gesamter Filterausdruck",

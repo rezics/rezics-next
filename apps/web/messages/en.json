@@ -14661,6 +14661,7 @@
   "search_book_tags": "Public tags",
   "search_book_tags_help": "Books must have every required tag and none of the excluded tags.",
   "search_book_words": "Word count",
+  "search_choices_from_results": "Some choices are unavailable. Suggestions come from this page. Apply searches all matching records.",
   "search_choose_kinds": "Choose result types",
   "search_close_filters": "Close filters",
   "search_constraint_expression": "Entire filter expression",

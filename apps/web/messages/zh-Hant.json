@@ -14661,6 +14661,7 @@
   "search_book_tags": "公開標籤",
   "search_book_tags_help": "書籍須包含所有必選標籤，且不能包含任何排除的標籤。",
   "search_book_words": "詞數",
+  "search_choices_from_results": "部分選項暫時無法使用。建議值來自本頁結果，套用後會搜尋所有符合條件的條目。",
   "search_choose_kinds": "選擇結果類型",
   "search_close_filters": "關閉篩選",
   "search_constraint_expression": "整個篩選運算式",

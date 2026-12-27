@@ -14661,6 +14661,7 @@
   "search_book_tags": "公开标签",
   "search_book_tags_help": "图书须包含所有必选标签，且不能包含任何排除的标签。",
   "search_book_words": "词数",
+  "search_choices_from_results": "部分选项暂不可用。建议值来自本页结果，应用后会搜索所有符合条件的条目。",
   "search_choose_kinds": "选择结果类型",
   "search_close_filters": "关闭筛选",
   "search_constraint_expression": "整个筛选表达式",

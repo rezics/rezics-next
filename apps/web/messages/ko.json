@@ -14661,6 +14661,7 @@
   "search_book_tags": "공개 태그",
   "search_book_tags_help": "필수 태그가 모두 있고 제외 태그가 하나도 없는 책만 표시합니다.",
   "search_book_words": "단어 수",
+  "search_choices_from_results": "일부 옵션을 불러올 수 없어 이 페이지의 결과에서 추천합니다. 적용하면 조건에 맞는 모든 항목을 검색합니다.",
   "search_choose_kinds": "결과 유형 선택",
   "search_close_filters": "필터 닫기",
   "search_constraint_expression": "필터 표현식 전체",

@@ -14661,6 +14661,7 @@
   "search_book_tags": "公開タグ",
   "search_book_tags_help": "必須タグがすべて付いていて、除外タグが一つも付いていない本を表示します。",
   "search_book_words": "単語数",
+  "search_choices_from_results": "一部の選択肢を表示できないため、このページの結果から候補を表示しています。適用すると条件に合うすべての項目を検索します。",
   "search_choose_kinds": "結果のタイプを選択",
   "search_close_filters": "絞り込みを閉じる",
   "search_constraint_expression": "絞り込み条件式全体",
