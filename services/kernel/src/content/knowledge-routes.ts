@@ -1,3 +1,4 @@
+import { KnowledgeBodyPage, KnowledgeBodyQuery, searchKnowledgeBodies } from './knowledge-body-search.ts';
 import { readKnowledgeBacklinks } from './knowledge-backlinks.ts';
 import { readKnowledgePublicationPreview } from './knowledge-publication-preview.ts';
 import { changeKnowledgeLifecycle, readKnowledgeLifecycle } from './knowledge-lifecycle.ts';
@@ -446,6 +447,36 @@ export function knowledgeRoutes(app: ReturnType<typeof createApp>, deps: Knowled
           ),
         );
         for (const anchor of result.anchors) session.record(sessionComponent(anchor));
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
+    .post(
+      customMethod('/v1/accounts/:accountId/knowledge/notebooks/:notebookId/documents', 'search'),
+      {
+        params: notebookParams(),
+        body: strictContentSchema(KnowledgeBodyQuery),
+        response: { 200: withHeaders(strictContentSchema(KnowledgeBodyPage), responseHeaders), ...failures() },
+        detail: {
+          operationId: 'knowledge_notebook.search',
+          'x-exposure': 'public',
+          'x-action': 'account:read',
+          'x-account-authority': 'self',
+          'x-authority-resource-types': ['access.account'],
+          'x-private-response': true,
+          'x-read-only': true,
+          'x-body-limit': 8192,
+          security: writeSecurity,
+        },
+      },
+      async ({ params: { accountId, notebookId }, body, actor, admission, job, session, set }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            searchKnowledgeBodies(deps, accountId, notebookId, body, { actor, deadline: job.deadline }),
+          ),
+        );
+        session.record(sessionComponent(result.anchor));
         set.headers['cache-control'] = 'private, no-store';
         return result.value;
       },
