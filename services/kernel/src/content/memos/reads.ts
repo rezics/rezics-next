@@ -19,7 +19,7 @@ import {
 import { snapshot } from '../reads.ts';
 import { currentPersonalAccount, memoOwner, prepareMemoLinks } from './authority.ts';
 import { memoRevision, type MemoSummaryRow } from './store.ts';
-import { countMemoDays, memoFilters, searchMemoWindow, type MemoSearch } from './search.ts';
+import { countMemoDays, findMemoTags, memoFilters, searchMemoWindow, type MemoSearch } from './search.ts';
 import active from './active.sql';
 import current from './current.sql';
 import history from './history.sql';
@@ -184,6 +184,10 @@ export async function searchMemos(
   context: KnowledgeReadContext,
 ) {
   const viewer = await reader(deps, owner, context);
+  if (input.tagLookup !== undefined) {
+    const { anchor, value } = await viewer.read((client) => findMemoTags(client, viewer.route, owner, input));
+    return { anchor, value: { tagPage: value, items: [], examined: 0, next: null } };
+  }
   if (input.dayBounds !== undefined) {
     const { anchor, value } = await viewer.read((client) => countMemoDays(client, viewer.route, owner, input));
     return { anchor, value: { dayCounts: value, items: [], examined: 0, next: null } };

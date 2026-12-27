@@ -25,7 +25,13 @@ import {
 import { strictContentSchema } from '../schema-validation.ts';
 import { MEMO_SUBJECT_LIMIT } from './authority.ts';
 import { changeMemo } from './commands.ts';
-import { MEMO_QUERY_LENGTH, MEMO_SEARCH_WINDOW, MEMO_TAG_LENGTH, MEMO_TAG_LIMIT } from './organization.ts';
+import {
+  MEMO_QUERY_LENGTH,
+  MEMO_SEARCH_WINDOW,
+  MEMO_TAG_LENGTH,
+  MEMO_TAG_LIMIT,
+  MEMO_TAG_PAGE,
+} from './organization.ts';
 import { listMemos, memoHistory, readMemo, searchMemos } from './reads.ts';
 
 const base = '/v1/accounts/:accountId/knowledge/memos';
@@ -63,6 +69,9 @@ const listQuery = t.Object(
 const instant = t.String({ format: 'date-time', minLength: 24, maxLength: 24 });
 const searchQuery = t.Object(
   {
+    tagLookup: t.Optional(
+      t.Object({ prefix: t.String({ maxLength: MEMO_TAG_LENGTH }), after: t.Optional(tag) }, closed),
+    ),
     dayBounds: t.Optional(t.Array(instant, { minItems: 2, maxItems: 32 })),
     q: t.Optional(t.String({ minLength: 1, maxLength: MEMO_QUERY_LENGTH })),
     tag: t.Optional(tag),
@@ -164,6 +173,9 @@ export function memoRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDep
             {
               ...page(summary).properties,
               examined: t.Integer({ minimum: 0, maximum: MEMO_SEARCH_WINDOW }),
+              tagPage: t.Optional(
+                t.Object({ labels: t.Array(tag, { maxItems: MEMO_TAG_PAGE }), more: t.Boolean() }, closed),
+              ),
               dayCounts: t.Optional(t.Array(t.Integer({ minimum: 0, maximum: 21 }), { minItems: 1, maxItems: 31 })),
             },
             closed,
