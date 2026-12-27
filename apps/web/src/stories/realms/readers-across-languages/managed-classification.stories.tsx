@@ -122,6 +122,15 @@ export const Empty: Story = { render: render({}, 'none') };
 export const Incomplete: Story = { render: render({}, 'incomplete') };
 export const Assignment: Story = { render: render('thread') };
 export const Author: Story = { render: render('thread', 'current', first.authorId) };
+export const ManagerOnly: Story = {
+  render: render('thread', 'manager-only', first.authorId),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    await expect(await view.findByRole('link', { name: /Status.*Featured/ })).toBeVisible();
+    await expect(view.queryByRole('button', { name: m.rcm_edit() })).toBeNull();
+  },
+};
 export const Conflict: Story = { render: render('thread', 'conflict') };
 export const LostSave: Story = { render: render('thread', 'lost') };
 export const ManagerToAuthor: Story = { render: render('thread', 'manager-to-author', first.authorId) };

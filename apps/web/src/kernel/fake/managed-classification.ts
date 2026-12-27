@@ -107,6 +107,7 @@ type Scenario =
   | 'none'
   | 'incomplete'
   | 'missing-starter'
+  | 'manager-only'
   | 'manager-to-author'
   | 'after-refusal';
 const missingStarter = key(88);
@@ -125,6 +126,12 @@ function allowed(request: Request) {
 
 function discussionPage(params: URLSearchParams) {
   const page = managedDiscussionFixture(interfaceRealmId);
+  if (active?.scenario === 'manager-only') {
+    const status = page.fields.find((field) => field.id === key(5))!;
+    page.fields = [{ ...status, options: status.options.filter((option) => option.managerOnly) }];
+    page.subjects = [];
+    page.canManage = false;
+  }
   if (active?.scenario === 'manager-to-author') page.canManage = true;
   if (active?.scenario === 'after-refusal') page.canManage = false;
   if (params.has('fieldsOnly')) {
@@ -152,7 +159,8 @@ function discussionPage(params: URLSearchParams) {
     return { status: 400, code: 'invalid_cursor' };
   for (const item of newestRealmDiscussions) {
     const index = interfaceRealmDiscussionThreads.findIndex((row) => row.id === item.id);
-    const choices = active?.changed.get(item.id) ?? assigned[index] ?? [];
+    const choices =
+      active?.scenario === 'manager-only' ? [featured] : (active?.changed.get(item.id) ?? assigned[index] ?? []);
     const linked = linkedModel.discussions.some((row) => row.id === item.id);
     const { id, boardId, title } = item;
     const row = { id, boardId, title, choices };

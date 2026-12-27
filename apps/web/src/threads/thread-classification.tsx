@@ -8,6 +8,7 @@ import { classificationLabels, fullLabel } from '../community/realm-community/cl
 import { ClassificationName } from '../community/realm-community/classification-name';
 import { useClassificationVisit } from '../community/realm-community/classification-visit';
 import { DiscussionChoicePicker, validDiscussionChoices } from '../community/realm-community/discussion-choice-picker';
+import { discussionChoices } from '../community/realm-community/discussion-choices';
 import { managedHref } from '../community/realm-community/managed-address';
 import {
   readManagedClassifications,
@@ -282,7 +283,19 @@ function ClassificationEditor({
                   ? m.rfm_invalid()
                   : null;
   if (!active) return null;
-  if (!canEdit && !thread.choices.length && !message) return null;
+  const rules = discussionChoices(page);
+  const canOpen =
+    canEdit &&
+    !edit &&
+    page.fields.some((field) =>
+      rules
+        .operations(thread.choices, field)
+        .some(
+          (row) =>
+            row.replacements.length > 0 || (!row.blocked && !(field.required && field.maximum === 1 && row.checked)),
+        ),
+    );
+  if (!canOpen && !(edit && canEdit) && !thread.choices.length && !message) return null;
   return (
     <div
       data-slot="thread-classification"
@@ -310,7 +323,7 @@ function ClassificationEditor({
               />
             );
           })}
-          {canEdit && !edit ? (
+          {canOpen ? (
             <Button
               ref={opener}
               type="button"
