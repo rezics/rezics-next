@@ -6539,7 +6539,7 @@
   "knowledge_collaboration_review": "ノートブックのアクセス権を確認",
   "knowledge_collaboration_review_invite": "招待内容を確認",
   "knowledge_collaboration_revoke": "直接付与したアクセス権を削除",
-  "knowledge_collaboration_role": "ノートブックでの役割",
+  "knowledge_collaboration_role": "ノートブックで直接付与された役割",
   "knowledge_collaboration_saved": "ノートブックのアクセス権を更新しました。",
   "knowledge_collaboration_saving": "ノートブックのアクセス権を更新中…",
   "knowledge_collaboration_unavailable": "共同編集者の一覧を表示できません。もう一度お試しください。",

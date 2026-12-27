@@ -6539,7 +6539,7 @@
   "knowledge_collaboration_review": "检查笔记本权限",
   "knowledge_collaboration_review_invite": "检查邀请内容",
   "knowledge_collaboration_revoke": "移除直接授权",
-  "knowledge_collaboration_role": "笔记本角色",
+  "knowledge_collaboration_role": "笔记本中直接授予的角色",
   "knowledge_collaboration_saved": "已更新笔记本权限。",
   "knowledge_collaboration_saving": "正在更新笔记本权限…",
   "knowledge_collaboration_unavailable": "当前无法读取协作者名单。请重试。",

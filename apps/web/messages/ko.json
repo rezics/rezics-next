@@ -6539,7 +6539,7 @@
   "knowledge_collaboration_review": "노트북 접근 권한 검토",
   "knowledge_collaboration_review_invite": "초대 내용 검토",
   "knowledge_collaboration_revoke": "직접 접근 권한 철회",
-  "knowledge_collaboration_role": "노트북 역할",
+  "knowledge_collaboration_role": "노트북에 직접 부여된 역할",
   "knowledge_collaboration_saved": "노트북 접근 권한을 변경했습니다.",
   "knowledge_collaboration_saving": "노트북 접근 권한을 변경하는 중…",
   "knowledge_collaboration_unavailable": "공동 작업자 목록을 불러올 수 없습니다. 다시 시도하세요.",
