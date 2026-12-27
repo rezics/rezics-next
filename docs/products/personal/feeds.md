@@ -31,7 +31,16 @@ your saved places. Open a title, go Back and choose **Mark read**. The row stays
 there so you can undo it. Next time, find it under **Read**. Choose **Mark unread**
 to put it back. Neither action moves your saved place.
 
-These marks are separate for each account in this browser. They survive a reload
+Star a post in the queue or a subscribed writer’s list to keep it for later.
+Choose **Starred** in the queue to find the most recently saved first, including
+posts you’ve already read. Choose the star again to remove it. A missing source
+can leave gaps. Try again or refresh to recheck your subscriptions.
+
+To catch up on several posts, open **Unread** and choose **Select page**. Check the titles and handles.
+Unread posts start checked unless starred. Clear anything you want to leave unread.
+Confirm the count at the bottom or cancel. The next page needs its own selection.
+
+Stars and read marks are separate for each account in this browser. They survive a reload
 and resubscribing to the same author. Another browser starts fresh. Clearing site
 data removes them. If a page has no matches, follow the next page when offered.
 Refresh to start again, including authors who were unavailable.

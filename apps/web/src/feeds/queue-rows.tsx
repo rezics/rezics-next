@@ -12,12 +12,13 @@ import { setIssueStar } from './issue-stars';
 import { operations } from './update-read';
 
 type Props = {
+  review: boolean;
   rows: QueueRow[];
   handles: Map<string, string>;
   open: (event: MouseEvent<HTMLAnchorElement>, href: string) => void;
 };
 
-export function QueueRows({ rows, handles, open }: Props) {
+export function QueueRows({ rows, handles, open, review }: Props) {
   const origin = useReaderCurrentOrigin('queue-page', operations);
   const date = new Intl.DateTimeFormat(getLocale(), { dateStyle: 'medium' });
   const [items, setItems] = useState(rows);
@@ -32,7 +33,8 @@ export function QueueRows({ rows, handles, open }: Props) {
   useLayoutEffect(() => {
     const intent = focus.current;
     focus.current = null;
-    if (intent === 'start') list.current?.querySelector<HTMLElement>('[role=checkbox]')?.focus();
+    if (intent === 'start')
+      list.current?.querySelector<HTMLElement>('[role=checkbox]:not([aria-disabled=true])')?.focus();
     if (intent === 'cancel') trigger.current?.focus();
     if (intent === 'done') list.current?.querySelector<HTMLElement>('li:last-child a')?.focus({ preventScroll: true });
   }, [selected]);
@@ -66,7 +68,7 @@ export function QueueRows({ rows, handles, open }: Props) {
 
   return (
     <>
-      {unread.length > 1 && (
+      {review && unread.length > 1 && (
         <div className="mb-2 flex flex-wrap items-center gap-2">
           <Button
             ref={trigger}
@@ -142,8 +144,12 @@ export function QueueRows({ rows, handles, open }: Props) {
                     title={action}
                     onClick={() => void apply([item.key], { read: !item.read })}
                   >
-                    {item.read ? <Undo2 aria-hidden /> : <Check aria-hidden />}
-                    <span className="hidden sm:inline">{action}</span>
+                    {item.read ? (
+                      <Undo2 className="hidden sm:block" aria-hidden />
+                    ) : (
+                      <Check className="hidden sm:block" aria-hidden />
+                    )}
+                    {action}
                   </Button>
                 </div>
               )}

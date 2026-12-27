@@ -27,8 +27,7 @@ type Props = {
 
 export function ReadingQueue({ ids, authors, owner, resume, remember, initialFilter, refresh }: Props) {
   const router = useRouter();
-  const handles = new Map(authors.map(({ id, handle }) => [id, '@' + handle]));
-  const active = ids.filter((id) => handles.has(id));
+  const active = ids.filter((id) => authors.some((author) => author.id === id));
   const sources = JSON.stringify([ids, active]);
   const [queue, show] = useState<Queue>(() =>
     resume?.sources === sources ? resume.queue : { position: firstPosition(), filter: initialFilter },
@@ -36,17 +35,32 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initialFil
   const { position, filter } = queue;
   const root = useRef<HTMLDivElement>(null);
   const moving = useRef(false);
-  const query = useUpdateRead(['queue', active, position.cursor, filter], true, async (options) => {
-    const { loadAuthorUpdates } = await import('./actions');
-    return issueQueue(options.data.subject, active, position.cursor, filter, (accountId, selection) => {
-      options.signal.throwIfAborted();
-      return loadAuthorUpdates({
-        ...options,
-        data: { ...options.data, accountId, selection },
-      });
-    });
+  const query = useUpdateRead(['queue', sources, position.cursor, filter], true, async (options) => {
+    const { loadAuthorUpdates, updateAuthors } = await import('./actions');
+    const directory = await updateAuthors({ ...options, data: { ...options.data, lookup: { ids } } });
+    const available = new Set(directory.map((author) => author.id));
+    // Native cursors keep a slot per subscription even if its author disappears.
+    // Starred uses a single sequence across the currently available writers.
+    const writers = filter === 'starred' ? ids.filter((id) => available.has(id)) : ids;
+    const page = await issueQueue(
+      options.data.subject,
+      writers,
+      position.cursor,
+      filter,
+      async (accountId, selection) => {
+        options.signal.throwIfAborted();
+        if (!available.has(accountId)) return null;
+        return loadAuthorUpdates({
+          ...options,
+          data: { ...options.data, accountId, selection },
+        });
+      },
+    );
+    return { page, directory };
   });
-  const page = query.isError || query.isFetching ? undefined : query.data;
+  const data = query.isError || query.isFetching ? undefined : query.data;
+  const handles = new Map(data?.directory.map(({ id, handle }) => [id, '@' + handle]));
+  const page = data?.page;
   const result = page === 'expired' ? undefined : page;
   const unavailable = ids.filter((id) => !handles.has(id) || result?.unavailable.includes(id));
   const expired =
@@ -88,17 +102,17 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initialFil
           className={choiceGroupClass}
           value={[filter]}
           onValueChange={([value]) => {
-            if (!busy && (value === 'read' || value === 'unread' || value === 'starred'))
+            if (value === 'read' || value === 'unread' || value === 'starred')
               move({ filter: value, position: firstPosition() });
           }}
         >
-          <ToggleGroupItem value="unread" className={choiceItemClass} aria-disabled={busy}>
+          <ToggleGroupItem value="unread" className={choiceItemClass}>
             {m.feeds_queue_unread()}
           </ToggleGroupItem>
-          <ToggleGroupItem value="read" className={choiceItemClass} aria-disabled={busy}>
+          <ToggleGroupItem value="read" className={choiceItemClass}>
             {m.feeds_queue_read()}
           </ToggleGroupItem>
-          <ToggleGroupItem value="starred" className={choiceItemClass} aria-disabled={busy}>
+          <ToggleGroupItem value="starred" className={choiceItemClass}>
             {m.feeds_queue_starred()}
           </ToggleGroupItem>
         </ToggleGroup>
@@ -158,6 +172,7 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initialFil
             )}
             <QueueRows
               key={JSON.stringify([filter, position.cursor, query.dataUpdatedAt])}
+              review={filter === 'unread'}
               rows={result.rows}
               handles={handles}
               open={open}
