@@ -2,8 +2,10 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
 import { createKnowledgeDiscoverySource } from '../../src/content/knowledge-discovery.ts';
 import { advanceKnowledgeLifecycleRestorePage } from '../../src/content/knowledge-lifecycle-work.ts';
+import readAncestors from '../../src/content/knowledge-placement-ancestors.sql';
 import { routeOf } from '../../src/route/route.ts';
 import { postPublicationFixture } from './support/post-publication-fixture.ts';
+import { observeSql } from './support/sql-observer.ts';
 
 setDefaultTimeout(180_000);
 let f: Awaited<ReturnType<typeof postPublicationFixture>>;
@@ -46,6 +48,45 @@ async function setLifecycle(documentId: string, sql: string) {
     documentId,
   ]);
 }
+
+test('current outlines read one parent path per nested page and skip hidden children across a cursor', async () => {
+  const w = await workspace();
+  const parent = await w.create('Parent');
+  const hidden = await w.create('Trashed', parent.placementId);
+  const first = await w.create('First', parent.placementId);
+  const purging = await w.create('Purging', parent.placementId);
+  const purged = await w.create('Purged', parent.placementId);
+  const last = await w.create('Last', parent.placementId);
+  await f.command(`/v1/knowledge/documents/${hidden.documentId}:trash`, w.input('0'), 200);
+  // Isolate each purge fence even if the current head is still present.
+  await setLifecycle(purging.documentId, 'purge_started_at=now()');
+  await setLifecycle(purged.documentId, 'purge_completed=true');
+
+  const outline = `/v1/accounts/${f.author.actor.accountId}/knowledge/notebooks/${w.notebook.notebookId}/outline`;
+  const branch = `${outline}?limit=1&parentPlacementId=${parent.placementId}`;
+  const trace = observeSql(f.pool);
+  const paths = () =>
+    trace.records
+      .filter(({ statement }) => statement === readAncestors['~standard'].query.text)
+      .map(({ parameters }) => parameters[readAncestors.params.indexOf('placement_id')]);
+  try {
+    const root = await f.call('GET', outline);
+    expect(root.value.placements).toEqual([expect.objectContaining({ documentId: parent.documentId })]);
+    expect(paths()).toEqual([]);
+    const page = await f.call('GET', branch);
+    expect(page.value.placements).toEqual([expect.objectContaining({ documentId: first.documentId })]);
+    expect(page.value.next).toEqual(expect.any(String));
+    expect(paths()).toEqual([parent.placementId]);
+    const tail = await f.call('GET', `${branch}&cursor=${encodeURIComponent(page.value.next)}`);
+    expect(tail.value.placements).toEqual([expect.objectContaining({ documentId: last.documentId })]);
+    expect(tail.value.next).toBeNull();
+    expect(paths()).toEqual([parent.placementId, parent.placementId]);
+  } finally {
+    await trace.close();
+  }
+  await f.command(`/v1/knowledge/documents/${parent.documentId}:trash`, w.input('0'), 200);
+  expect((await f.call('GET', branch)).status).toBe(404);
+});
 
 test('the private notebook trash lists searchable recoverable roots and reuses document recovery', async () => {
   const w = await workspace();

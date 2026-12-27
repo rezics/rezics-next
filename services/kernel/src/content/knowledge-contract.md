@@ -31,6 +31,20 @@ They omit notebook/account identity and depend on current Content selection, inc
 Knowledge permits 32 primary placements per ancestor chain and 64 revision Subject references plus the notebook
 Subject. Notebook size is uncapped; canonical bytes use the existing 2 MiB validator.
 
+### Current outline pages
+
+The [owner and collaborator reader](knowledge-reads.ts) checks the selected parent and its ancestors once in
+the authorized notebook snapshot. A nested page uses one [recursive query](knowledge-placement-ancestors.sql)
+for at most 32 placements. A root page needs none. Each candidate must link to that parent, fit within 31
+ancestors, have a distinct placement and pass its own deletion and purge checks.
+
+The [sibling read](knowledge-store.ts) returns up to 128 candidates and one lookahead in position and placement
+order. Each row carries one lifecycle flag. A Subject filter adds at most one batch of current-head matches.
+Hidden rows consume the same scan budget. An extra eligible child resumes the page after the last returned
+placement. Exhausting the scan with more candidates resumes after the last examined placement, even on an
+empty page. These bounds describe returned rows and ancestry queries. Physical join work depends on the plan.
+The [lifecycle case](../../test/content/knowledge-lifecycle.test.ts) covers the parent query count across a cursor.
+
 ### Trash and restore lifecycle
 
 [Access and lifecycle](../../../../docs/knowledge/access.md#access-and-lifecycle) owns the product contract.
