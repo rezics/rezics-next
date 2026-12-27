@@ -137,6 +137,12 @@ older generations and without `discovery-v1`.
 Creator name, merge and concealment changes re-project every indexed work that cites the creator,
 in any partition; an activated release re-projects works with stale release stamps.
 
+Listing counts and standard public figures affect only the local document. When these
+are the only Subject changes, [Discovery](../indexer.ts) still reads current and old
+local keys but skips the reverse creator lookup. This avoids even the first empty
+search on a direct lookup. Mixed Subject batches retain their full creator set.
+Release sweeps run independently.
+
 For a single creator chunk or one stale-release lookup that fills the first
 500-hit page, `credit-dependent-run.ts` retains addresses by home in the
 strict ascending identity order supplied by the index. Reject a repeated,
