@@ -1,7 +1,8 @@
 import { beforeAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { withQueryAccounting } from '../../src/database/pool.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { createKernel } from '../../src/http/kernel.ts';
 import { createRealAccess } from './real-access.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -13,7 +14,7 @@ import { openSemanticTestDatabase } from './support/database.ts';
 
 const { pool, admin } = openSemanticTestDatabase();
 const accounts = { editor: '019a1b2c-3d4e-7f00-8a00-ed170e000001' };
-const actions = ['subject:create', 'subject:read', 'statement:propose'];
+const actions = ['subject:create', 'subject:read', 'statement:propose', 'moderation:hide', 'moderation:takedown'];
 const realAccess = await createRealAccess(admin, accounts, actions);
 const tokens: KeyRing = { current: 1, keys: new Map([[1, new Uint8Array(32).fill(13)]]) };
 const kernel = createKernel({
@@ -257,3 +258,83 @@ test('qualified and plain credits retain separate original assertions, citations
   const disclosed = disclosedRelationStatement(concealed, new Map([[actor.id, page.body.links[0].related[actor.id]]]));
   expect(disclosed?.references).toEqual([]);
 });
+
+test('holder visibility resumes a split credit after a full page of withdrawals and an interrupted receiver', async () => {
+  const actor = await create('schema:Person', 'Visibility actor');
+  const character = await create('wd:Q95074', 'Visibility character');
+  const role = await create('skos:Concept', 'Visibility role');
+  const work = await create('schema:Movie', 'Split credit', {
+    'wdt:P725': [
+      statement('wdt:P725', actor.id, [statement('wdt:P453', character.id), statement('wdt:P3831', role.id)]),
+    ],
+  });
+  const route = routeOf(work.id)!;
+  const partition = partitionOf(route);
+  const projection = linkProjection(pool);
+  const nil = '00000000-0000-0000-0000-000000000000';
+  for (const action of ['moderation:hide', 'moderation:takedown'])
+    await realAccess.grant({ route: 0, id: GLOBAL_CONTEXT }, 'editor', action);
+
+  // Already retired at the hide cut. The cast base is raw key 200 and its role is 201.
+  await admin.query(
+    `INSERT INTO semantic.outbound_link
+       (route,subject_id,property,filter_value,order_key,target_subject_id,statement_id,slot_id,
+        relation,source_revision,source_security_revision,value,present,recorded_transaction_id)
+     SELECT $1,$2,'schema:character',$3,'1',$3,statement,$4,true,1,1,'novalue',false,$5
+     FROM unnest($6::uuid[]) AS missing(statement)`,
+    [route, work.id, nil, newId(route), randomUUID(), Array.from({ length: 199 }, () => newId(route))],
+  );
+
+  async function expectCopies(base: boolean, inverse: boolean, filtered: boolean) {
+    const forward = await admin.query(
+      `SELECT l.filter_value,l.present,l.character_target,n.value::integer AS total
+       FROM semantic.outbound_link l LEFT JOIN semantic.outbound_link_count n USING(route,subject_id,property,filter_value)
+       WHERE l.route=$1 AND l.subject_id=$2 AND l.property='wdt:P725' ORDER BY l.filter_value`,
+      [route, work.id],
+    );
+    expect(forward.rows).toEqual([
+      { filter_value: nil, present: base, character_target: character.id, total: Number(base) },
+      { filter_value: role.id, present: filtered, character_target: null, total: Number(filtered) },
+    ]);
+    const backward = await admin.query(
+      `SELECT l.subject_id,l.filter_value,l.present,n.value::integer AS total
+       FROM semantic.inbound_link l LEFT JOIN semantic.inbound_link_count n USING(route,subject_id,property,filter_value)
+       WHERE l.source_subject_id=$1 AND l.property='wdt:P725'`,
+      [work.id],
+    );
+    expect(backward.rows).toHaveLength(3);
+    expect(backward.rows).toEqual(
+      expect.arrayContaining([
+        { subject_id: actor.id, filter_value: nil, present: inverse, total: Number(inverse) },
+        { subject_id: character.id, filter_value: character.id, present: inverse, total: Number(inverse) },
+        { subject_id: actor.id, filter_value: role.id, present: filtered, total: Number(filtered) },
+      ]),
+    );
+  }
+
+  await expectCopies(true, true, true);
+  for (const action of ['hide', 'restore']) {
+    const visible = action === 'restore';
+    const result = await call('POST', `/v1/subjects/${work.id}:${action}`, { reason: 'Credit visibility' });
+    expect(result.response.status, JSON.stringify(result.body)).toBe(200);
+    await projection.run(partition);
+    await expectCopies(!visible, !visible, !visible);
+    const stop = visible ? /INSERT INTO semantic\.inbound_link\b/i : /INSERT INTO semantic\.outbound_link\b/i;
+    const interrupted = withQueryAccounting(
+      {
+        connection: (dispatch) => dispatch(),
+        async query(sql, _values, dispatch) {
+          if (stop.test(sql)) throw new Error('Interrupted second mirror');
+          return dispatch();
+        },
+      },
+      () => projection.run(partition),
+    );
+    await expect(interrupted).rejects.toThrow('Interrupted second mirror');
+    await expectCopies(true, false, !visible);
+    await projection.run(partition);
+    await expectCopies(visible, visible, !visible);
+    await projection.run(partition);
+    await expectCopies(visible, visible, visible);
+  }
+}, 30_000);

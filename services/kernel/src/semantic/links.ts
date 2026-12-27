@@ -45,9 +45,10 @@ import checkLinkDate from './link-date-check.sql';
 import { installedDate, readLinkDate, readLinkDates, type DateCopy } from './link-date.ts';
 import { holderFacts, holderKeys, labelOrderKey, positionKey, readHolderKeys } from './link-keys.ts';
 import { factDataTypes, resolveItem, type Statement, type FactRow } from './item.ts';
-import { contextLinkChanges, contextRelationMembership, linkChanges, relationRepairPayload } from './link-changes.ts';
-import { hiddenCandidateKeys, slotView } from './slots.ts';
-import { readContextDefaults, readContextDefaultsSnapshot, type ContextRecord } from './context.ts';
+import { contextRelationMembership, relationRepairPayload } from './link-changes.ts';
+import { restoreLinkMembers } from './link-visibility.ts';
+import { hiddenCandidateKeys } from './slots.ts';
+import { readContextDefaultsSnapshot, type ContextRecord } from './context.ts';
 import {
   readSubjectSummaries,
   type DisplaySummary,
@@ -59,7 +60,7 @@ import { matchesTarget } from './targets.ts';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
 import type { Pool, PoolClient } from 'pg';
 import { runCommand, type CommandTransaction } from '../command/command.ts';
-import { hasQueryAccounting, partitionReadClients, withConnection } from '../database/pool.ts';
+import { hasQueryAccounting, partitionReadClients } from '../database/pool.ts';
 import { partitionReadClientObservation } from '../database/read-snapshot.ts';
 import { projectBatch, type Envelope } from '../events/log.ts';
 import type { Relay } from '../events/relays.ts';
@@ -193,7 +194,7 @@ type LinksVisibilityChanged = {
   security_revision: number;
   release: string;
   visible: boolean;
-  cursor: (string | number)[];
+  cursor: [] | [context: string, property: string, filter: string, statement: string];
 };
 type StoredChange = {
   context_id?: string;
@@ -1056,140 +1057,110 @@ async function enqueueVisibilityContinuation(pool: Pool, data: LinksVisibilityCh
   }));
 }
 
-async function applyVisibilityPage(pool: Pool, data: LinksVisibilityChanged): Promise<void> {
+type VisibilityRow = OutboundProjectionRow & {
+  present: boolean;
+  character_target: string | null;
+  source_key_revision: number;
+};
+
+async function visibilityPage(client: CommandTransaction, data: LinksVisibilityChanged) {
   const route = routeOf(data.subject)!;
-  const [afterProperty, afterTarget, afterStatement, afterFilter] = data.cursor;
-  const rows = (await listOutboundVisibility.run(pool, {
+  const [context, property, filter, statement] = data.cursor;
+  const rows = (await listOutboundVisibility.run(client, {
     route,
     subject_id: data.subject,
-    visible: data.visible,
-    after_property: typeof afterProperty === 'string' ? afterProperty : '',
-    after_target: typeof afterTarget === 'string' ? afterTarget : NIL_UUID,
-    after_statement: typeof afterStatement === 'string' ? afterStatement : NIL_UUID,
-    after_filter: typeof afterFilter === 'string' ? afterFilter : NIL_UUID,
-    after_context: typeof data.cursor[4] === 'string' ? data.cursor[4] : NIL_UUID,
-  })) as (Omit<OutboundProjectionRow, 'route' | 'subject_id' | 'statement_id' | 'slot_id'> & {
-    statement: string;
-    slot: string;
-  })[];
-  const page = rows.slice(0, 100);
-  if (page.length === 0) return;
-  const release = await readRelease(pool, data.release);
-  if (!release) throw new Error('Subject revision release is missing');
-  const keys = await readHolderKeys(pool, data.subject);
-  let changes: StoredOutboundChange[];
-  if (!data.visible) {
-    changes = page.map((raw) => {
-      const row = outboundProjectionRow({
-        ...raw,
-        subject_id: data.subject,
-        route,
-        statement_id: raw.statement,
-        slot_id: raw.slot,
+    after_context: context ?? NIL_UUID,
+    after_property: property ?? '',
+    after_filter: filter ?? NIL_UUID,
+    after_statement: statement ?? NIL_UUID,
+  })) as VisibilityRow[];
+  const last = rows.length > 100 ? rows[99] : undefined;
+  // A restore that committed its first mirror still owes inverse delivery and the install check.
+  const security = BigInt(data.security_revision);
+  const page = rows.slice(0, 100).filter((row) => {
+    if (row.source_revision !== data.revision) return row.source_revision < data.revision;
+    const stored = BigInt(row.source_security_revision);
+    return stored < security || (data.visible && row.present && stored === security);
+  });
+  return { page, last };
+}
+
+async function hideLinkMembers(pool: Pool, data: LinksVisibilityChanged, page: VisibilityRow[]) {
+  const outbound: StoredOutboundChange[] = [];
+  const inbound: StoredChange[] = [];
+  for (const row of page) {
+    const change = outboundProjectionRow(row);
+    change.sourceRevision = data.revision;
+    change.sourceSecurityRevision = data.security_revision;
+    change.present = false;
+    outbound.push(change);
+    const withdraw = (subjectId: string, filterValue: string) => {
+      inbound.push({
+        route: routeOf(subjectId)!,
+        subjectId,
+        context_id: row.context_id,
+        suppressed: row.suppressed,
+        property: row.property,
+        sourceSubjectId: data.subject,
+        statementId: row.statement_id,
+        sourceRevision: data.revision,
+        sourceSecurityRevision: data.security_revision,
+        outboundOrder: change.outboundOrder,
+        present: false,
+        sourceKeyRevision: row.source_key_revision,
+        position: 0n,
+        sourceType: row.source_type,
+        orderKey: row.source_order_key,
+        filterValue,
       });
-      row.sourceRevision = data.revision;
-      row.sourceSecurityRevision = data.security_revision;
-      row.present = false;
-      return row;
-    });
-  } else {
-    const slots = new Map<string, { property: string; slot: string; context: string }>();
-    for (const row of page) {
-      const entry = { property: String(row.property), slot: String(row.slot), context: String(row.context_id) };
-      slots.set(`${entry.property}\0${entry.slot}\0${entry.context}`, entry);
-    }
-    const identity = await withConnection(pool, (client) => holderFacts(client, data.subject, release));
-    const metadata = { subject: data.subject, release, type: identity.type, identityFacts: identity.facts };
-    const links = await withConnection(pool, async (client) => {
-      const result = [];
-      const defaults = new Map<string, ContextRecord['defaults']>();
-      for (const { context } of slots.values())
-        if (!defaults.has(context)) defaults.set(context, await readContextDefaults(client, context));
-      for (const { property, slot, context } of slots.values()) {
-        const global = (await slotView(client, data.subject, property, GLOBAL_CONTEXT, {}, slot)).facts;
-        if (context === GLOBAL_CONTEXT) {
-          result.push(...linkChanges([], global, factDataTypes(release, global), metadata));
-        } else {
-          const selected = (await slotView(client, data.subject, property, context, defaults.get(context)!, slot))
-            .facts;
-          result.push(
-            ...contextLinkChanges(
-              global,
-              global,
-              selected,
-              factDataTypes(release, [...global, ...selected]),
-              metadata,
-              context,
-            ),
-          );
-        }
-      }
-      return result;
-    });
-    changes = links.map((link) => ({
-      route,
-      subjectId: data.subject,
-      context_id: link.context_id ?? GLOBAL_CONTEXT,
-      suppressed: link.suppressed ?? false,
-      property: link.property,
-      statementId: link.statement,
-      target: link.target,
-      slotId: link.slot_id ?? '',
-      relation: link.relation === true,
-      external: link.external ?? null,
-      value: link.value ?? (link.target === null ? 'somevalue' : 'value'),
-      outboundOrder: link.outbound_order ?? null,
-      outboundOrderKey: link.outbound_order_key ?? '',
-      sourceType: keys.source_type,
-      sourceOrderKey: link.order_key ?? '',
-      sourceRevision: data.revision,
-      sourceSecurityRevision: data.security_revision,
-      present: true,
-      position: 0n,
-      filterValue: link.filter_value ?? NIL_UUID,
-    }));
+    };
+    if (row.target) withdraw(row.target, row.filter_value);
+    if (row.filter_value === NIL_UUID && row.character_target) withdraw(row.character_target, row.character_target);
   }
-  await applyOutboundChanges(pool, changes);
-  await applyChanges(
-    pool,
-    changes.flatMap((change): StoredChange[] =>
-      change.target === null
-        ? []
-        : [
-            {
-              route: routeOf(change.target)!,
-              subjectId: change.target,
-              context_id: change.context_id ?? GLOBAL_CONTEXT,
-              suppressed: change.suppressed ?? false,
-              property: change.property,
-              sourceSubjectId: data.subject,
-              statementId: change.statementId,
-              sourceRevision: data.revision,
-              sourceSecurityRevision: data.security_revision,
-              outboundOrder: change.outboundOrder,
-              present: change.present,
-              ...(change.sourceKeyRevision === undefined ? {} : { sourceKeyRevision: change.sourceKeyRevision }),
-              position: 0n,
-              sourceType: change.sourceType,
-              orderKey: change.sourceOrderKey,
-              filterValue: change.filterValue,
-            },
-          ],
-    ),
-  );
-  if (rows.length > page.length) {
-    const last = page.at(-1)!;
+  // Until every inverse returns, the forward still identifies the outstanding page on replay.
+  // Fence older absences too. Another worker may still hold a restore sampled before this hide.
+  await applyChanges(pool, inbound);
+  await applyOutboundChanges(pool, outbound);
+}
+
+async function applyVisibilityPage(pool: Pool, data: LinksVisibilityChanged): Promise<void> {
+  let last: VisibilityRow | undefined;
+  if (data.visible) {
+    const restored = await withPublicStatementReader(() =>
+      withReadTransaction(pool, async (client) => {
+        const holder = await readVisibility.run(client, { route: routeOf(data.subject)!, subject_id: data.subject });
+        if (holder?.visibility !== 'visible') return;
+        const { page, last } = await visibilityPage(client, data);
+        const changes = page.length ? await restoreLinkMembers(client, data.subject, data.release, page) : [];
+        return { last, changes };
+      }),
+    );
+    if (!restored) return;
+    last = restored.last;
+    if (restored.changes.length) {
+      const input: RelationProjectionInput[] = [
+        {
+          position: 0n,
+          events: [{ type: LINKS_CHANGED, data: { ...data, changes: restored.changes } }],
+        },
+      ];
+      const outbound = [...newestOutboundChanges(input).values()].flat();
+      const inbound = newestChanges(input);
+      await applyOutboundChanges(pool, outbound);
+      await applyChanges(pool, inbound);
+      await reconcileLinkInstall(pool, outbound, inbound);
+    }
+  } else {
+    const hidden = await visibilityPage(pool, data);
+    last = hidden.last;
+    await hideLinkMembers(pool, data, hidden.page);
+  }
+  // The lookahead belongs to the next raw page, even when no proposal survived this one.
+  if (last)
     await enqueueVisibilityContinuation(pool, {
       ...data,
-      cursor: [
-        String(last.property),
-        typeof last.target === 'string' ? last.target : NIL_UUID,
-        String(last.statement),
-        String(last.filter_value),
-        String(last.context_id),
-      ],
+      cursor: [last.context_id, last.property, last.filter_value, last.statement_id],
     });
-  }
 }
 
 /** Apply a link publication through the existing receiver upserts and receiving custody. */
