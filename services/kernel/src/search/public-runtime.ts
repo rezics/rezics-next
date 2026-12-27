@@ -1460,7 +1460,11 @@ export async function readPublicSearchPage<T>(options: {
   releaseExhausted?: DefaultPublicFilterRuntime['releaseExhausted'];
   /** A trusted planner choice. Prepared is the conservative default, not a claim of readiness. */
   snapshot?: 'pit' | 'prepared';
-  check: (hits: readonly SearchHit[], titleWorks?: TitleWorkCandidates) => Promise<ReadonlyMap<SearchHit, T>>;
+  check: (
+    hits: readonly SearchHit[],
+    titleWorks?: TitleWorkCandidates,
+    firstPitWindow?: boolean,
+  ) => Promise<ReadonlyMap<SearchHit, T>>;
   canonicalId: (value: T) => string;
 }): Promise<PublicSearchRead<T>> {
   const { operations, context, plan } = options;
@@ -1558,6 +1562,7 @@ export async function readPublicSearchPage<T>(options: {
     }
   };
   try {
+    let firstPitWindow = queried.snapshot.kind === 'pit';
     const page = await collectRetainedUsefulPage({
       limit,
       prepared: queried.snapshot.kind === 'prepared',
@@ -1582,7 +1587,11 @@ export async function readPublicSearchPage<T>(options: {
         }
         return unavailable(result, options.continuation !== undefined);
       },
-      check: (hits) => options.check(hits, coverage.titleWorkCandidates),
+      check: (hits) => {
+        const first = firstPitWindow;
+        firstPitWindow = false;
+        return options.check(hits, coverage.titleWorkCandidates, first);
+      },
       canonicalId: options.canonicalId,
       consume: ({ execution, consumed }) => coverage.consume(execution, consumed),
     });
