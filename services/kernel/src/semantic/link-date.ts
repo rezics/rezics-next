@@ -1,14 +1,16 @@
 import type { Pool } from 'pg';
 import type { CommandTransaction } from '../command/command.ts';
 import { readActiveFencesInSnapshot, type SourceFenceTuple } from '../content/source-fences.ts';
+import { jsonParameter } from '../database/json.ts';
 import { routeOf } from '../route/route.ts';
 import { LINK_KEYS_CHANGED } from './events.ts';
-import { slotView } from './slots.ts';
+import { hiddenCandidateKeys, slotId, slotView } from './slots.ts';
 import { withPublicStatementReader } from './statement-disclosure.ts';
 import { withReadTransaction } from './read.ts';
-import { holderKeys } from './link-keys.ts';
+import { dateOrderKey, holderKeys } from './link-keys.ts';
 import { readSubjectPageSourceOwners } from './subject-page-publication-store.ts';
 import readHead from './link-date-head.sql';
+import readPoints from './link-date-points.sql';
 import advance from './link-date-advance.sql';
 
 export const publicationDate = 'schema:datePublished';
@@ -81,6 +83,45 @@ export function readLinkDate(pool: Pool, subject: string) {
       date: head.visibility === 'visible' ? holderKeys(disclosed, head.type).date : '1',
     };
   });
+}
+
+/** Resolve only this receiving page. Every exception rereads its entire proof,
+ * including the clock, after releasing the common snapshot. */
+export async function readLinkDates(pool: Pool, subjects: readonly string[]) {
+  const dates = new Map<string, Awaited<ReturnType<typeof readLinkDate>>>();
+  if (!subjects.length) return dates;
+  const unique = new Set(subjects);
+  if (unique.size > 200) throw new RangeError('A date page accepts at most 200 endpoints');
+  const points = [...unique].map((subject, idx) => ({
+    idx,
+    route: routeOf(subject)!,
+    subject_id: subject,
+    slot_id: slotId(subject, publicationDate),
+  }));
+  await withReadTransaction(pool, async (client) => {
+    const rows = await readPoints.run(client, { points: jsonParameter(points), property: publicationDate });
+    const candidates = rows.flatMap(({ idx, candidate_id }) => {
+      if (!candidate_id) return [];
+      const { route, subject_id } = points[idx]!;
+      return [{ route, subject_id, candidate_id }];
+    });
+    const hidden = await withPublicStatementReader(() => hiddenCandidateKeys(client, candidates));
+    for (const row of rows) {
+      if (!row.type || !row.revision || row.version == null) continue;
+      const subject = points[row.idx]!.subject_id;
+      const disclosed = row.candidate_id && !hidden.has(`${subject}\n${row.candidate_id}`);
+      dates.set(subject, {
+        type: row.type,
+        revision: row.revision,
+        version: row.version,
+        date: disclosed ? dateOrderKey({ time: row.published_time }) : '1',
+      });
+    }
+  });
+  for (const { subject_id } of points) {
+    if (!dates.has(subject_id)) dates.set(subject_id, await readLinkDate(pool, subject_id));
+  }
+  return dates;
 }
 
 /** Installation can race a previous walk past this address. Each committed positive
