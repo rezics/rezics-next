@@ -7,6 +7,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../resource-identifier';
 import { useSubjectLabels } from '../subject/public-labels';
 import { m } from '../paraglide/messages.js';
+import { browserPublicOrigin } from '../shell/origin';
 import { isKnowledgeId } from './private-knowledge';
 import { PassagePreview } from './passage-preview';
 import { passageLabel } from '../passage-label';
@@ -38,7 +39,7 @@ import {
 import { LocalReferencePicker, type LocalReferenceSource } from './reference-local';
 import { pastedChapter } from '../books/reader/address';
 import { appendChapter, containsChapter } from './chapter-source';
-import { inspectPastedReference, referenceAddressLimit } from './reference-paste';
+import { inspectPastedReference, publicPasteOrigin, referenceAddressLimit } from './reference-paste';
 import { referenceCopy } from './reference-copy';
 import { ConversationTurnPreview, KnowledgeReferenceList, referenceControl, referenceInput } from './reference-view';
 import type { ReferenceInspector, ReferenceInspection } from './reference-read';
@@ -163,8 +164,8 @@ export function KnowledgeReferenceAuthoring({
   const adding = !!editing && !draft.references.some((item) => item.id === editing.id);
   const addingSource = editing?.kind === 'revision' && adding;
   const chapter =
-    addingSource && inspect && typeof window !== 'undefined'
-      ? pastedChapter(address, window.location.origin)
+    addingSource && inspect && address && typeof window !== 'undefined'
+      ? pastedChapter(address, publicPasteOrigin(address.trim()))
       : undefined;
   const blocks: { value: string; label: string; text: string }[] = [];
   if (editing || draft.references.some((item) => item.target?.kind === 'fact' && item.sourceBlockId)) {
@@ -288,7 +289,7 @@ export function KnowledgeReferenceAuthoring({
       return;
     const ticket = ++pasteSequence.current;
     setPasteState('loading');
-    const result = await inspectPastedReference(link, window.location.origin, locale, inspect, selected.kind);
+    const result = await inspectPastedReference(link, publicPasteOrigin(link), locale, inspect, selected.kind);
     if (ticket !== pasteSequence.current || disabledRef.current) return;
     setPasteState(result.state);
     if (result.state !== 'ready') return;
@@ -661,7 +662,7 @@ export function KnowledgeReferenceAuthoring({
                       </p>
                     )}
                     {chapter ? (
-                      <a href={chapter} target="_blank" rel="noreferrer" className="underline">
+                      <a href={browserPublicOrigin() + chapter} target="_blank" rel="noreferrer" className="underline">
                         {copy.chapterOpen}
                       </a>
                     ) : (
@@ -766,9 +767,9 @@ export function KnowledgeReferenceAuthoring({
                   <Button
                     type="button"
                     className={referenceControl}
-                    disabled={containsChapter(draft.body, window.location.origin + chapter)}
+                    disabled={containsChapter(draft.body, browserPublicOrigin() + chapter)}
                     onClick={(event) => {
-                      const body = appendChapter(draft.body, chapter, window.location.origin, copy.chapterOpen);
+                      const body = appendChapter(draft.body, chapter, browserPublicOrigin(), copy.chapterOpen);
                       onChange({ ...draft, body });
                       finishEntry(event);
                     }}

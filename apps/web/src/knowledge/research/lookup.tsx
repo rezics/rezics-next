@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -13,8 +13,17 @@ import { KnowledgeDiscoveryCaller } from '../discovery-panel';
 import { referenceAddressLimit } from '../reference-paste';
 import { KnowledgeDetails, knowledgeControl } from '../workspace';
 
-export function SourceLookup({ onAdd, busy }: { onAdd: (link: string) => boolean; busy: boolean }) {
+export function SourceLookup({
+  onAdd,
+  busy,
+}: {
+  onAdd: (link: string, reject?: (message: string) => void) => boolean;
+  busy: boolean;
+}) {
   const [text, setText] = useState('');
+  const [error, setError] = useState('');
+  const errorId = useId();
+  const input = useRef<HTMLInputElement>(null);
   const [subjects, setSubjects] = useState<ProgressPickerSubject[]>([]);
   const subjectId = subjects[0]?.id;
   const source = readerSessionSource(useQueryClient());
@@ -26,7 +35,13 @@ export function SourceLookup({ onAdd, busy }: { onAdd: (link: string) => boolean
 
   function submit(e: FormEvent) {
     e.preventDefault();
-    if (onAdd(text.trim())) setText('');
+    if (onAdd(text.trim(), setError)) {
+      setError('');
+      setText('');
+    } else {
+      input.current?.focus({ preventScroll: true });
+      input.current?.scrollIntoView({ block: 'center' });
+    }
   }
 
   return (
@@ -35,18 +50,29 @@ export function SourceLookup({ onAdd, busy }: { onAdd: (link: string) => boolean
         <label className="grid min-w-0 grow basis-64 gap-1.5 text-sm font-medium">
           {m.research_paste()}
           <Input
+            ref={input}
+            aria-invalid={!!error}
+            aria-describedby={error ? errorId : undefined}
             dir="ltr"
             spellCheck={false}
             autoComplete="off"
             maxLength={referenceAddressLimit}
             value={text}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => {
+              setError('');
+              setText(e.target.value);
+            }}
           />
         </label>
         <Button className={knowledgeControl} type="submit" disabled={busy || !text.trim()}>
           {m.research_add()}
         </Button>
       </form>
+      {error && (
+        <p id={errorId} role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
       <KnowledgeDetails label={m.research_browse()}>
         <ProgressPicker
           label={m.search_label()}

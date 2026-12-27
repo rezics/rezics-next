@@ -1,7 +1,7 @@
 import { fromPlainText } from '@rezics/document';
 import { m } from '../../paraglide/messages.js';
 import { locales } from '../../paraglide/runtime.js';
-import { parseKnowledgeDiscoveryReturnPath } from '../discovery-visit';
+import { knowledgeVisitHref, parseKnowledgeDiscoveryReturnPath } from '../discovery-visit';
 import {
   knowledgeExactHref,
   knowledgeId,
@@ -36,11 +36,15 @@ export function publicSource(raw: string, origin: string, locale: string): Knowl
   if (!path.startsWith('/') || path.startsWith('//') || path.includes('#')) return null;
   const [citation, returning, extra] = path.split(/[?&]returnTo=/);
   if (extra !== undefined || !citation) return null;
-  if (returning !== undefined) {
-    const from = locales.find((candidate) => candidate === path.split('/')[1]);
-    const subject = new URLSearchParams('returnTo=' + returning);
-    if (!from || subject.size !== 1 || !parseKnowledgeDiscoveryReturnPath(subject.get('returnTo'), from)) return null;
-  }
+  const source = sourceRequest(citation, locale);
+  if (!source || returning === undefined) return source;
+  const from = locales.find((candidate) => candidate === path.split('/')[1]);
+  const subject = new URLSearchParams('returnTo=' + returning);
+  const visit = from && parseKnowledgeDiscoveryReturnPath(subject.get('returnTo'), from);
+  return visit && knowledgeVisitHref(citation, visit) === path ? source : null;
+}
+
+function sourceRequest(citation: string, locale: string): KnowledgeReadRequest | null {
   // Older public revision links pin the revision but omit its digest. Admit the
   // document before treating one as a source. Never emit an unverified address.
   const parts = citation.split('/');

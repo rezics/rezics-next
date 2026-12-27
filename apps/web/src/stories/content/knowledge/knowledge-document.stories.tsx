@@ -23,7 +23,6 @@ import {
   knowledgeViewports,
 } from './knowledge-document-fixtures';
 
-const origin = 'https://site.test';
 const illustrative =
   'Constructed illustrative Knowledge reader states for phone and desktop; not native public_read evidence.';
 
@@ -40,7 +39,6 @@ const meta = {
   args: {
     request: knowledgeLiveRequest,
     page: knowledgeLongReady,
-    origin,
   },
 } satisfies Meta<typeof KnowledgeDocumentPage>;
 export default meta;

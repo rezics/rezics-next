@@ -13,6 +13,7 @@ import {
 } from '../../../kernel/fake/knowledge-create-entry';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { browserPublicOrigin } from '../../../shell/origin';
 import { PageStory } from '../../page';
 
 const meta = {
@@ -179,7 +180,7 @@ export const FromChapter: Story = {
     const preview = within(main.getByText(m.knowledge_private_review()).closest('details')!);
     await expect(preview.getByRole('link', { name: m.book_reader_open_chapter() })).toHaveAttribute(
       'href',
-      new URL(source.getAttribute('href')!, window.location.origin).href,
+      new URL(source.getAttribute('href')!, browserPublicOrigin()).href,
     );
     await expect(knowledgeCreateCalls()).toEqual(['create-notebook']);
   },

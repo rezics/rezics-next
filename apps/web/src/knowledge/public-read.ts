@@ -99,11 +99,12 @@ function member(value: unknown, key: string): unknown {
   return isRecord(value) ? value[key] : undefined;
 }
 
-export function knowledgeCitationHref(
-  locale: string,
-  document: Pick<KnowledgePublicDocument, 'documentId' | 'revisionId'>,
-): string {
-  return knowledgeExactHref(locale, document.documentId, document.revisionId);
+export function knowledgeCitationHref(locale: string, document: KnowledgePublicProvenance, blockId?: string): string {
+  return knowledgeExactHref(locale, document.documentId, document.revisionId, {
+    sha256: document.sourceSha256,
+    publicationId: document.publicationId,
+    ...(blockId !== undefined ? { blockId } : {}),
+  });
 }
 
 export function sameKnowledgeRequest(left: KnowledgeReadRequest, right: KnowledgeReadRequest): boolean {

@@ -226,10 +226,13 @@ test('public exact citation compares immutable source digest while showing only 
   const link = knowledgeExactHref('en', documentId, revisionId, { sha256: sourceSha256, publicationId });
   expect(citationSource(link)).toBe(link);
   const origin = 'https://site.test';
+  const main = 'https://main.test';
   const live = knowledgeLiveHref('en', documentId);
   const privateLink = '/en/knowledge/notebooks/' + notebookId + '/documents/' + documentId;
   expect(replacementLink(link, origin)).toEqual({ target, notebookId: null, publicationId });
-  expect(replacementLink(origin + privateLink, origin)).toMatchObject({
+  expect(replacementLink(main + link, origin, main)).toEqual({ target, notebookId: null, publicationId });
+  expect(replacementLink(main + privateLink, origin, main)).toBeNull();
+  expect(replacementLink(origin + privateLink, origin, main)).toMatchObject({
     target: { kind: 'document', documentId },
     notebookId,
   });

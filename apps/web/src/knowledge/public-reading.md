@@ -8,6 +8,19 @@ copy, export or comparison.
 
 ## Public reading and return
 
+**Copy exact citation**, **Copy passage link**, Dialogue’s whole-message copy and Research’s
+**Copy source link** use [Main](../../docs/public-pages.md) even when the reader is on a dedicated
+site. If the clipboard is blocked, the reader offers the same address for manual copying. Copied
+links omit the reader’s return path. Selecting text in Dialogue gives a quotation, which cannot
+stand in for a whole message in Notes.
+
+To cite a source from another site, use the reader’s copy action. Notes and Research accept a
+public citation as a relative path or with the literal origin of Main or the current site.
+The address must still match the reader’s canonical spelling. Another product’s address bar may
+include its own host or visit details. Research can discard a valid Subject return after checking
+the full reading link. Notes stores public chapter links on Main. Private notebook links in
+inspection and repair stay on the current site.
+
 Checking for updates compares the latest private revision and publication selection with the displayed pair.
 The result belongs only to the pair that was checked. Previewing a publication shows the public projection of
 the saved revision. Withdrawal review explains what readers will lose. The writer can inspect associated

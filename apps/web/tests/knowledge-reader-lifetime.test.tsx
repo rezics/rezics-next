@@ -501,7 +501,7 @@ test('credential replacement fences former content and permits fresh exact admis
   }
 });
 
-test('copy feedback stays on the current citation and a later address drops it', async () => {
+test('copy pins the publication on Main and a new publication drops its feedback', async () => {
   const writes: string[] = [];
   const clipboard = {
     writeText: async (value: string) => {
@@ -515,45 +515,42 @@ test('copy feedback stays on the current citation and a later address drops it',
   dom.window.document.body.append(host);
   const root = createRoot(host);
   const { KnowledgeDocumentPage } = await import('../src/knowledge/page');
-  const { knowledgeCitationHref } = await import('../src/knowledge/public-read');
-  await act(async () => {
-    root.render(
-      <StrictMode>
-        <QueryClientProvider client={client}>
-          <KnowledgeDocumentPage
-            request={knowledgeLiveRequest}
-            page={knowledgeReady}
-            clipboard={clipboard}
-            origin="https://site.test"
-          />
-        </QueryClientProvider>
-      </StrictMode>,
+  const canonical = dom.window.document.createElement('link');
+  canonical.rel = 'canonical';
+  canonical.href = 'https://main.test/en/knowledge';
+  dom.window.document.head.append(canonical);
+  const show = (page: KnowledgeReadState) =>
+    act(async () => {
+      root.render(
+        <StrictMode>
+          <QueryClientProvider client={client}>
+            <KnowledgeDocumentPage request={knowledgeLiveRequest} page={page} clipboard={clipboard} />
+          </QueryClientProvider>
+        </StrictMode>,
+      );
+    });
+  try {
+    await show(knowledgeReady);
+    const button = [...host.querySelectorAll('button')].find(
+      (item) => item.textContent?.trim() === m.knowledge_citation_copy(),
     );
-  });
-  const button = [...host.querySelectorAll('button')].find(
-    (item) => item.textContent?.trim() === m.knowledge_citation_copy(),
-  );
-  expect(button).toBeDefined();
-  await act(async () => button!.click());
-  expect(writes).toEqual([`https://site.test${knowledgeCitationHref('en', knowledgeReadyDocument)}`]);
-  expect(host.textContent).toContain(m.knowledge_citation_copied());
-  await act(async () => {
-    root.render(
-      <StrictMode>
-        <QueryClientProvider client={client}>
-          <KnowledgeDocumentPage
-            request={knowledgeExactRequest}
-            page={knowledgeReady}
-            clipboard={clipboard}
-            origin="https://other.test"
-          />
-        </QueryClientProvider>
-      </StrictMode>,
-    );
-  });
-  expect(host.textContent).not.toContain(m.knowledge_citation_copied());
-  await act(async () => root.unmount());
-  host.remove();
+    expect(button).toBeDefined();
+    await act(async () => button!.click());
+    const { documentId, revisionId, sourceSha256, publicationId } = knowledgeReadyDocument;
+    expect(writes).toEqual([
+      `https://main.test/en/knowledge/documents/${documentId}?revisionId=${revisionId}&sha256=${sourceSha256}&publicationId=${publicationId}`,
+    ]);
+    expect(host.textContent).toContain(m.knowledge_citation_copied());
+    await show({
+      state: 'ready',
+      document: { ...knowledgeReadyDocument, publicationId: knowledgeOtherRevisionId },
+    });
+    expect(host.textContent).not.toContain(m.knowledge_citation_copied());
+  } finally {
+    canonical.remove();
+    await act(async () => root.unmount());
+    host.remove();
+  }
 });
 
 test('a recovery callback captured before session replacement cannot drive the new reader', async () => {
