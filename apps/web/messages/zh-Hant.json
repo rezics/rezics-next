@@ -4743,6 +4743,7 @@
   "editor_workbench_source_input": "區塊 Markdown 原始碼",
   "editor_workbench_source_invalid": "請保留區塊類型，並使用支援的格式。尚未套用變更。",
   "editor_workbench_source_scripts": "編輯前啟用 ^上標^ 和 ~下標~",
+  "editor_workbench_source_scripts_required": "編輯此區塊時，需要啟用上下標語法才能保留原有格式。",
   "editor_workbench_source_stale": "文件已變更。請先複製編輯內容，再重新開啟區塊。",
   "editor_workbench_source_unavailable": "請選取一個能完整保留格式的頂層段落、標題或程式碼區塊。",
   "editor_workbench_too_many_matches": "符合項目過多。請縮小搜尋範圍後再全部取代。",

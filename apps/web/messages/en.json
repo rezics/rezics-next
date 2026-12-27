@@ -4743,6 +4743,7 @@
   "editor_workbench_source_input": "Block Markdown source",
   "editor_workbench_source_invalid": "Keep the same block type and use supported formatting. No changes were applied.",
   "editor_workbench_source_scripts": "Enable ^superscript^ and ~subscript~ before editing",
+  "editor_workbench_source_scripts_required": "This block needs superscript and subscript syntax to keep its formatting.",
   "editor_workbench_source_stale": "The document changed while this was open. Copy your source or reopen the block to try again.",
   "editor_workbench_source_unavailable": "Select one top-level paragraph, heading or code block that can be edited as Markdown without losing formatting.",
   "editor_workbench_too_many_matches": "Too many matches. Use a more specific search before replacing all.",
