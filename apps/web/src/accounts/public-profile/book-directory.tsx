@@ -48,6 +48,7 @@ export function AuthorBooksLink({ author, locale, via }: Visit) {
       ref={origin}
       className={buttonVariants({
         variant: 'outline',
+        size: 'sm',
         className: 'ui-control h-auto max-w-full whitespace-normal wrap-anywhere',
       })}
       href={href}
@@ -59,7 +60,7 @@ export function AuthorBooksLink({ author, locale, via }: Visit) {
       }}
     >
       <BookOpen aria-hidden className="size-4 shrink-0" />
-      {m.profile_books_by({ name: author.label })}
+      {m.profile_books_link()}
     </a>
   );
 }
@@ -95,6 +96,7 @@ export function BookDirectory({
     event.preventDefault();
     void router.navigate({ href: event.currentTarget.getAttribute('href')! });
   };
+  const populated = credits.state === 'ready' && credits.books.length > 0;
   return (
     <section ref={root} className="mx-auto grid w-full max-w-2xl min-w-0 gap-5 py-4" data-slot="profile-books">
       <nav className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
@@ -106,9 +108,9 @@ export function BookDirectory({
       </nav>
       <header className="grid gap-2">
         <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight wrap-anywhere sm:text-4xl">
-          {m.profile_books_by({ name: author.label })}
+          {populated ? m.profile_books_by({ name: author.label }) : m.profile_books_link()}
         </h1>
-        <p className="text-sm text-muted-foreground">{m.profile_books_scope()}</p>
+        {populated && <p className="text-sm text-muted-foreground">{m.profile_books_scope()}</p>}
         {withdrawn && (
           <p role="status" className="text-sm">
             {m.profile_books_changed()}

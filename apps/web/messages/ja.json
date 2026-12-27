@@ -13882,6 +13882,7 @@
   "profile_activity_search_label": "このプロフィールのアクティビティを検索",
   "profile_books_by": "{name}の著書",
   "profile_books_changed": "このページから著者情報が削除されました。",
+  "profile_books_link": "書籍の著者情報",
   "profile_books_partial": "著者情報の一部が表示されていない可能性があります。",
   "profile_books_scope": "目録でこの人物が著者として登録された本です。アカウントのおすすめとは別です。",
   "profile_contribution_action_denied": "この操作は現在許可されていません。",

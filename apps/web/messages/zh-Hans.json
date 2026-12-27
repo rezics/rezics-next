@@ -13882,6 +13882,7 @@
   "profile_activity_search_label": "搜索此个人资料的活动",
   "profile_books_by": "{name} 的著作",
   "profile_books_changed": "本页已不再显示这条署名。",
+  "profile_books_link": "图书署名",
   "profile_books_partial": "部分署名可能尚未显示。",
   "profile_books_scope": "这些图书在目录中将此人列为作者，与该账号的推荐书目无关。",
   "profile_contribution_action_denied": "当前不允许此操作。",

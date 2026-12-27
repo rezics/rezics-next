@@ -69,8 +69,9 @@ replies are enumerated.
 ## Follow a book credit to a profile
 
 Open the author in a book byline. A [catalogue Person](../../features/pages/showcase-people/README.md#reading-priority)
-keeps Works. If that visit resolves to an account, offer **Books by** on its routed overview
-when the current verified Person, planned Subject and account agree. Keep the handle, showcase
+keeps Works. If that visit resolves to an account, offer **Book credits** on its routed overview
+when the current verified Person, planned Subject and account agree. Only a populated directory names
+the Person as an author. Keep the handle, showcase
 and [public reading choices](#reading-a-profile) distinct. Only a validated literary origin
 provides a return to the book. See the [profile comparison](../../../../../docs/research/product-visits/profilevisit.md).
 

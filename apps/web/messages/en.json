@@ -13882,6 +13882,7 @@
   "profile_activity_search_label": "Search this profile’s activity",
   "profile_books_by": "Books by {name}",
   "profile_books_changed": "That credit is no longer on this page.",
+  "profile_books_link": "Book credits",
   "profile_books_partial": "Some credits may be missing.",
   "profile_books_scope": "The catalogue lists this person as an author. These credits are separate from the account’s recommendations.",
   "profile_contribution_action_denied": "This action is currently not allowed.",
