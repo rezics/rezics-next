@@ -95,13 +95,13 @@ export const Exact: Story = {
 };
 
 export const LanguagePack: Story = {
-  name: 'English Windows release with a separate language pack',
+  name: 'Compare translation packages for Windows',
   args: { entry: 'pack' },
   parameters: {
     docs: {
       description: {
         story:
-          'Check the required game version on the language pack. The later Windows release already lists Traditional Chinese and has a separate font patch.',
+          'Compare the Traditional Chinese pack and the bilingual reader for the June Windows release. Follow a package and return, then replace it with the community translation. The later Windows release and the cartridge list Traditional Chinese directly.',
       },
     },
   },

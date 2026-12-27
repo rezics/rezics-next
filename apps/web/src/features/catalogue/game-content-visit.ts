@@ -3,10 +3,13 @@ export type GameSlot = { holder: string; statement: string; cursor?: string };
 export type GameItemAddress = GameSlot & {
   group: 'edition' | 'bundle' | 'addon' | 'release' | 'arc' | 'package';
   included?: GameSlot;
+  compare?: GameSlot;
 };
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 const slot = '(' + uuid + ')-(' + uuid + ')(?:~([^?]+))?';
-const item = new RegExp('^#game-item-(edition|bundle|addon|release|arc|package)-' + slot + '(?:[?]included=' + slot + ')?$');
+const item = new RegExp(
+  '^#game-item-(edition|bundle|addon|release|arc|package)-' + slot + '(?:[?](?:included|compare)=' + slot + ')?$',
+);
 
 function point({ holder, statement, cursor }: GameSlot) {
   return holder + '-' + statement + (cursor ? '~' + encodeURIComponent(cursor) : '');
@@ -17,7 +20,8 @@ export function gameItemFragment(address: GameItemAddress) {
     address.group +
     '-' +
     point(address) +
-    (address.included ? '?included=' + point(address.included) : '')
+    (address.included ? '?included=' + point(address.included) : '') +
+    (address.compare ? '?compare=' + point(address.compare) : '')
   );
 }
 function parseSlot(match: RegExpExecArray, index: number): GameSlot | undefined {
@@ -38,7 +42,9 @@ export function gameItemReturn(fragment: string): GameItemAddress | undefined {
     const base = parseSlot(match, 2);
     if (!base) return;
     const included = group === 'edition' || group === 'bundle' ? parseSlot(match, 5) : undefined;
-    const address = { group, ...base, ...(included ? { included } : {}) };
+    const compare = group === 'package' ? parseSlot(match, 5) : undefined;
+    if (compare?.holder === base.holder) return;
+    const address = { group, ...base, ...(included ? { included } : {}), ...(compare ? { compare } : {}) };
     if (gameItemFragment(address) === fragment) return address;
   } catch {
     return;
