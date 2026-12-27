@@ -50,6 +50,10 @@ Even a signed-in recipient can see only the currently disclosed placement and cu
 
 ## Collection detail
 
+`PrivateSessionExpires` opens the owner menu on a private list. The owner can edit and inspect
+follower counts. The owner view has no Follow button. When the session read returns signed out,
+the same address shows Page not found and the open menu closes.
+
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/collections/$id.tsx | Read the public list and inspect its cover | Guest | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PublicVisitor |
@@ -67,7 +71,7 @@ Even a signed-in recipient can see only the currently disclosed placement and cu
 | apps/web/src/routes/collections/$id.tsx | Follow privately from the reading region | Signed-in non-curator | apps/web/src/stories/library/collections/library-collection-patterns.stories.tsx#FollowingEnabled |
 | apps/web/src/routes/collections/$id.tsx | Keep reading while bulk status controls are unavailable | Signed-in reader | apps/web/src/stories/lists/collections/collection-comparison.stories.tsx#UnavailableActionsDisclosure |
 | apps/web/src/routes/collections/$id.tsx | Remove personal reading facts on reader change in the member region | Replacement reader | apps/web/src/stories/lists/collections/collection-viewer.stories.tsx#ReaderReplacement |
-| apps/web/src/routes/collections/$id.tsx | Lose access to a private Collection and its tools after session expiry | Signed-out former viewer | missing |
+| apps/web/src/routes/collections/$id.tsx | Lose access to a private Collection and its tools after session expiry | Signed-out former viewer | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PrivateSessionExpires |
 | apps/web/src/routes/collections/$id.tsx | Open a public list with owner actions | Curator | apps/web/src/stories/lists/collections/collection-showcase.stories.tsx#Owner |
 | apps/web/src/routes/collections/$id.tsx | Read a private list and check its visibility | Curator | apps/web/src/stories/lists/collections/library-collection.stories.tsx#PrivateCurator |
 | apps/web/src/routes/collections/$id.tsx | Start with no members | Curator | apps/web/src/stories/lists/collections/library-collection.stories.tsx#Empty |
@@ -84,6 +88,11 @@ Even a signed-in recipient can see only the currently disclosed placement and cu
 
 ## Filter and reopen results
 
+Open `UnsupportedFilter` to try the correction by hand. The [simulated members reader](../../src/kernel/fake/collection-filters.ts)
+returns `422 unsupported_query` for this combination of Book filters. The response does not identify a field.
+In this example, remove **author** to keep the keywords and word count on the first page of the same Collection.
+`UnsupportedFilterRecovery` makes that choice with Enter.
+
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/collections/$id.tsx | Inspect the filter panel before choosing criteria | Guest, pattern | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#Reference |
@@ -93,7 +102,7 @@ Even a signed-in recipient can see only the currently disclosed placement and cu
 | apps/web/src/routes/collections/$id.tsx | Distinguish no matches from an empty Collection | Guest, pattern | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#NoMatches |
 | apps/web/src/routes/collections/$id.tsx | Keep the selected concept while results prepare | Guest, pattern | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#Preparing |
 | apps/web/src/routes/collections/$id.tsx | Clear a failed filter while retaining the type | Guest, pattern | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#FilterSourceUnavailable |
-| apps/web/src/routes/collections/$id.tsx | Recover from an unsupported filter | Guest or member | missing |
+| apps/web/src/routes/collections/$id.tsx | Recover from an unsupported filter | Guest or member | apps/web/src/stories/lists/collections/library-collection-filters.stories.tsx#UnsupportedFilterRecovery |
 | apps/web/src/routes/collections/$id.tsx | Public saved query has no results | Guest | apps/web/src/stories/lists/collections/library-saved-query-results.stories.tsx#Empty |
 | apps/web/src/routes/collections/$id.tsx | Wait for a public saved query | Guest | apps/web/src/stories/lists/collections/library-saved-query-results.stories.tsx#Preparing |
 | apps/web/src/routes/collections/$id.tsx | Public query results are unavailable | Guest | apps/web/src/stories/lists/collections/library-saved-query-results.stories.tsx#Unavailable |
