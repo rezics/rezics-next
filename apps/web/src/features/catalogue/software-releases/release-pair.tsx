@@ -9,7 +9,7 @@ import { browserSessionOwner } from '../../../session/browser-state';
 import { ReadingDate } from '../../pages/reading-date';
 import { subjectPageQuery } from '../../pages/subject-queries';
 import { fileStream, pairedRelease, type FileScope } from './file-model';
-import { FilePages, FileRow, useFileWindow, useFileViewer, Evidence } from './files';
+import { type FileDecision, FilePages, FileRow, useFileWindow, useFileViewer, Evidence } from './files';
 import type { SoftwareDestination } from './model';
 import { usePairVisit, type PairVisit, type ReleaseChoice } from './navigation';
 
@@ -38,7 +38,8 @@ const action = 'ui-touch-target h-auto max-w-full whitespace-normal px-2';
 const target =
   'ui-touch-target flex w-full items-center gap-2 rounded-sm py-3 text-start hover:bg-muted focus-visible:outline-2';
 
-function FileChoice({
+export function FileChoice({
+  decision,
   scope,
   choice,
   locale,
@@ -48,7 +49,12 @@ function FileChoice({
   select,
   open,
   restore,
-}: Side & { scope: FileScope }) {
+}: Pick<Side, 'locale' | 'realm' | 'returnTo' | 'viewer' | 'select' | 'restore'> & {
+  choice: Pick<ReleaseChoice, 'file'>;
+  scope: FileScope;
+  open?: Side['open'];
+  decision?: FileDecision;
+}) {
   const o = { locale: locale as never };
   const { visit, initial, busy, loaded, page, failure } = useFileWindow(
     { scope, locale, realm, viewer },
@@ -68,6 +74,7 @@ function FileChoice({
     focus.current = false;
     const doc = root.ownerDocument;
     if (
+      (decision && doc.activeElement === root.closest('[role=dialog]')) ||
       doc.activeElement === doc.body ||
       doc.activeElement === doc.documentElement ||
       doc.activeElement?.id === 'main-content'
@@ -116,6 +123,7 @@ function FileChoice({
       ) : selected ? (
         <>
           <FileRow
+            decision={decision}
             key={selected.id}
             scope={scope}
             locale={locale}
@@ -145,7 +153,11 @@ function FileChoice({
         <>
           {file && (
             <p role="status" tabIndex={-1}>
-              {withdrawn.has(file.id) ? m.software_file_unavailable({}, o) : m.software_file_missing({}, o)}
+              {withdrawn.has(file.id)
+                ? m.software_file_unavailable({}, o)
+                : decision
+                  ? m.software_choice_changed({}, o)
+                  : m.software_file_missing({}, o)}
             </p>
           )}
           <p className="text-sm text-muted-foreground">{m.software_pair_pick_file({}, o)}</p>
@@ -193,6 +205,20 @@ function FileChoice({
           </ul>
           {loaded.partial && <p role="status">{m.release_fidelity_related_unreadable({}, o)}</p>}
           {!loaded.partial && !loaded.targets.length && <p role="status">{m.subject_relation_empty_page({}, o)}</p>}
+          {decision && !page?.index && (page?.page ?? 1) > 1 && (
+            <Button
+              type="button"
+              className="ui-control-sm"
+              variant="outline"
+              onClick={() => {
+                focus.current = true;
+                select(undefined);
+                void visit.load('relations', { stream: fileStream });
+              }}
+            >
+              {m.release_fidelity_restart({}, o)}
+            </Button>
+          )}
           <FilePages page={page} next={loaded.next} locale={locale} move={move} />
         </>
       )}

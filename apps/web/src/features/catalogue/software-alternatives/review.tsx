@@ -1,5 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { ArrowLeft, ArrowUpRight } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { candidateContext } from '../candidate-context';
 import { comparisonHref, requirementFields } from '../subject-comparison/address';
@@ -17,9 +18,10 @@ type Props = {
   back: () => void;
   candidate: Results['rows'][number];
   needs: Needs;
+  keep: ReactNode;
 };
 
-export function Review({ id, locale, current, back, candidate, needs }: Props) {
+export function Review({ id, locale, current, back, candidate, needs, keep }: Props) {
   const o = { locale: locale as never };
   const route = { left: id, right: candidate.id };
   const { selection, compare, panel, input, preview, remember } = useComparison({
@@ -65,11 +67,12 @@ export function Review({ id, locale, current, back, candidate, needs }: Props) {
       className="grid min-w-0 gap-2 [--shell-header-height:0px] [@media(min-height:32rem)]:[--shell-header-height:3.25rem] [&_thead]:bg-popover"
       ref={panel}
     >
-      <div className="z-20 bg-popover pb-2 [@media(min-height:32rem)]:sticky top-0">
+      <div className="z-20 flex flex-wrap justify-between gap-1 bg-popover pb-2 [@media(min-height:32rem)]:sticky top-0">
         <Button type="button" id={input} onClick={back} variant="outline" className="ui-control-sm w-fit">
           <ArrowLeft aria-hidden />
           {m.software_alt_back({}, o)}
         </Button>
+        {keep}
       </div>
       {!selection || selection.state === 'loading' ? (
         <p role="status">{m.candidate_loading({}, o)}</p>
