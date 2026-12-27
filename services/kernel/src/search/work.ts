@@ -18,6 +18,7 @@ import { createDefaultPublicFilterRuntime } from './public-runtime.ts';
 import { createPublicPreparation, type PublicPreparation } from './public-preparation.ts';
 import { createScopePreparation } from './scope-preparation.ts';
 import { createScopePreparationStore, SCOPE_PREPARATION_WORKFLOW } from './scope-preparation-store.ts';
+import { drainVisitorOrders } from './collection-visit-store.ts';
 import { createPublicPreparationStore, PUBLIC_PREPARATION_WORKFLOW } from './public-preparation-store.ts';
 import { subjectListingSource } from '../library/listing-counts.ts';
 import { readMembershipRouteKey } from '../access/membership-work-config.ts';
@@ -524,6 +525,7 @@ export function createSearchWorkModule(
               if (scopeStopped || scopeTick) return;
               scopeTick = scopeStore
                 .due()
+                .finally(() => drainVisitorOrders(context.pool))
                 .catch(() => {
                   /* the next bounded discovery retries */
                 })

@@ -4321,6 +4321,55 @@ CREATE TABLE search.book_rank_window (
 
 
 --
+-- Name: collection_visit; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.collection_visit (
+    partition_no integer DEFAULT 0 NOT NULL,
+    episode uuid NOT NULL,
+    slot integer NOT NULL,
+    binding bytea NOT NULL,
+    version bigint DEFAULT 0 NOT NULL,
+    lease uuid,
+    lease_until timestamp with time zone,
+    expires_at timestamp with time zone NOT NULL,
+    retired boolean DEFAULT false NOT NULL,
+    complete boolean DEFAULT false NOT NULL,
+    checkpoint text,
+    reader text,
+    watermark text,
+    result_count integer DEFAULT 0 NOT NULL,
+    charged_bytes integer DEFAULT 0 NOT NULL,
+    CONSTRAINT collection_visit_binding_check CHECK ((octet_length(binding) = 32)),
+    CONSTRAINT collection_visit_charged_bytes_check CHECK (((charged_bytes >= 0) AND (charged_bytes <= 67108864))),
+    CONSTRAINT collection_visit_checkpoint_check CHECK ((octet_length(checkpoint) <= 2048)),
+    CONSTRAINT collection_visit_lease_check CHECK (((lease IS NULL) = (lease_until IS NULL))),
+    CONSTRAINT collection_visit_partition_no_check CHECK ((partition_no = 0)),
+    CONSTRAINT collection_visit_reader_check CHECK ((octet_length(reader) <= 65536)),
+    CONSTRAINT collection_visit_result_count_check CHECK ((result_count >= 0)),
+    CONSTRAINT collection_visit_slot_check CHECK (((slot >= 0) AND (slot < 256))),
+    CONSTRAINT collection_visit_version_check CHECK ((version >= 0)),
+    CONSTRAINT collection_visit_watermark_check CHECK ((octet_length(watermark) <= 2048))
+);
+
+
+--
+-- Name: collection_visit_result; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.collection_visit_result (
+    partition_no integer DEFAULT 0 NOT NULL,
+    episode uuid NOT NULL,
+    terminal uuid NOT NULL,
+    original uuid NOT NULL,
+    occurrence uuid NOT NULL,
+    order_key bytea NOT NULL,
+    CONSTRAINT collection_visit_result_order_key_check CHECK (((octet_length(order_key) >= 1) AND (octet_length(order_key) <= 1546))),
+    CONSTRAINT collection_visit_result_partition_no_check CHECK ((partition_no = 0))
+);
+
+
+--
 -- Name: discovery_book_view; Type: TABLE; Schema: search; Owner: -
 --
 
@@ -6264,6 +6313,30 @@ ALTER TABLE ONLY search.book_rank_window
 
 
 --
+-- Name: collection_visit collection_visit_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.collection_visit
+    ADD CONSTRAINT collection_visit_pkey PRIMARY KEY (partition_no, episode);
+
+
+--
+-- Name: collection_visit collection_visit_slot_key; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.collection_visit
+    ADD CONSTRAINT collection_visit_slot_key UNIQUE (partition_no, slot);
+
+
+--
+-- Name: collection_visit_result collection_visit_result_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.collection_visit_result
+    ADD CONSTRAINT collection_visit_result_pkey PRIMARY KEY (partition_no, episode, terminal);
+
+
+--
 -- Name: discovery_book_view discovery_book_view_pkey; Type: CONSTRAINT; Schema: search; Owner: -
 --
 
@@ -7034,6 +7107,27 @@ CREATE INDEX book_rank_grant_open_cut ON search.book_rank_grant USING btree (era
 --
 
 CREATE UNIQUE INDEX book_rank_grant_open_target ON search.book_rank_grant USING btree (physical_target) WHERE (state <> 'retired'::text);
+
+
+--
+-- Name: collection_visit_binding; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE UNIQUE INDEX collection_visit_binding ON search.collection_visit USING btree (partition_no, binding) WHERE (NOT retired);
+
+
+--
+-- Name: collection_visit_expiry; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX collection_visit_expiry ON search.collection_visit USING btree (partition_no, expires_at, episode);
+
+
+--
+-- Name: collection_visit_page; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX collection_visit_page ON search.collection_visit_result USING btree (partition_no, episode, order_key, terminal);
 
 
 --
@@ -8217,6 +8311,14 @@ ALTER TABLE ONLY search.book_rank_window
 
 ALTER TABLE ONLY search.book_rank_window
     ADD CONSTRAINT book_rank_window_partition_no_observation_fkey FOREIGN KEY (partition_no, observation) REFERENCES search.public_filter_observation(partition_no, observation) ON DELETE CASCADE;
+
+
+--
+-- Name: collection_visit_result collection_visit_result_visit_fkey; Type: FK CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.collection_visit_result
+    ADD CONSTRAINT collection_visit_result_visit_fkey FOREIGN KEY (partition_no, episode) REFERENCES search.collection_visit(partition_no, episode);
 
 
 --
