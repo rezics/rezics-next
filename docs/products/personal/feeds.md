@@ -25,6 +25,17 @@ If **Keep looking for the next post** appears, choose it to check the next few p
 You can read another writer in the meantime. If the saved post is unavailable,
 choose the writer’s name to pick another place or clear it.
 
+To skip a letter and read a later one, choose **Reading queue**. **Unread** starts
+with the oldest available posts across your subscriptions, including posts before
+your saved places. Open a title, go Back and choose **Mark read**. The row stays
+there so you can undo it. Next time, find it under **Read**. Choose **Mark unread**
+to put it back. Neither action moves your saved place.
+
+These marks are separate for each account in this browser. They survive a reload
+and resubscribing to the same author. Another browser starts fresh. Clearing site
+data removes them. If a page has no matches, follow the next page when offered.
+Refresh to start again, including authors who were unavailable.
+
 Choose a writer to open their full list. Start with **Oldest** to read in order.
 Saving a different post moves the marker for this author. **Clear saved place** keeps
 the subscription.

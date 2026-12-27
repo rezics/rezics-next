@@ -80,6 +80,39 @@ Keep one in-memory return per router, bound to the reader, locale and history en
 The author picker opens the full archive, including unsubscribe for an unavailable account.
 [Compare this reading model with newsletters and unread queues](research/product-visits/issueflow.md).
 
+### Reading queue
+
+[Reading queue](../apps/web/src/feeds/reading-queue.tsx) combines the current subscriptions
+oldest first. Open a discussion and return to the same selection. **Mark read** changes
+only that post. Keep it in place for immediate reversal. Reapply the filter on the next
+read. **Read** finds marked posts again for **Mark unread**. Opening a post, moving a
+saved place and changing a subscription never mark anything. [Why keep both views?](research/product-visits/issuequeue.md)
+
+[Device marks](../apps/web/src/feeds/issue-marks.ts) use one IndexedDB key per read
+opening, a fingerprint of reader, subscribed account and thread IDs. Only a committed
+write changes the button. Unread removes that key. Marks stay in this browser across
+reloads and resubscription to the same account. Clearing site data loses them.
+A storage failure offers recovery without reporting an empty queue. No stored text,
+time, credential or authority travels with a mark.
+
+The third subscription can contain the oldest post. Resolve the directory once and
+[merge](../apps/web/src/feeds/issue-queue.ts) the next matching openings across up to
+16 writers, two writers at a time. One move reads at most three pages of five per writer
+(48 requests and 240 device lookups). Compare creation times at millisecond precision,
+preserving each native sequence and breaking cross-author ties by subscription order.
+Emit up to five rows. Pause when a writer needs another page before comparison.
+A sparse move can advance without showing a result. For one author with 100 readable
+openings in full pages, the first visit takes 20 moves to see every title. If only the
+last is unread, finding it again still costs 20 native reads over seven moves.
+The device has no index of unmarked posts or authority to replay them.
+
+Keep current cursors, eight recent cursor fingerprints per writer and the last consumed
+ID within a partly used page. Use the [bounded trail](../apps/web/src/feeds/feed-trail.ts)
+in memory. Reopen contributing pages under current access. Restart on a lost boundary,
+repeated or expired cursor or a changed subscription set. Identify unavailable sources
+as partial until refresh. Retry a failed read at its position. No global total or
+snapshot is implied. Refresh starts over for new posts and changes in another tab.
+
 ### Cost of catching up
 
 The [Channels preview](../apps/web/src/feeds/README.md) reads five recent rows per list.
