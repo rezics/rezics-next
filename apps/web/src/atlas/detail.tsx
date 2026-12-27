@@ -12,6 +12,7 @@ import { PageHeading } from '../shell/page-heading';
 import { CopyDiscussionLink } from '../threads/copy-discussion-link';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
 import { atlasHref, atlasListHref, useAtlasCommand, useAtlasDetail, useAtlasSession } from './api';
+import { atlasCopyHref } from './address';
 import { atlasActions, publicCopy, atlasHome, releaseCommand, type ReleaseAction } from './gallery-model';
 import {
   AtlasFailure,
@@ -82,7 +83,7 @@ function AtlasMetadata({
           ) : null}
           <CopyDiscussionLink
             copyOnly
-            href={atlasHref({ id: atlas.id, revision: atlas.revision })}
+            href={atlasCopyHref(atlas)}
             triggerRef={versionTrigger}
             renderMenu={([entry]) =>
               entry?.type === 'item' ? (

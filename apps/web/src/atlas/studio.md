@@ -2,9 +2,18 @@
 
 Open **My atlases** in [Worlds](gallery.md) to edit an exact saved version. A Realm manager
 starts from the corresponding Realm gallery. Start with a published [interactive map](../threads/subject-boards/maps.md) or choose **New atlas**.
-For a new drawing, follow **Start a new thread**, use Blocks, add an interactive map and publish
-the Post. Return to **Add sheet** and paste the link to that exact Post revision. You can paste
-several links, one per line, and choose individual maps from each Post.
+For a new drawing, keep the draft tab open. **Start a new thread** opens Main in another tab,
+using the atlas's discussion context. No draft text or return address travels with it. Use Blocks,
+add an interactive map and publish the Post. Copy its exact revision link or choose **Copy link**
+in a marker's menu. Come back to **Add sheet** in the original tab and paste the link. Starting
+from the map in the Post would open a second atlas.
+
+You can paste several links, one per line. A revision link offers the maps in that revision.
+A marker link selects only its occurrence. Review the map and marker before adding the sheet.
+A marker on a spoiler layer stays hidden and the sheet opens without a marker selection.
+If the occurrence or marker no longer resolves, **Edit source links** keeps the pasted text
+available for correction. Only the Post and revision IDs are needed for the read. The selected
+marker belongs to the current editor visit, separate from the sheet's saved source.
 
 **Sheet settings** opens for an unnamed sheet. Give it a title, then close the settings to work
 on the drawing. Reopen them to change its floor, parent, dates or spoiler preferences, replace

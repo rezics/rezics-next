@@ -2,11 +2,14 @@ import {
   atlasPath,
   atlasView,
   isAtlasSource,
+  type AtlasCard,
   type AtlasQuery,
   type AtlasSource,
   type AtlasReference,
 } from '@rezics/document/atlas';
 import { getLocale } from '../paraglide/runtime.js';
+import { browserPublicOrigin } from '../shell/origin';
+import { publicCopy } from './gallery-model';
 export { parseAtlasLink } from '@rezics/document/atlas';
 
 const idPattern = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
@@ -34,6 +37,13 @@ export function atlasHref(ref: AtlasReference, mode: 'read' | 'edit' | 'copy' = 
     branch: ref.branch,
     layers: ref.layers && JSON.stringify(ref.layers),
   });
+}
+
+// Copy destinations are independent of the configured Worlds host. A private return stays in its own session.
+export function atlasCopyHref(atlas: AtlasCard, view: AtlasReference = { id: atlas.id, revision: atlas.revision }) {
+  const released =
+    publicCopy(atlas) && atlas.published !== null && (!atlas.editable || atlas.revision === atlas.published);
+  return new URL(atlasHref(view), released ? browserPublicOrigin() : location.origin).href;
 }
 
 export function gallerySearch(input: Record<string, unknown>): AtlasQuery | typeof invalid {
@@ -93,18 +103,27 @@ export function newSearch(
   return isAtlasSource(source) ? { ...source, ...home } : invalid;
 }
 
-export function parseAtlasPost(
-  input: string,
-  origin: string = location.origin,
-): Pick<AtlasSource, 'postId' | 'revisionId'> | null {
+export type AtlasPostLink = Pick<AtlasSource, 'postId' | 'revisionId'> & { hash?: string };
+
+export function parseAtlasPost(input: string, origin: string, main = origin): AtlasPostLink | null {
   if (input.length > 8192) return null;
   try {
     const url = new URL(input.trim(), origin);
-    if ((url.origin !== origin && url.origin !== 'https://rezics.com') || url.username || url.password) return null;
+    if (
+      (url.origin !== origin && url.origin !== main && url.origin !== 'https://rezics.com') ||
+      url.username ||
+      url.password
+    )
+      return null;
     const match = url.pathname.match(/^\/(?:[A-Za-z-]+\/)?posts\/([^/]+)\/revisions\/([^/]+)\/?$/);
     const postId = match?.[1],
       revisionId = match?.[2];
-    return postId && revisionId && idPattern.test(postId) && idPattern.test(revisionId) ? { postId, revisionId } : null;
+    if (!postId || !revisionId || !idPattern.test(postId) || !idPattern.test(revisionId)) return null;
+    const params = new URLSearchParams(url.hash.slice(1));
+    if (!params.has('map') && !params.has('marker')) return { postId, revisionId };
+    // Only keep an unambiguous native map link. Resolve its ordinal against the exact admitted revision.
+    if (params.size !== 2 || !params.get('map') || !params.get('marker')) return null;
+    return { postId, revisionId, hash: url.hash };
   } catch {
     return null;
   }

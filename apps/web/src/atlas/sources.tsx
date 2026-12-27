@@ -1,9 +1,14 @@
 import { createServerFn } from '@tanstack/react-start';
 import { createContext, useContext } from 'react';
-import { isAtlasSource, type AtlasSource } from '@rezics/document/atlas';
-import { mapBlocks, type AtlasDrawing, type AtlasPost } from './source-model';
+import { isAtlasSource, type AtlasSheet, type AtlasSource, type AtlasEvent } from '@rezics/document/atlas';
+import { getLocale } from '../paraglide/runtime.js';
+import { browserPublicOrigin } from '../shell/origin';
+import { mapBlocks, sourcePath, type AtlasDrawing, type AtlasPost } from './source-model';
 import { useAtlasRemote, type AtlasResponse, type AtlasReaderIdentity } from './api';
-export { parseAtlasPost } from './address';
+
+export function sourceHref(drawing: AtlasDrawing, path: readonly AtlasSheet[], marker?: string, event?: AtlasEvent) {
+  return new URL(sourcePath(drawing, path, marker, getLocale(), event), browserPublicOrigin()).href;
+}
 
 type Selection = { post: AtlasPost; occurrenceId?: string };
 const load = createServerFn({ method: 'GET', strict: false })

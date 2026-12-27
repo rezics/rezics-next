@@ -14,6 +14,7 @@ import { PreviewScope } from '../../../threads/subject-boards/preview-scope';
 import { m } from '../../../paraglide/messages.js';
 import { deLocalizeHref } from '../../../paraglide/runtime.js';
 import { PatternStory } from '../../page';
+import { WorldsSite } from './worlds-site';
 import { atlas as originalAtlas, drawings } from './lantern-atlas';
 
 const atlas = { ...originalAtlas, ownerId: author.accountId };
@@ -45,8 +46,9 @@ function Editor({ mode }: { mode: 'copy' | 'edit' | 'new' | 'conflict' | 'empty'
   const path = deLocalizeHref(
     destination && !resume ? atlasHref(destination) : view ? atlasHref(view, copy ? 'copy' : 'edit') : '/atlases/new',
   );
+  const Site = mode === 'empty' ? WorldsSite : PatternStory;
   return (
-    <PatternStory key={path} visitor="Signed In" accountId={author.accountId} path={path}>
+    <Site key={path} visitor="Signed In" accountId={author.accountId} path={path}>
       <AppShell>
         <AtlasReleasePreview
           value={
@@ -160,7 +162,7 @@ function Editor({ mode }: { mode: 'copy' | 'edit' | 'new' | 'conflict' | 'empty'
           </AtlasSourcePreview>
         </AtlasReleasePreview>
       </AppShell>
-    </PatternStory>
+    </Site>
   );
 }
 const meta = {

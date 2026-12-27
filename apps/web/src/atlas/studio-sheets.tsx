@@ -9,11 +9,10 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowDown, ArrowUp, ExternalLink } from 'lucide-react';
 import { PreviewImages } from '../editor/preview-images';
 import { m } from '../paraglide/messages.js';
-import { getLocale } from '../paraglide/runtime.js';
-import { exactRevisionHref } from '../threads/exact-revision-href';
 import { MapCanvas } from '../threads/subject-boards/map-canvas';
 import { usePreviews } from '../threads/subject-boards/preview-scope';
-import { useAtlasSource } from './sources';
+import { sheetPath } from './reader-model';
+import { sourceHref, useAtlasSource } from './sources';
 import { SheetEvents, type ActiveSheet } from './studio-events';
 import { AtlasKeyField, fieldStyle, RemoveItem, sheetOptions, WindowFields } from './studio-fields';
 import {
@@ -248,10 +247,10 @@ function ReplaceMap({ definition, sheet, update, select }: ActiveSheet) {
     <PickSheets
       sheets={definition.sheets}
       replace={sheet.source}
-      choose={(source) => {
+      choose={(source, marker) => {
         const key = crypto.randomUUID();
         update(replaceSource(definition, sheet, source, key));
-        select({ sheet: key });
+        select({ sheet: key, marker });
       }}
     />
   );
@@ -265,6 +264,8 @@ function SheetDrawing({ result, ...props }: ActiveSheet & { result: ReturnType<t
   const { markers, choices, records, label } = useMarkerChoices(sheet, map, revealed);
   const selected = markers.find((marker) => marker.key === active.marker);
   const choose = (marker: string | undefined) => select({ sheet: sheet.key, marker });
+  const event = active.event ? props.definition.events.find((item) => item.key === active.event) : undefined;
+  const path = sheetPath(new Map(props.definition.sheets.map((item) => [item.key, item])), sheet.key);
   return (
     <>
       {map && data ? (
@@ -273,8 +274,8 @@ function SheetDrawing({ result, ...props }: ActiveSheet & { result: ReturnType<t
             <a
               className="inline-flex min-w-0 items-center gap-2 text-sm underline underline-offset-4"
               target="_blank"
-              rel="noopener"
-              href={exactRevisionHref(sheet.source, getLocale())}
+              rel="noopener noreferrer"
+              href={sourceHref(data, path, selected?.key, event)}
             >
               <bdi className="min-w-0 wrap-anywhere">{map.title}</bdi>
               <ExternalLink aria-hidden className="size-4 shrink-0" />

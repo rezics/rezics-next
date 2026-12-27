@@ -18,6 +18,7 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ChevronLeft, ExternalLink, Eye, Save } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { productAnchor } from '../product-entry-navigation';
 import { SubjectSelection } from '../templates/fields';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { PreviewScope } from '../threads/subject-boards/preview-scope';
@@ -86,6 +87,7 @@ export function StudioEditor({
   reader: string;
   write: ReturnType<typeof useAtlasCommand>;
 }) {
+  const router = useRouter();
   // Retain the selected revision and the head version seen on entry, even after a background refresh.
   const [origin] = useState(initial);
   const { atlas, copy, view } = origin;
@@ -240,10 +242,10 @@ export function StudioEditor({
             )}
             <PickSheets
               sheets={sheets}
-              choose={(source) => {
+              choose={(source, marker) => {
                 const next = newSheet(source);
                 update({ ...definition, sheets: [...sheets, next] });
-                select({ sheet: next.key });
+                select({ sheet: next.key, marker });
               }}
             />
           </div>
@@ -251,14 +253,18 @@ export function StudioEditor({
             <SheetEditor sheet={sheet} active={active} select={select} definition={definition} update={update} />
           ) : (
             <div className="grid min-w-0 gap-3 rounded-xl bg-muted/60 p-4 text-sm">
-              <p>{m.atlas_studio_start_help()}</p>
+              <p>{m.atlas_visit_first_sheet()}</p>
               <a
                 className="inline-flex w-fit max-w-full items-center gap-2 underline underline-offset-4"
-                href={'/' + getLocale() + '/discussions/new/' + encodeURIComponent(realmId ?? PAGE_GLOBAL_CONTEXT)}
+                href={productAnchor(
+                  router,
+                  '/' + getLocale() + '/discussions/new/' + encodeURIComponent(realmId ?? PAGE_GLOBAL_CONTEXT),
+                )}
                 target="_blank"
-                rel="noopener"
+                rel="noopener noreferrer"
               >
                 {m.thread_new_heading()}
+                <span className="sr-only">{m.books_catalogue_new_tab()}</span>
                 <ExternalLink aria-hidden className="size-4 shrink-0" />
               </a>
             </div>

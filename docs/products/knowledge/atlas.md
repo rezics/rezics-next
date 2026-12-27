@@ -15,7 +15,9 @@ without changing your playthrough. Select a marker and choose **Open this view**
 there. The link above the title takes you back to the same results.
 
 Use **Expand map**, **Find a place** or follow a marker into a linked drawing.
-**Back** retraces the route you took, including jumps between maps.
+**Back** retraces the route you took, including jumps between maps. **Source post** opens
+the exact Post revision in another tab. An ordinary marker opens at the same spot on that map.
+The Post can show places hidden at this story date. Close the tab to continue exploring.
 
 Open **Timeline** to choose a date or jump to an event. A location may exist only on one
 branch of the story. You decide whether to reveal spoilers. Exploring the atlas leaves your
@@ -30,7 +32,8 @@ requires separate access.
 
 Open a release, choose a date and branch in **Timeline**, then select a place. Choose **Share this view**
 below the map to check the version, audience and starting point, then copy the link.
-Readers can choose **Show full timeline** to
+Public links open on Main, even if the address for Worlds changes. If your browser blocks
+copying, select and copy the address shown. Readers can choose **Show full timeline** to
 see later events and events without dates. **Return to shared view** brings them back to the
 place and time you chose. Your private notes, playthrough and spoiler choices stay with you.
 
@@ -41,8 +44,10 @@ appears first. Anyone with access to the release can inspect its text.
 ## Create a world
 
 1. Choose **New atlas**. If you have a published [interactive map](../community/boards.md),
-   choose **Add sheet** and paste the exact Post revision link. You can also start from
-   the map in the Post. To reuse an existing atlas, open a public release and choose
+   choose **Add sheet** and paste the exact Post revision link or a link copied from a
+   marker’s menu. To draw a new map, keep this tab open and choose **Start a new thread**.
+   Publish a Blocks Post with an interactive map in the new tab. Return here with the link
+   to add it to this draft. To reuse an existing atlas, open a public release and choose
    **Make a copy**. The copy has its own version history.
 2. Give the sheet a name. Add the station plan, choose the city as its parent under
    **Sheet settings**, then select the station marker in the city and link it to the plan.
