@@ -38,6 +38,7 @@ import {
   type FigureRow,
   type RealmRankFigureSource,
 } from './realm-rank-figures.ts';
+import { createRankCatalogue, type RealmRankCatalogue } from './realm-rank-local.ts';
 import { createRankObservations } from './realm-rank-observation.ts';
 import type {
   RealmRankScoredOpening,
@@ -60,6 +61,7 @@ export type {
   RealmRankScoredCanonicalPage,
 } from './realm-rank-canonical-order.ts';
 
+export type { CatalogueObservation } from './realm-rank-local.ts';
 export type RealmRankRequest = Readonly<{
   realmId: string;
   questionId: string;
@@ -132,6 +134,7 @@ export type RealmRankFigureProof = Readonly<{
   updating: boolean;
 }>;
 export interface RealmRankOrderSource extends RealmRankFigureSource {
+  catalogue: RealmRankCatalogue;
   observe(
     actor: Actor,
     input: Readonly<{ realmId: string; questionId: string }>,
@@ -734,6 +737,13 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
   const readFigures = async (client: PoolClient, keys: ReturnType<typeof figureKeys>) =>
     (await client.query<FigureRow>(figureStatement.sql, nativeQueryValues(figureStatement, keys))).rows;
   const source: RealmRankOrderSource = {
+    catalogue: createRankCatalogue({
+      selection,
+      routed: capture,
+      figures: readFigures,
+      connection: (deadline, read) => withBoundedReadConnection(deps.pool, deadline, read, readOptions),
+      snapshot: (deadline, read) => withBoundedReadOnlyTransaction(deps.pool, deadline, read, readOptions),
+    }),
     ...createFigureSource({
       selection,
       read: (keys, deadline) =>

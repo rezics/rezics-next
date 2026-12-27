@@ -50,13 +50,7 @@ export async function readRankTail(
     throw restart();
 
   const p = pg`${partition}::integer`;
-  const q = pg`${request.questionId}::uuid`;
-  const realm = pg`${request.realmId}::uuid`;
-  const identity = pg`${expected.questionIdentity}::text`;
-  const generation = pg`${expected.priorGeneration}::bigint`;
-  const epoch = pg`${expected.priorEpoch}::integer`;
-  const key = pg`partition_no=${p} AND question_id=${q} AND population_id=${realm}`;
-  const prefix = pg`${key} AND question_identity=${identity} AND prior_generation=${generation} AND prior_epoch=${epoch}`;
+  const { key, identity, generation, epoch } = rankPrefix(p, expected);
   // A pending-only update may leave the last published rank and its generation unchanged.
   const state = pg`
     SELECT c.canonical_generation::text AS coverage, c.revision::text,
@@ -82,6 +76,29 @@ export async function readRankTail(
   )
     throw restart();
 
+  const walk = rankWalk(p, expected, after, limit).compile();
+  const { rows } = await client.query<Step>(walk.text, walk.values);
+  return { ...home, ...validateWalk(rows, partition, after, limit, !!publication) };
+}
+
+function rankPrefix(p: ReturnType<typeof pg>, expected: RealmRankOrderObservation) {
+  const q = pg`${expected.question.id}::uuid`;
+  const realm = pg`${expected.populationId}::uuid`;
+  const identity = pg`${expected.questionIdentity}::text`;
+  const generation = pg`${expected.priorGeneration}::bigint`;
+  const epoch = pg`${expected.priorEpoch}::integer`;
+  const key = pg`partition_no=${p} AND question_id=${q} AND population_id=${realm}`;
+  const prefix = pg`${key} AND question_identity=${identity} AND prior_generation=${generation} AND prior_epoch=${epoch}`;
+  return { key, prefix, identity, generation, epoch };
+}
+
+function rankWalk(
+  p: ReturnType<typeof pg>,
+  expected: RealmRankOrderObservation,
+  after: Request['after'],
+  limit: number,
+) {
+  const { key, prefix, identity, generation, epoch } = rankPrefix(p, expected);
   // Seek once per unscored candidate or maximal scored run. A separate first arm
   // keeps the continuation a strict index range even under a generic prepared plan.
   const size = pg`${limit}::integer`;
@@ -89,7 +106,7 @@ export async function readRankTail(
   const ordered = pg`ORDER BY (canonical_name IS NULL),COALESCE(canonical_name,'') COLLATE "C",subject_id LIMIT 1`;
   const k = pg`ROW(canonical_name IS NULL,COALESCE(canonical_name,'') COLLATE "C",subject_id)`;
   const first = after ? pg`` : pg`(${head} AND w.step=0 ${ordered}) UNION ALL`;
-  const walk = pg`
+  return pg`
     WITH RECURSIVE walk(step,taken,id,name,security_revision,ranked,last_id,last_name,valid) AS (
       SELECT 0,0,NULL::uuid,NULL::text COLLATE "C",NULL::bigint,false,${after?.id ?? null}::uuid,
              ${after?.name ?? null}::text COLLATE "C",true
@@ -122,10 +139,46 @@ export async function readRankTail(
        AND endpoint.subject_id=e.subject_id
       WHERE (w.step=0 OR w.last_id IS NOT NULL) AND w.valid AND w.taken<${size} AND w.step<2*${size}
     )
-    SELECT id::text,name,security_revision::text AS "securityRevision",ranked,
+    SELECT step,id::text,name,security_revision::text AS "securityRevision",ranked,
            last_id::text AS "lastId",last_name AS "lastName",valid
-    FROM walk WHERE step>0 ORDER BY step`.compile();
-  const { rows } = await client.query<Step>(walk.text, walk.values);
+    FROM walk WHERE step>0 ORDER BY step`;
+}
+
+/** Only inside the all-home coverage and pending check's repeatable-read snapshot.
+ * Each correlated walk still interprets a jump in its own logical home. */
+export async function readRankTailBatch(
+  client: PoolClient,
+  expected: RealmRankOrderObservation,
+  partitions: readonly number[],
+  publications: ReadonlySet<number>,
+  after: Request['after'],
+  limit: number,
+) {
+  if (!partitions.length || partitions.length > 4096 || limit < 1 || limit > 16) throw unavailable();
+  const walk = rankWalk(pg`requested.home`, expected, after, limit);
+  const statement = pg`
+    SELECT requested.home, packet.*
+    FROM unnest(string_to_array(${partitions.join(',')}, ',')::integer[]) WITH ORDINALITY AS requested(home,ordinal)
+    CROSS JOIN LATERAL (${walk}) packet
+    ORDER BY requested.ordinal,packet.step`.compile();
+  const { rows } = await client.query<Step & { home: number; step: number }>(statement.text, statement.values);
+  let index = 0;
+  const batches = partitions.map((partition) => {
+    const start = index;
+    while (rows[index]?.home === partition) {
+      if (rows[index]!.step !== index - start + 1) throw unavailable();
+      index++;
+    }
+    return {
+      partition,
+      ...validateWalk(rows.slice(start, index), partition, after, limit, publications.has(partition)),
+    };
+  });
+  if (index !== rows.length) throw unavailable();
+  return batches;
+}
+
+function validateWalk(rows: Step[], partition: number, after: Request['after'], limit: number, publication: boolean) {
   const candidates: (SubjectCanonicalNameKey & { securityRevision: number })[] = [];
   const skipped: string[] = [];
   let previous = after;
@@ -179,7 +232,7 @@ export async function readRankTail(
     jumped = row.ranked;
   }
   if (!terminal && candidates.length < limit) throw unavailable();
-  return { ...home, candidates, skipped };
+  return { candidates, skipped };
 }
 
 type Batch = Awaited<ReturnType<typeof readRankTail>>;
