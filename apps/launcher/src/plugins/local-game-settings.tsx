@@ -6,6 +6,7 @@ import {
   type LocalGameSettingsPatch,
   type ProviderSaveReview,
 } from '@rezics/launcher-contract';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
@@ -13,6 +14,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { Failure, Pending, useAction } from '../renderer/actions';
 import { Identifier } from '../renderer/identifier';
 import { InstallSourceField, InstanceNameField, InstanceSubjectField, PathField } from '../renderer/instance-fields';
+import { isLocationRepair, type OfferRepair, type RepairReview } from '../shared/agent-cloud';
 import type { DesktopApi, LocationReview, Picker } from '../shared/desktop';
 
 function reveal(element: HTMLElement | null) {
@@ -20,17 +22,7 @@ function reveal(element: HTMLElement | null) {
   element?.scrollIntoView?.({ block: 'nearest' });
 }
 
-function LocationChanges({
-  original,
-  locations,
-  patch,
-  instanceId,
-}: {
-  original: LocalGameSettings;
-  locations: LocationReview;
-  patch: LocalGameSettingsPatch;
-  instanceId: string;
-}) {
+export function LocationChanges({ original, locations, patch, instanceId }: RepairReview & { instanceId: string }) {
   const labels = { executable: 'Game executable', workingDirectory: 'Working folder', saveDirectory: 'Save folder' };
   const source = original.installSource;
   const custom = patch.saveDirectory === undefined ? !original.defaultSaveDirectory : !!patch.saveDirectory;
@@ -155,6 +147,7 @@ export function LocalGameForm({
   reload,
   refresh,
   openSaves,
+  offerRepair,
 }: {
   api: Pick<
     DesktopApi,
@@ -172,6 +165,7 @@ export function LocalGameForm({
   loading: boolean;
   reload: () => void;
   openSaves: () => void;
+  offerRepair?: OfferRepair | undefined;
   refresh: (launchChanged: boolean) => void;
 }) {
   const id = useId();
@@ -328,6 +322,24 @@ export function LocalGameForm({
             Back to settings
           </Button>
         </div>
+        {offerRepair &&
+          draft?.argumentsText === undefined &&
+          isLocationRepair(patch) &&
+          locations.executable !== original.executable && (
+            <NativeDisclosure label="Repair with a local agent">
+              <p>
+                For ten minutes, local agents can propose this repair without seeing your paths. Review the plan in
+                Launcher before it can change these settings.
+              </p>
+              <Button
+                variant="outline"
+                disabled={locked || loading}
+                onClick={() => void action.run(() => offerRepair(patch, original.revision, locations.revision))}
+              >
+                Offer repair and open Agent review
+              </Button>
+            </NativeDisclosure>
+          )}
       </div>
     );
 

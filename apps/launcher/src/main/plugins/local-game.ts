@@ -4,11 +4,17 @@ import { createHash } from 'node:crypto';
 import { access, realpath, stat } from 'node:fs/promises';
 import { constants } from 'node:fs';
 import { dirname, extname, join, relative } from 'node:path';
-import type { LocationReview, Picker } from '../../shared/desktop';
+import { isLocationRepair, type RepairReview } from '../../shared/agent-cloud';
+import type { Picker } from '../../shared/desktop';
 import type { DesktopRpcHandlers } from '../rpc-types';
 import { reviewRevision, text } from '../rpc-values';
 
 type SettingsHost = LocalGameApi & Pick<Launcher, 'checkLocalGameExecutable'>;
+
+export type PreparedRepair = {
+  review: RepairReview;
+  apply(signal: AbortSignal): Promise<void>;
+};
 
 async function location(path: string, file: boolean) {
   const actual = await realpath(path);
@@ -25,7 +31,7 @@ async function reviewPaths(
   expected: string,
   phase: 'review' | 'save',
   signal: AbortSignal,
-): Promise<LocationReview> {
+) {
   const current = await core.readLocalGameSettings(id);
   if (current.openSource || current.revision !== expected)
     throw new Error('These game settings changed. Review them again.');
@@ -72,7 +78,7 @@ async function reviewPaths(
   const revision = createHash('sha256')
     .update(JSON.stringify([id, expected, patch, program, work, saves]))
     .digest('hex');
-  return { executable, workingDirectory, saveDirectory, saveAvailable: !!saves, revision };
+  return { current, locations: { executable, workingDirectory, saveDirectory, saveAvailable: !!saves, revision } };
 }
 
 export function localGameDesktop(
@@ -87,34 +93,74 @@ export function localGameDesktop(
     active = new AbortController();
     return reviewPaths(core, id, patch, expected, phase, active.signal);
   }
+  async function save(
+    id: string,
+    patch: LocalGameSettingsPatch,
+    expected: string,
+    reviewed: unknown,
+    signal?: AbortSignal,
+  ) {
+    if (patch.executable !== undefined || patch.workingDirectory !== undefined || patch.saveDirectory !== undefined) {
+      const approved = reviewRevision(reviewed, 'game locations');
+      const { locations } = await inspect('save', id, patch, expected);
+      if (locations.revision !== approved)
+        throw new Error('The selected files or folders changed. Review the locations again.');
+      // A different native selection can supersede the review during file validation.
+      localGameSettingsPatch(patch, chosen);
+    }
+    signal?.throwIfAborted();
+    const instance = await core.updateLocalGameSettings(id, patch, expected);
+    clearPaths();
+    publishInstalled();
+    return instance;
+  }
   const handlers: Pick<DesktopRpcHandlers, keyof LocalGameApi> = {
     readLocalGameSettings: (id) => core.readLocalGameSettings(text(id)),
     async updateLocalGameSettings(id, value, revision, reviewed) {
       const expected = reviewRevision(revision, 'current game settings');
-      const patch = localGameSettingsPatch(value, chosen);
-      if (patch.executable !== undefined || patch.workingDirectory !== undefined || patch.saveDirectory !== undefined) {
-        const approved = reviewRevision(reviewed, 'game locations');
-        const fresh = await inspect('save', text(id), patch, expected);
-        if (fresh.revision !== approved)
-          throw new Error('The selected files or folders changed. Review the locations again.');
-        // A different native selection can supersede the review during file validation.
-        localGameSettingsPatch(patch, chosen);
-      }
-      const instance = await core.updateLocalGameSettings(text(id), patch, expected);
-      clearPaths();
-      publishInstalled();
-      return instance;
+      return save(text(id), localGameSettingsPatch(value, chosen), expected, reviewed);
     },
   };
   return {
     handlers,
-    reviewLocalGameLocations(id: unknown, value: unknown, revision: unknown) {
-      return inspect(
-        'review',
-        text(id),
-        localGameSettingsPatch(value, chosen),
-        reviewRevision(revision, 'current game settings'),
-      );
+    async reviewLocalGameLocations(id: unknown, value: unknown, revision: unknown) {
+      const expected = reviewRevision(revision, 'current game settings');
+      const { locations } = await inspect('review', text(id), localGameSettingsPatch(value, chosen), expected);
+      return locations;
+    },
+    async prepareAgentRepair(
+      id: string,
+      value: unknown,
+      revision: unknown,
+      reviewed: unknown,
+    ): Promise<PreparedRepair> {
+      const patch = localGameSettingsPatch(value, chosen);
+      if (!isLocationRepair(patch)) throw new Error('Offer only the new program and its folders.');
+      const expected = reviewRevision(revision, 'current game settings');
+      const { current, locations } = await inspect('review', id, patch, expected);
+      if (locations.revision !== reviewed || !relative(current.executable, locations.executable))
+        throw new Error('Review the replacement program and folders again.');
+      localGameSettingsPatch(patch, chosen);
+      const { name, installSource, executable, workingDirectory, saveDirectory, defaultSaveDirectory } = current;
+      const review: RepairReview = {
+        original: {
+          name,
+          ...(installSource && { installSource }),
+          executable,
+          workingDirectory,
+          saveDirectory,
+          defaultSaveDirectory,
+        },
+        locations,
+        patch,
+      };
+      return {
+        review,
+        async apply(signal) {
+          signal.throwIfAborted();
+          await save(id, localGameSettingsPatch(patch, chosen), expected, reviewed, signal);
+        },
+      };
     },
     abandonRendererRequests() {
       active?.abort();

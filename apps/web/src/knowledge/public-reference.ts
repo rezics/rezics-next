@@ -8,6 +8,8 @@ import {
   knowledgeIdPattern,
   knowledgeLiveHref,
   parseKnowledgeExactCitation,
+  samePassage,
+  sharedSourceLimit,
   type KnowledgeReadRequest,
 } from './public-address';
 import { parseReferenceTarget } from './reference-model';
@@ -100,16 +102,8 @@ export function publicNoteStart(search: Record<string, unknown>): PublicNoteStar
   return { ...(subjectId ? { subjectId } : {}), ...(chapter ? { chapter } : {}) };
 }
 
-export const sharedSourceLimit = 4;
+export { samePassage, sharedSourceLimit };
 export const sharedAddressLimit = 6400;
-
-export function samePassage(left: KnowledgeReadRequest, right: KnowledgeReadRequest) {
-  return (
-    left.documentId === right.documentId &&
-    left.revisionId === right.revisionId &&
-    left.citation?.blockId === right.citation?.blockId
-  );
-}
 
 /** Research shares complete public citation sets. Reject truncation, repeated passages and workspace fields. */
 export function sharedPublicationSources(evidence: string, locale: string): KnowledgeReadRequest[] | null {

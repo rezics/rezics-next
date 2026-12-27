@@ -33,7 +33,7 @@ test('a selection prunes empty nested parts and their notes while preserving rep
     section(9, 'Back on the mainland'),
   ];
   const write = (numbers: number[]) =>
-    manuscriptFile(selectManuscript(rows, new Set(numbers)), 'Ferry', 'outline', options, 'en');
+    manuscriptFile(selectManuscript(rows, new Set(numbers)), 'Ferry', 'outline', options);
   expect(() => write([6])).toThrow('missing');
   expect(() => write([5, 6, 7, 8, 9])).toThrow('range');
   const file = write([6, 8]);
@@ -47,7 +47,7 @@ test('a selection prunes empty nested parts and their notes while preserving rep
 test('a preview boundary inside a long paragraph preserves the exact UTF-8 file, including the source notes', async () => {
   const text = 'a'.repeat(5999) + '🌊' + 'b'.repeat(7000);
   const selection = selectManuscript([section(0, 'Opening'), section(1, text)], new Set());
-  const { pages, blob } = manuscriptFile(selection, 'Ferry', 'outline', options, 'en');
+  const { pages, blob } = manuscriptFile(selection, 'Ferry', 'outline', options);
   expect(pages.every((page) => page.isWellFormed() && page.length <= 6000)).toBe(true);
   expect(pages.join('')).toBe(await blob.text());
   expect(pages.join('')).toContain(text);

@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
-import { documentText, documentTextWithoutSpoilers, fromPlainText } from '@rezics/document';
+import { documentText, fromPlainText, type DocumentSnapshot } from '@rezics/document';
 import { Check, Copy, Download } from 'lucide-react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -11,7 +11,7 @@ import { downloadLocalBlob } from '../shell/local-download';
 import { AuthoringDepartureBoundary, useAuthoringDeparture } from '../threads/authoring-departure';
 import { currentClipboard, writeCodeToClipboard } from '../threads/wide-document-copy';
 import { MemoComposer } from './memo-composer';
-import { previewMemoImport } from './memo-import-preview';
+import { prepareVisitorMemoExport, type VisitorMemoCopy, type VisitorMemoExport } from './memo-visitor-export';
 import { knowledgeControl } from './workspace';
 
 type Visit = { locale: string; current: () => boolean };
@@ -122,9 +122,8 @@ function VisitorDraft({ locale, current }: Visit) {
       >
         {reviewing && (
           <CopyReview
-            text={text}
-            concealed={documentTextWithoutSpoilers(draft) !== text}
-            current={current}
+            draft={draft}
+            current={() => !pending.current && current()}
             confirm={() => {
               if (!current() || pending.current) return;
               setKept(true);
@@ -177,19 +176,37 @@ const deliveryMessage = {
 };
 type Delivery = keyof typeof deliveryMessage;
 
-function CopyReview({
-  text,
-  concealed,
-  current,
-  confirm,
-}: {
-  text: string;
-  concealed: boolean;
-  current: () => boolean;
-  confirm: () => void;
-}) {
-  const [revealed, setRevealed] = useState(!concealed);
-  const [file, setFile] = useState<File | null>();
+type ReviewActions = { current: () => boolean; confirm: () => void };
+
+function CopyReview({ draft, current, confirm }: ReviewActions & { draft: DocumentSnapshot }) {
+  const [revealed, setRevealed] = useState<DocumentSnapshot>();
+  const [review, setReview] = useState<{ draft: DocumentSnapshot; result: VisitorMemoExport }>();
+  useEffect(() => {
+    const controller = new AbortController();
+    void prepareVisitorMemoExport(
+      () => ({ draft, revealSpoilers: revealed === draft, current }),
+      controller.signal,
+    ).then((result) => {
+      if (!controller.signal.aborted && current()) setReview({ draft, result });
+    });
+    return () => controller.abort();
+  }, [draft, revealed, current]);
+
+  if (review?.draft !== draft) return null;
+  const { result } = review;
+  if (result.state === 'concealed')
+    return (
+      <Button type="button" className={knowledgeControl} onClick={() => setRevealed(draft)}>
+        {m.notes_export_spoilers()}
+      </Button>
+    );
+  if (result.state !== 'ready' && result.state !== 'copy-only') return null;
+  return <CopyDelivery result={result} current={current} confirm={confirm} />;
+}
+
+function CopyDelivery({ result, current, confirm }: ReviewActions & { result: VisitorMemoCopy }) {
+  const { text } = result;
+  const file = result.state === 'ready' ? result : null;
   const [delivery, setDelivery] = useState<Delivery>();
   const selection = useRef<HTMLTextAreaElement>(null);
   const mounted = useRef(false);
@@ -199,24 +216,6 @@ function CopyReview({
       mounted.current = false;
     };
   }, []);
-  useEffect(() => {
-    if (!revealed) return;
-    const controller = new AbortController();
-    async function check() {
-      // Ask the importer about these exact bytes, including line and canonical document limits.
-      const stamp = new Date().toISOString().slice(0, 19).replace(/[-:]/g, '').replace('T', '-');
-      const candidate = new File([text], `note-${stamp}Z.txt`, { type: 'text/plain;charset=utf-8' });
-      const result = await previewMemoImport([candidate], controller.signal);
-      const body = result.rows[0]?.preview?.body;
-      return body && documentText(body) === text ? candidate : null;
-    }
-    void check()
-      .catch(() => null)
-      .then((result) => {
-        if (!controller.signal.aborted && mounted.current) setFile(result);
-      });
-    return () => controller.abort();
-  }, [text, revealed]);
 
   function select() {
     selection.current?.focus();
@@ -234,7 +233,7 @@ function CopyReview({
     if (!file || !current()) return;
     try {
       if (!('download' in HTMLAnchorElement.prototype)) throw new Error('No browser download');
-      downloadLocalBlob(file, file.name);
+      downloadLocalBlob(new Blob([file.bytes], { type: file.mediaType }), file.filename);
       setDelivery('requested');
     } catch {
       setDelivery('blocked');
@@ -242,12 +241,6 @@ function CopyReview({
     }
   }
 
-  if (!revealed)
-    return (
-      <Button type="button" className={knowledgeControl} onClick={() => setRevealed(true)}>
-        {m.notes_export_spoilers()}
-      </Button>
-    );
   return (
     <div className="min-w-0 space-y-3 text-sm">
       {file === null && <p role="alert">{m.notes_visitor_limit()}</p>}

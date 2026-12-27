@@ -139,20 +139,29 @@ const option = { type: 'boolean' };
 const agentInputs = {
   'agent-discover': {},
   'agent-plan': { offerId: id, subjectId: id, favorite: option, backup: option, library: option },
+  'agent-overlay': { offerId: id },
   'agent-apply': { planId: id },
   'agent-status': { planId: id },
 } satisfies Record<AgentCommand, Record<string, unknown>>;
-const agentTools = (Object.keys(agentInputs) as AgentCommand[]).map((command) => ({
-  command,
-  tool: tool(command.replace('-', '_'), agentOperations[command], agentInputs[command]),
-}));
+const agentTools = (Object.keys(agentInputs) as AgentCommand[]).map((command) => {
+  const spec = tool(command.replace('-', '_'), agentOperations[command], agentInputs[command]);
+  if (command !== 'agent-plan') return { command, tool: spec };
+  // A repair has no model-selected fields. A novel requires all four choices.
+  const inputSchema = {
+    ...spec.inputSchema,
+    required: ['offerId'],
+    oneOf: [{ maxProperties: 1 }, { required: spec.inputSchema.required }],
+  };
+  return { command, tool: { ...spec, inputSchema } };
+});
 
 async function callAgent(dataDir: string, params: unknown) {
   const { name, arguments: args } = record(params);
   const entry = agentTools.find(({ tool }) => tool.name === name);
   if (!entry) throw new Error('Unknown tool.');
-  const required = entry.tool.inputSchema.required;
-  const input = fields(args === undefined ? {} : args, required);
+  const keys = Object.keys(agentInputs[entry.command]);
+  const input = fields(args === undefined ? {} : args, keys);
+  const required = entry.command === 'agent-plan' && Object.keys(input).length === 1 ? ['offerId'] : keys;
   if (!required.every((key) => Object.hasOwn(input, key))) throw new Error('Missing input.');
   try {
     const reply = await sendAutomation(dataDir, { command: entry.command, argument: input });

@@ -1,7 +1,7 @@
 import { editionNames } from './library/model/library-model';
 import { StorageInventory } from './save-inventory';
 import { CloudPanel as Agent } from './agent-cloud';
-import type { Instance } from '@rezics/launcher-contract';
+import type { Instance, Session } from '@rezics/launcher-contract';
 import { Button } from '@rezics/ui/shadcn/button';
 import { InstallationPicker } from './installation-picker';
 import { ArrowLeft, Search } from 'lucide-react';
@@ -31,6 +31,8 @@ export function CloudWorkspace({
   api,
   instances,
   initialId,
+  session,
+  reviewAgent,
   openGame,
   refresh,
   localOnly = false,
@@ -40,10 +42,12 @@ export function CloudWorkspace({
   api: DesktopApi;
   instances: Instance[];
   initialId: string | undefined;
+  session?: Session | null;
+  reviewAgent?: boolean;
   openGame(game: Instance): void;
   refresh(): void;
 }) {
-  const [page, select] = useState<Destination>(initialId ? 'profiles' : 'sources');
+  const [page, select] = useState<Destination>(reviewAgent ? 'agent' : initialId ? 'profiles' : 'sources');
   const [id, choose] = useState(initialId);
   const instance = instances.find((game) => game.id === id);
   const scoped = useMemo(() => forCloudAccount(api, accountId), [api, accountId]);
@@ -52,6 +56,12 @@ export function CloudWorkspace({
     accountId,
     instances,
     instance,
+    ...(page === 'agent' &&
+      session?.pid &&
+      !session.protection &&
+      session.instanceId === instance?.id && {
+        overlaySession: { sessionId: session.sessionId, startedAt: session.startedAt },
+      }),
     refresh,
     openGame(target) {
       const game = instances.find((entry) => entry.id === target);

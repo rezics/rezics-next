@@ -1,11 +1,24 @@
 import * as v from 'valibot';
-import { referenceId } from '../../../subject/pasted-reference';
+import { citationId, validOrigin } from './address';
 import { authorsSchema, type Author } from './authors';
-import { line, needsAuthors, validLocation } from './format';
+import {
+  fitsSource,
+  formatCsl,
+  line,
+  needsAuthors,
+  renderBibliography,
+  validLocation,
+  type CitationLabels,
+} from './render';
 import type { Source } from './source';
 
+export type { CitationLabels } from './render';
+export type { Source } from './source';
+export type { Author } from './authors';
+
 export const maxCitations = 12;
-const id = v.pipe(v.string(), v.regex(referenceId), v.toLowerCase());
+const maxProjectBytes = 32768;
+const id = v.pipe(v.string(), v.regex(citationId), v.toLowerCase());
 const entry = v.strictObject({
   id,
   revision: v.pipe(v.number(), v.safeInteger(), v.minValue(1)),
@@ -26,7 +39,7 @@ export type Coordinate = v.InferOutput<typeof entry>;
 export type Row = Coordinate & { source?: Source; authors?: Author[] };
 export type ReadSource = (id: string, signal: AbortSignal) => Promise<Source | null>;
 
-export function projectFile(rows: Row[], numbered: boolean) {
+export function projectFile(rows: readonly Row[], numbered: boolean) {
   const byId = new Map(rows.flatMap(({ id, authors }) => (authors ? [[id, authors] as const] : [])));
   return (
     JSON.stringify({
@@ -44,14 +57,17 @@ export function projectFile(rows: Row[], numbered: boolean) {
   );
 }
 
-export async function openProject(file: File) {
-  if (file.size > 32768) throw new Error('Oversized citation file');
-  const parsed = v.parse(
-    schema,
-    JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(await file.arrayBuffer())),
-  );
-  const distinct = new Set(parsed.citations.map((row) => JSON.stringify([row.id, row.location])));
-  if (distinct.size !== parsed.citations.length) throw new Error('Duplicate citation');
+function distinctLocations(rows: readonly Coordinate[]) {
+  const distinct = new Set(rows.map((row) => JSON.stringify([row.id, row.location])));
+  if (distinct.size !== rows.length) throw new Error('Duplicate citation');
+}
+
+export async function openProject(file: Uint8Array | { size: number; arrayBuffer(): Promise<ArrayBuffer> }) {
+  if (!(file instanceof Uint8Array) && file.size > maxProjectBytes) throw new Error('Oversized citation file');
+  const bytes = file instanceof Uint8Array ? file : new Uint8Array(await file.arrayBuffer());
+  if (bytes.byteLength > maxProjectBytes) throw new Error('Oversized citation file');
+  const parsed = v.parse(schema, JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)));
+  distinctLocations(parsed.citations);
   const authors = new Map(parsed.authors?.map(({ id, names }) => [id, names]));
   if (
     authors.size !== (parsed.authors?.length ?? 0) ||
@@ -78,8 +94,12 @@ export function refreshRow(row: Row, source: Source | null): Row {
   return { ...coordinate, source, review };
 }
 
+function localPath(path: string) {
+  return /^\/[^/\\]/.test(path) && !/[\t\r\n]/.test(path);
+}
+
 /** One pass per export or opened file. Different locations on a single record share a fresh read. */
-export async function checkRows(rows: Row[], read: ReadSource, signal: AbortSignal) {
+export async function checkRows(rows: readonly Row[], read: ReadSource, signal: AbortSignal) {
   if (rows.length > maxCitations) throw new Error('Oversized bibliography');
   const pending = Array.from(new Set(rows.map((row) => row.id)));
   const fresh = new Map<string, Source | null>();
@@ -87,11 +107,98 @@ export async function checkRows(rows: Row[], read: ReadSource, signal: AbortSign
     while (pending.length) {
       signal.throwIfAborted();
       const id = pending.shift()!;
-      const source = await read(id, signal).catch(() => null);
+      try {
+        const source = await read(id, signal);
+        const current =
+          source &&
+          source.id === id &&
+          Number.isSafeInteger(source.revision) &&
+          source.revision > 0 &&
+          localPath(source.path) &&
+          localPath(source.sourcesHref) &&
+          fitsSource(source);
+        fresh.set(id, current ? source : null);
+      } catch {
+        fresh.set(id, null);
+      }
       signal.throwIfAborted();
-      fresh.set(id, source);
     }
   }
   await Promise.all([next(), next()]);
   return rows.map((row) => refreshRow(row, fresh.get(row.id) ?? null));
+}
+
+export type CiteSelection = { numbered: boolean; citations: readonly Row[] };
+export type CiteHost = {
+  origin: string;
+  read: ReadSource;
+  signal?: AbortSignal;
+  labels?: CitationLabels;
+};
+
+const selectedRow = v.strictObject({
+  ...entry.entries,
+  authors: v.exactOptional(authorsSchema),
+  // A previous disclosure is comparison input only. A fresh read supplies every exported field.
+  source: v.exactOptional(v.custom<Source>((value) => !!value && typeof value === 'object' && fitsSource(value))),
+});
+
+const selectionSchema = v.strictObject({ numbered: v.boolean(), citations: v.array(selectedRow) });
+
+function selectedBibliography(selection: CiteSelection) {
+  const count = selection.citations.length;
+  if (!count || count > maxCitations) throw new Error('Invalid selection');
+  const { numbered, citations: rows } = v.parse(selectionSchema, selection);
+  distinctLocations(rows);
+  const authors = new Map<string, string | undefined>();
+  for (const row of rows) {
+    const names = JSON.stringify(row.authors);
+    if (authors.has(row.id) && authors.get(row.id) !== names) throw new Error('Conflicting author lists');
+    authors.set(row.id, names);
+  }
+  return { numbered, citations: structuredClone(rows) };
+}
+
+const english: CitationLabels = {
+  authors: 'Authors supplied by the reader',
+  location: 'Location supplied by the reader',
+  revision: (revision) => `Revision ${revision}`,
+  sources: 'Sources',
+};
+
+/** The host grants just this selection and binds a current public reader. No file, tab or account lookup. */
+export async function prepareCiteExport(input: Uint8Array | CiteSelection, host: CiteHost) {
+  const { origin, read, signal = new AbortController().signal, labels = english } = host;
+  if (signal.aborted) return { state: 'cancelled' } as const;
+  if (!validOrigin(origin)) return { state: 'invalid-origin' } as const;
+  let selected: CiteSelection;
+  try {
+    selected = input instanceof Uint8Array ? await openProject(input) : selectedBibliography(input);
+  } catch {
+    return { state: 'invalid-selection' } as const;
+  }
+
+  try {
+    const citations = await checkRows(selected.citations, read, signal);
+    signal.throwIfAborted();
+    const { numbered } = selected;
+    const result = { selection: { numbered, citations }, project: projectFile(citations, numbered) };
+    const issues = citations.flatMap((row, index) => {
+      if (!row.review) return [];
+      const reason = !row.source
+        ? 'missing'
+        : row.authors && !needsAuthors(row.source)
+          ? 'author-conflict'
+          : selected.citations[index]!.review
+            ? 'pending'
+            : 'changed';
+      return [{ position: index + 1, id: row.id, reason } as const];
+    });
+    if (issues.length) return { state: 'review', ...result, issues } as const;
+    const bibliography = renderBibliography(citations, labels, origin, numbered);
+    if (!bibliography) return { state: 'unavailable' } as const;
+    return { state: 'ready', ...result, bibliography, csl: formatCsl(bibliography.sources, origin) } as const;
+  } catch {
+    return signal.aborted ? ({ state: 'cancelled' } as const) : ({ state: 'unavailable' } as const);
+  }
 }
