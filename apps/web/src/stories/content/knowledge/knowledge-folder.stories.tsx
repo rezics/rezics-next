@@ -13,6 +13,8 @@ const meta = {
       'knowledge_notebook.metadata',
       'knowledge_document.create',
       'knowledge_document.private_read',
+      'knowledge_document.own_export',
+      'knowledge_notebook.collaboration',
       'knowledge_document.lifecycle',
       'knowledge_document.revise',
     ],
@@ -51,3 +53,9 @@ export const LocalFolder = example('normal');
 export const LostReply = example('lost');
 export const AlreadyShared = example('shared');
 export const ChangedNotebook = example('changes');
+
+export const ExportPages = example('export');
+export const RemovedAfterReview = example('removed');
+export const RevisedAfterReview = example('revised');
+export const SharedDuringExport = example('granted');
+export const PartialExport = example('partial');
