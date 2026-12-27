@@ -134,11 +134,21 @@ each have their own recovery.
 | apps/web/src/routes/search.tsx | Retry after index preparation in the Search region | anonymous | apps/web/src/stories/discover/search/search-recovery.stories.tsx#IndexNotReady |
 | apps/web/src/routes/search.tsx | Find retry after a result read fails | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#MixedUnavailable |
 | apps/web/src/routes/search.tsx | Restart without an expired cursor and keep the query | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#RestartRequired |
-| apps/web/src/routes/search.tsx | Review a Collection ordered by Global rating | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionMembershipWithGlobalRating |
+| apps/web/src/routes/search.tsx | Compare constructed Collection results with Global figures | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionMembershipWithGlobalRating |
 | apps/web/src/routes/search.tsx | Correct an invalid Realm filter | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#MalformedResourceRemainsCorrectable |
 | apps/web/src/routes/search.tsx | Preserve the Collection and selected Realm on the retry link | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#RealmRatingUnavailable |
 | apps/web/src/routes/search.tsx | Receive complete results ordered by a selected Realm rating | member | planned: Content complete-order adapter for Realm ratings |
 | apps/web/src/routes/search.tsx | Retry a temporary scoped result failure as the same member, open a hit and return | member | missing |
+
+**Collection retry is a presentation example only.** The Web route keeps the Collection and Top rated
+selection. Production Discovery still needs [Collection membership](../../../../docs/library/owner-search.md)
+and [rating order for this query](../../../../services/kernel/src/search/discovery-request.ts).
+The examples below use constructed responses for one member searching for Nao Mizuno in
+*Stories for a slower afternoon*. They provide no recovery path for Realm ordering.
+
+- Start at apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionSearchInterrupted.
+- Follow the second book and return to its row in apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionRetryAndReturn.
+- Inspect a refusal with no result rows in apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#CollectionAccessDenied.
 
 ### Books and returning to results
 
