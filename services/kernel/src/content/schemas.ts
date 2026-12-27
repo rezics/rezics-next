@@ -1,3 +1,4 @@
+import { DiscussionActivitySchema } from './discussion-activity-schema.ts';
 import { InitialClassification } from './discussion-classification.ts';
 import { ReportTriageSchema, TriageNotesSchema } from './report-triage-schemas.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -589,6 +590,7 @@ export function ContributedPostResponseSchema() {
 
 function threadViewFields() {
   return {
+    activity: t.Optional(DiscussionActivitySchema),
     ...metadata,
     ...references,
     placeId: ContentIdSchema,
@@ -1280,7 +1282,9 @@ const boardQuestion = t.Object(
 export const BoardThreadsQuerySchema = t.Object(
   {
     ...ContentPageQuerySchema.properties,
-    sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active'), t.Literal('hot')])),
+    sort: t.Optional(
+      t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active'), t.Literal('recent'), t.Literal('hot')]),
+    ),
     query: t.Optional(t.String({ maxLength: 4096 })),
     questionsOnly: t.Optional(t.Literal('yes')),
     questionStatus: t.Optional(boardQuestionStatus),
@@ -1406,7 +1410,7 @@ export function BoardOpeningCardSchema() {
 export const BoardPageQuerySchema = t.Object(
   {
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
-    sort: t.Optional(t.Union([t.Literal('new'), t.Literal('active'), t.Literal('hot')])),
+    sort: t.Optional(t.Union([t.Literal('new'), t.Literal('active'), t.Literal('recent'), t.Literal('hot')])),
     query: t.Optional(t.String({ maxLength: 4096 })),
     questionsOnly: t.Optional(t.Literal('yes')),
     questionStatus: t.Optional(boardQuestionStatus),
@@ -1851,7 +1855,7 @@ const subjectCommunityThreadKind = t.Union([t.Literal('discussion'), t.Literal('
 
 export const SubjectCommunityQuerySchema = t.Object(
   {
-    sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
+    sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active')])),
     kind: t.Optional(t.Union([t.Literal('all'), subjectCommunityThreadKind, t.Literal('quotation')])),
     cursor: ContentPageQuerySchema.properties.cursor,
     limit: t.Optional(t.String({ pattern: '^(?:[1-9]|1[0-9]|20)$' })),
@@ -1868,6 +1872,7 @@ export function SubjectCommunityResponseSchema() {
             t.Object(
               {
                 kind: subjectCommunityThreadKind,
+                activity: t.Optional(DiscussionActivitySchema),
                 publishedAt: t.String({ format: 'date-time' }),
                 context: SubjectThreadsResponseSchema().properties.context,
                 thread: SubjectThreadEntrySchema(),

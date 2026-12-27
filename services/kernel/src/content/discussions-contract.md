@@ -47,9 +47,31 @@ viewer, filter, order, limit, selected Realm sources and involved partition epoc
 opening, place and Subject authority. Index entries convey candidate identity only. Source discovery and card
 hydration release their reads before opening the next owner phase.
 
+## Visible discussion activity
+
+The managed Realm and Subject community readers accept `sort=active`. Subject community requires
+`kind=discussion` or `kind=question` for that order. Board and publication-place readers use
+`sort=recent` for the same operation. Their existing `active` and `hot` remain weighted ranks.
+The latest reply the current visitor can read sets the key, with the first publication of the opening as
+fallback. Break equal times by descending thread ID and equal reply times by descending post ID. A draft
+first contributes on publication. Edits do not move a discussion.
+
+Each visit seeks at most twelve candidate keys plus a lookahead per indexed source. Indexed activity is an
+upper bound only. The reply reader seeks at most 96 post keys per batch and reuses native position disclosure
+for the actual visitor. The list emits rows only above all unseen bounds. Its sealed continuation retains
+up to eight displaced winners and an unfinished reply seek. Overflow searches again below the last emitted
+key after making progress. Follow the continuation even on an empty page. Current disclosure is required
+again before returning a carried reply. Start over to include changes above a previously consumed frontier.
+
+Managed `replyStatus` accepts `no-replies`, `unaccepted` or `answered`. It is independent of
+`questionsOnly=yes` and mutually exclusive with `answerStatus`. A visible accepted revision establishes
+`answered` independently of the latest reply. The ordinary publication list may report `unknown` and
+incomplete coverage when denied replies exceed its window. A filtered list continues the unfinished seek
+before deciding absence. No list operation reads or advances private reading marks.
+
 ## Subject threads
 
-Omit `sort` for recent activity (last activity descending, thread ID ascending). Optional `newest` and
+Omit `sort` for recent activity. Discussions use visible activity and reviews retain indexed activity with ascending ID ties. Optional `newest` and
 `oldest` order published openings by publication time and thread ID, both descending or both ascending.
 The response echoes the selected publication order. The signed cursor binds that order and advances
 from the last scanned key, including on a page emptied by disclosure or review filters. The bounded

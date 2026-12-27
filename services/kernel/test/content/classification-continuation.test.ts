@@ -128,11 +128,18 @@ test('managed windows preserve publication order and paginate the reader’s vis
     const visible = personal.discussions[0]!.activity;
     expect(visible).toMatchObject({ replyStatus: 'unaccepted', latestReply: { postId: reply.id } });
     expect(Date.parse(visible.latestReply!.at)).toBe(Date.parse(reply.createdAt));
+    const recent = '/v1/publication-places/' + realmId + '/threads?kind=discussion&sort=recent&limit=1';
+    const board = await get(recent);
+    expect(board.threads[0]).toMatchObject({ id: firstReport.id, activity: visible });
+    expect(board.rankRefreshedAt).toBeNull();
+    await invalid(recent.replace('recent', 'active') + more(board.next));
     expect(personal.firstCursor).toBeString();
     await invalid(newest + more(personal.firstCursor!));
     await invalid(active + '&replyStatus=no-replies' + more(personal.firstCursor!));
 
     await seedResourceDenial(admin, routeOf(reply.id)!, reply.id, reader.accountId, ['post:read']);
+    const reordered = await get(recent);
+    expect(reordered.threads[0].id).toBe(publishedIds[0]!);
     const denied = await walk(active, reader.bearer);
     expect(ids(denied)).toEqual(publishedIds);
     expect(denied.discussions.at(-1)!.activity).toEqual({ replyStatus: 'no-replies' });

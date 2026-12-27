@@ -165,7 +165,8 @@ export function createBoardEffect(pool: Pool): Effect {
         await projectDiscussionClassification(pool, thread.board_id, data.threadId);
         return;
       }
-      const activityAt = type === 'com.rezics.content.post.created.v1' ? thread.item_created_at : thread.created_at;
+      // An upper bound only. Publishing a draft can be later than either creation time.
+      const activityAt = opening ? (thread.published_at ?? thread.created_at) : thread.item_created_at;
       if (!activityAt) throw new Error('Source post reference is missing');
       // The source snapshot and its checkout are released before the board command starts.
       const identity = JSON.stringify([event.source, event.sequence, event.id, event.type]);

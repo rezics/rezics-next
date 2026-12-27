@@ -7,7 +7,7 @@ SELECT thread.board_id, thread.first_post_id,
        thread.question, thread.kind, thread.publication_place_id,
        to_char(thread.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS published_at,
        to_char(thread.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS created_at,
-       to_char(post.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS item_created_at
+       to_char(COALESCE(post.published_from_draft_at, post.created_at) AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS item_created_at
 FROM content.thread AS thread
 LEFT JOIN content.post AS post
   ON post.route = thread.route AND post.thread_id = thread.thread_id AND post.post_id = :post_id::uuid

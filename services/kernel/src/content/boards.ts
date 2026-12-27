@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto';
+import { discussionActivity, visibleReplies } from './discussion-activity.ts';
+import { orderedDiscussions } from './discussion-order.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
 import { accessCheck } from './access-port.ts';
 import { ProblemError } from '../http/problem-error.ts';
@@ -138,8 +141,9 @@ export async function listBoardOpeningThreads(
   boardId: string,
   context: ReadContext,
   input: BoardOpeningPageInput = {},
+  includeActivity = true,
 ): Promise<BoardThreadPage> {
-  return listBoardThreadsFromSource(dependencies, boardId, context, { ...input, limit: 20 }, true);
+  return listBoardThreadsFromSource(dependencies, boardId, context, { ...input, limit: 20 }, true, includeActivity);
 }
 
 export const BOARD_RECENT_THREAD_LIMIT = 3;
@@ -232,6 +236,7 @@ async function listBoardThreadsFromSource(
   context: ReadContext,
   input: PublicationPageInput,
   openingPage: boolean,
+  includeActivity = true,
 ): Promise<BoardThreadPage> {
   const limit = input.limit ?? 20;
   const sort = input.sort ?? 'newest';
@@ -240,7 +245,7 @@ async function listBoardThreadsFromSource(
   if (questionsOnly !== undefined && questionsOnly !== 'yes') throw new ProblemError('invalid_request');
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Page limit must be 1 to 100');
   if (openingPage && limit !== 20) throw new RangeError('Board opening pages contain twenty ordinary candidates');
-  if (sort !== 'newest' && sort !== 'oldest' && sort !== 'active' && sort !== 'hot')
+  if (sort !== 'newest' && sort !== 'oldest' && sort !== 'active' && sort !== 'recent' && sort !== 'hot')
     throw new TypeError('Invalid content cursor');
   const now = dependencies.cursorNow();
   const decisions = await prepareBoardPageDecisions(dependencies, context);
@@ -264,7 +269,7 @@ async function listBoardThreadsFromSource(
       };
       let after: BoardPageAfter | null = null;
       let invalidCursor = false;
-      if (input.cursor !== undefined) {
+      if (input.cursor !== undefined && sort !== 'recent') {
         if (sort === 'active' || sort === 'hot') {
           const decoded = decodeBoardRankCursor(dependencies.tokens, binding, input.cursor, partition.epoch, now);
           if (!decoded.ok || routeOf(decoded.after.threadId) === null) invalidCursor = true;
@@ -306,7 +311,7 @@ async function listBoardThreadsFromSource(
             rankRefreshedAt: row.rank_refreshed_at,
           });
         }
-      } else {
+      } else if (sort !== 'recent') {
         const parameters = {
           route: routeOf(boardId)!,
           board_id: boardId,
@@ -341,7 +346,7 @@ async function listBoardThreadsFromSource(
   const board = candidateSnapshot.board;
   if (input.includePublicReplies && (board.purpose !== 'discussion' || limit > 20 || openingPage))
     throw new ProblemError('invalid_request');
-  if (questionsOnly && board.purpose !== 'discussion') throw new ProblemError('invalid_request');
+  if ((questionsOnly || sort === 'recent') && board.purpose !== 'discussion') throw new ProblemError('invalid_request');
   const questionsEnabled =
     (board.realmId ?? GLOBAL_CONTEXT) === dependencies.acceptedAnswerPlaceId && board.purpose === 'discussion';
   if (questionStatus !== undefined && !questionsEnabled) throw new ProblemError('invalid_request');
@@ -350,8 +355,36 @@ async function listBoardThreadsFromSource(
   const binding = selected.binding;
   if (selected.invalidCursor) throw new InvalidPublicationCursorError();
   if (selected.epoch !== boardAnchor.epoch) throw new InvalidPublicationCursorError();
-  const candidates: readonly ListedBoardCandidate[] = selected.candidates;
-  const pinnedIdSet = new Set(selected.pinnedIds);
+  const ordered =
+    sort === 'recent'
+      ? await orderedDiscussions(
+          dependencies,
+          context,
+          { boardId },
+          {
+            route: 'board.discussions.recent',
+            viewer: context.actor.kind === 'account' ? context.actor.accountId : null,
+            query: {
+              boardId,
+              limit,
+              openingPage,
+              pinRevision: selected.pinRevision,
+              query: createHash('sha256').update(query).digest('hex'),
+              questionsOnly: questionsOnly ?? null,
+              questionStatus: questionStatus ?? null,
+            },
+          },
+          selected.epoch,
+          new Date(now),
+          limit,
+          input.cursor,
+        )
+      : null;
+  const candidates: readonly ListedBoardCandidate[] = ordered
+    ? ordered.candidates.map(({ id, publishedAt }) => ({ id, createdAt: publishedAt }))
+    : selected.candidates;
+  const pinnedIds = ordered && questionStatus ? [] : selected.pinnedIds;
+  const pinnedIdSet = new Set(pinnedIds);
   const rankFreshness = new Map<string, string>();
   for (const candidate of candidates) {
     if ('rankRefreshedAt' in candidate) rankFreshness.set(candidate.id, candidate.rankRefreshedAt);
@@ -434,7 +467,7 @@ async function listBoardThreadsFromSource(
   const pinnedSelection = await selectBoardThreadCandidates(
     dependencies,
     boardId,
-    input.cursor === undefined ? selected.pinnedIds : [],
+    input.cursor === undefined ? pinnedIds : [],
     context,
     decisions,
     query,
@@ -483,10 +516,27 @@ async function listBoardThreadsFromSource(
           : { status: undefined, answer: undefined };
       if (questionStatus !== undefined && status !== questionStatus)
         throw new ProblemError('dependency_unavailable', { effectStatus: 'not_applicable' });
-      if (status !== undefined)
-        questions.push({ threadId: thread.id, status, ...(questionStatus === 'answered' && answer ? { answer } : {}) });
+      if (status !== undefined) questions.push({ threadId: thread.id, status, ...(answer ? { answer } : {}) });
     }
   }
+  const surfaced = [...pinnedThreads, ...pageEntries].filter(
+    (thread) =>
+      includeActivity &&
+      thread.kind === 'discussion' &&
+      thread.availability === 'available' &&
+      thread.firstPost.availability === 'available',
+  );
+  const evidence = await visibleReplies(
+    dependencies,
+    context,
+    surfaced.filter((thread) => !ordered?.evidence.has(thread.id)).map((thread) => thread.id),
+  );
+  await ordered?.confirm();
+  const accepted = new Set(questions.filter((row) => row.status === 'answered').map((row) => row.threadId));
+  const withActivity = (thread: ThreadView): ThreadView => {
+    const proof = ordered?.evidence.get(thread.id) ?? evidence.get(thread.id);
+    return proof ? { ...thread, activity: discussionActivity(proof, accepted.has(thread.id)) } : thread;
+  };
   const replies = replySelection ? await replySelection.confirm() : undefined;
   // Release every thread/parent disclosure snapshot before taking the final
   // board-home observation. A changed cohort (including pin/unpin ABA) cannot
@@ -519,8 +569,8 @@ async function listBoardThreadsFromSource(
   const oldest = pageEntries.at(-1);
   const rankRefreshedAt =
     (sort === 'active' || sort === 'hot') && oldest ? (rankFreshness.get(oldest.id) ?? null) : null;
-  let nextCursor: string | null = null;
-  if (more && cursorAfter) {
+  let nextCursor: string | null = ordered?.next ?? null;
+  if (!ordered && more && cursorAfter) {
     if (cursorAfter.kind === 'rank') {
       nextCursor = encodeBoardRankCursor(dependencies.tokens, binding, finalState.boardAnchor.epoch, cursorAfter, now);
     } else {
@@ -534,8 +584,8 @@ async function listBoardThreadsFromSource(
     }
   }
   return {
-    entries: pageEntries,
-    pinnedThreads,
+    entries: pageEntries.map(withActivity),
+    pinnedThreads: pinnedThreads.map(withActivity),
     ...(questionsEnabled ? { questions } : {}),
     ...(replies ? { publicReplies: replies.observations } : {}),
     pinRevision: selected.pinRevision,

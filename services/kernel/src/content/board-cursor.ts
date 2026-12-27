@@ -10,7 +10,7 @@ import {
   normalizeBoardQuery,
 } from './core/index.ts';
 
-export type BoardCursorSort = 'newest' | 'oldest' | 'active' | 'hot';
+export type BoardCursorSort = 'newest' | 'oldest' | 'active' | 'recent' | 'hot';
 export type BoardCursorViewer = { kind: 'account'; accountId: string } | { kind: 'anonymous' };
 
 export type BoardCursorBinding = {

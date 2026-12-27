@@ -1,3 +1,5 @@
+import { orderedDiscussions } from './discussion-order.ts';
+import { discussionActivity, visibleReplies } from './discussion-activity.ts';
 import {
   rankReviewThemes,
   type ReviewTheme,
@@ -199,6 +201,10 @@ async function pageCandidates(
       throw new CommandUnavailableError('moved', partitionOf(route), partition.movedTo);
     if (!(await subject(client))) throw new ContentNotFoundError();
 
+    // The activity reader owns its sealed continuation. On the first Global
+    // page retain the original raw range as the empty-discussion witness.
+    if (input.kind === 'discussion' && !input.sort && (input.cursor || input.place !== GLOBAL_CONTEXT))
+      return { partition, candidates: [] };
     const after =
       input.cursor === undefined
         ? null
@@ -431,9 +437,10 @@ export async function listSubjectThreads(
   if (!Number.isSafeInteger(now)) throw new TypeError('Invalid content cursor');
   const request = { ...input, reviewQuery };
   const scope = binding(subjectId, request, context.actor);
+  const byActivity = input.kind === 'discussion' && !input.sort;
   // A cursor is bound to subject, place, kind and viewer. Reject a mismatched
   // token before disclosure so it cannot be reported as a missing subject.
-  if (input.cursor !== undefined) {
+  if (!byActivity && input.cursor !== undefined) {
     const decoded = decodeCursor(dependencies.tokens, scope, input.cursor, now);
     if (!decoded.ok) invalidCursor(!!reviewQuery || !!input.following);
   }
@@ -456,6 +463,26 @@ export async function listSubjectThreads(
     now,
     question?.question.revision,
   );
+  const ordered = byActivity
+    ? await orderedDiscussions(
+        dependencies,
+        context,
+        { subjectId, placeId: input.place },
+        {
+          route: 'subject.threads.active',
+          viewer: context.actor.kind === 'account' ? context.actor.accountId : null,
+          query: { subjectId, place: input.place, limit },
+        },
+        candidates.anchor.epoch,
+        new Date(now),
+        limit,
+        input.cursor,
+      )
+    : null;
+  if (ordered) {
+    if (ordered.candidates.length || ordered.next) delete candidates.emptyDiscussion;
+    candidates.candidates = ordered.candidates.map(({ id, publishedAt }) => ({ threadId: id, sortAt: publishedAt }));
+  }
   const entries: ThreadView[] = [];
   let pageAnchor = candidates.anchor;
   const anchors: AnchoredPosition[] = [pageAnchor];
@@ -570,6 +597,16 @@ export async function listSubjectThreads(
       throw new ProblemError('dependency_unavailable');
   }
   anchors.push(...composed.anchors);
+  const evidence =
+    ordered?.evidence ??
+    (input.kind === 'discussion'
+      ? await visibleReplies(
+          dependencies,
+          context,
+          composed.entries.map((thread) => thread.id),
+        )
+      : null);
+  await ordered?.confirm();
   return {
     context: finalContext!,
     ...(input.sort ? { sort: input.sort } : {}),
@@ -585,12 +622,21 @@ export async function listSubjectThreads(
         : { reviewTotal: { state: 'incomplete' as const } }
       : {}),
     entry: finalEntry!,
-    entries: composed.entries,
+    entries: evidence
+      ? composed.entries.map((thread) => ({
+          ...thread,
+          activity: discussionActivity(
+            evidence.get(thread.id)!,
+            'acceptedAnswer' in thread.card && !!thread.card.acceptedAnswer,
+          ),
+        }))
+      : composed.entries,
     reactionsAsOf: composed.reactionsAsOf,
     anchor: pageAnchor,
     anchors,
-    nextCursor:
-      hasMore && lastScanned
+    nextCursor: ordered
+      ? ordered.next
+      : hasMore && lastScanned
         ? encodeCursor(
             dependencies.tokens,
             scope,

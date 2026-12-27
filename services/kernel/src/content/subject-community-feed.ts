@@ -1,3 +1,6 @@
+import { orderedDiscussions } from './discussion-order.ts';
+import { discussionActivity, visibleReplies } from './discussion-activity.ts';
+import type { DiscussionActivity } from './discussion-activity-schema.ts';
 import { CommandUnavailableError } from '../command/command.ts';
 import { readRealm } from '../community/realm.ts';
 import { readSubjectCommunityRealmSources } from '../community/subject-community-realms.ts';
@@ -24,7 +27,7 @@ export const subjectCommunityKinds = ['discussion', 'review', 'question'] as con
 export type SubjectCommunityKind = (typeof subjectCommunityKinds)[number];
 export type SubjectCommunityRequest = Readonly<{
   kind: 'all' | SubjectCommunityKind | 'quotation';
-  sort?: 'newest' | 'oldest';
+  sort?: 'newest' | 'oldest' | 'active';
   cursor?: string;
   limit: number;
 }>;
@@ -34,6 +37,7 @@ type CommunityEntry =
   | Readonly<{
       kind: SubjectCommunityKind;
       thread: SubjectThreadCardEntry;
+      activity?: DiscussionActivity;
       context: SubjectThreadContext;
       publishedAt: string;
     }>
@@ -170,10 +174,12 @@ async function readThreadKeys(
         epochs: [...anchors].map(([partition, value]) => `${partition}:${value.epoch}`).join(','),
       },
     };
-    const after = input.cursor
-      ? await cursorAfter(dependencies, { scope, cursor: input.cursor, epoch: anchor.epoch, now })
-      : null;
-    if (input.kind === 'quotation') return { anchors: [...anchors.values()], anchor, scope, candidates: [], after };
+    const after =
+      input.cursor && input.sort !== 'active'
+        ? await cursorAfter(dependencies, { scope, cursor: input.cursor, epoch: anchor.epoch, now })
+        : null;
+    if (input.sort === 'active' || input.kind === 'quotation')
+      return { anchors: [...anchors.values()], anchor, scope, candidates: [], after };
     // Quotation precedes thread at equal time and ID only in newest order.
     const oldest = input.sort === 'oldest';
     const direction = oldest ? pg`ASC` : pg`DESC`;
@@ -241,11 +247,14 @@ export async function listSubjectCommunity(
   subjectId: string,
   context: ReadContext,
   input: SubjectCommunityRequest,
+  includeActivity = true,
 ) {
   const subjectRoute = routeOf(subjectId);
   if (subjectRoute === null) throw new ContentNotFoundError();
   if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 20) throw new ProblemError('invalid_request');
 
+  if (input.sort === 'active' && input.kind !== 'discussion' && input.kind !== 'question')
+    throw new ProblemError('invalid_request');
   const subjectContext = await prepareSubjectThreadContext(
     dependencies,
     subjectId,
@@ -262,6 +271,19 @@ export async function listSubjectCommunity(
   const now = new Date(dependencies.cursorNow());
   const rawLimit = input.limit * rawPageFactor;
   const selected = await readThreadKeys(dependencies, subjectId, subjectRoute, context, input, realms, rawLimit, now);
+  const ordered =
+    input.sort === 'active'
+      ? await orderedDiscussions(
+          dependencies,
+          context,
+          { subjectId, realms, question: input.kind === 'question' },
+          selected.scope,
+          selected.anchor.epoch,
+          now,
+          input.limit,
+          input.cursor,
+        )
+      : null;
   const quoteKeys =
     input.kind === 'all' || input.kind === 'quotation'
       ? await readSubjectCommunityQuotationKeys(
@@ -270,15 +292,15 @@ export async function listSubjectCommunity(
           context.deadline,
           selected.after,
           rawLimit + 1,
-          input.sort,
+          input.sort === 'oldest' ? 'oldest' : 'newest',
         )
       : [];
-  const candidates: Candidate[] = [
-    ...selected.candidates,
-    ...quoteKeys.map((key) => ({ ...key, source: 'quotation' as const })),
-  ];
-  candidates.sort(input.sort === 'oldest' ? (a, b) => newestFirst(b, a) : newestFirst);
-  const threadKeys = new Map(selected.candidates.map((candidate) => [candidate.id, candidate]));
+  const threads = ordered
+    ? ordered.candidates.map((row) => ({ ...row, source: 'thread' as const }))
+    : selected.candidates;
+  const candidates: Candidate[] = [...threads, ...quoteKeys.map((key) => ({ ...key, source: 'quotation' as const }))];
+  if (!ordered) candidates.sort(input.sort === 'oldest' ? (a, b) => newestFirst(b, a) : newestFirst);
+  const threadKeys = new Map(threads.map((candidate) => [candidate.id, candidate]));
   const anchors = [...selected.anchors];
   const visible = new Map<string, ThreadView>();
   const visibleQuotes: QuotationCandidate[] = [];
@@ -350,6 +372,14 @@ export async function listSubjectCommunity(
     : undefined;
   const current = await subjectContext.finish();
   const cards = new Map(projected.entries.map((thread) => [thread.id, thread]));
+  const replies =
+    ordered?.evidence ??
+    (await visibleReplies(
+      dependencies,
+      context,
+      projected.entries.filter((thread) => includeActivity && thread.kind === 'discussion').map((thread) => thread.id),
+    ));
+  await ordered?.confirm();
   const entries: CommunityEntry[] = [];
   for (const candidate of candidates.slice(0, processed)) {
     if (candidate.source === 'quotation') {
@@ -361,6 +391,14 @@ export async function listSubjectCommunity(
     if (!thread) continue;
     entries.push({
       kind: kindOf(thread),
+      ...(includeActivity && thread.kind === 'discussion'
+        ? {
+            activity: discussionActivity(
+              replies.get(thread.id)!,
+              'acceptedAnswer' in thread.card && !!thread.card.acceptedAnswer,
+            ),
+          }
+        : {}),
       thread,
       context: { subject: current.subject, place: positions.get(thread.placeId)!, kind: thread.kind },
       publishedAt: candidate.publishedAt,
@@ -372,8 +410,9 @@ export async function listSubjectCommunity(
     anchors,
     entry: entry.entry,
     entries,
-    next:
-      last && processed < candidates.length
+    next: ordered
+      ? ordered.next
+      : last && processed < candidates.length
         ? await encodeListCursor(
             dependencies.tokens,
             selected.scope,
