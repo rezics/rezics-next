@@ -12997,7 +12997,7 @@
   "realm_book_label_topic": "Topic (keyword)",
   "realm_book_label_type": "Label type",
   "realm_book_label_unavailable": "Couldn’t load the Realm’s current labels.",
-  "realm_book_label_uncertain": "The change is unconfirmed. Retry the same request or check the current decision.",
+  "realm_book_label_uncertain": "The change is unconfirmed.",
   "realm_book_label_withdraw": "Withdraw Realm endorsement",
   "realm_catalogue_browse": "Browse all works",
   "realm_catalogue_heading": "Complete catalogue",

@@ -12997,7 +12997,7 @@
   "realm_book_label_topic": "Thème (mot-clé)",
   "realm_book_label_type": "Type de tag",
   "realm_book_label_unavailable": "Impossible de charger les tags actuels du Realm.",
-  "realm_book_label_uncertain": "La modification reste à confirmer. Réessayez la même demande ou vérifiez la décision actuelle.",
+  "realm_book_label_uncertain": "La modification reste à confirmer.",
   "realm_book_label_withdraw": "Retirer l’approbation du Realm",
   "realm_catalogue_browse": "Parcourir toutes les œuvres",
   "realm_catalogue_heading": "Catalogue complet",

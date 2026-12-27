@@ -16,7 +16,8 @@ const realm = {
   head: bookId(940),
 } as const;
 const path = '/v1/realms/' + bookRealm + '/bookLabels';
-const works = [book, bookSparse, bookShort];
+const sharedBook = classicBooks[0]!.id;
+const works = [book, bookSparse, bookShort, { id: sharedBook, label: classicSummary(sharedBook).label.value }];
 const concepts = [
   'Ferry crossings',
   'Ferry crossings',
@@ -34,9 +35,21 @@ const concepts = [
   'Night watches',
 ].map((label, index) => ({ id: bookId(950 + index), label }));
 const decisions = new Map<string, { endorsed: boolean; decisionId: string }>();
+const receipts = new Map<string, { decisionId: string; change: RealmBookLabelChange }>();
+export const labelVisit = {
+  reads: [] as string[],
+  writes: [] as string[],
+  hidden: '',
+  loseReceipt: false,
+};
 
 export function prepareRealmBookLabels() {
   serial = 1040;
+  labelVisit.reads.length = 0;
+  labelVisit.writes.length = 0;
+  labelVisit.hidden = '';
+  labelVisit.loseReceipt = false;
+  receipts.clear();
   decisions.clear();
   concepts
     .slice(0, 13)
@@ -44,6 +57,7 @@ export function prepareRealmBookLabels() {
       decisions.set(book.id + '/schema:keywords/' + id, { endorsed: true, decisionId: bookId(970 + index) }),
     );
   decisions.set(bookShort.id + '/schema:genre/' + concepts[13]!.id, { endorsed: true, decisionId: bookId(1001) });
+  decisions.set(sharedBook + '/schema:keywords/' + concepts[13]!.id, { endorsed: true, decisionId: bookId(1002) });
   return () => decisions.clear();
 }
 
@@ -53,6 +67,7 @@ export const routes: FakeRoute[] = [
     path: `/v1/realms/${interfaceRealmId}/bookLabels`,
     story: ({ request }) => {
       if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm.book_labels')) return { status: 403 };
+      labelVisit.reads.push(request.url);
       const query = new URL(request.url).searchParams;
       const topic = query.get('property') === 'schema:keywords';
       const concept = topic ? classics.concepts.familyRelationships : classics.concepts.literaryFiction;
@@ -64,6 +79,7 @@ export const routes: FakeRoute[] = [
       const work = paired.find(({ id }) => id === query.get('bookId'));
       if (query.has('bookId') && !work) return { status: 404 };
       if ((!work || query.has('conceptId')) && query.get('conceptId') !== concept.id) return { status: 404 };
+      if (query.has('conceptId') && labelVisit.hidden === concept.id) return { status: 404 };
       const { realmId: id, title, address, headRevisionId: head } = interfaceRealmHome(false).realm;
       const page: RealmBookLabelPage = {
         realm: { id, title, address, head, visibility: 'public' },
@@ -71,9 +87,12 @@ export const routes: FakeRoute[] = [
         canManage: false,
         direction: work ? 'concepts' : 'books',
         anchor: subject(work?.id ?? concept.id),
-        items: work
-          ? [{ target: subject(concept.id), decisionId: work.decisionId, endorsed: true }]
-          : paired.map(({ id, decisionId }) => ({ target: subject(id), decisionId, endorsed: true })),
+        items:
+          labelVisit.hidden === concept.id
+            ? []
+            : work
+              ? [{ target: subject(concept.id), decisionId: work.decisionId, endorsed: true }]
+              : paired.map(({ id, decisionId }) => ({ target: subject(id), decisionId, endorsed: true })),
         next: null,
       };
       return { status: 200, ...page };
@@ -100,14 +119,22 @@ export const routes: FakeRoute[] = [
     path,
     story: ({ request }) => {
       if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm.book_labels')) return { status: 403 };
+      labelVisit.reads.push(request.url);
       const query = new URL(request.url).searchParams;
       const property = query.get('property') === 'schema:genre' ? 'schema:genre' : 'schema:keywords';
       const concept = concepts.find((item) => item.id === query.get('conceptId'));
       const work = works.find((item) => item.id === query.get('bookId'));
       const anchor = work ?? concept;
-      if (!anchor || (query.has('conceptId') && !concept) || (query.has('bookId') && !work)) return { status: 404 };
+      if (
+        !anchor ||
+        concept?.id === labelVisit.hidden ||
+        (query.has('conceptId') && !concept) ||
+        (query.has('bookId') && !work)
+      )
+        return { status: 404 };
       const selected = !work ? works : concept ? [concept] : concepts;
       const rows = selected.flatMap((target) => {
+        if (target.id === labelVisit.hidden) return [];
         const head = decisions.get((work ?? target).id + '/' + property + '/' + (concept ?? target).id);
         return head?.endorsed || (work && concept)
           ? [{ target, endorsed: head?.endorsed ?? false, decisionId: head?.decisionId ?? null }]
@@ -133,6 +160,14 @@ export const routes: FakeRoute[] = [
       if (!request.headers.has('authorization') || !fakeAdmitted.includes('realm.decide_book_label'))
         return { status: 403 };
       const change = (await request.json()) as RealmBookLabelChange;
+      const intent = request.headers.get('idempotency-key');
+      if (!intent || change.conceptId === labelVisit.hidden) return { status: 403 };
+      labelVisit.writes.push(intent);
+      const receipt = receipts.get(intent);
+      if (receipt)
+        return JSON.stringify(change) === JSON.stringify(receipt.change)
+          ? { status: 200, decisionId: receipt.decisionId }
+          : { status: 422 };
       const key = change.bookId + '/' + change.property + '/' + change.conceptId;
       if (
         (decisions.get(key)?.decisionId ?? null) !== change.expectedDecisionId ||
@@ -143,6 +178,11 @@ export const routes: FakeRoute[] = [
         return { status: 409 };
       const decisionId = bookId(serial++);
       decisions.set(key, { decisionId, endorsed: change.action === 'endorse' });
+      receipts.set(intent, { decisionId, change });
+      if (labelVisit.loseReceipt) {
+        labelVisit.loseReceipt = false;
+        return { status: 503 };
+      }
       return { status: 200, decisionId };
     },
   },

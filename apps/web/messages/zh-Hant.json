@@ -12997,7 +12997,7 @@
   "realm_book_label_topic": "主題（關鍵字）",
   "realm_book_label_type": "標籤類型",
   "realm_book_label_unavailable": "無法載入領域目前的標籤。",
-  "realm_book_label_uncertain": "尚未確認變更。請重試同一請求或查看目前的決定。",
+  "realm_book_label_uncertain": "尚未確認變更。",
   "realm_book_label_withdraw": "撤回領域認可",
   "realm_catalogue_browse": "瀏覽所有作品",
   "realm_catalogue_heading": "完整目錄",

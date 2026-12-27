@@ -12997,7 +12997,7 @@
   "realm_book_label_topic": "主题（关键词）",
   "realm_book_label_type": "标签类型",
   "realm_book_label_unavailable": "无法加载领域当前的标签。",
-  "realm_book_label_uncertain": "尚未确认更改。请重试同一请求或查看当前决定。",
+  "realm_book_label_uncertain": "尚未确认更改。",
   "realm_book_label_withdraw": "撤回领域认可",
   "realm_catalogue_browse": "浏览所有作品",
   "realm_catalogue_heading": "完整目录",

@@ -12997,7 +12997,7 @@
   "realm_book_label_topic": "Tema (palabra clave)",
   "realm_book_label_type": "Tipo de etiqueta",
   "realm_book_label_unavailable": "No se pudieron cargar las etiquetas actuales del Realm.",
-  "realm_book_label_uncertain": "El cambio no está confirmado. Reintenta la misma solicitud o revisa la decisión actual.",
+  "realm_book_label_uncertain": "El cambio no está confirmado.",
   "realm_book_label_withdraw": "Retirar el respaldo del Realm",
   "realm_catalogue_browse": "Explorar todas las obras",
   "realm_catalogue_heading": "Catálogo completo",
