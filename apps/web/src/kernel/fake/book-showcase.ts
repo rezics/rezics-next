@@ -72,6 +72,7 @@ import {
   assignAtlasThemes,
   bookReviewThemes,
   atlasReviewExamples,
+  bookReviewReaderAuthor,
   harbourShowcaseReviewer,
   atlasReviewEditor as editor,
   atlasReviewPopulation,
@@ -293,6 +294,95 @@ export const bookDiscussionTitles = [
   'Our next group reread',
 ];
 export const bookDiscussionIds = bookDiscussionTitles.map((_, index) => bookId(1100 + index));
+const discussionEdition = bookEditions[2]!;
+const editionRealm = { id: bookRealm, title: 'The Tide Archive reading group', official: false, includeInFeed: true };
+const readingTime = '2026-10-29T10:00:00.000Z';
+const editionOpenings = [
+  {
+    title: 'Saturday’s map reading',
+    body: 'We’ll meet at the library at ten. Bring a copy if you have one.',
+    subjectIds: [],
+    placeId: bookRealm,
+  },
+  {
+    title: 'Which harbour names changed in translation?',
+    body: 'The foldout map calls it Beacon Quay, but the English text says Lantern Pier.',
+    subjectIds: [discussionEdition.id],
+    placeId: bookRealm,
+  },
+  {
+    title: 'The extra map on the endpapers',
+    body: 'My English hardback has a small map inside the back cover. Is it in every printing?',
+    subjectIds: [
+      ...bookEditions
+        .filter(({ id }) => id !== discussionEdition.id)
+        .slice(0, 9)
+        .map(({ id }) => id),
+      discussionEdition.id,
+    ],
+    placeId: GLOBAL,
+  },
+  {
+    title: 'A city measured in tides',
+    body: 'I loved the different ways people keep time in each district.',
+    subjectIds: [book.id],
+    placeId: bookRealm,
+  },
+].map(({ title, body, subjectIds, placeId }, index): ReturnType<typeof communityThread> => {
+  const isReview = subjectIds[0] === book.id;
+  const row = withBookReviewAuthor(communityThread(isReview ? 'review' : 'discussion'), index + 1);
+  const id = bookId(7400 + index * 3);
+  const boardId = placeId === GLOBAL ? row.boardId : bookId(isReview ? 7431 : 7430);
+  const createdAt = new Date(Date.UTC(2026, 9, 28 - index)).toISOString();
+  const summary = bookSummary(book.id, 'en');
+  return {
+    ...row,
+    id,
+    boardId,
+    placeId,
+    createdAt,
+    title,
+    subjectIds,
+    ...(isReview && {
+      reviewContext: {
+        target: { state: 'available', subject: { id: book.id, kind: summary.type, label: summary.label } },
+        citation: { state: 'absent' },
+      },
+    }),
+    ...(row.card.state === 'current' &&
+      row.card.comments.state === 'current' && {
+        card: {
+          ...row.card,
+          comments: {
+            ...row.card.comments,
+            count: { kind: 'exact', value: index === 0 ? 1 : 0 },
+            lastActivityAt: index === 0 ? readingTime : null,
+          },
+        },
+      }),
+    firstPost: {
+      ...row.firstPost,
+      id: bookId(7401 + index * 3),
+      threadId: id,
+      boardId,
+      createdAt,
+      subjectIds,
+      revisionId: bookId(7402 + index * 3),
+      voteCitation: null,
+      body: fromPlainText(body, 'blocks'),
+    },
+  };
+});
+export const editionDiscussionIds = editionOpenings.filter((row) => row.kind === 'discussion').map(({ id }) => id);
+const editionReply = {
+  ...editionOpenings[0]!.firstPost,
+  id: bookId(7420),
+  revisionId: bookId(7421),
+  authorId: harbourShowcaseReviewer.id,
+  createdAt: readingTime,
+  body: fromPlainText('I’ll bring the foldout map and a magnifying glass.', 'blocks'),
+};
+
 function bookReviewEntry(
   kind: 'review' | 'discussion',
   subject: { id: string; label: string },
@@ -1434,6 +1524,13 @@ export const routes: FakeRoute[] = [
       const id = match?.[1];
       if (!id || !isBookShowcase(id)) return;
       const member = request.headers.has('authorization');
+      if (id === discussionEdition.id)
+        return communityFeedRecording(
+          request,
+          { id, label: discussionEdition.labels.en! },
+          editionOpenings,
+          editionRealm,
+        );
       return communityFeedRecording(
         request,
         { id, label: bookSubjectMap.get(id)!.labels.en! },
@@ -1444,8 +1541,11 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/subjects\/([^/]+)\/community-realms$/,
-    story: ({ match }) => {
+    story: ({ request, match }) => {
       const id = match?.[1];
+      const realm = new URL(request.url).searchParams.get('realmId');
+      if (id === discussionEdition.id && (!realm || realm === bookRealm))
+        return { status: 200, realms: [editionRealm], next: null };
       if (isBookShowcase(id)) return { status: 200, realms: [], next: null };
     },
   },
@@ -1553,7 +1653,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/reply-lock$/,
     story: ({ match }) => {
-      if (!bookDiscussionIds.includes(match?.[1] ?? '')) return;
+      if (!bookDiscussionIds.includes(match?.[1] ?? '') && !editionDiscussionIds.includes(match?.[1] ?? '')) return;
       return { status: 200, __responseBody: { version: null, reason: null, canManage: false } };
     },
   },
@@ -1562,14 +1662,23 @@ export const routes: FakeRoute[] = [
     path: workThreadReadPath,
     story: ({ request, match }) => {
       const member = request.headers.has('authorization');
-      const thread = [...currentBookReviews(book.id, member), ...threadRows('discussion', book.id, member)].find(
-        (row) => row.id === match?.[1],
-      );
+      const thread = [
+        ...editionOpenings,
+        ...currentBookReviews(book.id, member),
+        ...threadRows('discussion', book.id, member),
+      ].find((row) => row.id === match?.[1]);
       if (!thread) return;
+      const replies = thread.id === editionReply.threadId ? [editionReply] : [];
+      if (match?.[3] && replies.some((reply) => reply.id === match[3])) return { status: 200, cursor: null };
       if (match?.[3]) return openingPostLocation(thread, match[3]);
-      if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost], next: null };
+      if (match?.[2] === '/posts') return { status: 200, posts: [thread.firstPost, ...replies], next: null };
       if (!match?.[2]) return { status: 200, thread };
-      const page = workThreadReadingPage(thread, bookSummary(thread.subjectIds[0]!, language(request)));
+      const page = thread.subjectIds[0]
+        ? workThreadReadingPage(thread, bookSummary(thread.subjectIds[0], language(request)))
+        : authoredReadingPage(thread, replies, [
+            ...bookReviewReaderAuthor(thread.authorId),
+            ...bookReviewReaderAuthor(editionReply.authorId),
+          ]);
       if (member) {
         page.viewer = { kind: 'account', id: storyAccountId() };
         page.watch = { state: 'unavailable', retryable: true };

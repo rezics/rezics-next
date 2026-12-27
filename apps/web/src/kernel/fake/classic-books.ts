@@ -499,7 +499,7 @@ function classicCommunityVisit(id: string, request: Request) {
     const kind = 'question' in thread && thread.question ? 'question' : thread.kind;
     if (filter !== 'all' && filter !== kind) return [];
     const context = communityThreadPage(thread.kind, subject, [], null, PAGE_GLOBAL_CONTEXT).context;
-    return [{ kind, thread: withReplyCount(thread), context, publishedAt: thread.createdAt }];
+    return [{ kind, source: 'direct', thread: withReplyCount(thread), context, publishedAt: thread.createdAt }];
   });
   const quotes = id === chamber.id && (filter === 'all' || filter === 'quotation') ? [chamberQuotation] : [];
   const { entries, prefix } = communityWindow(params, id, filter, limit, [...threadRows, ...quotes]);

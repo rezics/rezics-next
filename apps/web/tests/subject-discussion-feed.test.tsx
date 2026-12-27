@@ -27,10 +27,11 @@ const publicationDate = '2026-10-24T00:00:00.000Z';
 const entry = communityCurrentEntry('discussion', subject, PAGE_GLOBAL_CONTEXT);
 const direct = communityThread('discussion');
 const review = communityThread('review');
-const question = { ...communityThread('discussion', true), question: true };
+const question = { ...communityThread('discussion', true), question: true as const };
 
 const resultRow = (kind: 'discussion' | 'review' | 'question', thread: typeof direct) => ({
   kind,
+  source: 'direct',
   thread,
   publishedAt: publicationDate,
   context: communityThreadPage(thread.kind, subject, [], null).context,
@@ -218,7 +219,11 @@ test('Questions keeps the current filter window without assuming permission to a
 
 test('Questions restores only the originating link in a continued Realm window', async () => {
   const { client } = feedClient({
-    feed: { entries: [resultRow('question', direct), resultRow('question', question)], entry, next: null },
+    feed: {
+      entries: [resultRow('question', { ...direct, question: true }), resultRow('question', question)],
+      entry,
+      next: null,
+    },
   });
   const communityCursor = 'window/+?=&';
   const visitHref = `${address}/questions?${new URLSearchParams({ realm: realm.id, communityCursor })}`;
@@ -287,11 +292,27 @@ test('Questions restores only the originating link in a continued Realm window',
 test('the mixed feed uses protected cards only for the admitted reader', async () => {
   const protectedThread = {
     ...direct,
+    placeId: realm.id,
+    subjectIds: [],
     visibility: 'protected',
-    firstPost: { ...direct.firstPost, visibility: 'protected' },
+    firstPost: { ...direct.firstPost, visibility: 'protected', subjectIds: [] },
   } as typeof direct;
+  const row = {
+    ...resultRow('discussion', protectedThread),
+    source: 'realm',
+    context: communityThreadPage('discussion', subject, [], null, realm.id).context,
+  };
   const { client } = feedClient({
-    feed: { entries: [resultRow('discussion', protectedThread)], entry, next: null },
+    feed: {
+      entries: [
+        { ...row, source: 'both' },
+        { ...row, thread: { ...protectedThread, question: true }, kind: 'question' },
+        { ...row, thread: { ...protectedThread, title: 'Wrong place', placeId: quoteId } },
+        row,
+      ],
+      entry,
+      next: null,
+    },
     realms: { realms: [], next: null },
   });
   const visit = { id: subject.id, locale: 'en', view: 'discussion' } as const;
@@ -300,7 +321,7 @@ test('the mixed feed uses protected cards only for the admitted reader', async (
   const admitted = await readSubjectDiscussion(client, visit, 'Bearer permitted-reader');
   expect(admitted.feed).toMatchObject({
     state: 'ready',
-    items: [{ kind: 'discussion', thread: { id: protectedThread.id } }],
+    items: [{ kind: 'discussion', source: 'realm', thread: { id: protectedThread.id, title: protectedThread.title } }],
   });
 });
 

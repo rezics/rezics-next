@@ -17,6 +17,7 @@ import { prepareReplyVisit } from './linked-replies';
 import {
   bookDiscussionIds,
   bookStorySubject,
+  editionDiscussionIds,
   prepareBookShowcase,
   type BookScenario,
 } from '../../kernel/fake/book-showcase';
@@ -45,7 +46,10 @@ export function prepareBookVisit(state: BookScenario, member: boolean) {
   }
   if (!member || state !== 'rich') return release;
   const { id, handle, displayName } = accounts.accounts[0]!;
-  const releaseReplies = prepareReplyVisit({ id, handle, displayName, avatar: null }, bookDiscussionIds);
+  const releaseReplies = prepareReplyVisit({ id, handle, displayName, avatar: null }, [
+    ...bookDiscussionIds,
+    ...editionDiscussionIds,
+  ]);
   return () => {
     releaseReplies();
     release();

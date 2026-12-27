@@ -22,6 +22,7 @@ import type { SubjectThreadDependencies } from './subject-threads.ts';
 
 export const subjectCommunityKinds = ['discussion', 'review', 'question'] as const;
 export type SubjectCommunityKind = (typeof subjectCommunityKinds)[number];
+type ThreadSource = 'direct' | 'realm' | 'both';
 export type SubjectCommunityRequest = Readonly<{
   kind: 'all' | SubjectCommunityKind | 'quotation';
   sort?: 'newest' | 'oldest';
@@ -33,6 +34,7 @@ export type SubjectCommunityKey = Readonly<{ id: string; publishedAt: string }>;
 type CommunityEntry =
   | Readonly<{
       kind: SubjectCommunityKind;
+      source: ThreadSource;
       thread: SubjectThreadCardEntry;
       context: SubjectThreadContext;
       publishedAt: string;
@@ -90,6 +92,12 @@ function kindOf(thread: ThreadView): SubjectCommunityKind {
   return thread.question ? 'question' : thread.kind;
 }
 
+function threadSource(thread: ThreadView, subjectId: string, realms: ReadonlySet<string>): ThreadSource | undefined {
+  const direct = thread.subjectIds.includes(subjectId);
+  if (!thread.question && realms.has(thread.placeId)) return direct ? 'both' : 'realm';
+  return direct ? 'direct' : undefined;
+}
+
 function admits(
   thread: ThreadView,
   candidate: ThreadCandidate,
@@ -107,7 +115,7 @@ function admits(
     thread.firstPost.availability === 'available' &&
     (thread.firstPost.visibility === 'published' || thread.firstPost.visibility === 'protected') &&
     (kind === 'all' || kind === currentKind) &&
-    (thread.subjectIds.includes(subjectId) || (currentKind !== 'question' && realms.has(thread.placeId)))
+    threadSource(thread, subjectId, realms) !== undefined
   );
 }
 
@@ -359,8 +367,11 @@ export async function listSubjectCommunity(
     }
     const thread = cards.get(candidate.id);
     if (!thread) continue;
+    const source = threadSource(thread, subjectId, includedRealms);
+    if (!source) continue;
     entries.push({
       kind: kindOf(thread),
+      source,
       thread,
       context: { subject: current.subject, place: positions.get(thread.placeId)!, kind: thread.kind },
       publishedAt: candidate.publishedAt,

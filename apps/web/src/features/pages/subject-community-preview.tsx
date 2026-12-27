@@ -17,38 +17,13 @@ export function SubjectCommunityPreview({
 }) {
   const options = { locale: locale as never };
   if (kind === 'discussion' && !thread.parentContext) return null;
-  const target = thread.reviewTarget;
   const citation = thread.voteCitation;
   const recorded = thread.card?.citation;
   return (
     <div className="min-w-0 space-y-2 [overflow-wrap:anywhere]" data-slot="subject-community-preview">
       {kind === 'review' ? (
         <>
-          {target?.state === 'available' ? (
-            <p data-slot="community-review-target" className="text-sm">
-              <a
-                href={
-                  subjectHref(
-                    { id: target.subject.id, label: target.subject.label?.value ?? target.subject.id },
-                    locale,
-                  ).href
-                }
-                lang={target.subject.label?.language}
-                className="inline-flex items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-              >
-                <bdi>
-                  {m.thread_review_details_selected_subject(
-                    { title: target.subject.label?.value ?? target.subject.id },
-                    options,
-                  )}
-                </bdi>
-              </a>
-            </p>
-          ) : (
-            <p data-slot="community-review-target" role="status" className="text-sm text-muted-foreground">
-              {m.subject_community_review_target_unavailable({}, options)}
-            </p>
-          )}
+          <CommunityReviewTarget thread={thread} locale={locale} />
           <div
             data-slot="review-citation"
             data-state={
@@ -92,5 +67,32 @@ export function SubjectCommunityPreview({
       ) : null}
       <PublicReplyParent context={thread.parentContext} locale={locale} thread={thread} />
     </div>
+  );
+}
+
+export function CommunityReviewTarget({ thread, locale }: { thread: CommunityThread; locale: string }) {
+  const options = { locale: locale as never };
+  const target = thread.reviewTarget;
+  return target?.state === 'available' ? (
+    <p data-slot="community-review-target" className="text-sm">
+      <a
+        href={
+          subjectHref({ id: target.subject.id, label: target.subject.label?.value ?? target.subject.id }, locale).href
+        }
+        lang={target.subject.label?.language}
+        className="inline-flex items-center text-primary underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+      >
+        <bdi>
+          {m.thread_review_details_selected_subject(
+            { title: target.subject.label?.value ?? target.subject.id },
+            options,
+          )}
+        </bdi>
+      </a>
+    </p>
+  ) : (
+    <p data-slot="community-review-target" role="status" className="text-sm text-muted-foreground">
+      {m.subject_community_review_target_unavailable({}, options)}
+    </p>
   );
 }

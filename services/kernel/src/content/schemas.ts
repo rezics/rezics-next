@@ -1868,6 +1868,7 @@ export function SubjectCommunityResponseSchema() {
             t.Object(
               {
                 kind: subjectCommunityThreadKind,
+                source: t.Union([t.Literal('direct'), t.Literal('realm'), t.Literal('both')]),
                 publishedAt: t.String({ format: 'date-time' }),
                 context: SubjectThreadsResponseSchema().properties.context,
                 thread: SubjectThreadEntrySchema(),

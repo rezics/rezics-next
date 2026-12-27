@@ -716,6 +716,14 @@ test('Subject Realm directory, official designation, and feed scope obey current
 
   const tagged = await (await list()).json();
   const nextTagged = await (await list(tagged.next)).json();
+  const exact = (realmId: string, cursor?: string) => {
+    const query = new URLSearchParams({ realmId, limit: '1' });
+    if (cursor) query.set('cursor', cursor);
+    return app.handle(new Request(`https://community.api.test${path}?${query}`));
+  };
+  expect(await (await exact(nextTagged.realms[0].id)).json()).toEqual({ realms: nextTagged.realms, next: null });
+  expect((await exact(publicRealm.realmId, tagged.next)).status).toBe(400);
+  expect(await (await exact(protectedRealm.realmId)).json()).toEqual({ realms: [], next: null });
   expect([...tagged.realms, ...nextTagged.realms]).toEqual(
     [
       { id: publicRealm.realmId, title: input.title, official: false, includeInFeed: true },
@@ -730,6 +738,7 @@ test('Subject Realm directory, official designation, and feed scope obey current
     context(),
   );
   expect(await readSubjectCommunityRealmSources(deps(), subjectId, read)).toEqual([]);
+  expect(await (await exact(publicRealm.realmId)).json()).toEqual({ realms: [], next: null });
   expect(await (await config()).json()).toMatchObject({
     revision: stored.revision,
     sourceRealmIds: [protectedRealm.realmId],

@@ -1,4 +1,5 @@
 import { ActionBar } from '@rezics/ui/toolbar';
+import { ArrowLeft } from 'lucide-react';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { serializeDocument } from '@rezics/document';
 import { OpeningLinks } from './opening-links';
@@ -10,7 +11,8 @@ import { WatchPopover } from './discussion-watch-entry';
 import { publicationReturnForPlace } from './publication-return';
 import { ThreadClassification } from './thread-classification';
 import { ThreadPublicationPin } from '../community/realm-community/publication-controls';
-import { subjectPublicationReturn } from '../features/pages/subject-community-navigation';
+import { mixedFeedSubjectId } from '../features/pages/subject-community-navigation';
+import { threadSubjectReturn } from './thread-subject-return';
 import { FavoriteButton, ThreadFavoriteProvider } from '../favorites/entry';
 import { RemovedPost } from './post-removed';
 import type { OpeningActions } from './thread-activity/view';
@@ -191,7 +193,7 @@ function readingDestinations({
       ? admittedPollDirectoryReturn(pollReturn, { locale: getLocale(), realmId: page.realm?.id ?? null })
       : undefined;
   const subjectReturn = publicationReturnCurrent
-    ? subjectPublicationReturn(publicationReturn, page.thread.subjectIds, getLocale(), page.thread.id)
+    ? threadSubjectReturn(page, publicationReturn, getLocale())
     : undefined;
   return { publication, origin, directoryReturn, subjectReturn };
 }
@@ -247,9 +249,27 @@ export function ThreadReadingHeader(
 ) {
   const { page, title, publicationReturnCurrent = true, isCurrent } = props;
   const { publication, origin, directoryReturn, subjectReturn } = readingDestinations(props);
+  const returnPath = subjectReturn?.split(/[?#]/u, 1)[0];
+  const returnSubjectId = returnPath?.split('/')[3];
+  const toQuestions = returnPath?.endsWith('/questions');
+  const separateReturn =
+    (toQuestions || returnPath?.endsWith('/discussion')) && !page.subjects.some(({ id }) => id === returnSubjectId);
   return (
     <header data-slot="conversation-header" className="min-w-0 scroll-mt-24 space-y-2 [overflow-wrap:anywhere]">
       <div data-slot="conversation-navigation" className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+        {separateReturn && (
+          <a
+            href={subjectReturn}
+            data-content-item-link="thread-subject-return"
+            className="ui-control-sm inline-flex items-center gap-1 rounded-sm text-sm font-medium underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            onClick={(event) => {
+              if (isCurrent && !isCurrent()) event.preventDefault();
+            }}
+          >
+            <ArrowLeft aria-hidden="true" className="size-4 shrink-0" />
+            {toQuestions ? m.thread_discussion_question_view() : m.subject_discussion_return_feed()}
+          </a>
+        )}
         <PublicationContext
           realm={page.realm}
           global={publication?.kind === 'global'}
@@ -481,6 +501,7 @@ export function ThreadPage() {
     !currentPageUnavailable &&
     activeAdmission.identity.credentialMode === 'anonymous' &&
     activePage.composed?.viewer.kind === 'anonymous';
+  const subjectReturn = rereadForSession && activePage.dedicatedFeed ? undefined : search.subjectReturn;
   const rereadAdmission = useRef<string | undefined>(undefined);
   useEffect(() => {
     if (!rereadForSession || routeLoading || rereadAdmission.current === activeAdmission.id) return;
@@ -644,7 +665,9 @@ export function ThreadPage() {
     if (read.operation?.accepted) read.operation.invalidate();
     else read.operation?.retire();
     const mode = session === 'signed-in' ? 'session' : 'anonymous';
-    const query = threadPageQuery(id, cursor, mode, undefined, post, undefined, sort);
+    const feedSubjectId = mixedFeedSubjectId(search.subjectReturn, locale, id);
+    const reader = feedSubjectId && mode === 'session' ? (subject ?? undefined) : undefined;
+    const query = threadPageQuery(id, cursor, mode, undefined, post, reader, sort, feedSubjectId);
     const nextIdentity: ThreadPageRouteIdentity = {
       id,
       ...(cursor === undefined ? {} : { cursor }),
@@ -891,7 +914,7 @@ export function ThreadPage() {
                 title={title}
                 placeReturn={placeReturn}
                 pollReturn={pollReturn}
-                publicationReturn={search.subjectReturn}
+                publicationReturn={subjectReturn}
                 notifications={
                   <WatchPopover
                     // A refresh replaces private Watch authority without dismissing the reader's panel.
@@ -951,7 +974,7 @@ export function ThreadPage() {
                   title={title}
                   placeReturn={placeReturn}
                   pollReturn={pollReturn}
-                  publicationReturn={search.subjectReturn}
+                  publicationReturn={subjectReturn}
                   publicationReturnCurrent={!currentPageUnavailable}
                   mute={
                     subject &&

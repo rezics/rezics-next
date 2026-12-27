@@ -84,14 +84,16 @@ test('Subject community combines direct and configured Realm openings once and p
     expect(first.entries.map((entry: { thread: { id: string } }) => entry.thread.id)).toEqual(expected.slice(0, 2));
     expect(first.entries[0]).toMatchObject({
       kind: 'discussion',
+      source: 'realm',
       thread: { subjectIds: [] },
       context: { subject: { id: subjectId }, place: { id: realmId, kind: 'realm' } },
     });
-    expect(first.entries[1]).toMatchObject({ kind: 'question', thread: { question: true } });
+    expect(first.entries[1]).toMatchObject({ kind: 'question', source: 'direct', thread: { question: true } });
     expect(first.next).toBeString();
     const cursor = encodeURIComponent(first.next);
     const second = await world.checked('GET', `${feed}?limit=2&cursor=${cursor}`, undefined, 200);
     expect(second.entries.map((entry: { thread: { id: string } }) => entry.thread.id)).toEqual(expected.slice(2));
+    expect(second.entries).toMatchObject([{ source: 'direct' }, { source: 'both' }]);
     expect(second.next).toBeNull();
     await world.checked('GET', `${feed}?kind=question&cursor=${cursor}`, undefined, 400);
     const questions = await world.checked('GET', `${feed}?kind=question`, undefined, 200);
@@ -101,6 +103,7 @@ test('Subject community combines direct and configured Realm openings once and p
     await world.checked('GET', `${feed}?limit=2&cursor=${cursor}`, undefined, 400);
     const direct = await world.checked('GET', feed, undefined, 200);
     expect(direct.entries.map((entry: { thread: { id: string } }) => entry.thread.id)).toEqual(expected.slice(1));
+    expect(direct.entries.at(-1)).toMatchObject({ source: 'direct' });
   } finally {
     await world.close();
   }
