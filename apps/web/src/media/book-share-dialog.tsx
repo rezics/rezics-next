@@ -57,12 +57,17 @@ export function BookShareDialog({
   );
 }
 
-function BookShareActions({
+export function BookShareActions({
   href,
   poster,
   title,
   copyButton,
-}: BookShareProps & { copyButton: RefObject<HTMLButtonElement | null> }) {
+  beforeCopy,
+}: BookShareProps & {
+  copyButton: RefObject<HTMLButtonElement | null>;
+  /** A live publication can be withdrawn or replaced while the reader considers the link. */
+  beforeCopy?: () => Promise<boolean>;
+}) {
   const [copy, setCopy] = useState<'idle' | 'pending' | 'copied' | 'manual'>('idle');
   const [image, setImage] = useState<Poster>({ kind: 'idle' });
   const [shareFailed, setShareFailed] = useState(false);
@@ -85,6 +90,10 @@ function BookShareActions({
   async function copyLink() {
     if (copy === 'pending') return;
     setCopy('pending');
+    if (beforeCopy && !(await beforeCopy())) {
+      setCopy('idle');
+      return;
+    }
     try {
       await navigator.clipboard.writeText(href);
       setCopy('copied');

@@ -18,3 +18,42 @@ export const readPublicHostedRelease = createServerFn({ method: 'GET' })
 
 export const admitPublicHostedRelease: HostedReleaseReaderAdmission = (data, signal) =>
   readPublicHostedRelease({ data, signal });
+
+/** Requested only for a chosen original. Neither owner metadata nor a working title proves public access. */
+export const readPublicOpeningTitle = createServerFn({ method: 'GET' })
+  .validator((input: unknown) =>
+    v.parse(v.strictObject({ catalogueId: hostedId, openingRevisionId: hostedId, hasRelease: v.boolean() }), input),
+  )
+  .handler(async ({ data }): Promise<string | null> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    if (!hasKernelOrigin()) return null;
+    const { catalogueId, openingRevisionId, hasRelease } = data;
+    const book = kernelClient().hostedCatalogues({ id: catalogueId });
+    const fetch = { signal: getRequest().signal, cache: 'no-store', credentials: 'omit', redirect: 'manual' } as const;
+    if (hasRelease) {
+      const result = await book.get({ query: { kind: 'publication', includeTitle: '1' }, fetch });
+      const release = result.data;
+      if (
+        result.status !== 200 ||
+        result.error ||
+        release?.catalogueId !== catalogueId ||
+        release.kind !== 'publication' ||
+        !release.sourceRevisionId ||
+        result.response.headers.get('rezics-manuscript-opening') !== openingRevisionId
+      )
+        return null;
+      return release.title ?? null;
+    }
+    // Before chapter one there is no publication description. Project only the public title to Studio.
+    const result = await book.opening.get({ fetch });
+    const opening = result.data;
+    if (
+      result.status !== 200 ||
+      result.error ||
+      opening?.catalogueId !== catalogueId ||
+      opening.documentId !== catalogueId ||
+      opening.revisionId !== openingRevisionId
+    )
+      return null;
+    return opening.title;
+  });

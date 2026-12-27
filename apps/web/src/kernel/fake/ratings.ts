@@ -39,6 +39,12 @@ export const reviewQuestions = [
     id: '0193b700-0000-7000-8000-000000000073',
     label: 'Dans quelle mesure la traduction restitue-t-elle le rythme et la voix de chaque personnage ?',
   },
+  {
+    ...standardRatingQuestion,
+    id: '0193b700-0000-7000-8000-000000000074',
+    meaning: 'How much did you enjoy the writing style?',
+    scale: { min: 1, max: 5, displayStep: 1 },
+  },
 ] as const;
 const emptyPublicFigure: PublicFigure = {
   questionId: QUESTION,

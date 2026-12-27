@@ -23,7 +23,7 @@ import accounts from '../../../kernel/recorded/accounts.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref, subjectViewHref } from '../../../subject/subject-href';
-import { PageStory, pageReady } from '../../page';
+import { PageStory, pageReady, type PageStoryContext } from '../../page';
 
 function SoftwareShowcase({
   rich = true,
@@ -33,6 +33,8 @@ function SoftwareShowcase({
   view = 'overview',
   release = false,
   fileChoices = false,
+  pagedFiles = false,
+  onReady,
   pagedHistory = false,
   longAbout = false,
   presentation = false,
@@ -44,6 +46,8 @@ function SoftwareShowcase({
   view?: 'overview' | 'gallery' | 'credits' | 'releases';
   release?: boolean;
   fileChoices?: boolean;
+  pagedFiles?: boolean;
+  onReady?: (visit: PageStoryContext) => void;
   pagedHistory?: boolean;
   longAbout?: boolean;
   presentation?: boolean;
@@ -56,18 +60,20 @@ function SoftwareShowcase({
       prepareSoftwareShowcase({
         artworkRetry,
         fileChoices,
+        pagedFiles,
         longAbout,
         pagedHistory,
         current,
         ...(member ? { suitability: 'show' } : {}),
       }),
-    [artworkRetry, fileChoices, longAbout, pagedHistory, current, member],
+    [artworkRetry, fileChoices, pagedFiles, longAbout, pagedHistory, current, member],
   );
   const target = { id: item.id, label };
   return (
     <SoftwareDemoContext.Provider value={presentation && locale === 'en' ? fieldnotesPresentation : null}>
       <PageStory
         previewNewTabs
+        {...(onReady && { onReady })}
         path={view === 'overview' ? subjectHref(target, locale).href : subjectViewHref(target, locale, view)}
         visitor={member ? 'Signed In' : 'Signed Out'}
         accountId={member ? accounts.accounts[0]!.id : undefined}
@@ -152,6 +158,72 @@ export const Rich: Story = {
 
 export const BuildChoices: Story = {
   args: { release: true, member: false, fileChoices: true },
+};
+
+export const FileDescriptions: Story = {
+  args: { release: true, member: true, fileChoices: true, pagedFiles: true },
+};
+
+let fileVisit: PageStoryContext;
+export const FileRefresh: Story = {
+  ...FileDescriptions,
+  render: (args) => (
+    <SoftwareShowcase
+      {...args}
+      onReady={(visit) => {
+        fileVisit = visit;
+      }}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const files = within(
+      await waitFor(() => {
+        expect(fileVisit.router.state.status).toBe('idle');
+        expect(fileVisit.queryClient.isFetching()).toBe(0);
+        const section = slot(context, 'software-release-files');
+        expect(section).toBeInTheDocument();
+        return section;
+      }),
+    );
+    const compare = await files.findByRole('button', { name: m.software_files_compare() });
+    compare.focus();
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(await files.findByRole('button', { name: m.subject_connections_next() }));
+    const mac = await files.findByRole('link', { name: /Apple silicon/ });
+    const linux = files.getByRole('link', { name: /Linux x64/ });
+    const linuxHref = linux.getAttribute('href');
+    expect(linuxHref).toContain(fieldnotesFile.id);
+    expect(linuxHref).toMatch(/#language-und$/);
+    expect(mac).toHaveAttribute('target', '_blank');
+    expect(mac.getAttribute('href')).not.toContain(fieldnotesFile.id);
+    expect(mac.getAttribute('href')).toMatch(/#language-en$/);
+    expect(
+      files.getByRole('link', { name: new RegExp(m.software_file_description_add()) }).getAttribute('href'),
+    ).not.toContain('#');
+
+    // Keep the comparison tab open in the preview, as the browser does for a new-tab link.
+    mac.addEventListener('click', (event) => event.preventDefault(), { once: true });
+    await userEvent.click(mac);
+    await files.findByText(m.software_file_description_return());
+    expect(fileActivity.lists).toBe(2);
+    fileActivity.failNext = true;
+    await userEvent.click(files.getByRole('button', { name: m.software_files_refresh() }));
+    await files.findByText(m.subject_relation_unavailable());
+    expect(files.queryByRole('link', { name: /Apple silicon/ })).toBeNull();
+    await userEvent.click(files.getByRole('button', { name: m.release_fidelity_reload() }));
+    const opened = await files.findByText(m.software_file_opened());
+    expect(opened.closest('li')).toContainElement(files.getByRole('link', { name: /Apple silicon/ }));
+    expect(files.getByText(m.subject_connections_page_status({ page: 2 }))).toBeVisible();
+
+    fileActivity.withdrawn = true;
+    await userEvent.click(files.getByRole('button', { name: m.software_files_refresh() }));
+    await files.findByText(m.software_file_missing());
+    expect(files.queryByText(m.software_file_opened())).toBeNull();
+    expect(files.queryByRole('link', { name: /Apple silicon/ })).toBeNull();
+    expect(files.getByRole('link', { name: /Linux x64/ })).toHaveAttribute('href', linuxHref!);
+    expect(fileActivity.reads).toEqual([]);
+  },
 };
 
 export const WithdrawnBuild: Story = {

@@ -48,7 +48,7 @@ export type WorkTagAssessment = {
     statement: import('./shared').Stmt,
     label: string,
     returnTo: string,
-  ) => { trigger: ReactNode; detail: ReactNode } | undefined;
+  ) => { trigger: ReactNode; detail: ReactNode; meaning?: ReactNode; inspectHref?: string } | undefined;
 };
 
 export type WorkTagReadingProps = {

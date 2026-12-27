@@ -53,6 +53,27 @@ assertion and an unsupported set. Extra item dependencies, imports, qualifiers o
 prevent release. Neither the empty case nor negation can bypass the literal checks. A pending writer
 refuses disclosure. These proofs leave the receiver's generation and outstanding maintenance unchanged.
 
+### A fresh title search after a correction
+
+An ordinary title search can encounter a Book whose chapter count changed after publication.
+The count can be outside the text and type predicate. The original still needs evidence for
+**all** its fields. For an exhaustive first relevance page, START keeps a PostgreSQL visibility
+snapshot of at most 8 KiB, bound to this store and restore generation. No connection stays open
+during the engine read. If the snapshot does not fit, only the original coverage rules apply.
+
+At FINAL the [terminal reader](../public-filter-terminal-population.ts) checks every raw and
+canonical key. A newer own position can qualify only for a visible, direct raw original whose
+latest position identifies its own single-property selection. That keyed log entry identifies
+the native command. The same home orders all earlier reductions and commands for this original.
+A full replacement on the published physical incarnation must cover the command and have a
+positioned refresh-visible settlement. Source can be read before writer enrollment. Both must
+precede settlement. The current home head transaction must already have been visible at START,
+so even a second correction fully settled during the visit prevents release.
+
+This uses one keyed witness per changed original and never pages through history. A pending
+population input, a simultaneous withdrawal proof or a change of identity still blocks reuse.
+It grants no ACK and does not apply to suggestions, keyword visits or retained readers.
+
 ### Incremental catalogue withdrawal on a new store
 
 The [Search receiver](../../search/catalogue-receiver.ts) handles one verified deletion at a time

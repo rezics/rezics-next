@@ -194,6 +194,19 @@ function Surface(host: SurfaceProps) {
     (context?.surfaces ?? bundledSurfaces).find(
       (item) => item.builtin && item.slot === slot && item.game === 'rezics.' + game.instance.kind,
     );
+  const minecraftMods = slot === 'mods' && game?.instance.kind === 'minecraft';
+  const replacementHost = minecraftMods
+    ? {
+        ...host,
+        game: {
+          ...game,
+          openMods: () => {
+            setOverride(undefined);
+            game.selectPanel('mods', 'minecraft-mods-target');
+          },
+        },
+      }
+    : host;
   const fallback = builtin ? <Blocks surface={builtin} host={host} /> : children;
   const items = [
     { value: standard, label: 'Default view' },
@@ -267,7 +280,7 @@ function Surface(host: SurfaceProps) {
                   (trigger.current ?? area.current)?.focus();
                 }}
               >
-                <RotateCcw aria-hidden="true" /> Restore default
+                <RotateCcw aria-hidden="true" /> {minecraftMods ? 'Restore default Mods view' : 'Restore default'}
               </Button>
             </>
           )}
@@ -287,7 +300,7 @@ function Surface(host: SurfaceProps) {
         <OnlineLayout host={host} selected={selected} />
       ) : selected ? (
         <section key={selected.id} className="grid min-w-0 gap-3 wrap-anywhere" aria-label={selected.title}>
-          <Blocks surface={selected} host={host} fallback={fallback} />
+          <Blocks surface={selected} host={replacementHost} fallback={fallback} />
         </section>
       ) : (
         fallback

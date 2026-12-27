@@ -18,6 +18,10 @@
             "id": "minecraft.mod-files"
           },
           {
+            "kind": "text",
+            "text": "Other tabs for this instance"
+          },
+          {
             "kind": "open",
             "slot": "packs"
           },

@@ -154,7 +154,10 @@ export function hostedSubjectChapterHref(
   });
 }
 
-export type SubjectBookAction = { chapter: string | null; resume: boolean; estimates?: HostedEstimates };
+export type SavedChapterLabel = { title: string; language?: string };
+export type SubjectBookAction =
+  | { chapter: string; resume: true; saved: SavedChapterLabel; estimates?: never }
+  | { chapter: string | null; resume: false; estimates?: HostedEstimates };
 
 /** A readable saved release can outlive its outline or belong to a later discovery page. */
 export async function resolveSubjectBookAction(
@@ -171,12 +174,17 @@ export async function resolveSubjectBookAction(
   signal.throwIfAborted();
   const saved = checkpoint?.state === 'ready' && checkpoint.value.state === 'saved' ? checkpoint.value : null;
   if (saved?.resume.availability === 'available') {
-    return { chapter: hostedCheckpointHref({ ...saved.address, subjectId }, locale, hostedBookHref), resume: true };
+    const language = saved.address.bodyLanguage ?? saved.resume.canonicalLanguage;
+    return {
+      chapter: hostedCheckpointHref({ ...saved.address, subjectId }, locale, hostedBookHref),
+      resume: true,
+      saved: { title: saved.resume.title, ...(language && { language }) },
+    };
   }
   const found = await readHostedDiscovery(client, authorization, subjectId, undefined, signal);
   if (found.state !== 'ready') return null;
   const { items, nextCursor } = found.value;
-  const choose = { chapter: null, resume: false };
+  const choose = { chapter: null, resume: false } as const;
   if (!items.some((item) => item.sourceRevisionId)) return nextCursor ? choose : null;
   // Only a confirmed empty checkpoint permits starting a different chapter automatically.
   if (saved || (authorization && checkpoint?.state !== 'ready')) return choose;
