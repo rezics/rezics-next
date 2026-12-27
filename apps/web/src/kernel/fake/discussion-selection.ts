@@ -1,3 +1,4 @@
+import type { SelectionSearchPage } from '@rezics/client';
 import {
   documentTextOutsideSpoilers,
   normalizeReplyText,
@@ -27,6 +28,28 @@ function match(post: Post, phrase: string) {
   }
 }
 
+export function exampleDiscussionHit(
+  thread: Pick<Opening, 'id' | 'title'>,
+  post: Post,
+  opening: boolean,
+  phrase: string,
+): SelectionSearchPage['matches'][number] | undefined {
+  if (!post.revisionId || !post.body) return;
+  const excerpt = match(post, phrase);
+  if (excerpt)
+    return {
+      threadId: thread.id,
+      title: thread.title,
+      kind: opening ? 'opening' : 'reply',
+      postId: post.id,
+      revisionId: post.revisionId,
+      excerpt,
+    };
+  if (!opening || !thread.title) return;
+  const text = visibleTextExcerpt(thread.title, phrase);
+  if (text) return { kind: 'title', threadId: thread.id, title: thread.title, excerpt: text };
+}
+
 /** The opening and replies come from the same admitted fixtures as their destinations. */
 export async function searchExampleDiscussions<T extends Opening>(
   request: Request,
@@ -51,19 +74,9 @@ export async function searchExampleDiscussions<T extends Opening>(
   const end = start + 8;
   const matches = candidates.slice(start, end).flatMap(({ thread, post }) => {
     const opening = thread.firstPost.id === post.id;
-    if (!post.revisionId || (opening && !input.includeOpenings)) return [];
-    const excerpt = (opening && visibleTextExcerpt(thread.title ?? '', phrase)) || match(post, phrase);
-    if (!excerpt) return [];
-    return [
-      {
-        threadId: thread.id,
-        title: thread.title,
-        kind: opening ? 'opening' : 'reply',
-        postId: post.id,
-        revisionId: post.revisionId,
-        excerpt,
-      },
-    ];
+    if (opening && !input.includeOpenings) return [];
+    const hit = exampleDiscussionHit(thread, post, opening, phrase);
+    return hit ? [hit] : [];
   });
   return { status: 200, matches, coverage: 'current', nextCursor: end < candidates.length ? String(end) : null };
 }

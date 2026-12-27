@@ -31,19 +31,42 @@ export const selectionSearchInput = {
   cursor: v.exactOptional(cursor),
   includeOpenings: v.boolean(),
 };
-const hit = v.strictObject({
+const title = v.pipe(v.string(), v.maxLength(1024));
+const match = {
   threadId: id,
-  title: v.nullable(v.pipe(v.string(), v.maxLength(1024))),
-  postId: id,
-  revisionId: id,
   excerpt: v.pipe(v.string(), v.minLength(1), v.maxLength(640)),
-  kind: v.picklist(['opening', 'reply']),
-});
+};
+const hit = v.variant('kind', [
+  v.strictObject({ ...match, kind: v.literal('title'), title: v.pipe(title, v.minLength(1)) }),
+  v.strictObject({
+    ...match,
+    kind: v.picklist(['opening', 'reply']),
+    title: v.nullable(title),
+    postId: id,
+    revisionId: id,
+  }),
+]);
 const resultPage = v.strictObject({
   coverage: v.picklist(['current', 'incomplete']),
   nextCursor: v.nullable(cursor),
   matches: v.pipe(v.array(hit), v.maxLength(12)),
 });
+
+function validMatches(matches: v.InferOutput<typeof hit>[], includeOpenings: boolean) {
+  const openings = new Set<string>();
+  const posts = new Set<string>();
+  for (const item of matches) {
+    if (item.kind !== 'reply') {
+      if (!includeOpenings || openings.has(item.threadId)) return false;
+      openings.add(item.threadId);
+    }
+    if (item.kind !== 'title') {
+      if (posts.has(item.postId)) return false;
+      posts.add(item.postId);
+    }
+  }
+  return true;
+}
 
 type Input = {
   viewerId: string | null;
@@ -99,11 +122,7 @@ export const readSelectionSearch = createServerOnlyFn(
             return { state: 'expired' };
           if (result.status !== 200 || result.error || !v.is(resultPage, result.data)) return { state: 'unavailable' };
           const page = result.data;
-          if (
-            page.nextCursor === data.cursor ||
-            new Set(page.matches.map((item) => item.postId)).size !== page.matches.length ||
-            (!data.includeOpenings && page.matches.some((item) => item.kind !== 'reply'))
-          )
+          if (page.nextCursor === data.cursor || !validMatches(page.matches, data.includeOpenings))
             return { state: 'unavailable' };
           return { state: 'ready', page };
         },

@@ -73,10 +73,9 @@ async function inspect(
   if (!post || !retain || (post.visibility !== 'published' && post.visibility !== 'protected')) return;
   const opening = post.documentKind === 'opening';
   if (opening && !includeOpenings) return;
-  let excerpt = opening && post.fullTitle ? visibleTextExcerpt(post.fullTitle, phrase) : undefined;
+  let excerpt: string | undefined;
   let bytes = 0;
   const current = await retain(async (client) => {
-    if (excerpt) return;
     const row = await nativeSourceQuery(client, body, {
       route: routeOf(thread.id)!,
       thread_id: thread.id,
@@ -96,7 +95,25 @@ async function inspect(
     }
   });
   if (!current.value || current.value.revisionId !== post.revisionId || current.anchor.epoch !== epoch) unavailable();
-  if (!excerpt) return { bytes };
+  // A Post revision preserves its document only. Prefer that evidence when
+  // both the current Thread title and the opening document contain the phrase.
+  let match: SelectionSearchPage['matches'][number];
+  if (excerpt) {
+    match = {
+      threadId: thread.id,
+      title: discussionTitleLabel(thread.title),
+      postId,
+      revisionId: post.revisionId,
+      kind: post.documentKind,
+      excerpt,
+    };
+  } else {
+    if (!opening || !post.fullTitle) return { bytes };
+    const title = discussionTitleLabel(post.fullTitle);
+    const text = visibleTextExcerpt(post.fullTitle, phrase);
+    if (!title || !text) return { bytes };
+    match = { threadId: thread.id, kind: 'title', title, excerpt: text };
+  }
   // A reading list can show a placeholder in the ancestry. The Post locator independently
   // requires the exact read, so never offer a link whose destination is already withheld.
   let exact: Retained | undefined;
@@ -105,18 +122,8 @@ async function inspect(
   });
   if (!target.value || !exact) return { bytes };
   if (target.value.revisionId !== post.revisionId || target.anchor.epoch !== epoch) unavailable();
-  return {
-    bytes,
-    retain: exact,
-    match: {
-      threadId: thread.id,
-      title: discussionTitleLabel(thread.title),
-      postId,
-      revisionId: post.revisionId,
-      kind: post.documentKind,
-      excerpt,
-    },
-  };
+  if (match.kind === 'title' && target.value.fullTitle !== post.fullTitle) unavailable();
+  return { bytes, retain: exact, match };
 }
 
 // Capture a ceiling before leaving the Thread home. Continuous appends cannot starve

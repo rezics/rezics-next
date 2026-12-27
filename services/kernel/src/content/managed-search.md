@@ -58,12 +58,17 @@ opening Posts when the writer submits the editable search phrase. Both title sea
 complete title from the retained opening. A result label shows at most 512 Unicode code points.
 The matched excerpt can show text beyond that label.
 
+A [`title` result](selection-search-schema.ts) identifies the current Thread and carries its
+title label and excerpt. It omits Post and revision IDs because [Post revisions](insert-revision.sql)
+omit the Thread title. When both title and opening body match, return one `opening`
+result with the body excerpt. Both `opening` and `reply` results identify the exact Post revision.
+
 The [executor](selection-search.ts) checks the current Post chain before reading canonical bytes.
 It matches a single literal run after NFKC normalization, whitespace collapse and lowercasing.
 Spoilers, atomic nodes and paragraph boundaries separate [runs](../../../../packages/document/src/snapshot.ts).
-A match can be a direct or nested reply. Returning a short excerpt and its Post and revision IDs
-requires the exact Post read as well as the reading-list disclosure. The selected window and
-matching heads are checked again before returning links.
+A match can be a direct or nested reply. All excerpts require both the reading-list disclosure
+and an exact Post read. A title match also checks the current title on that opening. The executor
+checks the selected window and matching heads again before returning links.
 
 Each step reads one directory window, examines at most 24 raw Post keys and returns at most 12
 matches. After 2 MiB of input the step stops before starting another document. The final document
