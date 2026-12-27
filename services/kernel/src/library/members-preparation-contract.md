@@ -29,8 +29,17 @@ the prior key by terminal UUID and uses the ordered index on key bytes and termi
 missing anchors. The caller revalidates witnesses and coverage before a successful finish can advance the
 watermark and touch LRU. No stored permission, response fields or raw search phrase are needed.
 
+A first page or build opens with a claim. A [sealed continuation](ordered-collection-ready.sql) reads
+its exact live header without claiming or reserving work. Both this read and the later seek require the
+current owner, viewer, Collection and canonical Source evidence in the statement. The seek additionally
+matches the observed seal, coverage watermark and viewer to the opening. Missing or changed evidence
+stops the continuation. Every change, including a touch after a successful seek, uses the fully authorized
+closing command and compares the locked Source and header.
+
 The caller's ledger pays for each dispatched Members branch including the transaction source guard.
-A turn comprises one claim, up to one seek and one final command. The largest settlement reserves
+With existing owner control, a ready first page reserves eight Members statements and two commands.
+A sealed continuation reserves six statements and one command. The two read gates raise the row and
+point reserves for this branch to `140 + 2n` rows and 57 points at page size `n`. The largest settlement reserves
 one statement, `8 + 3n` rows, `12 + 7n` points and empty seeks, `n` candidate and witness keys each
 and `96 KiB + 4096n` bytes for `n <= 100`. A seek reserves its requested limit even for a short page.
 All Members work in one turn fits 16 statements, 512 rows, 800 points and empty seeks, 100 candidate

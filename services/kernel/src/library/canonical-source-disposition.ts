@@ -4,7 +4,7 @@ import { nativeQueryValues } from '../database/native-source-query.ts';
 import type { NativeCollectionWork } from './collection-native-work.ts';
 import inventory from './canonical-source-reclaim-inventory.sql';
 import firstCapture from './canonical-source-reclaim-capture.sql';
-import type { NativeAccountSourceIdentity } from './contract/source.ts';
+import type { NativeAccountSourceIdentity } from './contract/index.ts';
 import { accountSourceIdentity } from './native-source-fence.ts';
 
 export type CuratedOwner = {

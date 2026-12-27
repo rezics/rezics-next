@@ -1,7 +1,6 @@
 import { memoizedValue } from '../memoized.ts';
 import { NativeCollectionWork } from '../library/collection-native-work.ts';
-import { nativeMemberCaptureBound } from '../library/native-source-custody-bounds.ts';
-import type { NativeSourceFrontier } from '../library/native-source-custody.ts';
+import { nativeMemberCaptureBound, type NativeSourceFrontier } from '../library/native-source-custody.ts';
 import type { WorkAllowance, WorkDimensions, WorkReceipt } from '../library/contract/work-dimensions.ts';
 import type { IdentityScopeKey } from './identity-scope-types.ts';
 

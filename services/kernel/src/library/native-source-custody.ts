@@ -34,6 +34,7 @@ import {
 } from './native-source-custody-bounds.ts';
 
 export { nativeSourceCustodyFootprint };
+export { nativeMemberCaptureBound } from './native-source-custody-bounds.ts';
 export { declareNativeIdentitySourceBasisStatements } from './identity-native-planner-selected-pricing.ts';
 
 function identityPartitionQuery() {
