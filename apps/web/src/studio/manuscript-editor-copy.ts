@@ -30,6 +30,11 @@ const en = {
   pendingOpening: 'Private opening update',
   reviewUpdate: 'Review opening update',
   update: 'Publish updated opening',
+  referenceRetry: 'Retry missing names',
+  firstReferences: 'First public references',
+  referenceLookup:
+    'Full title lookup will be off while these references are public. Your opening link still works even if catalogue search finds nothing.',
+  referenceControl: 'You keep control of the original. Contributors can edit the Wiki. Linking adds no author credit.',
   updateHelp:
     'Readers will see the saved title, opening text and Subject references. Published chapters stay the same.',
   reviewWithdrawal: 'Hide entire book…',
@@ -85,6 +90,10 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     pendingOpening: '未公開的開篇修改',
     reviewUpdate: '檢視開篇修改',
     update: '公開新版開篇',
+    referenceRetry: '重新讀取缺少的名稱',
+    firstReferences: '首次公開的條目引用',
+    referenceLookup: '這些引用公開期間，依完整書名查找開篇的功能將關閉。即使書目搜尋沒有結果，原有的開篇連結仍可使用。',
+    referenceControl: '原作仍由你管理。Wiki 條目可由大家協作編輯，引用不會新增作者署名。',
     updateHelp: '讀者將看到已儲存的書名、開篇內文和條目引用。已發行的章節不變。',
     reviewWithdrawal: '隱藏整本書…',
     discardHelp: '以已公開的開篇取代已儲存的草稿。讀者看到的開篇與章節不變。您可以從版本記錄找回草稿。',
@@ -134,6 +143,10 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     pendingOpening: '未公开的开篇修改',
     reviewUpdate: '查看开篇修改',
     update: '公开新版开篇',
+    referenceRetry: '重新读取缺失的名称',
+    firstReferences: '首次公开的条目引用',
+    referenceLookup: '这些引用公开期间，按完整书名查找开篇的功能将关闭。即使在图书目录中搜不到这本书，原来的开篇链接仍可使用。',
+    referenceControl: '原作仍由你管理。Wiki 条目可由大家协作编辑，引用不会添加作者署名。',
     updateHelp: '读者将看到已保存的书名、开篇正文和条目引用。已发行的章节不变。',
     reviewWithdrawal: '隐藏整本书…',
     discardHelp: '用已公开的开篇替换已保存的草稿。读者看到的开篇和章节不变。你可以从版本历史中找回草稿。',
@@ -184,6 +197,12 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     pendingOpening: '冒頭に未公開の変更あり',
     reviewUpdate: '冒頭の変更を確認',
     update: '変更した冒頭を公開',
+    referenceRetry: '取得できなかった名前を再読み込み',
+    firstReferences: '初めて公開する参照先',
+    referenceLookup:
+      '公開すると、完全な書名でこの冒頭を検索できなくなります。書籍目録に本が表示されなくても、冒頭へのリンクは引き続き使えます。',
+    referenceControl:
+      '原作は引き続きあなたが管理します。Wiki の項目は共同で編集でき、参照しても著者名は追加されません。',
     updateHelp: '保存した書名、冒頭の本文と項目への参照が公開されます。公開済みの章は変わりません。',
     reviewWithdrawal: '本全体を非公開にする…',
     discardHelp:
@@ -236,6 +255,12 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     pendingOpening: '머리말에 비공개 변경 사항 있음',
     reviewUpdate: '머리말 변경 사항 검토',
     update: '수정한 머리말 공개',
+    referenceRetry: '표시되지 않은 이름 다시 불러오기',
+    firstReferences: '처음 공개할 참조 항목',
+    referenceLookup:
+      '공개하면 전체 제목으로 이 머리말을 찾을 수 없게 됩니다. 도서 목록에서 책을 찾지 못해도 기존 머리말 링크는 계속 사용할 수 있습니다.',
+    referenceControl:
+      '원작은 계속 직접 관리합니다. 위키 항목은 함께 편집할 수 있으며 참조해도 저자 이름이 추가되지 않습니다.',
     updateHelp: '독자는 저장된 책 제목, 머리말 본문과 항목 참조를 보게 됩니다. 이미 출간한 장은 그대로 유지됩니다.',
     reviewWithdrawal: '책 전체 숨기기…',
     discardHelp:
@@ -289,6 +314,12 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     pendingOpening: 'Private Änderung der Einleitung',
     reviewUpdate: 'Änderungen an der Einleitung prüfen',
     update: 'Geänderte Einleitung veröffentlichen',
+    referenceRetry: 'Fehlende Namen erneut laden',
+    firstReferences: 'Erste öffentliche Verweise',
+    referenceLookup:
+      'Mit der Veröffentlichung endet die Suche nach dieser Einleitung über den vollständigen Titel. Ihr Link funktioniert auch dann, wenn das Buch in der Katalogsuche fehlt.',
+    referenceControl:
+      'Sie behalten die Kontrolle über das Original. Die Wiki-Einträge bleiben gemeinschaftlich bearbeitbar. Verweise fügen keine Autorenangabe hinzu.',
     updateHelp:
       'Lesende sehen den gespeicherten Titel, den Text der Einleitung und die Verweise auf Einträge. Veröffentlichte Kapitel bleiben unverändert.',
     reviewWithdrawal: 'Ganzes Buch ausblenden…',
@@ -343,6 +374,12 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     pendingOpening: 'Modifications privées de l’introduction',
     reviewUpdate: 'Vérifier les modifications de l’introduction',
     update: 'Publier l’introduction modifiée',
+    referenceRetry: 'Recharger les noms manquants',
+    firstReferences: 'Premières références publiques',
+    referenceLookup:
+      'Après publication, le titre complet ne permettra plus de retrouver cette introduction. Votre lien reste valable même si le livre est introuvable dans le catalogue.',
+    referenceControl:
+      'Vous gardez la maîtrise de l’original. Les contributions au Wiki restent ouvertes. Ces liens n’ajoutent aucun nom d’auteur.',
     updateHelp:
       'Le lectorat verra le titre, le texte de l’introduction et les références aux sujets enregistrés. Les chapitres publiés resteront inchangés.',
     reviewWithdrawal: 'Masquer tout le livre…',
@@ -396,6 +433,12 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     pendingOpening: 'Cambios privados en la introducción',
     reviewUpdate: 'Revisar cambios en la introducción',
     update: 'Publicar la introducción actualizada',
+    referenceRetry: 'Volver a cargar los nombres que faltan',
+    firstReferences: 'Primeras referencias públicas',
+    referenceLookup:
+      'Al publicar, ya no se podrá encontrar esta introducción por el título completo. Tu enlace seguirá funcionando aunque el libro no aparezca en el catálogo.',
+    referenceControl:
+      'Conservas el control del original. La comunidad puede editar la Wiki. Los enlaces no añaden créditos de autor.',
     updateHelp:
       'Los lectores verán el título, el texto de la introducción y las referencias a temas que guardaste. Los capítulos publicados seguirán igual.',
     reviewWithdrawal: 'Ocultar todo el libro…',

@@ -215,7 +215,12 @@ After publication, choose **Save draft** to correct a title, introduction or Sub
 to check the public version. Readers keep the same introduction and chapters at their existing addresses.
 
 - **Review opening update** compares the published opening with the saved draft. Expand the comparison to
-  check the changed fields. Choose **Publish updated opening** to replace the public version.
+  check the changed fields. When adding the first public references, compare the Subject IDs and
+  available public names above the changes. **Retry missing names** only reloads unavailable names
+  on that page. **Cancel** keeps the update private. **Publish updated opening** replaces the public
+  version. Full title lookup stays off while the opening has references, even if a name is unavailable.
+  The opening link still works even if catalogue search has no result. You keep control of the original.
+  The Wiki remains open to contributors and the references add no author credit.
 - **Discard changes…** compares the same versions. Confirm to save the published version back into the draft.
   The earlier draft stays in version history. Leaving the review alone keeps it unchanged.
 - **Hide entire book…** shows the published title and identifies the current release when available. A
