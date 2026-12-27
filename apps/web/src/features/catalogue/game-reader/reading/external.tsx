@@ -14,7 +14,8 @@ import { useSubjectCommunityReading } from '../../../pages/subject-community-lif
 import { gameDestinationFields, gameExternalReading, gameReleaseType } from '../external';
 import { SubjectPurchaseSlot } from '../../../pages/subject-slots';
 import { subjectPurchaseChannels } from '../../../pages/subject-purchase-channels';
-import { GamePlayContext } from './lead';
+import { GamePlayContext, GamePackagesContext } from './lead';
+import { ReleasePackages } from './packages';
 import { action } from './controls';
 import { useReaderFocus } from './focus';
 import { jumpWithinGame } from './navigation';
@@ -32,10 +33,12 @@ export function GameReleaseLinks({
   reader,
   realm,
   spoiler,
+  visitHref,
   definitions,
   ...props
 }: Props & {
   source: object;
+  visitHref?: string | undefined;
   digest: string;
   reader: string | null;
   realm?: string | undefined;
@@ -65,6 +68,7 @@ export function GameReleaseLinks({
       fields={gameDestinationFields(definitions, subject.type)}
       current={reading.isCurrent}
       inLead={!!props.children}
+      packages={props.children && digest === subject.release ? { definitions, realm, visitHref } : undefined}
     />
   ) : (
     (props.children ?? null)
@@ -77,12 +81,16 @@ export function GameExternalLinks({
   fields,
   current,
   children,
+  packages,
   inLead = false,
   contents,
 }: Props & {
   fields: readonly string[];
   current: () => boolean;
   inLead?: boolean;
+  packages?:
+    | { definitions: Pick<Release, 'types' | 'properties'>; realm?: string | undefined; visitHref?: string | undefined }
+    | undefined;
   contents?: { spoiler: number; related: SubjectRead['related'] };
 }) {
   const access = usePanelAnchor('game-access');
@@ -193,7 +201,24 @@ export function GameExternalLinks({
     <>
       {children && (
         <GameStoreContext value={{ subjectId: subject.id, stores }}>
-          <GamePlayContext value={inLead ? actions : null}>{children}</GamePlayContext>
+          <GamePlayContext value={inLead ? actions : null}>
+            <GamePackagesContext
+              value={
+                packages && (
+                  <ReleasePackages
+                    {...packages}
+                    current={current}
+                    subject={subject}
+                    locale={locale}
+                    version={reading.version}
+                    versionSources={reading.versionSources}
+                  />
+                )
+              }
+            >
+              {children}
+            </GamePackagesContext>
+          </GamePlayContext>
         </GameStoreContext>
       )}
       {!inLead && actions}

@@ -73,6 +73,7 @@ function subjectView(value: SubjectSummary | null | undefined): DiarySubject | n
   return value
     ? {
         id: value.id,
+        ...(value.type === 'schema:Movie' ? { film: true as const } : {}),
         label: value.label ? bounded(value.label.value, 256) : null,
         language: value.label ? bounded(value.label.language, 64) : null,
       }

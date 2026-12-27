@@ -28,7 +28,14 @@ const properties: Record<string, string[]> = {
   'skos:Concept': ['skos:broader', 'skos:inScheme', 'foaf:focus'],
   'skos:ConceptScheme': ['foaf:focus'],
   'schema:Recipe': ['schema:cookTime', 'schema:recipeYield', 'schema:suitableForDiet'],
-  'wd:Q20631656': ['schema:exampleOfWork', 'schema:gamePlatform', 'schema:inLanguage', 'schema:publisher'],
+  'wd:Q20631656': [
+    'schema:exampleOfWork',
+    'schema:gamePlatform',
+    'schema:inLanguage',
+    'schema:translator',
+    'schema:publisher',
+    'rezics:releaseSupersedes',
+  ],
 };
 
 type ReferenceProps = {

@@ -3,7 +3,8 @@ import type { Draft } from './editor';
 import { LinkedAccount, SignInMethods } from './sign-in-methods';
 import { SavedPasswords } from './password-history';
 import { passwordItem } from '@rezics/vault/view';
-import { ItemOrganization } from './organization';
+import { ChoiceHint } from './references';
+import { ItemOrganization, type ItemChoice } from './organization';
 import { AttachmentName } from './attachment-field';
 import { ManagePassword, type PasswordAction } from './login-password';
 import { useId, useRef, useState } from 'react';
@@ -216,6 +217,7 @@ export function Fields({ view, row, groups, follow, canSpend = false, historical
 
 export function Details({
   add,
+  choice,
   view,
   rows,
   manage,
@@ -227,6 +229,7 @@ export function Details({
   follow,
 }: {
   add: (draft: Draft) => void;
+  choice?: ItemChoice;
   view: View;
   rows: Entry[];
   manage: (action: PasswordAction) => void;
@@ -243,6 +246,7 @@ export function Details({
   const sections = useRef(new Map<string, HTMLElement>());
   const conflict = rows.length > 1;
   const first = rows[0]!;
+  const organizable = rows.find((row) => !row.deleted && !row.redacted && !row.invalid);
 
   return (
     <div className="grid min-w-0 gap-6">
@@ -278,6 +282,7 @@ export function Details({
       )}
       {rows.map((row, index) => {
         const m = row.moment;
+        const organization = row === organizable && <ItemOrganization view={view} row={row} open={organize} />;
         return (
           <section
             key={row.id}
@@ -291,7 +296,10 @@ export function Details({
             <div className="flex flex-wrap items-start justify-between gap-3">
               <header>
                 {conflict && <p className="text-xs text-muted-foreground">{items.version(index + 1)}</p>}
-                <h2 className="text-xl font-bold tracking-tight">{row.value.title}</h2>
+                <h2 className="flex flex-wrap items-baseline gap-x-2 text-xl font-bold tracking-tight">
+                  <bdi>{row.value.title}</bdi>
+                  {choice?.hint && <ChoiceHint item={choice.hint} />}
+                </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {kinds[row.value.kind]}
                   {row.deleted && ' · ' + items.deleted}
@@ -305,6 +313,7 @@ export function Details({
                 </Button>
               )}
             </div>
+            {choice && organization}
             {!conflict && !row.deleted && row.value.account && <LinkedAccount view={view} row={row} follow={follow} />}
             <Fields
               view={view}
@@ -323,9 +332,7 @@ export function Details({
               view.heads.find((e) => e.id === row.id)?.previousVersion && (
                 <SavedPasswords key={row.id} view={view} current={row} writable={writable} />
               )}
-            {row === rows.find((r) => !r.deleted && !r.redacted && !r.invalid) && (
-              <ItemOrganization view={view} row={row} open={organize} />
-            )}
+            {!choice && organization}
             {writable && !conflict && !row.deleted && passwordItem(row.value) && (
               <ManagePassword view={view} row={row} manage={manage} />
             )}

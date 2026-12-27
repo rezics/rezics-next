@@ -1,6 +1,6 @@
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { ChoiceHint, Reference, searchPrefixes, tagNames } from './references';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ChevronRight,
@@ -19,7 +19,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { Content, LabelKind, LibraryFilter, Scope, View } from '@rezics/vault';
-import { folderPath, type Label } from '@rezics/vault/view';
+import { folderPath, liveItem, type Label, type OrganizationView } from '@rezics/vault/view';
 import { EmptyState } from '@rezics/ui/empty-state';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { ListRow } from '@rezics/ui/list-row';
@@ -29,16 +29,34 @@ import { cn } from '@rezics/ui/utils';
 import { Editor, type Draft } from './editor';
 import { ItemDetails } from './entries';
 import { browse, hasCode, inFolder, location, pageFor, type Filter, type Library } from './folders';
-import { itemAddress, useItemList, useItemOrder } from './item-list';
+import { itemAddress, useItemList, useItemOrder, websiteHost } from './item-list';
 import { writable } from './model';
 import { date, kinds } from './ui';
 import { codes, items } from './messages';
-import { Category, describeFilter, LabelEditor } from './organization';
+import { Category, describeFilter, LabelEditor, OrganizeShortcut, Placement, type ItemChoice } from './organization';
 
 export type { Filter };
 const newLabel = { folder: items.newFolder, tag: 'New tag', filter: 'New saved filter' };
 const labelTitles = { folder: items.folders, tag: items.tags, filter: 'Saved filters' };
 const labelIcons = { folder: Folder, tag: Tag, filter: ListFilter };
+
+function pathFor(org: OrganizationView, item: string) {
+  return folderPath(org, org.places.get(item)?.folder)
+    .map((p) => p.title)
+    .join(' / ');
+}
+
+function placement(lib: Library, item: string): ItemChoice {
+  return { personal: pathFor(lib.personal, item), shared: pathFor(lib.shared, item) };
+}
+
+function itemSummary(value: Content) {
+  const host = websiteHost(value);
+  return {
+    primary: value.username || itemAddress(value) || kinds[value.kind],
+    secondary: value.username && host && host !== value.title ? host : '',
+  };
+}
 
 function icon(kind: Content['kind']) {
   if (kind === 'totp') return Clock3;
@@ -109,6 +127,7 @@ export function Browse({
   const [draft, setDraft] = useState<Draft>();
   const [editing, edit] = useState<{ kind: LabelKind; label?: Label }>();
   const [category, changeCategory] = useState<LibraryFilter['category']>('all');
+  const rowId = useId();
   const origin = useRef<HTMLButtonElement>(null);
   const detail = useRef<HTMLElement>(null);
   const { groups, personal } = lib;
@@ -130,41 +149,47 @@ export function Browse({
     () => browse(lib, filter, category, list.query, direction),
     [lib, filter, category, list.query, direction],
   );
-  const repeated = useMemo(() => {
-    const seen = new Set<string>();
-    const duplicates = new Set<string>();
-    for (const row of results) {
-      if (seen.has(row.title)) duplicates.add(row.title);
-      seen.add(row.title);
-    }
-    return duplicates;
-  }, [results]);
-
-  const hints = useMemo(() => {
-    const peers = identityPeers(
-      results,
+  const choices = useMemo(() => {
+    // Compare the whole result before paging, including ties across a page boundary.
+    const entries = results.filter((row) => row.entry);
+    const repeated = identityPeers(
+      entries,
       (row) => row.item,
-      ({ item, title, entry, label, scope }) => {
-        if (!repeated.has(title)) return [title];
-        const where = label ? lib[scope] : personal;
-        const path = folderPath(where, where.places.get(item)?.folder)
-          .map((p) => p.title)
-          .join(' / ');
-        if (label) return [title, label.type, scope, path];
+      (row) => [row.title],
+    );
+    const choices = new Map<string, ItemChoice>();
+    const peers = identityPeers(
+      entries.filter(({ item }) => repeated.has(item)),
+      (row) => row.item,
+      ({ item, title, entry }) => {
         const value = entry!.value;
+        const { primary, secondary } = itemSummary(value);
+        const choice = placement(lib, item);
+        choices.set(item, choice);
         return [
           title,
           lib.conflicts.has(item),
-          value.username || itemAddress(value) || kinds[value.kind],
-          value.username && itemAddress(value),
-          path,
+          primary,
+          secondary,
+          choice.personal,
+          choice.shared,
           value.account && kinds[value.kind],
           filter === 'trash' && entry!.moment && date(entry!.moment.recorded),
         ];
       },
     );
-    return searchPrefixes([...peers.keys()]);
-  }, [results, lib, personal, filter, repeated]);
+    for (const [item, hint] of searchPrefixes([...peers.keys()])) {
+      const choice = choices.get(item);
+      if (choice) choice.hint = hint;
+    }
+    return choices;
+  }, [results, lib, filter]);
+  function choiceFor(item: string) {
+    const choice = choices.get(item);
+    if (choice) return choice;
+    if (list.query || filter === 'trash' || (filter === 'all' && personal.places.get(item)?.folder))
+      return placement(lib, item);
+  }
   useEffect(() => {
     if (selected) {
       detail.current?.scrollTo(0, 0);
@@ -360,26 +385,22 @@ export function Browse({
         {results.length ? (
           <>
             <ul className={cn('grid gap-1 px-2 pb-4', index && 'gap-2 sm:grid-cols-2 sm:px-7 xl:grid-cols-3')}>
-              {list.slice(results).map(({ item, title, label, entry, scope, count }) => {
+              {list.slice(results).map(({ item, title, label, entry, scope, count }, position) => {
                 const conflict = label
                   ? !!(label.versions || lib[scope].places.get(item)?.conflict)
                   : lib.conflicts.has(item);
                 const Icon = conflict ? GitMerge : label ? labelIcons[label.type] : icon(entry!.value.kind);
-                const similar = repeated.has(title);
-                const address = entry && itemAddress(entry.value);
-                const where = label ? lib[scope] : personal;
-                const path =
-                  index || similar || filter === 'trash'
-                    ? folderPath(where, where.places.get(item)?.folder)
-                        .map((p) => p.title)
-                        .join(' / ')
-                    : '';
+                const choice = entry && choiceFor(item);
+                const summary = entry && itemSummary(entry.value);
+                const path = index && label ? pathFor(lib[scope], item) : '';
+                const description = rowId + '-' + position;
                 const linked = lib.children.get(item);
                 return (
-                  <ListRow key={scope + item} forceOverlay={item === selected} className="min-w-0">
+                  <ListRow key={scope + item} forceOverlay={item === selected} className="flex min-w-0 items-center">
                     <Button
                       variant="ghost"
-                      className="list-row-overlay h-auto w-full min-w-0 justify-start gap-3 rounded-lg p-3 text-left"
+                      id={description}
+                      className="list-row-overlay h-auto min-w-0 flex-1 justify-start gap-3 rounded-lg px-3 py-2.5 text-left"
                       aria-current={item === selected}
                       onClick={(event) => {
                         if (label) return navigate(pageFor(label.type, scope, item));
@@ -396,15 +417,17 @@ export function Browse({
                         <Icon className="size-4" />
                       </span>
                       <span className="min-w-0 flex-1 wrap-anywhere whitespace-normal">
-                        <bdi className="font-semibold">{title}</bdi>{' '}
-                        {label && lib.labels[scope].has(item) ? (
-                          <bdi className="font-mono text-xs text-muted-foreground">
-                            {' '}
-                            · {lib.labels[scope].get(item)}
-                          </bdi>
-                        ) : (
-                          hints.has(item) && <ChoiceHint item={hints.get(item)} />
-                        )}
+                        <span className="flex flex-wrap items-baseline gap-x-2">
+                          <bdi className="font-semibold">{title}</bdi>
+                          {label && lib.labels[scope].has(item) ? (
+                            <bdi className="font-mono text-xs text-muted-foreground">
+                              {' '}
+                              · {lib.labels[scope].get(item)}
+                            </bdi>
+                          ) : (
+                            choice?.hint && <ChoiceHint item={choice.hint} />
+                          )}
+                        </span>
                         <span className="block text-xs text-muted-foreground">
                           {conflict && (
                             <strong>
@@ -424,20 +447,18 @@ export function Browse({
                               : label.filter
                                 ? describeFilter(label.filter, tags)
                                 : [items.count(count ?? 0), path].filter(Boolean).join(' · '))}
-                          {entry && (
+                          {entry && summary && (
                             <>
-                              <bdi>{entry.value.username || address || kinds[entry.value.kind]}</bdi>
-                              {(similar || filter === 'trash') &&
-                                entry.value.username &&
-                                address &&
-                                address !== title && <bdi className="block">{address}</bdi>}
-                              {path && <bdi className="block">{path}</bdi>}
+                              <bdi>{summary.primary}</bdi>
+                              {choice && summary.secondary && <bdi className="block">{summary.secondary}</bdi>}
                               {entry.value.account && <span className="block">{kinds[entry.value.kind]}</span>}
                               {linked && (
                                 <span className="block">
+                                  Sign-in methods ·{' '}
                                   {[...new Set(linked.map((child) => kinds[child.value.kind]))].join(' · ')}
                                 </span>
                               )}
+                              {choice && <Placement choice={choice} />}
                               {filter === 'trash' && entry.moment && (
                                 <span className="block">{date(entry.moment.recorded)}</span>
                               )}
@@ -453,6 +474,15 @@ export function Browse({
                         <Clock3 className="text-muted-foreground" aria-label={items.otp} />
                       )}
                     </Button>
+                    {filter === 'all' && entry && liveItem(entry) && groups.get(item)?.length === 1 && (
+                      <OrganizeShortcut
+                        key={view.directory.id}
+                        view={view}
+                        row={entry}
+                        describedBy={description}
+                        choice={choice}
+                      />
+                    )}
                   </ListRow>
                 );
               })}
@@ -519,6 +549,7 @@ export function Browse({
                 profile={profile}
                 groups={groups}
                 versions={rows}
+                choice={choiceFor(selected)}
                 follow={setSelected}
                 edit={setDraft}
               />

@@ -38,6 +38,49 @@ links and the reader's preferences. Keep the current reader and target checks on
 Withdrawal removes the affected links and counts together. Navigation uses the already resolved overview,
 with no additional account, row or Realm reads.
 
+## Find an author's work
+
+Start on the [routed overview](../../routes/@{$handle}.tsx). Look for the handle in the shared
+[search field](activity-search/field.tsx). Choose opening posts, comments or discussions before
+submitting a term. Search covers the author's [published contributions](contributions/README.md#search-the-profiles-activity)
+beyond the preview. A reply opens at its own position. A catalogue credit and a profile link supply
+no evidence that this account wrote a post. Reviews keep their own publication choice.
+
+Offer only destinations on this profile's activity strip when profile search is admitted. Require
+explicit publication flags from the current profile for each list. The defaults for a newly created
+account belong to [Accounts](../../../../../services/kernel/src/access/identity-contract.md#public-profile-by-handle).
+An incomplete response cannot turn a list back on. Keep the Settings visitor preview independent of
+the surrounding editor's header. Keep the [withdrawal on Back](../../../../../docs/development/tasks/profile-return.md)
+case open until the browser restores the original documents.
+
+**Cost.** Previously the first match beyond a complete overview preview required navigating to a
+named view to begin searching. The overview now offers up to three choices using resolved navigation
+alone. Submission starts at the named route's first search window. Each request asks for ten hits
+and uses the [native candidate bound](../../../../../services/kernel/src/search/docs/profile-and-history.md#profile-contribution-search).
+An empty window with a continuation still needs Next. Neither composing a term nor switching types
+in the overview loads contributions. In the [author example](../../stories/account/profile/public-profile.stories.tsx),
+search opening posts for “week”, continue, open the result and go Back. Search comments for “train”
+to reach a reply in the same discussion.
+
+### Evidence and choices
+
+- Linktree documents [ordering links](https://linktr.ee/help/articles/5434144-how-to-move-and-reorder-your-links)
+  by dragging and [hiding links](https://linktr.ee/help/articles/5434145-how-to-hide-or-make-a-link-inactive)
+  while retaining them. Use [explicit moves in Profile](../../settings/profile.md#order-public-links)
+  so keyboard and touch users can lead with a reading guide. Storing inactive rows would require
+  a private link collection. Every saved profile link here is public.
+- [ORCID](https://support.orcid.org/hc/en-us/articles/33530872634263-Featuring-works-on-your-record)
+  searches public titles, saves up to five featured works and removes a featured work when it becomes
+  private. Keep public eligibility separate from ordering. A free-form URL lacks a native work's
+  identity and withdrawal checks, so it cannot become a verified featured work.
+- [Mastodon](https://docs.joinmastodon.org/user/discoverability/) distinguishes featured hashtags
+  from pinned posts. Its [account view](https://github.com/mastodon/mastodon/blob/aa681189f3ef03f319cdb8674c3bdb623f6da4f1/app/javascript/mastodon/features/account_timeline/index.tsx)
+  scopes filters to the account and [reads pins separately](https://github.com/mastodon/mastodon/blob/aa681189f3ef03f319cdb8674c3bdb623f6da4f1/app/javascript/mastodon/features/account_timeline/hooks/usePinned.ts).
+  Bind the search to the author and show its type. Skip extra reads for pins and tag totals.
+  Revisit if Content supplies author-curated identifiers with current disclosure on each read.
+
+These sources describe operations. They do not measure how often readers find a particular work here.
+
 ## Page application
 
 Account and Agent list assembly consumes the page-owned `AccountProfilePort`, installed explicitly by

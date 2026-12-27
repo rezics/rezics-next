@@ -70,6 +70,7 @@ export type GameShowcaseState =
   | 'invalid-channels'
   | 'sparse'
   | 'release-failure'
+  | 'package-failure'
   | 'release-withheld'
   | 'review-failure'
   | 'theme-failure'
@@ -996,6 +997,16 @@ export const routes: FakeRoute[] = [
       const id = match?.[1];
       if (!isGameShowcase(id)) return;
       const query = new URL(request.url).searchParams;
+      if (
+        scenario === 'package-failure' &&
+        match![2] === 'links' &&
+        query.get('property') === 'rezics:requires' &&
+        query.has('cursor') &&
+        !failures.has('packages')
+      ) {
+        failures.add('packages');
+        return { status: 503, code: 'dependency_unavailable' };
+      }
       if (
         scenario === 'release-failure' &&
         match![2] === 'links' &&

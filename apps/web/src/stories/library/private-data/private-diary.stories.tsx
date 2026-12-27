@@ -83,6 +83,11 @@ function diaryRoute(scenario: PrivateDiaryScenario, path = '/library/history', i
   };
 }
 const occurrencePath = `/library/progress/${diarySessionId}`;
+export const FilmJournal = diaryRoute(
+  'film',
+  '/library/history',
+  'Illustrative viewings of Brazil. Compare the two cuts recorded on the same day. Change only the studio cut’s reported finish and open the saved month. A later page has a linked version with no visible label and no reported date.',
+);
 export const PastMonth = diaryRoute(
   'deep',
   '/library/history?year=2026&month=11',

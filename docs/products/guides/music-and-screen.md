@@ -12,18 +12,23 @@ Access to these parts of the Catalogue is still in development.
 
 Start on the series and follow the season to the episode. Check the title as well as
 the number. A special might sit outside the numbered sequence. Open a role in the cast
-to check the actor or voice credit. For a song, look for a link from the episode or
-its credits. Note the time and version you watched. The same song can play twice.
+to check the actor or voice credit. For a song, choose **Music used** under
+**Works and parts** on the episode or scene. Compare the time and version you watched
+with the credit and open **Citations**. Two cuts can use different takes at the same time.
 
 ## Check the performance
 
 A **composition** identifies the music. A **recording** identifies a particular performance
 as recorded. A **release** can put that recording at a specific track position.
 
-On the music release, compare the label, catalogue number, date and ordered tracks.
-Follow a track to the recording where available. Compare performers and credits with
-the episode’s [sources](../knowledge/sources.md). A match on the song alone leaves
-the recording open. If the evidence only identifies the composition, record that much.
+If the cue names a recording, follow it and compare the performers with the episode’s
+[sources](../knowledge/sources.md). If it names only a composition, the performance
+is still an open question.
+
+Under **Albums and releases**, use **Check edition** to compare the label, catalogue
+number, date and format with your copy. **Find this track on the edition** opens the
+track list. A recording can play twice, so check the selected position. Use **Next page**
+if your occurrence is later in the list.
 
 ## Keep or share the connection
 

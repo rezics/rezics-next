@@ -12,6 +12,7 @@ import type { useSession } from '../../application';
 import type { DiaryPage } from '@rezics/client';
 import type { PrivateDiaryLoad, PrivateDiaryLoadResult } from './server';
 import { cancelPrivateDiary } from './server';
+import { filmViewings } from './film-journal';
 import { ReadingDay } from './reading-occurrence';
 import { chronologicalGroups } from './timeline';
 import { ReadingPeriod, diaryPeriodTitle } from './reading-period';
@@ -123,6 +124,7 @@ export function PrivateDiaryPage({
           yearSummary?.kind === 'ready' &&
           page.currentness?.revision !== yearSummary.value.currentness.revision)));
   const visiblePage = currentPage ? page : null;
+  const viewings = filmViewings(visiblePage);
   const showFirstUse =
     visiblePage && !address.cursor && !address.startAt && !visiblePage.next && address.year === undefined;
   const pageRefusal =
@@ -528,6 +530,7 @@ export function PrivateDiaryPage({
                       <ReadingDay
                         key={`${group.date}:${group.offset}`}
                         group={group}
+                        viewings={viewings}
                         page={visiblePage}
                         address={
                           returned && returned.entry === entry && returned.owner === owner

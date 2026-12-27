@@ -72,8 +72,8 @@ const entrylessSession = {
 };
 
 let sessionOnly: { measured?: ReturnType<typeof prepareMeasuredProgressPreview> } | undefined;
-export function prepareIndependentSession(presentation?: 'measures') {
-  const measured = presentation === 'measures' ? prepareMeasuredProgressPreview() : undefined;
+export function prepareIndependentSession(presentation?: 'measures', work?: { id: string; label: string }) {
+  const measured = presentation === 'measures' ? prepareMeasuredProgressPreview(work) : undefined;
   const visit = measured ? { measured } : {};
   sessionOnly = visit;
   return () => {

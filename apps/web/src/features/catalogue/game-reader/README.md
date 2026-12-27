@@ -84,6 +84,30 @@ work membership can supply a play, download or store action. Validate HTTPS agai
 parsed host and href together, and open the exact URL in a separate tab without an opener, referrer or appended
 Realm. Source and reader replacement retire the controls with the mounted reading.
 
+## Packages for one release
+
+[Release choice](../../../../../../docs/catalogue/games.md#choose-a-release-for-a-language-or-patch)
+uses the overview’s existing release lifetime and pinned definitions. The first ambiguous case is two
+same-title Windows releases with different listed languages. A package for the older release must
+never contribute a language or a download to either row. In the routed Ferryman example, June lists
+English. Open its separate Traditional Chinese pack 3.1 and check its 1.0 prerequisite. August lists
+Traditional Chinese directly and has a font patch instead. Harbour Lights shows a controller patch and
+a separate mod with no stated version constraint.
+
+Opening the disclosure adds one native inverse `rezics:requires` read for the exact release and Context.
+Only an admitted Package or PackageRelease holder with matching statement, target and labelled summary
+can appear. Omit deprecated or gated statements and qualifiers other than literal
+`rezics:versionConstraint` strings. Show the cited HTTPS hosts separately for the published game version
+and each dependency. A package’s own page supplies its kind and other requirements. The reader does
+not evaluate version expressions, inspect story content or fetch individual package records in the list.
+
+The closed reader retains its original cost. Each deliberate page costs O(rows + disclosed bytes) under
+the existing Game content limits of 20 rows, 128 KiB per row and 20 × 128 KiB + 64 KiB per response.
+Keep one current page and at most 64 addresses with 4,096-character cursors. Empty pages can advance.
+Failure retires the rows and permits retry. Repeated addresses and the traversal limit offer a fresh
+start. Return carries only the usual Subject address, holder, statement and optional cursor. Restore
+focus after rereading the matching visible occurrence. Closing discards the current window.
+
 ## Subject preparation handoffs
 
 Decision: Subject supplies undefined to Game for both absent preferences and the shared `defaultReader` sentinel;
@@ -211,9 +235,18 @@ from the date, format and publisher. Only a native missing language field suppli
 When there is no match but unspecified releases satisfy the other filters, let the reader explicitly switch
 the language filter to that option. Keep the platform and other selections. Do not treat a withheld field,
 an unreadable release card or a hidden language as evidence of missing data. The two Windows releases can
-be compared directly in `pages-library-visual-novel-detail--windows-releases`. Exact links open a separate
-tab so the selection survives.
-Each fixture tab mounts the real Subject route, including its source address.
+be compared directly in `pages-library-visual-novel-detail--windows-releases`. Choose Traditional Chinese
+to narrow the list to August. **Show all languages** keeps Windows selected and restores focus to
+Language. Open June in the same tab. Its source link leads back to Releases.
+
+The following stories share the `pages-library-visual-novel-detail` prefix and mount the real Subject route.
+
+| Story suffix | Decision |
+| --- | --- |
+| `--language-pack` | Follow the separate translation to its package release and return to the exact requirement. |
+| `--exact` | Check August’s translator and the font patch’s stated version range. |
+| `--cartridge` | Inspect an empty page without making a claim about other releases. |
+| `--package-pages` | Advance past 20 Linux mods, retry the failed page for Vollkorn and return to the first 20. |
 
 See [Visual novel characters](../../pages/work-readers.md#visual-novel-characters) for the other path.
 An appearance establishes a character in a work. It cannot supply a playable route, branch or ending.

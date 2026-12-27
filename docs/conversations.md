@@ -83,8 +83,8 @@ in the current account's open workspace. Leaving the workspace clears them. Reop
 returning to **Private drafts** reads fresh data. Equal titles and counts have separate identifiers.
 
 Use **Details** to rename a conversation or edit its participants and topics. **Read branch** keeps
-the draft's message numbers so you can trace a parent through earlier turns. Compare alternate
-answers in the full draft. **Continue this branch** starts a new message with that turn as its parent.
+the draft's message numbers and opens at the chosen turn. **Continue this branch** starts
+a new message with that turn as its parent.
 When you choose what to publish from a branch, only that turn and its parent chain start selected.
 **Apply to draft** keeps the edit in the open workspace. Use **Save privately** before closing it.
 An uncertain save offers the same request again. If the saved draft changed elsewhere, download
@@ -93,6 +93,54 @@ your edits or save them as a new private draft before reloading.
 The editor keeps the published reader link separate from private changes. **Read publication** and
 **Copy link** use the public ID and published revision. **Review withdrawal** explains which links
 will stop working. After confirmation the editor reads the remaining private draft again.
+
+## Compare replies to one prompt
+
+A reader following a link to reply #44 may have missed both the prompt at #40 and another reply
+by the same model. **Shared prompts** lists branch points across all windows of a long
+transcript. Open **Compare replies to #40** on the reply or **Compare answers** on #40. The
+[comparison](../apps/web/src/conversations/compare.tsx) keeps the opening reply in view. In
+**Read branch**, it can also show siblings from the rest of this draft. A jump outside that
+branch returns to the full draft at the selected turn.
+
+A pair requires two different message IDs with the same visible `parentId`. An addressed reply
+alone never qualifies. The prompt appears once, with the same spoiler controls as the replies.
+Choose either side by number and speaker or model. Repeated labels have a spoiler-free text hint.
+The recorded model and the origin of that claim belong to each turn. The comparison makes no
+judgment about which reply is correct.
+
+- **Review only** starts the draft's existing review with exactly the numbered prompt and one
+  or both replies. **Select only** in an open selection replaces its message list and preserves
+  the title, aliases and replacements. Neither includes earlier history, later replies or the
+  target of a directed reply unless the numbered set already contains it. Check the projected
+  version before saving, downloading or publishing. The title and topics can still identify people.
+- On a publication, each turn has its own citation and private continuation. Selecting words in
+  one column cannot supply a quotation for another. Opening the prompt or another answer keeps the
+  original address for the return trip. Dismissal restores a linked passage.
+
+The 41st turn can fall outside the prompt's 40-turn window. Build positions and groups of direct
+children in one pass each over the active record, even while displaying a single path. Opening
+a comparison examines one sibling group and renders three bodies at most. The 2,000-turn and
+2 MiB limits also bound the text used to distinguish repeated names. No pair enumeration,
+additional transcript read or model request is needed.
+
+### Branch navigation evidence
+
+[ChatGPT's version guide](https://help.openai.com/en/articles/10056348-finding-your-chats-projects-and-files-in-chatgpt)
+describes inspecting an older exchange, copying text and returning to the edited conversation.
+Its [sharing guide](https://help.openai.com/en/articles/7925741-sharing-conversations-and-scheduled-tasks-in-chatgpt)
+distinguishes sharing a single answer from sharing conversation history.
+[Open WebUI's export specification](https://docs.openwebui.com/features/chat/chat-export-format/)
+separates message ancestry from the current endpoint. Its
+[chat guide](https://docs.openwebui.com/features/chat/) describes parallel answers, merging and
+forking. In [Open WebUI v0.6.34](https://github.com/open-webui/open-webui/blob/v0.6.34/src/lib/components/chat/Messages.svelte),
+`showPreviousMessage` and `showNextMessage` switch siblings and follow the last child down
+the new path. These observations come from documentation and source inspection under the
+[Open WebUI licence](https://github.com/open-webui/open-webui/blob/v0.6.34/LICENSE).
+
+Dialogue adopts reversible inspection and side-by-side reading. Automatically following the
+latest descendant could cite a follow-up. Merging answers would blur their attribution. Keep the
+two source turns separate and require an explicit choice between a citation, an excerpt and a fork.
 
 ## Review before publishing
 
@@ -117,9 +165,8 @@ will stop working. After confirmation the editor reads the remaining private dra
 ## Read, cite and continue
 
 The page search finds visible text, speaker names and source model names across the whole published
-transcript. It stays local to that reading. **Compare answers** follows direct branches of one message.
-Pick two when there are more. Opening a result moves to that exact turn for citation or private continuation.
-A directed reply alone does not make it a second answer. Dismissing the comparison keeps the reader's place.
+transcript. It stays local to that reading. A search result can also start a
+[comparison](#compare-replies-to-one-prompt) from the matching reply.
 
 A public reader can save the public ID to [Favorites](../services/kernel/src/content/private-favorites.md). A saved item opens
 the current accessible publication. A citation binds the public ID, revision and message ID.

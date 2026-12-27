@@ -1,4 +1,4 @@
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { useOperation } from '../../kernel/exposure';
 import { startHostedReaderProgress } from '../../library/activity/progress/progress-server';
@@ -6,6 +6,7 @@ import type { HostedProgressSource } from '../../library/continue/hosted-checkpo
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { useSession } from '../../session/query';
+import { ReadingLink } from './reading-link';
 import { nativeBodyTarget } from './languages';
 import type { BookChapterPage } from './source';
 
@@ -19,15 +20,15 @@ type Owner = {
 
 export function HostedReaderProgress({ page, ...owner }: Owner & { page: BookChapterPage }) {
   const session = useSession();
+  const canList = useOperation('progress_session.list');
   const canStart = useOperation('progress_session.create');
   const requestKey = useRef<string>(undefined);
   const { publication, selection } = page.address;
   if (
-    !canStart ||
     !publication.releaseRevisionId ||
     session.state !== 'signed-in' ||
     session.subject !== owner.viewer ||
-    !session.csrfToken
+    (!canList && !(canStart && session.csrfToken))
   )
     return null;
   const source: HostedProgressSource = {
@@ -38,13 +39,25 @@ export function HostedReaderProgress({ page, ...owner }: Owner & { page: BookCha
     ...nativeBodyTarget(selection.body),
   };
   return (
-    <StartProgress
-      key={session.csrfToken}
-      {...owner}
-      source={source}
-      credential={session.csrfToken}
-      requestKey={() => (requestKey.current ??= crypto.randomUUID())}
-    />
+    <div className="flex min-w-0 flex-wrap items-start gap-2">
+      {canList && (
+        <ReadingLink
+          className={buttonVariants({ variant: 'outline', className: 'ui-control whitespace-normal' })}
+          href={`/${owner.locale}/library/progress?subjectId=${encodeURIComponent(owner.subjectId)}&state=active`}
+        >
+          {m.book_reader_progress_active({}, { locale: owner.locale })}
+        </ReadingLink>
+      )}
+      {canStart && session.csrfToken && (
+        <StartProgress
+          key={session.csrfToken}
+          {...owner}
+          source={source}
+          credential={session.csrfToken}
+          requestKey={() => (requestKey.current ??= crypto.randomUUID())}
+        />
+      )}
+    </div>
   );
 }
 
@@ -90,14 +103,15 @@ function StartProgress({
   return (
     <div className="grid justify-items-start gap-2">
       <Button
-        className="ui-control"
+        className="ui-control whitespace-normal"
         type="button"
         data-reading-pending={state === 'pending'}
         disabled={state === 'pending'}
         onClick={() => void start()}
       >
-        {m.library_progress_start_heading({}, options)}
+        {m.book_reader_progress_new({}, options)}
       </Button>
+      <p className="max-w-prose text-sm text-muted-foreground">{m.book_reader_progress_scope({}, options)}</p>
       {state === 'unavailable' ? <p role="status">{m.book_reader_progress_unavailable({}, options)}</p> : null}
     </div>
   );

@@ -9,10 +9,14 @@ import { folderPath, itemFolder, type OrganizationView } from '@rezics/vault/vie
 import { references, type Groups } from './model';
 import { items, kinds } from './messages';
 
-// Free-form URLs can include credentials, invitation links or session parameters.
-// Only the parsed host belongs in the list or the search index.
-export function itemAddress({ kind, url: address }: Entry['value']) {
-  if (!['login', 'password', 'passkey', 'website'].includes(kind)) return address ?? '';
+export function itemAddress(value: Entry['value']) {
+  return websiteHost(value) ?? value.url ?? '';
+}
+
+// Other item types can have a free-form address. For website items return an
+// empty string on failure so the raw URL never becomes the fallback.
+export function websiteHost({ kind, url: address }: Entry['value']) {
+  if (!['login', 'password', 'passkey', 'website'].includes(kind)) return;
   if (!address?.trim()) return '';
   try {
     const url = new URL(address.includes('://') ? address : 'https://' + address);

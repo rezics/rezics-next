@@ -31,7 +31,27 @@ const longRelease = readRelease(
 );
 const publicId = '6c524b78-97e7-4000-830d-000000001200';
 
+// Comment-only records for reviewing two packages with the same display name.
+function archiveVersion(version: string, hosts: string[]) {
+  return readRelease(
+    [
+      '// ==UserScript==',
+      '// @name Reading time',
+      '// @namespace archive.example',
+      '// @author Rowan Lake',
+      '// @description Estimate reading time for archive articles.',
+      '// @version ' + version,
+      ...hosts.map((host) => '// @match https://' + host + '/*'),
+      '// @grant none',
+      '// ==/UserScript==',
+      '// Archive preview',
+    ].join('\n'),
+  );
+}
+const archive = archiveVersion('1.9.0', ['books.example', 'journals.example', 'papers.example']);
+
 const paths = {
+  compare: '#installed',
   catalogue: '#catalogue',
   long: href('catalogue', longRelease),
   release: href('catalogue', transcript),
@@ -57,6 +77,16 @@ function catalogue(visit: Visit) {
   book = editCatalogue(book, { type: 'save', source: lookup.source });
   for (const release of [reading, books, notebook, lookup]) {
     book = editCatalogue(book, { type: 'apply', release, enabled: true, sites: release.sites });
+  }
+  if (visit === 'compare') {
+    for (const release of [
+      archiveVersion('1.7.0', ['books.example']),
+      archiveVersion('1.8.0', ['books.example', 'papers.example']),
+      archive,
+      archiveVersion('1.10.0', ['books.example', 'reviews.example']),
+    ])
+      book = editCatalogue(book, { type: 'save', source: release.source });
+    book = editCatalogue(book, { type: 'apply', release: archive, enabled: false, sites: archive.sites.slice(0, 2) });
   }
   if (visit === 'disabled') {
     book = editCatalogue(book, { type: 'apply', release: transcript, enabled: false, sites: transcript.sites });

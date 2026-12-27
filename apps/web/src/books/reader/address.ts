@@ -49,6 +49,7 @@ const searchSchema = v.pipe(
   ),
   v.object({
     openingRevision: v.optional(hostedId),
+    start: v.optional(v.literal('chapter')),
     release: v.optional(hostedId),
     bodyLanguage: v.optional(language),
     bodyPost: v.optional(hostedId),
@@ -90,6 +91,7 @@ const searchSchema = v.pipe(
     const unpinned = !bodyPost && !bodyDocument && !bodyRevision && !bodySha256 && !bodyLanguage;
     const pinned =
       !!bodyPost !== !!bodyDocument && !!bodyRevision && !!bodySha256 && !!search.release && !!search.occurrence;
+    if (search.start && (!pinned || search.view !== 'chapter')) return false;
     return (unpinned || pinned) && (search.preferred === undefined || search.language !== undefined);
   }),
 );

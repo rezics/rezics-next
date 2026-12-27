@@ -284,6 +284,7 @@ export function ZoneConfigurationEditor({
   const lastField = useRef<HTMLElement | null>(null);
   const copyRequest = useRef(0);
   const copyTrigger = useRef<HTMLButtonElement>(null);
+  const manualLink = useRef<HTMLTextAreaElement>(null);
   const [copied, setCopied] = useState<'copied' | 'failed' | null>(null);
   const [uploads, setUploads] = useState<ReadonlySet<ZoneImagePurpose>>(() => new Set());
   const { saved, draft, loaded, pendingVisibility } = state;
@@ -502,6 +503,12 @@ export function ZoneConfigurationEditor({
   const unavailable = state.preview?.kind === 'failure' && [401, 403, 404].includes(state.preview.status);
   const canLink = !!href && !unavailable && !state.conflict && state.preview?.kind !== 'changed';
   const canCopy = canLink && (saved?.zone.visibility === 'private' || guest === 'open');
+  useEffect(() => {
+    if (copied === 'failed' && document.activeElement === copyTrigger.current) {
+      manualLink.current?.focus({ preventScroll: true });
+      manualLink.current?.scrollIntoView({ block: 'center' });
+    }
+  }, [copied]);
   async function copy() {
     if (!href || !canCopy || disabled || !currentDraft() || session.snapshot() !== state) return;
     const request = ++copyRequest.current;
@@ -1750,6 +1757,7 @@ export function ZoneConfigurationEditor({
                 </div>
                 {canCopy && copied === 'failed' && href && (
                   <ShareLinkField
+                    ref={manualLink}
                     aria-label={m.report_copy_recovery_link_label()}
                     aria-describedby="zone-copy-status"
                     value={new URL(href, window.location.origin).href}

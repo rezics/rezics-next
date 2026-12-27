@@ -92,7 +92,7 @@ final class OfflineReaderBootstrap {
         };
     }
 
-    private boolean isRetainedReaderUrl(String url) {
+    boolean isRetainedReaderUrl(String url) {
         OfflineChapterStore.Chapter chapter = OfflineChapterStore.parseHref(origin, url);
         if (chapter == null || !url.equals(origin + chapter.href())) return false;
         try {

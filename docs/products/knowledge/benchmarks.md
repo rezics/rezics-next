@@ -23,8 +23,9 @@ investigate the difference even when neither lab published its prompts or answer
 
 1. From **Browse by type**, choose **Reported scores**. You can also open **Reports** in Benchmarks
    or start from the method or a model release.
-2. Choose **Compare** on one result, then **Compare reports** on another. Match the model release, method and version, metric,
-   unit and test conditions. Check sample sizes where the sources give them.
+2. Choose **Compare** on one result. Each candidate shows missing or different fields,
+   or how the releases overlap when the conditions match. Choose **Compare reports**.
+   Check the sample sizes where the sources give them.
 3. Follow each citation. An article quoting the original paper supplies another
    reference to the same experiment. A lab that changed the language or allowed
    tools may be answering a different question.
@@ -41,7 +42,12 @@ examples and the other gives 200, the comparison flags the sample sizes.
 If one leaves the sample size blank, check the original table before deciding
 whether both copied the same result.
 
-To cite a public report, open it under **Sources** and choose **Copy link**.
+Open a score to see the exact model release, method and source together. If two
+releases share a name, compare the short references beside them. Choose **Copy score link**
+to cite that release in a public report. **Reports for this release** finds other claims
+about it, including results from different benchmarks.
+
+To cite a whole public report, open it under **Sources** and choose **Copy link**.
 Return to the comparison to check the other report. You can copy a link to the
 whole comparison when both reports are public.
 

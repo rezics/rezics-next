@@ -1,7 +1,7 @@
 import { m } from '../../../paraglide/messages.js';
 import { isLocale, type Locale } from '../../../paraglide/runtime.js';
 import type { LibraryCountForms } from '@rezics/definitions';
-import type { ProgressFailure, ProgressMode } from './progress-reads';
+import type { ProgressFailure, ProgressMode, ProgressState } from './progress-reads';
 
 export function progressFailureMessage(reason: ProgressFailure['reason']): string {
   if (reason === 'unsupported_library_profile') return m.library_progress_unsupported();
@@ -96,7 +96,14 @@ export function progressView(progress: ProgressLabelInput | null, locale: string
 }
 
 /** A numeric cursor describes a position, not a count of completed chapters. */
-export function progressRecord(progress: ProgressLabelInput, locale: string): ProgressView {
+export function progressRecord(progress: ProgressLabelInput & { state: ProgressState }, locale: string): ProgressView {
+  // A finished session may have no measured amount. Only active sessions can still be in progress.
+  if (
+    progress.state !== 'active' &&
+    ((progress.mode === 'scalar_amount' && progress.amount === null) ||
+      (progress.mode === 'cursor_position' && progress.position == null && !progress.locator))
+  )
+    return { text: m.library_progress_measure_absent({}, { locale: locale as Locale }), percent: null };
   const view = progressView(progress, locale)!;
   if (progress.mode !== 'cursor_position' || progress.position == null) return view;
   return { ...view, text: m.library_progress_position({}, { locale: locale as Locale }) + ' · ' + view.text };

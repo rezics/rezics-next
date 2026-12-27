@@ -1,12 +1,12 @@
 /** Public statement and target identity on one native page. */
 export type GameSlot = { holder: string; statement: string; cursor?: string };
 export type GameItemAddress = GameSlot & {
-  group: 'edition' | 'bundle' | 'addon' | 'release' | 'arc';
+  group: 'edition' | 'bundle' | 'addon' | 'release' | 'arc' | 'package';
   included?: GameSlot;
 };
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}';
 const slot = '(' + uuid + ')-(' + uuid + ')(?:~([^?]+))?';
-const item = new RegExp('^#game-item-(edition|bundle|addon|release|arc)-' + slot + '(?:[?]included=' + slot + ')?$');
+const item = new RegExp('^#game-item-(edition|bundle|addon|release|arc|package)-' + slot + '(?:[?]included=' + slot + ')?$');
 
 function point({ holder, statement, cursor }: GameSlot) {
   return holder + '-' + statement + (cursor ? '~' + encodeURIComponent(cursor) : '');

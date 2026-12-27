@@ -17,8 +17,18 @@ again when you open it online.
   publication choices or Books. Android **Back** follows your browsing history.
 - For account features, use **Sign in** in Reader. Finish in the system browser and
   return to the app to reopen the chapter. Cancel to keep your current session.
-- If the page fails to load, choose **Try again**. Some builds also open shared
-  Subject and [Collection](../personal/collections.md) links directly.
+- Some builds also open shared Subject and [Collection](../personal/collections.md)
+  links directly.
+
+## If a chapter fails to load
+
+If you lose your connection while opening a chapter, the app checks for the exact
+version on your device when the offline reader is installed. Choose **Open chapter**
+to read the downloaded copy. A different release or translation stays separate,
+even if the chapter titles match.
+
+If you see **Try again**, reconnect and tap it to reopen the original link.
+The website checks access again. Retrying leaves your saved positions unchanged.
 
 ## Take a chapter with you
 

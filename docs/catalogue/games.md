@@ -50,6 +50,40 @@ when a date cannot be emitted as a structured date.
 page), no target hydration or writes. The [reader Cost](../../apps/web/src/features/catalogue/game-reader/README.md#cost)
 bounds bytes, cursors and retained windows. Shared Subject wiring adds no View enum or route ownership.
 
+## Choose a release for a language or patch
+
+Start in **Releases** on the game or visual novel. Select a platform and language. If a release on
+this page lists a different language, clear just the language with **Show all languages** to check
+for a separate translation. Keep the platform, title and publication filters. A language filter sees
+only the release’s own listed languages. It says nothing about a translator, voice track, translation
+quality or optional download.
+
+Open the exact release and expand **Patches, language packs and other packages**. Compare the published
+game version with the requirement on each package. Follow the package title for its kind, package
+version and remaining prerequisites. A requirement means the package needs that release. The game
+can list a language independently of any package. Missing or conflicting versions, similar titles,
+release dates and a shared platform cannot establish compatibility. Check the sources before using a
+patch. Return to the same release to inspect a different package.
+
+### Evidence behind the choice
+
+- [VNDB’s release API](https://api.vndb.org/kana#post-release) separates languages, machine translation
+  per language, platforms and patch status. Coverage belongs to each linked novel. REZICS keeps
+  language discovery separate from patch prerequisites and makes no translation-method claim from a
+  language code or complete-release classification.
+- [LutrisInstaller](https://github.com/lutris/lutris/blob/master/lutris/installer/installer.py) looks up
+  a required installation by installer slug before trying the game slug. Its validation separates
+  a dependency from extending an installation. For a public reader, accept only an explicit dependency
+  on this release. A broader game match would mix the two Windows editions of the same novel.
+- [Steamworks branches](https://partner.steamgames.com/doc/store/application/branches) let publishers
+  assign builds to branches and separately choose what goes live by default. REZICS shows the
+  published version literally. Sorting dates or interpreting a version string cannot tell the reader
+  which build a store currently delivers.
+
+The [Web reader](../../apps/web/src/features/catalogue/game-reader/README.md#packages-for-one-release)
+owns admission, cost and return. These sources describe other products. This reader uses REZICS
+statements only and never reads an installation or changes a Launcher profile.
+
 ## Game and visual-novel works
 
 `/{locale}/catalogue/game` is the profile-guided entry in catalogue creation. Game, visual-novel, add-on and

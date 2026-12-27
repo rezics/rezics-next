@@ -239,6 +239,9 @@ function OccurrenceControls({
   const [busy, setBusy] = useState(false);
   const queryClient = useQueryClient();
   const listAllowed = useOperation('progress_session.list');
+  const createAllowed = useOperation('progress_session.create');
+  const film = session.subject?.type === 'schema:Movie';
+  const viewing = film && session.state === 'completed';
   const readAllowed = useOperation('progress_session.read');
   const journalReadAllowed = useOperation('progress_session_journal.read');
   const journalUpdateAllowed = useOperation('progress_session_journal.update');
@@ -292,7 +295,8 @@ function OccurrenceControls({
   const [draft, setDraft] = useState<JournalDraft>(() =>
     retained ? draftFromPatch(retained.body) : emptyJournalDraft(),
   );
-  const selected = selectedJournalFields(draft);
+  const fields = journalEditorFields(viewing);
+  const selected = selectedJournalFields(draft, viewing);
   // Reference equality identifies only the selections actually sent. Later edits get new selections.
   const submittedDraft = useRef<JournalDraft | null>(retained ? draft : null);
   const [review, setReview] = useState<JournalCommand | null>(retained);
@@ -310,7 +314,7 @@ function OccurrenceControls({
   function focusJournalField(field: JournalField) {
     const group = journalForm.current?.querySelector<HTMLElement>(`[data-journal-field="${field}"]`);
     group?.querySelector<HTMLElement>('textarea, input')?.focus({ preventScroll: true });
-    (field === 'reflection' ? editorHeading.current : group)?.scrollIntoView?.({ block: 'start' });
+    (field === fields[0] ? editorHeading.current : group)?.scrollIntoView?.({ block: 'start' });
   }
   useEffect(() => {
     if (!editing || retained) return;
@@ -792,7 +796,9 @@ function OccurrenceControls({
   return (
     <section className="@container/journal min-w-0 space-y-4 border-t pt-4 [overflow-wrap:anywhere]">
       <div>
-        <h2 className="text-lg font-semibold">{m.library_occurrence_heading()}</h2>
+        <h2 className="text-lg font-semibold">
+          {film ? m.library_diary_film_heading() : m.library_occurrence_heading()}
+        </h2>
         <p className="text-sm text-muted-foreground">{m.library_occurrence_private_help()}</p>
       </div>
 
@@ -806,6 +812,16 @@ function OccurrenceControls({
           search={returnSearch}
         >
           {m.library_diary_heading()}
+        </Link>
+      ) : null}
+      {film && listAllowed && !editing ? (
+        <Link
+          to="/library/progress"
+          search={{ subjectId: session.subjectId, state: 'completed' }}
+          preload={false}
+          className="ui-touch-target flex w-fit items-center text-sm font-medium text-primary underline underline-offset-4"
+        >
+          {m.library_diary_film_all()}
         </Link>
       ) : null}
       {query.isPending ? <p role="status">{m.library_occurrence_loading()}</p> : null}
@@ -845,28 +861,29 @@ function OccurrenceControls({
           onClick={() => {
             if (!enabled || !isCurrent() || rejected) return;
             setConflictRevision(null);
-            editField.current = 'reflection';
+            editField.current = fields[0];
             setEditing(true);
           }}
         >
-          {m.library_journal_edit_entry()}
+          {film ? m.library_diary_film_edit() : m.library_journal_edit_entry()}
         </Button>
       ) : null}
       {journal && editing ? (
         <form ref={journalForm} className="min-w-0 space-y-5" onSubmit={submitJournal} noValidate>
           <h3 ref={editorHeading} className="scroll-mt-24 text-lg font-semibold">
-            {m.library_journal_edit_entry()}
+            {film ? m.library_diary_film_edit() : m.library_journal_edit_entry()}
           </h3>
           <JournalTarget session={session} />
           <p className="text-sm text-muted-foreground">{m.library_journal_selection_help()}</p>
           <div className="grid gap-4 @min-[32rem]/journal:grid-cols-2">
-            {journalEditorFields.map((field) => (
+            {fields.map((field) => (
               <div
                 key={field}
                 data-journal-field={field}
                 className={field === 'reflection' ? 'min-w-0 @min-[32rem]/journal:col-span-2' : 'min-w-0 scroll-mt-24'}
               >
                 <JournalFieldEditor
+                  viewing={viewing}
                   field={field}
                   selection={draft[field]}
                   value={working[field]}
@@ -893,7 +910,7 @@ function OccurrenceControls({
           </div>
           {journalNotice === 'denied' ? <p role="alert">{m.ctxw_denied()}</p> : null}
           {journalNotice === 'invalid' ? (
-            <p role="alert">{m.library_journal_native_refusal({ field: journalFieldLabel(refusedField) })}</p>
+            <p role="alert">{m.library_journal_native_refusal({ field: journalFieldLabel(refusedField, viewing) })}</p>
           ) : null}
           {review && !changedDuringReview ? (
             <JournalDraftReview
@@ -919,7 +936,7 @@ function OccurrenceControls({
                   disabled={busy}
                   onClick={() => {
                     if (isCurrent() && !custody.command) {
-                      editField.current = selected[0] ?? 'reflection';
+                      editField.current = selected[0] ?? fields[0];
                       setReview(null);
                     }
                   }}
@@ -1002,6 +1019,7 @@ function OccurrenceControls({
               <JournalTarget session={session} />
               {firstUnsaved ? (
                 <JournalRemainingDraft
+                  viewing={viewing}
                   fields={selected}
                   disabled={busy || !journalUpdateAllowed}
                   onContinue={() => {
@@ -1065,6 +1083,7 @@ function OccurrenceControls({
       ) : null}
       {journal && !rejected && !awaitingReadback && !custody.flight ? (
         <JournalSavedReadout
+          viewing={viewing}
           journal={journal}
           observedOnly={journalCommand !== null && acceptedRevision === undefined}
         />
@@ -1072,6 +1091,9 @@ function OccurrenceControls({
 
       {reopenAllowed || retireAllowed ? (
         <div className="min-w-0 space-y-3 border-t pt-3">
+          {film && listAllowed && createAllowed && retireAllowed ? (
+            <p className="max-w-prose text-sm text-muted-foreground">{m.library_diary_film_replace()}</p>
+          ) : null}
           <div className="flex flex-wrap gap-2">
             {reopenAllowed && (session.state === 'completed' || session.state === 'abandoned') ? (
               <Button
@@ -1214,6 +1236,7 @@ function OccurrenceControls({
 }
 
 function JournalTarget({ session }: { session: ProgressSessionView }) {
+  const film = session.subject?.type === 'schema:Movie';
   const locale = getLocale();
   return (
     <div className="flex items-start gap-3 text-sm">
@@ -1228,12 +1251,19 @@ function JournalTarget({ session }: { session: ProgressSessionView }) {
         </p>
         {session.versionSubjectId !== null ? (
           <p>
+            {film && session.versionSubject ? (
+              <span className="text-muted-foreground">{m.library_diary_film_edition()} · </span>
+            ) : null}
             {session.versionSubject ? (
               <LibraryTitle label={session.versionSubject.label} locale={locale} />
+            ) : film ? (
+              m.library_diary_film_unavailable()
             ) : (
               m.library_diary_version_unavailable()
             )}
           </p>
+        ) : film ? (
+          <p>{m.library_diary_film_none()}</p>
         ) : null}
         <p className="text-muted-foreground">
           {session.state === 'active'
@@ -1269,11 +1299,13 @@ function LifecycleObservation({ session }: { session: ProgressSessionView }) {
 }
 
 function JournalRemainingDraft({
+  viewing,
   fields,
   disabled,
   onContinue,
   onDiscard,
 }: {
+  viewing: boolean;
   fields: JournalField[];
   disabled: boolean;
   onContinue: () => void;
@@ -1286,7 +1318,9 @@ function JournalRemainingDraft({
     <>
       <div role="status" className="space-y-1">
         <p>{m.library_journal_saved_with_draft()}</p>
-        <p className="text-sm font-medium">{new Intl.ListFormat(getLocale()).format(fields.map(journalFieldLabel))}</p>
+        <p className="text-sm font-medium">
+          {new Intl.ListFormat(getLocale()).format(fields.map((field) => journalFieldLabel(field, viewing)))}
+        </p>
       </div>
       <div
         role="group"
@@ -1334,7 +1368,8 @@ function JournalRemainingDraft({
   );
 }
 
-function journalFieldLabel(field: string | null): string {
+function journalFieldLabel(field: string | null, viewing = false): string {
+  if (viewing && field === 'finishDate') return m.library_diary_film_date();
   if (field === 'startDate') return m.library_occurrence_start_date();
   if (field === 'finishDate') return m.library_occurrence_finish_date();
   if (field === 'reflection') return m.library_occurrence_reflection();
@@ -1350,6 +1385,7 @@ function journalSelectionLabel(selection: JournalFieldDraft): string {
 
 /** Selection status stays next to the control, including when Clear and an empty text look alike. */
 function JournalFieldEditor({
+  viewing,
   field,
   selection,
   value,
@@ -1358,6 +1394,7 @@ function JournalFieldEditor({
   refused,
   onChange,
 }: {
+  viewing: boolean;
   field: JournalField;
   selection: JournalFieldDraft;
   value: string;
@@ -1392,7 +1429,7 @@ function JournalFieldEditor({
   return (
     <div className={field === 'reflection' ? 'space-y-2 @min-[32rem]/journal:col-span-2' : 'space-y-2'}>
       <label id={id + '-label'} htmlFor={id} className="block text-sm font-medium">
-        {journalFieldLabel(field)}
+        {journalFieldLabel(field, viewing)}
       </label>
       {!showHelp ? null : (
         <p id={help} className="text-sm text-muted-foreground">
@@ -1439,7 +1476,7 @@ function JournalFieldEditor({
       {invalid || refused ? (
         <p id={error} role="alert" className="text-sm text-destructive">
           {refused
-            ? m.library_journal_native_refusal({ field: journalFieldLabel(field) })
+            ? m.library_journal_native_refusal({ field: journalFieldLabel(field, viewing) })
             : date
               ? m.library_occurrence_date_invalid()
               : field === 'assessment'
@@ -1519,7 +1556,12 @@ function JournalDraftReview({
           .filter((field) => field.kind !== 'untouched')
           .map((field) => (
             <div key={field.field} className="space-y-2 border-b pb-3 last:border-0">
-              <dt className="font-medium">{journalFieldLabel(field.field)}</dt>
+              <dt className="font-medium">
+                {journalFieldLabel(
+                  field.field,
+                  session.subject?.type === 'schema:Movie' && session.state === 'completed',
+                )}
+              </dt>
               <dd className="space-y-2">
                 <p className="text-sm font-medium">{journalSelectionLabel(draft[field.field])}</p>
                 <div className="grid gap-2 @min-[32rem]/journal:grid-cols-2">
@@ -1546,7 +1588,15 @@ function JournalDraftReview({
 }
 
 /** Current read values are rendered independently of the captured write and its receipt. */
-function JournalSavedReadout({ journal, observedOnly }: { journal: PrivateJournal; observedOnly: boolean }) {
+function JournalSavedReadout({
+  journal,
+  observedOnly,
+  viewing,
+}: {
+  viewing: boolean;
+  journal: PrivateJournal;
+  observedOnly: boolean;
+}) {
   // Keep zero, an explicitly empty reflection and a cleared journal distinct from an untouched session.
   if (
     !observedOnly &&
@@ -1581,7 +1631,7 @@ function JournalSavedReadout({ journal, observedOnly }: { journal: PrivateJourna
       <dl className="grid min-w-0 grid-cols-2 gap-4">
         {(['startDate', 'finishDate'] as const).map((field) => (
           <div key={field} className="space-y-1">
-            <dt className="text-sm text-muted-foreground">{journalFieldLabel(field)}</dt>
+            <dt className="text-sm text-muted-foreground">{journalFieldLabel(field, viewing)}</dt>
             <dd className="space-y-1">
               <JournalValue value={journal[field] === null ? null : formatJournalDate(journal[field])} />
               {journal[field] !== null ? (

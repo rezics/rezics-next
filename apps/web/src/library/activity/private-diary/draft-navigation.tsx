@@ -5,11 +5,16 @@ import {
   usePublicationNoteDraftNavigation,
 } from '../../publication-note-draft-navigation';
 
-export const journalEditorFields = ['reflection', 'startDate', 'finishDate', 'assessment'] as const;
+const journalFields = ['reflection', 'startDate', 'finishDate', 'assessment'] as const;
+const viewingFields = ['finishDate', 'startDate', 'reflection', 'assessment'] as const;
+
+export function journalEditorFields(viewing: boolean) {
+  return viewing ? viewingFields : journalFields;
+}
 
 /** A deliberate Clear, empty reflection or incomplete date still counts, even before validation. */
-export function selectedJournalFields(draft: JournalDraft) {
-  return journalEditorFields.filter((field) => draft[field].kind !== 'untouched');
+export function selectedJournalFields(draft: JournalDraft, viewing = false) {
+  return journalEditorFields(viewing).filter((field) => draft[field].kind !== 'untouched');
 }
 
 /** Reuse the Progress page's decision; isolated occurrence callers get the same boundary. */

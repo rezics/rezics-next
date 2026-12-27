@@ -8,6 +8,7 @@ import type { FakeRoute } from '../fake-modules';
 
 /** Opt-in constructed native shapes for manual actual-route review; no native acceptance claim. */
 export type PrivateDiaryScenario =
+  | 'film'
   | 'reading'
   | 'busy'
   | 'deep'
@@ -213,8 +214,49 @@ function pastReadings(rows: DiaryOccurrence[], finishYear: number): DiaryOccurre
   return entries.sort((a, b) => b.recordedStartedAt.localeCompare(a.recordedStartedAt) || b.id.localeCompare(a.id));
 }
 
+// The Criterion release of Brazil includes both cuts. Dates and private records are illustrative.
+function filmRows(rows: DiaryOccurrence[]): DiaryOccurrence[] {
+  const film = { id: subjectId, label: 'Brazil', language: 'en', film: true as const };
+  const director = { id: versionId, label: 'Director’s cut · 143 min', language: 'en' };
+  const studio = { id: '0192f3a0-6c1e-7b2a-9d4e-000000002103', label: 'Love Conquers All · 94 min', language: 'en' };
+  const viewings: DiaryOccurrence[] = [
+    { ...rows[0]!, subject: film, versionSubject: director },
+    {
+      ...rows[1]!,
+      subject: film,
+      versionSubjectId: studio.id,
+      versionSubject: studio,
+      state: 'completed',
+      recordedCompletedAt: '2026-11-13T10:00:00.000Z',
+      reportedDates: { availability: 'available', revision: 1, startDate: null, finishDate: { year: 2025, month: 9 } },
+    },
+    { ...rows[3]!, subject: film },
+  ];
+  const books = pastReadings(rows, 2026)
+    .filter((row) => row.subjectId !== subjectId)
+    .slice(0, 22);
+  return [
+    ...viewings,
+    ...books.map((row, index) => ({
+      ...row,
+      recordedStartedAt: new Date(Date.UTC(2026, 9, 20 - index, 16)).toISOString(),
+      recordedCompletedAt: new Date(Date.UTC(2026, 9, 20 - index, 17)).toISOString(),
+    })),
+    {
+      ...rows[2]!,
+      subject: film,
+      versionSubjectId: '0192f3a0-6c1e-7b2a-9d4e-000000002104',
+      state: 'completed',
+      recordedStartedAt: '2026-09-10T12:00:00.000Z',
+      recordedCompletedAt: '2026-09-10T14:30:00.000Z',
+      reportedDates: { availability: 'available', revision: 0, startDate: null, finishDate: null },
+    },
+  ];
+}
+
 function scenarioRows(scenario?: PrivateDiaryScenario) {
   const rows = originalRows();
+  if (scenario === 'film') return filmRows(rows);
   if (scenario === 'deep' || scenario === 'backdated') return pastReadings(rows, scenario === 'deep' ? 2026 : 2025);
   if (scenario !== 'busy') return rows;
   const additional = [
@@ -252,7 +294,9 @@ function journal(current: State, id: string): ProgressSessionJournal {
         ? null
         : current.scenario === 'long-note'
           ? diaryLongReflection
-          : diaryOriginalReflection,
+          : current.scenario === 'film'
+            ? 'This time I noticed the sound of the ducts.'
+            : diaryOriginalReflection,
     assessment: { meaningRevision: 1, units: row.assessment?.units ?? null },
   };
 }
@@ -274,6 +318,33 @@ function rowFor(id: string) {
 }
 function sessionFor(id: string, scenario: PrivateDiaryScenario, request: Request): NativeProgressSession {
   const row = rowFor(id)!;
+  if (scenario === 'film' && row.subject?.film) {
+    return {
+      ...baseSession,
+      id,
+      revision: row.revision,
+      startedAt: row.recordedStartedAt,
+      completedAt: row.recordedCompletedAt,
+      unit: 'minute',
+      amount: null,
+      total: null,
+      versionSubjectId: row.versionSubjectId,
+      presentation: recordedProgressPresentation(
+        'scalar_amount',
+        'minute',
+        request,
+        {
+          state: 'supported',
+          inputRules: { min: '0', step: '1', total: 'optional' },
+        },
+        'anime.film',
+      ),
+      subject: row.subject.label ? { id: row.subjectId, type: 'schema:Movie', label: row.subject.label } : null,
+      versionSubject: row.versionSubject?.label
+        ? { id: row.versionSubject.id, type: 'rezics:AnimeRelease', label: row.versionSubject.label }
+        : null,
+    };
+  }
   const unavailable = scenario === 'subject-unavailable' || row.subject === null;
   return {
     ...baseSession,
@@ -372,6 +443,27 @@ const headers = { 'cache-control': 'private, no-store' };
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
+    path: '/v1/progressSessionDiscovery',
+    story: ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      if (state?.scenario !== 'film' || query.get('subjectId') !== subjectId || query.get('state') !== 'completed')
+        return;
+      const progressSessions = occurrences(state)
+        .filter((row) => row.subjectId === subjectId && row.state === 'completed')
+        .map((row) => ({
+          ...sessionFor(row.id, 'film', request),
+          allowedActions: {
+            open: { allowed: true, reason: null },
+            edit: { allowed: true, reason: null },
+            complete: { allowed: false, reason: 'session_not_active' },
+            abandon: { allowed: false, reason: 'session_not_active' },
+          },
+        }));
+      return { status: 200, viewerState: 'signed_in', progressSessions, next: null, headers };
+    },
+  },
+  {
+    method: 'GET',
     path: '/v1/libraryDiary',
     story: ({ request }) => {
       if (!state) return;
@@ -398,7 +490,7 @@ export const routes: FakeRoute[] = [
         );
       const sparse = state.scenario === 'sparse' && !cursor;
       const limit =
-        state.scenario === 'deep' || state.scenario === 'backdated'
+        state.scenario === 'deep' || state.scenario === 'backdated' || state.scenario === 'film'
           ? Number(query.get('limit') ?? 20)
           : state.scenario === 'busy'
             ? 10
@@ -494,7 +586,7 @@ export const routes: FakeRoute[] = [
       const id = match![1]!;
       const row = rowFor(id);
       if (!row) return;
-      const intents = [{ amount: '18' }, { amount: '12' }, { clear: true }];
+      const intents = row.subject?.film ? [] : [{ amount: '18' }, { amount: '12' }, { clear: true }];
       return {
         status: 200,
         changes: intents.slice(0, Math.min(3, row.revision - 1)).map((intent, index) => ({

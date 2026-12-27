@@ -327,8 +327,8 @@ export function AccountIdentity(props: Record<string, unknown>) {
                 {m.agent_links({}, options)}
               </h2>
               <ul className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 text-sm">
-                {links.map((link) => (
-                  <li key={link.url} className="min-w-0 max-w-full">
+                {links.map((link, index) => (
+                  <li key={`${index}:${link.url}`} className="min-w-0 max-w-full">
                     <a
                       className={`${linkClass} ${linkColor} inline-flex min-h-8 max-w-full items-center pointer-coarse:min-h-11 font-medium wrap-anywhere`}
                       href={link.url}

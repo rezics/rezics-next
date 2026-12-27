@@ -18,12 +18,27 @@ recovery. Set up a device or separate master password and verify the recovery co
 outside Vault. REZICS cannot supply the key. Losing all independent recovery methods means
 losing the contents. Switching profiles keeps their data separate.
 
+## Tell similar items apart
+
+In **All items**, search for the site or account. If two entries have the same name,
+compare their website hosts and folder paths. **My folder** is personal. **Shared folder**
+shows how the team filed the item. Check the item details to see who can read it.
+
+A login and its password can appear on separate rows. Look for **Sign-in methods**
+to identify the login. If two rows still look alike, compare the short **Item** references.
+The same reference appears when you open the item or organize it. On a phone,
+**Back to items** returns to your result.
+
+To file an item without opening it, choose the tag icon (**Organize for me**) beside the
+result. Pick a folder, add tags or mark it as a favorite, then choose **Save**. These
+changes are private, even for an item someone shared with you.
+
 ## Choose what to share
 
 A login can have several sign-in methods. Share a specific password to leave the
 authenticator, passkeys and account notes private. Check the readers and website.
-Personal folders, tags and favorites are private even on a shared login. Team editors
-can also organize items for everyone. An invitation cannot grant access to the hosted beta.
+Vault editors can choose **Organize for everyone** in the item details to change shared
+folders and tags. An invitation cannot grant access to the hosted beta.
 
 ## Connect another device
 

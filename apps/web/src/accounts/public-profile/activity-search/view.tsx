@@ -1,15 +1,12 @@
 import { ActivityTime } from '@rezics/ui/relative-time';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
 import { useQuery } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
-import { useRegisterHeaderSearchPreset } from '../../../search/header-search/preset';
-import { useMemo, useId, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import { useOperationAdmission } from '../../../kernel/exposure';
 import { personalRead } from '../../../kernel/query';
 import { m } from '../../../paraglide/messages.js';
 import { isLocale, type Locale } from '../../../paraglide/runtime.js';
-import { useConditionComposition } from '../../../search/condition-composition';
 import { PublicResultWindow } from '../../../search/public-result-window';
 import { searchSessionOwner } from '../../../search/search-session-owner';
 import { browserSessionOwner } from '../../../session/browser-state';
@@ -23,11 +20,10 @@ import {
   profileActivityAddress,
   profileActivityDestination,
   profileActivityHref,
-  profileActivityText,
-  profileActivityTextLimit,
   type ProfileActivitySearchResult,
   type ProfileActivitySelection,
 } from './model';
+import { ProfileSearchField } from './field';
 import { readProfileActivitySearch } from './server';
 
 const actionClass = 'inline-flex ui-control items-center font-medium text-primary underline underline-offset-4';
@@ -50,13 +46,9 @@ function ProfileActivitySearchVisit({
   hash,
   children,
 }: ContributionSearchInput & { search: string; hash: string }) {
-  const router = useRouter();
-  const id = useId();
   const pathname = accountHref(locale, handle, view);
-  const composition = useConditionComposition(pathname);
   const { active, valid, selection } = profileActivityAddress(view, search);
   const options = { locale: isLocale(locale) ? locale : 'en' };
-  const label = m.profile_activity_search_label({}, options);
   const admission = useOperationAdmission('search.profile_contributions');
   const session = useSession();
   const owner = searchSessionOwner(session);
@@ -77,34 +69,6 @@ function ProfileActivitySearchVisit({
     gcTime: 0,
   });
   const href = (next?: ProfileActivitySelection) => profileActivityHref(pathname, search, hash, next);
-  const scopeLabel =
-    selection.view === 'comments'
-      ? m.profile_activity_comments({}, options)
-      : view === 'posts'
-        ? m.subject_posts({}, options)
-        : m.subject_discussion({}, options);
-  const clearLabel = m.profile_activity_search_clear({}, options);
-  const preset = useMemo(
-    () =>
-      admission === 'available'
-        ? {
-            list: {
-              label,
-              scopeLabel,
-              clearLabel,
-              query: selection.text,
-              maxLength: profileActivityTextLimit,
-              onSubmit(value: string) {
-                const text = profileActivityText(value);
-                if (text === undefined) return;
-                router.history.push(profileActivityHref(pathname, search, hash, { view: selection.view, text }));
-              },
-            },
-          }
-        : null,
-    [admission, label, scopeLabel, clearLabel, selection.text, selection.view, router, pathname, search, hash],
-  );
-  const inHeader = useRegisterHeaderSearchPreset(preset);
   if (!active && admission !== 'available') return children;
 
   const filter = (kind: 'posts' | 'comments') => (
@@ -113,7 +77,11 @@ function ProfileActivitySearchVisit({
       aria-current={selection.view === kind ? 'page' : undefined}
       className={buttonVariants({ variant: selection.view === kind ? 'secondary' : 'ghost', className: 'ui-control' })}
     >
-      {kind === 'posts' ? m.subject_posts({}, options) : m.profile_activity_comments({}, options)}
+      {kind === 'comments'
+        ? m.profile_activity_comments({}, options)
+        : selection.text
+          ? m.board_discussion_search_scope({}, options)
+          : m.subject_posts({}, options)}
     </ContributionLink>
   );
 
@@ -136,56 +104,7 @@ function ProfileActivitySearchVisit({
               {filter('comments')}
             </nav>
           )}
-          {!inHeader && (
-            <form
-              action={pathname}
-              method="get"
-              role="search"
-              aria-label={label}
-              className="flex flex-wrap items-end gap-2"
-              {...composition.handlers}
-              onSubmit={(event) => {
-                event.preventDefault();
-                if (composition.isComposing()) return;
-                const query = event.currentTarget.elements.namedItem('q');
-                if (!(query instanceof HTMLInputElement)) return;
-                const text = profileActivityText(query.value);
-                if (!text) {
-                  query.focus();
-                  return;
-                }
-                router.history.push(href({ view: selection.view, text }));
-              }}
-            >
-              {selection.view === 'comments' && <input type="hidden" name="activity" value="comments" />}
-              <div className="grid min-w-0 flex-1 basis-48 gap-1 sm:max-w-md">
-                <label htmlFor={id} className="text-sm font-medium">
-                  {label}
-                </label>
-                <Input
-                  key={JSON.stringify(selection)}
-                  id={id}
-                  type="search"
-                  name="q"
-                  required
-                  pattern={String.raw`.*\S.*`}
-                  maxLength={profileActivityTextLimit * 2}
-                  defaultValue={selection.text}
-                  onInput={(event) => {
-                    const field = event.currentTarget;
-                    field.setCustomValidity(
-                      profileActivityText(field.value) === undefined
-                        ? m.profile_activity_search_invalid({}, options)
-                        : '',
-                    );
-                  }}
-                />
-              </div>
-              <Button className="ui-control" type="submit" variant="outline">
-                {m.search_submit({}, options)}
-              </Button>
-            </form>
-          )}
+          <ProfileSearchField handle={handle} locale={locale} selection={selection} search={search} hash={hash} />
         </div>
       )}
       {active ? (
