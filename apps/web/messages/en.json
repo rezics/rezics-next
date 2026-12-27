@@ -14425,7 +14425,7 @@
   "research_version_full": "Remove a source to add this version.",
   "research_version_missing": "No matching text passage. Choose a passage after adding the whole version.",
   "research_version_other": "Other version",
-  "research_version_unknown": "Couldn’t verify the current version. Edit and recheck to retry.",
+  "research_version_unknown": "Couldn’t verify the current version.",
   "resource_id_copied": "Copied",
   "resource_id_copy": "Copy full ID",
   "resource_id_failed": "Copy failed. Select the ID to copy it manually.",

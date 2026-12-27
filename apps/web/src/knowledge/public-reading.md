@@ -127,12 +127,14 @@ selection and reasoning stay in place. Use the numbered links to move between ve
 document. Neither matching titles nor similar text establish that relationship.
 
 A failed current lookup leaves version status unknown. A successful exact read still allows comparison
-and sharing. Edit the comparison and check again to retry. A failed exact read hides that source and keeps the other
-readings. Retry the pinned address, or remove it to change the set explicitly.
+and sharing. **Review again** repeats the checks for the full comparison without editing it.
+A failed exact read hides that source and keeps the other readings.
+Retry the pinned address, or remove it to change the set explicitly.
 If any exact read fails, the public list starts empty. Choose available citations explicitly.
-An unavailable row stays in the comparison and blocks private continuation until corrected or removed. If a target disappears
-when added from another document, Research also refreshes the affected citing selections. The selected
-revision, source digest and publication must still match. A new disclosure of the same revision needs
+An unavailable row stays in the comparison and blocks private continuation until corrected or removed.
+If a target disappears when added from another document, Research also refreshes the affected citing
+selections. The selected revision, source digest and publication must still match.
+A new disclosure of the same revision needs
 another review. The public link contains a count and one to four complete public addresses. A truncated
 set fails before any read. Opening the link runs fresh anonymous checks even for signed-in readers.
 Use the link to revisit the selection or send just the sources to someone else. The link cannot recover

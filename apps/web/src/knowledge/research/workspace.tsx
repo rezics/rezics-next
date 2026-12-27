@@ -338,16 +338,21 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
             <h2 data-review tabIndex={-1} className="text-xl font-semibold">
               {m.research_checked()}
             </h2>
-            <Button
-              className={knowledgeControl}
-              variant="outline"
-              onClick={() => {
-                setReview(null);
-                target.current = '[data-source="1"]';
-              }}
-            >
-              {m.research_edit()}
-            </Button>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                className={knowledgeControl}
+                variant="outline"
+                onClick={() => {
+                  setReview(null);
+                  target.current = '[data-source="1"]';
+                }}
+              >
+                {m.research_edit()}
+              </Button>
+              <Button className={knowledgeControl} variant="outline" onClick={() => void check(sources)}>
+                {m.knowledge_restore_review_again()}
+              </Button>
+            </div>
           </div>
           {writable && claim && (
             <p dir="auto" className="text-lg font-medium">

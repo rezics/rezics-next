@@ -85,29 +85,18 @@ function SourcePassage({
         ) / size,
       ) * size,
   );
-  const options = useMemo(
-    () =>
-      choices.map(({ id, text, ordinal }) => ({
-        value: id,
-        label: (
-          <bdi>
-            {ordinal}. {passageLabel(text)}
-          </bdi>
-        ),
-        text,
-      })),
-    [choices],
-  );
   const matches = useMemo(() => {
     const term = filter.trim().toLocaleLowerCase();
-    return term ? options.filter((option) => option.text.toLocaleLowerCase().includes(term)) : options;
-  }, [options, filter]);
-  const page = matches.slice(start, start + size);
-  const current = options.find((item) => item.value === blockId);
+    return term ? choices.filter((choice) => choice.text.toLocaleLowerCase().includes(term)) : choices;
+  }, [choices, filter]);
+  // Another row can take the last remaining passage on this page.
+  const offset = start < matches.length ? start : 0;
+  const page = matches.slice(offset, offset + size);
+  const current = choices.find((item) => item.id === blockId);
   if (current && !page.includes(current)) page.unshift(current);
   return (
     <div className="min-w-0 space-y-2">
-      {choices.length > size && (
+      {(choices.length > size || filter) && (
         <Input
           type="search"
           maxLength={128}
@@ -123,7 +112,7 @@ function SourcePassage({
       {matches.length > size && (
         <ChoiceField
           aria-label={m.arc_reader_pages()}
-          value={String(start)}
+          value={String(offset)}
           items={Array.from({ length: Math.ceil(matches.length / size) }, (_, index) => ({
             value: String(index * size),
             label: index * size + 1 + '–' + Math.min(matches.length, (index + 1) * size) + ' / ' + matches.length,
@@ -133,12 +122,19 @@ function SourcePassage({
       )}
       <ChoiceField
         wrap
-        label={adding ? m.research_list_add() : m.knowledge_block_citation_choose()}
+        {...(adding ? { 'aria-label': m.research_list_add() } : { label: m.knowledge_block_citation_choose() })}
         value={blockId ?? ''}
         onValueChange={onSelect}
         items={[
           { value: '', label: adding ? m.knowledge_block_citation_choose() : m.knowledge_reference_whole() },
-          ...page,
+          ...page.map(({ id, text, ordinal }) => ({
+            value: id,
+            label: (
+              <bdi>
+                {ordinal}. {passageLabel(text)}
+              </bdi>
+            ),
+          })),
         ]}
       />
       {!matches.length && (

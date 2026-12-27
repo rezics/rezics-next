@@ -14425,7 +14425,7 @@
   "research_version_full": "この版を追加するには資料を1件削除してください。",
   "research_version_missing": "一致する一節がありません。この版全体を追加してから一節を選んでください。",
   "research_version_other": "別の版",
-  "research_version_unknown": "現行版を確認できませんでした。比較を編集して再確認してください。",
+  "research_version_unknown": "現行版を確認できませんでした。",
   "resource_id_copied": "コピーしました",
   "resource_id_copy": "ID 全体をコピー",
   "resource_id_failed": "コピーできませんでした。下の ID を選択してコピーしてください。",

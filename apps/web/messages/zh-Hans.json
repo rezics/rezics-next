@@ -14425,7 +14425,7 @@
   "research_version_full": "请先移除一个来源，再添加此版本。",
   "research_version_missing": "找不到对应的文本段落。添加完整版本后再选择段落。",
   "research_version_other": "其他版本",
-  "research_version_unknown": "无法核实当前版本。请编辑对比内容并重新核实。",
+  "research_version_unknown": "无法核实当前版本。",
   "resource_id_copied": "已复制",
   "resource_id_copy": "复制完整 ID",
   "resource_id_failed": "复制失败，请选中下方的 ID 手动复制。",

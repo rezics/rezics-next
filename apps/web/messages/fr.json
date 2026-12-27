@@ -14425,7 +14425,7 @@
   "research_version_full": "Retirez une source pour ajouter cette version.",
   "research_version_missing": "Aucun passage de texte correspondant. Ajoutez la version complète, puis choisissez un passage.",
   "research_version_other": "Autre version",
-  "research_version_unknown": "Impossible de vérifier la version actuelle. Modifiez la comparaison et relancez la vérification.",
+  "research_version_unknown": "Impossible de vérifier la version actuelle.",
   "resource_id_copied": "Copié",
   "resource_id_copy": "Copier l’identifiant complet",
   "resource_id_failed": "Échec de la copie. Sélectionnez l’identifiant pour le copier manuellement.",
