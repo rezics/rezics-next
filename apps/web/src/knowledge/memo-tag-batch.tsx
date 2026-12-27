@@ -46,7 +46,8 @@ export function MemoTagBatch({ operations, locale, disabled, openId, initial, re
   const stop = useRef(false);
   const active = useRef(false);
   const current = () => active.current && operations.current() && operations.can('revise');
-  const to = validMemoTag(memoTag(input)) && !composing ? memoTag(input) : '';
+  const normalized = memoTag(input);
+  const to = validMemoTag(normalized) && !composing ? normalized : '';
   const selected = new Set(rows.map((row) => row.memo.memoId));
   const saved = rows.filter((row) => row.state === 'saved').length;
   const uncertain = rows.find((row) => row.retry);
@@ -55,8 +56,10 @@ export function MemoTagBatch({ operations, locale, disabled, openId, initial, re
         (row) => (!row.state || row.state === 'fresh') && tagChange(row.memo.tags, from || row.replace || '', to).tags,
       )
     : [];
-  const issueCount = rows.filter((row) => row.state && row.state !== 'saved' && row.state !== 'fresh').length;
-  const protectedNow = open && (busy || !!uncertain || rows.length > saved);
+  const issues = rows.filter((row) => row.state && row.state !== 'saved' && row.state !== 'fresh');
+  const complete = started && !busy && !issues.length && !ready.length;
+  const skipped = rows.length - ready.length - issues.length - saved;
+  const protectedNow = open && !complete && (busy || !!uncertain || rows.length > saved);
 
   const retire = () => {
     active.current = false;
@@ -104,9 +107,27 @@ export function MemoTagBatch({ operations, locale, disabled, openId, initial, re
     setOpen(false);
   }
 
+  function changeInput(value: string) {
+    setInput(value);
+    // A choice to free a slot applies to just the reviewed destination.
+    if (rows.some((row) => row.replace)) setRows(rows.map(({ memo }) => ({ memo })));
+  }
+
   function update(row: BatchRow, next?: BatchRow) {
     setRows((old) => old.flatMap((item) => (item === row ? (next ? [next] : []) : [item])));
-    if (!next && rows.length === 1 && !started) setReview(false);
+    if (!next && rows.length === 1) {
+      setReview(false);
+      setStarted(false);
+      setStopped(false);
+    }
+    if (
+      !next &&
+      !started &&
+      from &&
+      !rows.some((item) => item !== row && item.memo.tags.some((tag) => tag.toLowerCase() === from))
+    ) {
+      setFrom('');
+    }
   }
   function pick(memos: MemoSummary[]) {
     if (!current() || lock.current || started) return;
@@ -118,8 +139,15 @@ export function MemoTagBatch({ operations, locale, disabled, openId, initial, re
     setFrom('');
   }
 
+  function revealIssue() {
+    const target = top.current?.parentElement?.querySelector<HTMLElement>('[data-tag-issue]');
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({ block: 'center' });
+  }
+
   async function run(action: 'save' | 'read' | 'retry', group: BatchRow[]) {
-    if (lock.current || !current() || !group.length || (uncertain && action !== 'retry')) return;
+    if (lock.current || !current() || !group.length || (uncertain && action === 'save')) return;
+    const target = action === 'read' && document.activeElement?.closest('li');
     lock.current = true;
     stop.current = false;
     setStopped(false);
@@ -144,7 +172,13 @@ export function MemoTagBatch({ operations, locale, disabled, openId, initial, re
       lock.current = false;
       if (current()) {
         setBusy(false);
-        if (action === 'save') focus();
+        if (target)
+          requestAnimationFrame(() => {
+            if (!current() || !target.isConnected) return;
+            target.focus({ preventScroll: true });
+            target.scrollIntoView({ block: 'center' });
+          });
+        else focus();
       }
     }
   }
@@ -190,7 +224,7 @@ export function MemoTagBatch({ operations, locale, disabled, openId, initial, re
             <div
               ref={top}
               tabIndex={-1}
-              className="sticky top-0 z-10 space-y-1 border-b border-border bg-background py-2 outline-none"
+              className="sticky -top-4 z-10 space-y-1 border-b border-border bg-popover py-2 outline-none md:-top-6"
             >
               {leaving ? (
                 <>
@@ -213,10 +247,30 @@ export function MemoTagBatch({ operations, locale, disabled, openId, initial, re
                     </Button>
                   )}
                   <p role="status" className="me-auto text-muted-foreground">
-                    {started
-                      ? m.notes_import_report({ saved, selected: rows.length, issues: issueCount })
-                      : m.notes_export_count({ count: rows.length, limit: batchLimit })}
+                    {started ? (
+                      <>
+                        {m.notes_import_saved()} · {saved}/{rows.length}
+                        {skipped > 0 && (
+                          <>
+                            {' '}
+                            · {m.notes_import_skipped()} {skipped}
+                          </>
+                        )}
+                      </>
+                    ) : (
+                      m.notes_export_count({ count: rows.length, limit: batchLimit })
+                    )}
                   </p>
+                  {!busy && issues.length > 0 && (
+                    <Button variant="outline" className={knowledgeControl} onClick={revealIssue}>
+                      {m.notes_import_issues({ count: issues.length })}
+                    </Button>
+                  )}
+                  {complete && operations.can('search') && saved > 0 && (
+                    <Button className={knowledgeControl} onClick={() => close(true)}>
+                      {m.notes_batch_find()}
+                    </Button>
+                  )}
                   {!review ? (
                     <Button className={knowledgeControl} disabled={!rows.length} onClick={() => setReview(true)}>
                       {m.notes_batch_review()}
@@ -248,121 +302,120 @@ export function MemoTagBatch({ operations, locale, disabled, openId, initial, re
                 </div>
               )}
             </div>
-            {!review ? (
-              <>
-                {limit && <p role="status">{m.notes_week_full({ limit: batchLimit })}</p>}
-                <MemoRows
-                  operations={operations}
-                  locale={locale}
-                  list={{ kind: 'active' }}
-                  selected={selected}
-                  initial={address.current!}
-                  remember={(position) => {
-                    address.current = position;
-                  }}
-                  select={(row) => {
-                    if ('memoId' in row) pick([row]);
-                  }}
-                  picker={{
-                    excluded: openId,
-                    disabled: (key) => key === openId || (limit && !selected.has(key)),
-                    controls: (items) => {
-                      const eligible = items.filter((item) => item.memoId !== openId);
-                      const count = eligible.filter((item) => !selected.has(item.memoId)).length;
-                      return (
-                        eligible.length > 0 && (
-                          <Button
-                            className={knowledgeControl + ' mb-1'}
-                            variant="ghost"
-                            disabled={count + rows.length > batchLimit}
-                            onClick={() => pick(items)}
-                          >
-                            {count ? m.notes_batch_page({ count }) : m.notes_import_none()}
-                          </Button>
-                        )
-                      );
-                    },
-                  }}
-                />
-              </>
-            ) : (
-              <>
-                {!started ? (
-                  <>
-                    <div className="grid min-w-0 gap-2 sm:grid-cols-2">
-                      <ChoiceField
-                        wrap
-                        label={m.notes_batch_replace()}
-                        items={sourceChoices(
-                          rows.flatMap((row) => row.memo.tags),
-                          m.notes_workspace_add(),
-                        )}
-                        value={from}
-                        onValueChange={(value) => {
-                          setFrom(value);
-                          setRows(rows.map(({ memo }) => ({ memo })));
-                        }}
-                      />
-                      <label className="grid min-w-0 content-end gap-1 font-medium">
-                        {m.notes_batch_target()}
-                        <Input
-                          value={input}
-                          autoComplete="off"
-                          spellCheck={false}
-                          maxLength={96}
-                          aria-invalid={!!input && !to && !composing}
-                          onCompositionStart={() => setComposing(true)}
-                          onCompositionEnd={() => setComposing(false)}
-                          onFocus={() => setChoices(true)}
-                          onChange={(event) => {
-                            setInput(event.currentTarget.value);
-                            setChoices(true);
+            <div inert={leaving} className="min-w-0 space-y-3">
+              {!review ? (
+                <>
+                  {limit && <p role="status">{m.notes_week_full({ limit: batchLimit })}</p>}
+                  <MemoRows
+                    operations={operations}
+                    locale={locale}
+                    list={{ kind: 'active' }}
+                    selected={selected}
+                    initial={address.current!}
+                    remember={(position) => {
+                      address.current = position;
+                    }}
+                    select={(row) => {
+                      if ('memoId' in row) pick([row]);
+                    }}
+                    picker={{
+                      excluded: openId,
+                      disabled: (key) => key === openId || (limit && !selected.has(key)),
+                      controls: (items) => {
+                        const eligible = items.filter((item) => item.memoId !== openId);
+                        const count = eligible.filter((item) => !selected.has(item.memoId)).length;
+                        return (
+                          eligible.length > 0 && (
+                            <Button
+                              className={knowledgeControl + ' mb-1'}
+                              variant="ghost"
+                              disabled={count + rows.length > batchLimit}
+                              onClick={() => pick(items)}
+                            >
+                              {count ? m.notes_batch_page({ count }) : m.notes_import_none()}
+                            </Button>
+                          )
+                        );
+                      },
+                    }}
+                  />
+                </>
+              ) : (
+                <>
+                  {!started ? (
+                    <>
+                      <div className="grid min-w-0 gap-2 sm:grid-cols-2">
+                        <ChoiceField
+                          wrap
+                          label={m.notes_batch_replace()}
+                          items={sourceChoices(
+                            rows.flatMap((row) => row.memo.tags),
+                            m.notes_workspace_add(),
+                          )}
+                          value={from}
+                          onValueChange={(value) => {
+                            setFrom(value);
+                            setRows(rows.map(({ memo }) => ({ memo })));
                           }}
                         />
-                      </label>
-                    </div>
-                    {input && !to && !composing && <p role="alert">{m.notes_workspace_tag_error()}</p>}
-                    {choices && operations.can('search') && !composing && (
-                      <MemoTagChoices
-                        reader={operations}
-                        input={input}
-                        choose={(label) => {
-                          setInput(label);
-                          setChoices(false);
-                        }}
-                      />
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <div className="flex flex-wrap items-center gap-2 font-semibold">
-                      <bdi>
-                        {from
-                          ? (rows.flatMap((row) => row.memo.tags).find((label) => label.toLowerCase() === from) ?? from)
-                          : m.notes_workspace_add()}
-                      </bdi>{' '}
-                      → <bdi>{to}</bdi>
-                      {operations.can('search') && saved > 0 && !busy && !uncertain && !ready.length && !issueCount && (
-                        <Button variant="outline" className={knowledgeControl} onClick={() => close(true)}>
-                          {m.notes_batch_find()}
-                        </Button>
+                        <label className="grid min-w-0 content-end gap-1 font-medium">
+                          {m.notes_batch_target()}
+                          <Input
+                            value={input}
+                            autoComplete="off"
+                            spellCheck={false}
+                            maxLength={96}
+                            aria-invalid={!!input && !to && !composing}
+                            onCompositionStart={() => setComposing(true)}
+                            onCompositionEnd={() => setComposing(false)}
+                            onFocus={() => setChoices(true)}
+                            onChange={(event) => {
+                              changeInput(event.currentTarget.value);
+                              setChoices(true);
+                            }}
+                          />
+                        </label>
+                      </div>
+                      {input && !to && !composing && <p role="alert">{m.notes_workspace_tag_error()}</p>}
+                      {choices && operations.can('search') && !composing && (
+                        <MemoTagChoices
+                          reader={operations}
+                          input={input}
+                          choose={(label) => {
+                            changeInput(label);
+                            setChoices(false);
+                          }}
+                        />
                       )}
-                    </div>
-                    {stopped && <p role="status">{m.notes_import_stopped()}</p>}
-                  </>
-                )}
-                <BatchReview
-                  rows={rows}
-                  locale={locale}
-                  from={from}
-                  to={to}
-                  busy={busy || leaving}
-                  update={update}
-                  read={(row) => void run('read', [row])}
-                  replay={(row) => void run('retry', [row])}
-                />
-              </>
-            )}
+                    </>
+                  ) : (
+                    <>
+                      <div className="flex flex-wrap items-center gap-2 font-semibold">
+                        <bdi>
+                          {from
+                            ? (rows.flatMap((row) => row.memo.tags).find((label) => label.toLowerCase() === from) ??
+                              from)
+                            : m.notes_workspace_add()}
+                        </bdi>{' '}
+                        → <bdi>{to}</bdi>
+                      </div>
+                      {stopped && <p role="status">{m.notes_import_stopped()}</p>}
+                    </>
+                  )}
+                  <BatchReview
+                    rows={rows}
+                    locale={locale}
+                    from={from}
+                    to={to}
+                    busy={busy}
+                    issue={uncertain ?? issues[0]}
+                    update={update}
+                    read={(row) => void run('read', [row])}
+                    replay={(row) => void run('retry', [row])}
+                  />
+                </>
+              )}
+            </div>
           </div>
         )}
       </ResponsiveDialog>
