@@ -2807,7 +2807,7 @@
   "cite_inline_refresh": "編集で番号が変わることがあります。貼り付けた引用と参考文献一覧を差し替えてください。リンク先は現在の記録です。",
   "cite_inline_whole": "項目全体",
   "cite_intake_authors": "ファイルの著者を使用",
-  "cite_intake_book": "タイトルのある書籍が必要です",
+  "cite_intake_book": "書名のある書籍全体のレコードを選んでください",
   "cite_intake_check": "ISBN を確認",
   "cite_intake_compare": "お手元の本と版や翻訳を照合し、引用箇所を入力してください。",
   "cite_intake_editors": "編者",

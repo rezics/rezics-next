@@ -26,9 +26,10 @@ function describeRis(type: string, fields: Fields, position: number): FileItem {
     const text = [...new Set(values.filter(Boolean))].join(' · ');
     return text.length <= limit ? text : '';
   };
+  const whole = ['BOOK', 'EBOOK', 'EDBOOK'].includes(type);
   const titles = [...all('TI'), ...all('T1')].filter(Boolean);
-  const title = display(titles.length ? titles : all('BT'), 1024);
-  const book = ['BOOK', 'EBOOK', 'EDBOOK'].includes(type) && !!title;
+  const title = display(titles.length || !whole ? titles : all('BT'), 1024);
+  const book = whole && !!title;
   const numbers = all('SN');
   // SN can also hold an ISSN. Require agreement even when one spelling is unusable.
   const keys = new Set(numbers.map((value) => normalizeBookIsbn(value.replace(/^ISBN(?:-1[03])?[ :]+/iu, ''))));
@@ -43,7 +44,10 @@ function describeRis(type: string, fields: Fields, position: number): FileItem {
   const authors = book && !edited && !competing ? primaryNames(primary) : undefined;
   // EndNote can put editors in AU for EDBOOK. A2–A4 have different roles across exporters.
   const editorial = edited ? [...all('ED'), ...au, ...a1] : all('ED');
-  const other = ['A2', 'A3', 'A4'].flatMap((tag) => all(tag).map((name) => tag + ' · ' + name));
+  const other = ['A2', 'A3', 'A4'].flatMap((tag) => all(tag).map((name) => tag + ' ' + name));
+  const dates = [...all('PY'), ...all('Y1')].map((date) =>
+    /^\d{4}(?:\/\d{1,2}){0,2}\/{0,3}$/u.test(date) ? date.replace(/\/+$/u, '').replaceAll('/', '-') : date,
+  );
   const editors = display(editorial, 1024);
   const others = display(other, 1024);
 
@@ -56,9 +60,7 @@ function describeRis(type: string, fields: Fields, position: number): FileItem {
     number: display(numbers),
     edition: display(all('ET')),
     volume: display(all('VL')),
-    publication: [display(all('PB')), display([...all('PY'), ...all('Y1')]), display(all('LA'))]
-      .filter(Boolean)
-      .join(' · '),
+    publication: [display(all('PB')), display(dates), display(all('LA'))].filter(Boolean).join(' · '),
     authors,
     translators: undefined,
     unsupportedNames:

@@ -2807,7 +2807,7 @@
   "cite_inline_refresh": "编辑后编号可能会变化，请替换已粘贴的引文和参考文献。链接打开当前记录。",
   "cite_inline_whole": "整个条目",
   "cite_intake_authors": "使用文件中的作者",
-  "cite_intake_book": "需要有书名的图书条目",
+  "cite_intake_book": "请选择有书名的整本书记录",
   "cite_intake_check": "核对 ISBN",
   "cite_intake_compare": "请对照手中的书核对版次和译本，手动填写引文位置。",
   "cite_intake_editors": "编者",

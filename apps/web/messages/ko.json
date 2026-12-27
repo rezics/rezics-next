@@ -2807,7 +2807,7 @@
   "cite_inline_refresh": "편집하면 번호가 바뀔 수 있습니다. 붙여넣은 인용과 참고 문헌을 교체하세요. 링크는 현재 기록을 엽니다.",
   "cite_inline_whole": "항목 전체",
   "cite_intake_authors": "파일의 저자 사용",
-  "cite_intake_book": "제목이 있는 책이 필요합니다",
+  "cite_intake_book": "제목이 있는 책 전체의 레코드를 선택하세요",
   "cite_intake_check": "ISBN 확인",
   "cite_intake_compare": "소장본과 판본 및 번역을 비교하세요. 인용 위치는 직접 입력하세요.",
   "cite_intake_editors": "편집자",

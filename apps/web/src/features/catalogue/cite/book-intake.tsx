@@ -19,6 +19,7 @@ type Review = { item: FileItem; result: Editions | 'loading' };
 
 function Summary({ item, locale }: { item: FileItem; locale: Locale }) {
   const o = { locale };
+  const number = item.ris && item.isbn ? item.isbn : item.number;
   return (
     <div className="min-w-0 space-y-1 text-sm">
       <div className="flex flex-wrap items-baseline gap-x-2">
@@ -63,9 +64,9 @@ function Summary({ item, locale }: { item: FileItem; locale: Locale }) {
       {item.unsupportedNames && <p className="text-muted-foreground">{m.cite_intake_names({}, o)}</p>}
       <p className="flex flex-wrap gap-x-3 text-muted-foreground">
         <bdi>{item.type}</bdi>
-        {item.number && (
+        {number && (
           <span>
-            {item.ris && !item.isbn ? 'SN' : 'ISBN'} <bdi>{item.number}</bdi>
+            {item.ris && !item.isbn ? 'SN' : 'ISBN'} <bdi>{number}</bdi>
           </span>
         )}
       </p>

@@ -2807,7 +2807,7 @@
   "cite_inline_refresh": "Ersetze nach Änderungen die eingefügten Zitate und das Literaturverzeichnis. Nummern können sich ändern. Links öffnen aktuelle Einträge.",
   "cite_inline_whole": "Gesamter Eintrag",
   "cite_intake_authors": "Autoren aus Datei übernehmen",
-  "cite_intake_book": "Buch mit Titel erforderlich",
+  "cite_intake_book": "Ein vollständiges Buch mit Titel auswählen",
   "cite_intake_check": "ISBN prüfen",
   "cite_intake_compare": "Vergleiche Druck und Übersetzung mit deinem Exemplar. Gib die Fundstelle selbst ein.",
   "cite_intake_editors": "Herausgeber",

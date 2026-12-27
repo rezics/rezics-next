@@ -2807,7 +2807,7 @@
   "cite_inline_refresh": "After edits, replace pasted citations and the bibliography. Numbers can change. Links open current records.",
   "cite_inline_whole": "Whole entry",
   "cite_intake_authors": "Use file authors",
-  "cite_intake_book": "Requires a book with a title",
+  "cite_intake_book": "Select a whole book with a title",
   "cite_intake_check": "Check ISBN",
   "cite_intake_compare": "Compare the printing and translation with your copy. Enter the passage location yourself.",
   "cite_intake_editors": "Editors",
