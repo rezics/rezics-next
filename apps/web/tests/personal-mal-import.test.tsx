@@ -1186,6 +1186,15 @@ test('native tag indices and reviewed label targets survive a tags-only confirma
   const confirmation = host.querySelector('[data-mal-stage="confirm"]')!;
   expect(confirmation.querySelector('details button[aria-label$="' + version + '"]')).not.toBeNull();
   expect(confirmation.textContent).toContain('MAL Café');
+  expect(confirmation.textContent).toContain(m.library_mal_state_kept());
+  expect(confirmation.textContent).not.toContain(m.library_mal_state_effect({ effect: m.library_state_planned() }));
+  expect(confirmation.querySelector('details')?.textContent).toContain('duplicate-source-value');
+  expect(confirmation.querySelector('details')?.textContent).toContain(
+    m.library_mal_current_vote_label({ value: m.library_mal_vote_none() }),
+  );
+  await click(m.library_mal_return_review());
+  expect(malRow(0).querySelector<HTMLInputElement>('input[id$="-status"]')?.checked).toBe(false);
+  await click(m.library_mal_continue_confirm());
   await clickLabel(m.library_import_source_privacy_confirm());
   await clickLabel(m.library_import_source_timestamps_confirm());
   await click(m.library_mal_confirm());

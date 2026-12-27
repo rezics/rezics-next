@@ -1641,7 +1641,8 @@ test(
 );
 
 test('native Source repair receipts revalidate original steps, replay, and current ownership without completing an incomplete cut', async () => {
-  const { createPublicFilterCustody } = await import('../../src/search/public-filter-custody.ts');
+  const { createPublicFilterCustody, decodePublicFilterNativeState } =
+    await import('../../src/search/public-filter-custody.ts');
   const { createOpenSearch } = await import('../../src/search/opensearch.ts');
   const { publicFilterSource } = await nativeProducer();
   const f = await fixture({ isolated: true });
@@ -1888,6 +1889,45 @@ test('native Source repair receipts revalidate original steps, replay, and curre
         ]);
       }
       expect((await recovered.readRepairReceipt(read, readContext())).status).toBe('verified');
+      // Continue this ordinary adopted cut at Search's width, without a publication or homeLimit.
+      // An entire quiet command must close in one verifiable step, even after a lost reply.
+      const occupied = [book, person].map((id) => partitionOf(routeOf(id)!));
+      const home = [1, 2, 3].find((id) => !occupied.includes(id))!;
+      const quiet = await runCommand(f.db.pool, { maintenance: true, partition: home }, async () => ({
+        value: null,
+        events: Array.from({ length: 3 }, () => ({ type: 'com.rezics.fixture.created.v1' as const, data: null })),
+      }));
+      let cursor = page.frontier;
+      let closed = false;
+      for (let turn = 0; turn < 128; turn++) {
+        const input = { ...original, frontier: cursor, inputLimit: 64 };
+        const next = await binding.repairPage(input, readContext());
+        if (next.status !== 'progress') throw new Error('Expected the ordinary creation bridge');
+        const saved = await f.db.pool.query<{ state: string }>(
+          `SELECT state FROM semantic.public_filter_repair_step
+           WHERE (partition_no,bootstrap,execution,step)=(0,$1,$2,$3)`,
+          [original.bootstrap.slice(2), execution, next.frontier],
+        );
+        const record = decodePublicFilterNativeState<{ input: { bridge?: PublicFilterCreationWindow } }>(
+          saved.rows[0]!.state,
+        );
+        if (record.input.bridge?.partition === home) {
+          expect(record).toMatchObject({
+            input: { bridge: { position: quiet.position, through: quiet.position, sequence: 0 } },
+            bridgeEvents: { count: 3 },
+            next: { partition: home + 1, phase: 'window' },
+          });
+          expect(await recovered.repairPage(input, readContext())).toMatchObject({ frontier: next.frontier });
+          expect(await recovered.readRepairStep({ ...original, predecessor: cursor }, readContext())).toMatchObject({
+            status: 'verified',
+            step: next.frontier,
+          });
+          closed = true;
+          break;
+        }
+        cursor = next.frontier;
+      }
+      expect(closed).toBe(true);
       await f.propose(book, person);
       expect((await recovered.readRepairReceipt(read, readContext())).status).not.toBe('verified');
       break;

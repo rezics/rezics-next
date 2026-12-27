@@ -8,6 +8,14 @@ Check private copies, loans, follows, import, progress and undo. [Coverage map](
 | --- | --- | --- |
 | Edit the final-chapter answer on Kokoro. Two other questions share its title, including one on a different scale. | member | apps/web/src/stories/library/reading-activity/own-votes.stories.tsx#SimilarQuestions |
 | Inspect those answers when editing is unavailable. | read-only member | apps/web/src/stories/library/reading-activity/own-votes.stories.tsx#ReadOnlyMatchingAnswers |
+| Reconsider clearing a private rating after a public zero replaces it. | member | apps/web/src/stories/library/reading-activity/own-votes.stories.tsx#ClearAfterVisibilityChange |
+
+## Private journal
+
+| Decision | Viewer | Story |
+| --- | --- | --- |
+| Recover a saved correction when the journal fails to reload. | member | apps/web/src/stories/library/private-data/private-diary.stories.tsx#AcceptedWithoutReadback |
+| Compare a retained draft with a correction made on another device. | member | apps/web/src/stories/library/private-data/private-diary.stories.tsx#ConflictingRevision |
 
 ## Library Collections
 
