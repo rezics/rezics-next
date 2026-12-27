@@ -48,6 +48,20 @@ and [Scripts stories](../browser-scripts/src/stories/).
 Use the [catalogue config](.storybook/main.ts) for review and the extension manifests for packaging.
 Check actual browser grants, workers, isolated worlds and external handoffs with the installed clients.
 
+## Panel and library design
+
+Connect uses the same [Neutral theme and control sizes](../../packages/ui/README.md#control-sizes)
+as Web and Local Editor. Keep the active view visible alongside focus. In the side panel, leave room
+for the source address and saved words even when two titles match. The library tab adds a research
+sets rail and keeps the same queue and reading position. Scope the preview to Connect so a page
+can keep its own typography and highlights.
+
+The open-source [Obsidian Web Clipper](https://github.com/obsidianmd/obsidian-clipper)
+[documents how a selection or template changes what gets clipped](https://obsidian.md/help/web-clipper/capture).
+It normally extracts the article when opened. Connect offers these choices explicitly so opening
+a saved clip never implies a page read. Keep the requested passage distinct from the surrounding
+text in the preview and reserve the primary action for saving the reviewed copy.
+
 ## Working with a selection
 
 In [Conversations](src/library.tsx), **Select all** covers all matches, including later pages. **Manage**

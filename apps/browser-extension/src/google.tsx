@@ -72,7 +72,7 @@ export function GoogleDocs({ record, create }: { record: Conversation; create: t
             Open document
           </a>
         ) : (
-          <Button variant="outline" disabled={busy} onClick={() => void send()}>
+          <Button className="ui-control" variant="outline" disabled={busy} onClick={() => void send()}>
             {busy ? 'Creating…' : 'Create in Google Drive'}
           </Button>
         )}

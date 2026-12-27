@@ -1,41 +1,17 @@
 @scope (.connect-app) {
   :scope {
-    --ink: light-dark(#172d32, #edf6f4);
-    --muted-foreground: light-dark(#51676d, #a6bdbb);
-    --line: light-dark(#d4e0df, #395050);
-    --primary: light-dark(#006d61, #78dac3);
-    --surface: light-dark(#fff, #132322);
-    --paper: light-dark(#f6f9f8, #101c1b);
-    --wash: light-dark(#e7f3ef, #203f3a);
-    --warn: light-dark(#fff4d9, #3b301c);
-    --warning-text: light-dark(#77480a, #f8d28a);
-    --error: light-dark(#a62634, #ffabb5);
-    --foreground: var(--ink);
-    --background: var(--surface);
-    --accent: var(--wash);
-    --accent-foreground: var(--ink);
-    --primary-foreground: var(--surface);
-    --input: var(--line);
-    --border: var(--line);
-    --muted: var(--wash);
-    --ring: var(--primary);
     container-type: inline-size;
     container-name: connect;
     min-height: 100dvh;
     margin: 0;
-    background: var(--paper);
-    color: var(--ink);
-    font:
-      14px/1.55 'Manrope Variable',
-      sans-serif;
+    @apply bg-muted text-foreground font-sans text-sm;
     overflow-wrap: anywhere;
   }
   .shell {
     max-width: 900px;
     min-height: 100vh;
     margin: auto;
-    background: var(--surface);
-    box-shadow: 0 0 40px #1232;
+    background: var(--background);
   }
   .mast,
   .modes,
@@ -48,18 +24,18 @@
   }
   .mast {
     padding: 14px 18px 10px;
-    font-size: 16px;
+    font-size: 1rem;
     letter-spacing: -0.04em;
   }
   .mast strong {
     font-weight: 800;
   }
   .mast strong span {
-    font-weight: 550;
+    font-weight: 500;
     color: var(--muted-foreground);
   }
   .modes {
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--border);
     padding: 0 12px 10px;
     gap: 4px;
     justify-content: space-between;
@@ -68,28 +44,22 @@
     flex: 1;
     padding: 0 6px;
   }
-  .modes [aria-pressed='true'],
-  .shell button[data-slot='button'][aria-pressed='true'] {
-    background: var(--wash);
-    color: var(--primary);
-  }
-  .shell button[data-slot='button'] {
-    cursor: pointer;
-    font-weight: 650;
-  }
-  .shell button:disabled {
-    cursor: default;
-  }
-  .shell button svg {
-    width: 16px;
-    height: 16px;
-    flex-shrink: 0;
-  }
-  .shell button:hover:not(:disabled) {
-    box-shadow: inset 0 0 0 1px var(--primary);
+  .shell button[aria-pressed='true'] {
+    @apply bg-accent text-accent-foreground border-muted-foreground forced-colors:underline;
   }
   .shell main {
     padding: 20px clamp(14px, 4cqi, 34px) 38px;
+  }
+  @container connect (width < 480px) {
+    .mast {
+      padding: 4px 14px;
+    }
+    .modes {
+      padding-bottom: 6px;
+    }
+    .shell main {
+      padding-top: 10px;
+    }
   }
   .stack {
     display: flex;
@@ -104,17 +74,17 @@
   .shell h2,
   .shell h3 {
     line-height: 1.35;
-    font-weight: 750;
+    font-weight: 700;
     letter-spacing: -0.025em;
   }
   .shell h1 {
-    font-size: 21px;
+    font-size: 1.25rem;
   }
   .shell h2 {
-    font-size: 17px;
+    font-size: 1.125rem;
   }
   .shell h3 {
-    font-size: 15px;
+    font-size: 1rem;
   }
   .shell p,
   .shell small {
@@ -122,13 +92,10 @@
   }
   .shell small {
     display: block;
-    font-size: 12px;
+    font-size: 0.75rem;
   }
-  .shell a {
-    color: var(--primary);
-    font-weight: 650;
-    text-decoration: underline;
-    text-underline-offset: 3px;
+  .shell a:where(:not(.clip-open)) {
+    @apply text-destination font-medium underline underline-offset-2;
   }
   .shell pre {
     font: inherit;
@@ -136,26 +103,26 @@
     overflow-wrap: anywhere;
   }
   .shell .raw {
-    font: 12px/1.6 monospace;
+    font: 0.75rem/1.6 var(--font-code);
     max-height: 50vh;
     overflow: auto;
   }
   .shell .notice,
   .shell [role='alert'] {
     padding: 12px;
-    border-radius: 12px;
-    background: var(--warn);
-    color: var(--warning-text);
+    @apply rounded-xl;
+  }
+  .shell .notice {
+    @apply bg-muted text-warning border-s-4 border-warning rounded-s-none;
   }
   .shell .notice p {
     color: inherit;
   }
   .shell [role='alert'] {
-    color: var(--error);
-    background: color-mix(in srgb, var(--error) 8%, var(--surface));
+    @apply bg-destructive/10 text-destructive;
   }
   .shell [role='status']:not(.notice) {
-    color: var(--primary);
+    color: var(--foreground);
   }
   .shell [role='status']:empty {
     display: none;
@@ -163,9 +130,7 @@
   .drop,
   .box {
     padding: 16px;
-    border: 1px solid var(--line);
-    border-radius: 16px;
-    background: var(--paper);
+    @apply rounded-2xl bg-muted;
   }
   .drop {
     padding: 24px 14px;
@@ -173,40 +138,23 @@
     justify-items: center;
     text-align: center;
     gap: 10px;
-    border-style: dashed;
-    background: var(--wash);
-  }
-  .drop > svg {
-    color: var(--primary);
+    border: 1px dashed var(--border);
   }
   .field {
     display: flex;
     flex-direction: column;
     gap: 6px;
     min-width: 0;
-    font-weight: 650;
+    font-weight: 500;
   }
   .field textarea,
   .field input {
-    font-weight: 450;
-  }
-  .shell input:not([type='checkbox']),
-  .shell textarea,
-  .shell [data-slot='select-trigger'] {
-    background: var(--surface);
-    font-size: 14px;
+    font-weight: 400;
   }
   .shell label.check {
     flex-wrap: nowrap;
     cursor: pointer;
     min-height: 28px;
-  }
-  .shell [data-slot='button']:not(.entry, .ui-touch-target, .ui-control-sm, .ui-control) {
-    white-space: normal;
-    min-height: 30px;
-    height: auto;
-    padding-block: 6px;
-    line-height: 1.4;
   }
   .search {
     position: relative;
@@ -214,7 +162,8 @@
   .search svg {
     position: absolute;
     left: 12px;
-    top: 10px;
+    top: 50%;
+    translate: 0 -50%;
     color: var(--muted-foreground);
   }
   .search input {
@@ -224,7 +173,7 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--border);
   }
   .listing .entry {
     flex: 1;
@@ -234,7 +183,7 @@
     height: auto;
     min-width: 0;
     white-space: normal;
-    border-radius: 10px;
+    border-radius: 0;
     padding: 10px;
   }
   .entry small {
@@ -247,7 +196,7 @@
     top: 0;
     padding: 6px 0;
     border-top: 0;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--border);
   }
   .shell [data-slot='selection-bar'] > [aria-live] {
     flex: 1 0 68px;
@@ -261,13 +210,12 @@
     }
   }
   @media (width < 48rem), (pointer: coarse) {
+    .shell label.check {
+      min-height: 44px;
+    }
     .shell :is(.listing, .clip-page) label.check {
       min-width: 44px;
-      min-height: 44px;
       justify-content: center;
-    }
-    .shell .stack > label.check {
-      min-height: 44px;
     }
   }
   .record-row :is(.entry, input) {
@@ -275,9 +223,9 @@
   }
   .record-row .entry:focus,
   .record-row[data-selected='true'] {
-    background: var(--wash);
+    background: var(--accent);
   }
-  .record-row .entry:focus-visible {
+  .listing .entry:focus-visible {
     outline: 2px solid var(--primary);
     outline-offset: -2px;
   }
@@ -309,21 +257,21 @@
   .transcript {
     max-height: 55vh;
     overflow: auto;
-    border: 1px solid var(--line);
-    border-radius: 14px;
+    border: 1px solid var(--border);
+    @apply rounded-xl;
     overscroll-behavior: contain;
   }
   .transcript article {
     padding: 14px;
     display: grid;
     gap: 8px;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--border);
   }
   .transcript article:last-child {
     border: 0;
   }
   .transcript article:nth-child(even) {
-    background: var(--paper);
+    background: var(--muted);
   }
   .transcript pre {
     max-height: 35vh;
@@ -346,7 +294,6 @@
     .shell,
     .shell main {
       padding: 0;
-      box-shadow: none;
       background: white;
       color: black;
     }
@@ -358,11 +305,11 @@
     position: sticky;
     top: 0;
     z-index: 2;
-    background: var(--surface);
+    background: var(--background);
     justify-content: space-between;
     margin-top: -8px;
     padding-block: 8px;
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--border);
   }
   .review-layout {
     display: grid;
@@ -374,7 +321,7 @@
   }
   .review-current {
     color: var(--primary);
-    font-size: 12px;
+    font-size: 0.75rem;
     font-weight: 700;
   }
   .review-source article {
@@ -383,8 +330,8 @@
     border-inline-start: 3px solid var(--primary);
   }
   .review-source article[data-included='false'] {
-    background: var(--paper);
-    border-color: var(--line);
+    background: var(--muted);
+    border-color: var(--border);
   }
   .review-source article:focus-visible {
     outline: 2px solid var(--primary);

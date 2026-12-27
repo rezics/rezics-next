@@ -236,6 +236,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
         <div className="stack">
           <div className="row clip-views" role="group" aria-label="Clip view">
             <Button
+              className="ui-control-sm"
               size="sm"
               variant="ghost"
               aria-pressed={!later}
@@ -243,7 +244,13 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
             >
               All clips
             </Button>
-            <Button size="sm" variant="ghost" aria-pressed={later} onClick={() => filter({ ...filters, later: true })}>
+            <Button
+              className="ui-control-sm"
+              size="sm"
+              variant="ghost"
+              aria-pressed={later}
+              onClick={() => filter({ ...filters, later: true })}
+            >
               <Bookmark aria-hidden /> Read later
             </Button>
             {later && (
@@ -315,7 +322,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
                 Has annotation
               </Check>
               {filtered && (
-                <Button variant="ghost" size="sm" onClick={() => filter({ later })}>
+                <Button className="ui-control-sm" variant="ghost" size="sm" onClick={() => filter({ later })}>
                   Clear filters
                 </Button>
               )}
@@ -328,7 +335,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
                   .filter(Boolean)
                   .join(' · ')}
               </small>
-              <Button variant="ghost" size="sm" onClick={() => filter({ later })}>
+              <Button className="ui-control-sm" variant="ghost" size="sm" onClick={() => filter({ later })}>
                 Clear filters
               </Button>
             </div>
@@ -387,6 +394,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
               <p role="status">That clip is outside the current results.</p>
               {(history.length > 0 || filtered || query || later) && (
                 <Button
+                  className="ui-control-sm"
                   size="sm"
                   variant="outline"
                   onClick={() => {
@@ -422,6 +430,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
               </p>
               {(query || filtered || later) && (
                 <Button
+                  className="ui-control-sm"
                   variant="outline"
                   size="sm"
                   onClick={() => filter(later && (query || filtered) ? { later } : {}, '')}
