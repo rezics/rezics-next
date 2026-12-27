@@ -7,7 +7,7 @@ CROSS JOIN LATERAL (
   SELECT r.post_id, r.head_revision_id, r.security_revision, COALESCE(r.published_from_draft_at, r.created_at) AS contribution
   FROM content.post r
   WHERE r.route=k.route AND r.thread_id=k.thread_id AND r.post_id<>t.first_post_id
-    AND r.availability='available' AND r.visibility IN ('published','protected') AND NOT r.author_erased
+    AND r.availability='available' AND r.visibility IN ('published','protected')
     AND (COALESCE(r.published_from_draft_at, r.created_at), r.post_id) < (k.before_at, k.before_id)
   ORDER BY COALESCE(r.published_from_draft_at, r.created_at) DESC, r.post_id DESC
   LIMIT :take::integer
