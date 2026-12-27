@@ -12,7 +12,6 @@ import {
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { Dialog, DialogContent, DialogTitle } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ChevronLeft, ExternalLink, Eye, Save } from 'lucide-react';
@@ -33,8 +32,8 @@ import {
   useAtlasList,
   useAtlasSession,
 } from './api';
-import { AtlasFailure, AtlasPending, previewDialog, previewTitle, usePageWindow } from './gallery-parts';
-import { AtlasReader } from './reader';
+import { AtlasFailure, AtlasPending, usePageWindow } from './gallery-parts';
+import { StudioPreview } from './studio-preview';
 import type { StudioSelection } from './studio-events';
 import { actionSize, CalendarFields, fieldStyle } from './studio-fields';
 import {
@@ -106,6 +105,7 @@ export function StudioEditor({
   const current = !copy && !write.error && draft === seed && atlas && atlas.latest === atlas.revision ? atlas : null;
   const [preview, show] = useState<AtlasDetail | null>(null);
   const [problem, report] = useState<StudioIssue | null>(null);
+  const previewButton = useRef<HTMLButtonElement>(null);
   const fields = useRef<HTMLFieldSetElement>(null);
   const failure = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -347,6 +347,7 @@ export function StudioEditor({
           variant="ghost"
           className={actionSize + ' max-sm:px-2'}
           disabled={busy}
+          ref={previewButton}
           onClick={() => void review('preview')}
         >
           <Eye aria-hidden />
@@ -380,27 +381,17 @@ export function StudioEditor({
         )}
       </FormActions>
       {preview ? (
-        <Dialog
-          open
-          onOpenChange={(open) => {
-            if (!open) show(null);
+        <StudioPreview
+          atlas={preview}
+          active={active}
+          entry={view}
+          fields={fields}
+          trigger={previewButton}
+          close={(next) => {
+            if (next) select(next);
+            show(null);
           }}
-        >
-          <DialogContent className={previewDialog}>
-            <DialogTitle className={previewTitle}>
-              {m.studio_workspace_preview()} · <bdi>{preview.title}</bdi>
-            </DialogTitle>
-            <AtlasReader
-              atlas={preview}
-              preview
-              view={{
-                id: preview.id,
-                revision: preview.revision,
-                ...studioDestination(preview.definition, active, view),
-              }}
-            />
-          </DialogContent>
-        </Dialog>
+        />
       ) : null}
     </div>
   );
