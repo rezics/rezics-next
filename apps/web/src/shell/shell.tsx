@@ -5,6 +5,7 @@ import { staffRoute } from '../staff/address';
 import { siteNavigation } from './site-navigation';
 import { AppearanceControls, AppearancePreferenceSync } from './appearance-controls';
 import './detail-layout.css';
+import { ProductHeader } from './product-header';
 import { TopBar, ShellTopActions, MessagesLink } from './top-bar';
 import { SideNav, SideNavProvider, useSideNavCommunities } from './side-nav';
 import { RezicsMark } from '@rezics/ui/rezics-mark';
@@ -102,6 +103,8 @@ import {
   ShellContextNavigationProvider,
   useShellContextNavigationMenuScope,
   useShellPhoneNavigation,
+  useShellProduct,
+  useShellWorkspaceNavigation,
 } from './contextual-navigation';
 type ShellSession = NavigationSession;
 
@@ -345,6 +348,7 @@ export function AccountMenu({
   const location = useLocation();
   const returnTo = websiteEntryReturn(location.publicHref);
   const signInHref = shellSignInHref(location.pathname, returnTo);
+  const product = useShellProduct();
   const compactZone = useShellZoneHeader()?.state === 'replaced';
   const { subject } = useSession();
   const locale = getLocale();
@@ -538,7 +542,7 @@ export function AccountMenu({
               )}
             </div>
             <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9.5rem),1fr))] gap-1 border-y border-border py-1">
-              {compactZone && <MessagesLink pathname={location.pathname} className="ui-menu-row" />}
+              {(compactZone || product) && <MessagesLink pathname={location.pathname} className="ui-menu-row" />}
               <NavigationEntries
                 context={{ locale, pathname: location.pathname }}
                 session={session}
@@ -707,6 +711,9 @@ function ShellContent({
   const location = useLocation();
   const visit = { locale: getLocale(), pathname: location.pathname, searchStr: location.searchStr };
   const router = useRouter();
+  const product = useShellProduct();
+  const workspace = useShellWorkspaceNavigation();
+  const showNavigation = !product || workspace;
   const [railCollapsed, setRailCollapsed] = useState(false);
   useLayoutEffect(() => {
     setRailCollapsed(document.documentElement.dataset.nav === 'collapsed');
@@ -787,14 +794,14 @@ function ShellContent({
   const staff = staffRoute(path);
   const layout = (
     <ShellStyleNonceProvider nonce={router.options.ssr?.nonce}>
-      <PhoneNavigationClearance>
+      <PhoneNavigationClearance tabs={!product}>
         <HeaderSearchFilterProvider>
           <SidebarProvider
             style={{ '--sidebar-width': '17rem' } as CSSProperties}
             className="flex-col [--shell-rail-top:var(--shell-header-height)] [--sidebar:var(--background)] [--sidebar-foreground:var(--foreground)] [--sidebar-accent:var(--accent)] [--sidebar-accent-foreground:var(--accent-foreground)] has-[>[data-zone-header-state=hidden]]:[--shell-rail-top:0px]"
             open={!railCollapsed}
             onOpenChange={(open) => {
-              setCollapsed(!open);
+              if (showNavigation) setCollapsed(!open);
               // The sidebar writes its own cookie after this call; the shell keeps one preference in rezics_nav.
               setTimeout(() => {
                 document.cookie = 'sidebar_state=; Max-Age=0; Path=/';
@@ -808,8 +815,18 @@ function ShellContent({
                   {m.shell_skip_to_content()}
                 </a>
               }
-              navigation={<NavigationToggle visit={visit} session={session} navigationAddress={location.publicHref} />}
-              logo={<Logo />}
+              navigation={
+                showNavigation && (
+                  <NavigationToggle visit={visit} session={session} navigationAddress={location.publicHref} />
+                )
+              }
+              logo={
+                product ? (
+                  <ProductHeader product={product} locale={visit.locale} address={location.publicHref} />
+                ) : (
+                  <Logo />
+                )
+              }
               search={
                 search ??
                 (staff ? (
@@ -828,13 +845,13 @@ function ShellContent({
                 />
               }
             />
-            <ScriptFreeNavigation visit={visit} session={session} />
+            {!product && <ScriptFreeNavigation visit={visit} session={session} />}
             <div className="flex min-w-0 flex-1">
-              <NavigationColumn visit={visit} session={session} />
+              {showNavigation && <NavigationColumn visit={visit} session={session} />}
               <SidebarInset
                 id="main-content"
                 tabIndex={-1}
-                className="min-w-0 scroll-mt-[calc(var(--shell-header-height)+1rem)] px-3 pt-4 pb-[calc(var(--bottom-nav-height)+1rem)] outline-none md:p-6"
+                className="min-w-0 scroll-mt-[calc(var(--shell-header-height)+1rem)] px-3 pt-4 pb-[calc(max(var(--bottom-nav-height),env(safe-area-inset-bottom,0px))+1rem)] outline-none md:p-6"
               >
                 <div
                   data-shell-page
@@ -851,12 +868,14 @@ function ShellContent({
                 </div>
               </SidebarInset>
             </div>
-            <PhoneNavigation
-              session={session}
-              pathname={location.pathname}
-              returnTo={websiteEntryReturn(location.publicHref)}
-              account={<AccountMenu session={session} csrfToken={csrfToken} phone />}
-            />
+            {!product && (
+              <PhoneNavigation
+                session={session}
+                pathname={location.pathname}
+                returnTo={websiteEntryReturn(location.publicHref)}
+                account={<AccountMenu session={session} csrfToken={csrfToken} phone />}
+              />
+            )}
           </SidebarProvider>
         </HeaderSearchFilterProvider>
       </PhoneNavigationClearance>

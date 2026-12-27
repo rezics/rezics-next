@@ -43,5 +43,7 @@ function RoutedShellPathLink({
     ...(hash ? { hash } : {}),
     preload: false,
   });
-  return <ShellAnchor {...link} href={href} aria-current={current} linkPreview={linkPreview} />;
+  // A dedicated site can rewrite an exit to the primary origin. Its relative root would reopen the product.
+  const destination = link.href?.startsWith('https://') ? link.href : href;
+  return <ShellAnchor {...link} href={destination} aria-current={current} linkPreview={linkPreview} />;
 }
