@@ -70,13 +70,16 @@ ID, language/direction metadata, text alignment or other blocks. Invalid or stal
 draft for correction; Cancel discards it without editing. A successful Apply uses the existing native
 transaction, history and snapshot callbacks, never the host Save or Publish. A retired visit cannot apply.
 
-The optional **Enable ^superscript^ and ~subscript~ before editing** checkbox applies to the current dialog.
+The dialog opens in CommonMark whenever that preserves the block. If only the extended syntax preserves it,
+the dialog explains why and selects **Enable ^superscript^ and ~subscript~ before editing** for this visit.
+Clearing the checkbox in that case hides the source and disables **Apply** until you select it again.
+
 In a paragraph or heading, one unescaped caret or tilde on either side of nonempty text creates the corresponding
 native mark. The enclosed text can contain bold or italic and must start and end with a non-space character.
 Script spans cannot enclose another eligible script delimiter or inline code. Escape literal delimiters as `\^` and `\~`.
 Repeated delimiters and unmatched delimiters remain text. Switching the option on reprojects literal script
 spelling from the original block. A changed source draft keeps its chosen mode until it is restored or the dialog
-closes. CommonMark import and the default source mode continue to treat script spelling as text.
+closes. CommonMark import and editing with the option off treat script spelling as text.
 
 Recognized LaTeX, wiki link and literal script-tag notation keeps its spelling or is refused if CommonMark
 would alter it. Inline code and complete code fences preserve ambiguous markup verbatim. Rich links, notes, ruby,
@@ -97,6 +100,7 @@ place the caret in the sample paragraph and choose **More tools** → **Edit blo
 Add `# ` at the start and choose **Apply**. The draft stays available for correction. Cancel and reopen
 to see the original, or remove the heading marker, change the emphasis and apply again. Undo restores
 the paragraph. Try removing the closing code fence or selecting the quotation to see the other limits.
+Open the last paragraph to edit `H~2~O` and `cm^3^` with the checkbox already selected.
 
 Scripted editor interactions and the selected-block round trip stay in the browser regression suite
 with their original story IDs and `!dev` tags. They do not run when browsing the manual examples.

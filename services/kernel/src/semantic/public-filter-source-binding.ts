@@ -1,3 +1,4 @@
+import { bookProjectionRepair } from '../request/book-projection-repair.ts';
 import { bindSqlOperands } from '../database/pg-parameters.ts';
 import { originalOpeningSql } from './public-filter-original-copy.ts';
 import { beginTerminalSubjectPopulation } from './public-filter-terminal-population.ts';
@@ -54,6 +55,7 @@ import {
   discoveryBookWithdrawalCurrentKeys,
   DISCOVERY_BOOK_WITHDRAWAL_CURRENT_KEYS,
 } from './public-filter-discovery-book-withdrawals.ts';
+import mixedBookRenewal from './public-filter-mixed-book-renewal.sql';
 import beginBootstrap from './public-filter-source-binding-begin.sql';
 import readBootstrap from './public-filter-source-binding-bootstrap.sql';
 import adoptBootstrap from './public-filter-source-binding-adopt.sql';
@@ -4304,7 +4306,18 @@ export function createNativePublicFilterSourceBinding(
           (existing.row.state !== 'capturing' && existing.row.state !== 'begun'))
       )
         throw new BindingError('binding_mismatch');
-      if (usePublishedCoverage && !existing) {
+      const replayed = !existing && usePublishedCoverage === 'reconcile' ? bookProjectionRepair.getStore() : undefined;
+      const displaced = replayed?.displaced;
+      if (
+        displaced &&
+        (replayed?.pool !== pool ||
+          !isDeepStrictEqual(consumer, replayed.consumer) ||
+          !('representation' in capture) ||
+          !capture.populationCoverage ||
+          snapshot !== 'pit')
+      )
+        throw new BindingError('binding_mismatch');
+      if (usePublishedCoverage && !existing && !displaced) {
         const mixed = 'representation' in capture;
         const assets = request.assetRegistration !== undefined;
         const assetEnrollment = assets && usePublishedCoverage === 'reconcile';
@@ -5103,7 +5116,34 @@ export function createNativePublicFilterSourceBinding(
           return { status: 'repairing' as const, bootstrapId: bootstrap.id, cost };
         });
       }
-      const cut = existing ?? (await open(db));
+      // The old locator may have been retried after the pointer moved. Lock the
+      // named publication through the ordinary, idempotent bootstrap insertion.
+      const cut =
+        existing ??
+        (displaced && replayed
+          ? await withBoundedCommandConnection(db, deadline, async (client) => {
+              await client.query('BEGIN');
+              const current = await nativeSourceQuery(client, mixedBookRenewal, {
+                physical_target: consumer.physicalTarget,
+                incarnation: consumer.incarnation,
+                read_definition: resolved.definition.readDefinition,
+                bootstrap: nativeId(replayed.bootstrap),
+                consumer: ports.search.encodeConsumer(consumer),
+                registration: registration.registration.id,
+                observation: displaced.observation,
+                execution: displaced.execution,
+                source_home: displaced.partition,
+                source_epoch: displaced.epoch,
+                source_position: displaced.position.toString(),
+              });
+              if (current?.superseded) replayed.superseded = true;
+              if (!current?.renew || current.superseded) throw new BindingError('owner_unavailable');
+              const opened = await open(client);
+              checkDeadline({ deadline });
+              await client.query('COMMIT');
+              return opened;
+            })
+          : await open(db));
       const inserted = cut.row.bootstrap;
       let keyPageAdvanced = false;
       let committed: Awaited<ReturnType<typeof loadBootstrap>> | undefined;
@@ -5955,14 +5995,34 @@ export function createNativePublicFilterSourceBinding(
             !isDeepStrictEqual(currentDigests, receiptDigests)
           )
             throw new BindingError('binding_mismatch');
+          // An independently verified, complete page can outlive its required head.
+          // This hint is private to the failed settlement, never serving or ACK evidence.
+          const repair =
+            proof &&
+            'representation' in cut.definition.capture &&
+            cut.definition.capture.populationCoverage &&
+            page.status === 'complete'
+              ? bookProjectionRepair.getStore()
+              : undefined;
           if (
             !(await retainedPublicFilterProjectionDependenciesCurrent(
               db,
-              {
-                page,
-                meaning: { digest: cut.definition.meaning.digest },
-              },
+              { page, meaning: { digest: cut.definition.meaning.digest } },
               { deadline },
+              (partition, epoch, position) => {
+                if (
+                  repair?.pool === pool &&
+                  repair.bootstrap === input.bootstrap &&
+                  isDeepStrictEqual(repair.consumer, input.queried.consumer)
+                )
+                  repair.displaced = {
+                    observation: input.queried.snapshot.observation,
+                    execution: input.execution,
+                    partition,
+                    epoch,
+                    position,
+                  };
+              },
             ))
           )
             throw new BindingError('owner_unavailable');

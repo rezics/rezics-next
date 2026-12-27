@@ -134,6 +134,13 @@ test('unavailable and unopened verification are distinct from an actually empty 
   expect(await readPending(client, 'Bearer session')).toEqual({ state: 'ready', value: { requests: [], next: null } });
 });
 
+test('Settings discards a catalogue name returned for a different subject', async () => {
+  const client = clientFor(() =>
+    Response.json({ subject: { id: '0192f3a0-6c1e-7b2a-9d4e-000200000002', labels: { en: 'Another person' } } }),
+  );
+  expect(await readVerificationTitle(client, subjectId, 'Bearer applicant', ['en'])).toBeNull();
+});
+
 test('approval never proves publication; status uses the current public contract and keeps denied evidence concealed', async () => {
   let publicState: 'unknown' | 'unverified' | 'verified' = 'unknown';
   let privateDenied = false;
