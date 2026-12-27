@@ -40,6 +40,7 @@ const changes = t.Object(
     zoneFeeds: fields.zoneFeeds,
     searchFeeds: fields.searchFeeds,
     feedTabs: fields.feedTabs,
+    authorUpdates: fields.authorUpdates,
     bookShelfPins: fields.bookShelfPins,
     interests: fields.interests,
     hiddenBookInterests: fields.hiddenBookInterests,
@@ -70,7 +71,7 @@ const changes = t.Object(
     ...closed,
     minProperties: 1,
     description:
-      'Upsert complete feeds by ID. Patch tuning and sections by ID. sectionOrder moves named groups first. Tabs, Book shelf pins, interests, hidden and favorites replace their entire lists. Use null to clear a directory, pause or weights override.',
+      'Upsert complete feeds by ID. Patch tuning and sections by ID. sectionOrder moves named groups first. Tabs, Book shelf pins, authorUpdates (one optional thread place per account), interests, hidden and favorites replace their entire lists. Use null to clear a directory, pause or weights override.',
   },
 );
 
@@ -191,6 +192,7 @@ function changeSettings(current: SidebarSettings, patch: Changes) {
     next.feedTabs = next.feedTabs.filter((id) => Object.hasOwn(feedEventsBySource, id) || !removed.has(id));
     if (!next.feedTabs.length) delete next.feedTabs;
   }
+  if (patch.authorUpdates) next.authorUpdates = patch.authorUpdates;
   if (patch.bookShelfPins) next.bookShelfPins = patch.bookShelfPins;
   else if (current.bookShelfPins && (removed.size || patch.searchFeeds?.length)) {
     // A changed Search predicate needs an explicit shelf choice, even when both queries are eligible.
