@@ -53,6 +53,12 @@ switches govern the lists independently. Withhold withdrawn rows, retry an inter
 keep the other choices usable. Each destination makes its own access decision. A published URL
 cannot establish a credit or grant access. External hosts receive no preview request.
 
+A [reviewed public notebook](../../settings/profile.md#recommend-a-public-notebook)
+lists the curator's label and the count in its address. It makes no claim about
+present access to any note. The profile loads no document bodies or titles.
+[Open the notebook](../../../../../docs/knowledge/public-notebooks.md#read-and-cite-one-note)
+to check the exact publications and retain gaps for withdrawn ones.
+
 **Cost.** The first recommendation outside an overview window previously had only its label.
 One batch per distinct selection checks at most five exact identifiers in parallel, including one
 shared guest exposure read when collections are present. Each target has a four-second deadline.

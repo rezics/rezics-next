@@ -1,6 +1,8 @@
 import { expect, test } from 'bun:test';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { seriesHref, startSeriesHref } from '../src/knowledge/series/address';
+import { newProfileLinks, profileLinkInput, showcaseTarget } from '../src/settings/profile-showcase';
 import { linkFile, readLinkFile } from '../src/settings/profile-showcase-file';
 import { ProfileLinks } from '../src/settings/profile-links';
 import { ProfileEditor, profileFieldErrors, type ProfileAttempt } from '../src/settings/profile-write';
@@ -105,4 +107,34 @@ test('an unfinished link file stays with its account and cannot pass publication
   expect(restored.links).toEqual(links);
   expect(restored.saved).toEqual(initial.links);
   expect(profileFieldErrors({ ...initial, links: restored.links })).toHaveProperty('url-0');
+});
+
+test('a profile keeps the reviewed notebook verbatim and cannot turn a start or reading position into a listing', () => {
+  const origin = 'https://rezics.com';
+  const id = (n: number) => '019a0000-0000-7000-8000-00000000000' + n;
+  const requests = [1, 2].map((n) => ({
+    locale: 'en',
+    documentId: id(n),
+    revisionId: id(n + 2),
+    citation: { publicationId: id(n + 4), sha256: String(n).repeat(64) },
+  }));
+  const path = seriesHref('en', requests)!;
+  const url = origin + path;
+  expect(showcaseTarget(url, origin)).toEqual({ kind: 'series', id: path });
+  expect(profileLinkInput(url, origin, 'fr')).toBe(url);
+  for (const invalid of [
+    origin + startSeriesHref('en', id(1), id(3), id(5)),
+    url + '#note-2',
+    url + '&notes=',
+    url.replace('%2F', '%2f'),
+    url.replace('/en/', '/fr/'),
+    url.replace(id(2), id(1)),
+    url.replace('%26publicationId', '%26blockId%3Dselected%26publicationId'),
+  ])
+    expect(showcaseTarget(invalid, origin)).toBe('invalid');
+
+  // Moving a saved pair survives a withdrawal. Reusing it twice still requires a fresh check.
+  const listed = { label: 'Course', url };
+  const added = { ...listed };
+  expect(newProfileLinks([duplicate, listed, added], [listed, duplicate])).toEqual([added]);
 });

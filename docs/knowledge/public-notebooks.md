@@ -28,6 +28,10 @@ If you try to leave before copying the new link, choose **Stay** to keep editing
 If you copied the address manually, keep it before leaving. The page cannot
 confirm a manual copy and will still ask.
 
+A curator can [put the reviewed link on a profile](../../apps/web/src/settings/profile.md#recommend-a-public-notebook).
+To offer a correction there, replace that profile link explicitly. The profile has no
+authority over the underlying publications.
+
 ## Check a correction
 
 Open an earlier link and choose **Make a new version**. Use **Check publication**
