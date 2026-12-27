@@ -23,6 +23,7 @@ export type RecordingChoice = {
 
 type PressingProps = RecordingChoice & {
   title: string;
+  label: string;
   overview: Pick<NonNullable<ContextType<typeof OverviewContext>>, 'locale' | 'subject' | 'reader' | 'realm'>;
   membership: string;
   address: MusicReleaseAddress;
@@ -76,7 +77,7 @@ export function PressingTracks(props: PressingProps) {
         }
       }}
     >
-      <div className="flex flex-wrap items-center gap-x-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Button
           ref={trigger}
           type="button"
@@ -122,7 +123,17 @@ export function PressingTracks(props: PressingProps) {
               setPair(
                 selected
                   ? []
-                  : [...pair, { address, membership, name: title, retire: props.retire, opener: event.currentTarget }],
+                  : [
+                      ...pair,
+                      {
+                        address,
+                        membership,
+                        label: props.label,
+                        name: title,
+                        retire: props.retire,
+                        opener: event.currentTarget,
+                      },
+                    ],
               );
             }}
           >

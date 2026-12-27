@@ -7,6 +7,7 @@ import type { PressingPage } from './pressing';
 
 export type Pressing = {
   name: string;
+  label: string;
   membership: string;
   address: MusicReleaseAddress;
   retire: () => void;
@@ -117,7 +118,7 @@ export function align(left: Entry[], right: Entry[]) {
   for (const side of [0, 1] as const) {
     for (const entry of side === 0 ? left : right) {
       const key = entry.recording ?? side + ':' + entry.statement;
-      const group = groups.get(key) ?? ({ left: [], right: [], collision: false } as Group);
+      const group: Group = groups.get(key) ?? { left: [], right: [], collision: false };
       group[side === 0 ? 'left' : 'right'].push(entry);
       groups.set(key, group);
       if (entry.recording && entry.named) {
@@ -147,8 +148,8 @@ export function align(left: Entry[], right: Entry[]) {
       group.collision ||
       renamed ||
       moved ||
-      !a.named ||
-      !b.named ||
+      !a?.named ||
+      !b?.named ||
       !a.position ||
       !b.position ||
       a.identity !== b.identity;

@@ -52,7 +52,7 @@ function destination({ locale, realm, returnTo }: Visit, edition: Pressing, entr
     address,
     locale,
     ...(realm ? { realm } : {}),
-    label: edition.name,
+    label: edition.label,
     revision: address.expectedRevision!,
     digest: address.expectedDigest!,
     ...(entry ? { focus: { holder: address.id, statementId: entry.statement } } : {}),
@@ -65,10 +65,11 @@ function SideHeading({ side, letter, visit }: { side: Side; letter: string; visi
   const o = { locale: visit.locale as never };
   const heading = useRef<HTMLAnchorElement>(null);
   const focus = useRef(false);
+  const button = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
-    if (focus.current && state === 'ready') {
+    if (focus.current && state !== 'reading') {
       focus.current = false;
-      if (document.activeElement === document.body) heading.current?.focus();
+      if (document.activeElement === document.body) (button.current ?? heading.current)?.focus();
     }
   }, [state]);
   return (
@@ -94,6 +95,7 @@ function SideHeading({ side, letter, visit }: { side: Side; letter: string; visi
               variant="outline"
               size="sm"
               className="ui-control-sm text-foreground"
+              ref={button}
               disabled={state === 'reading'}
               aria-description={edition.name}
               onClick={(event) => {

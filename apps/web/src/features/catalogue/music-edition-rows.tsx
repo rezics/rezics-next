@@ -194,6 +194,7 @@ function EditionCheck({
           {forward('schema:track') ? (
             <PressingTracks
               {...choice}
+              label={editionName(row, locale) ?? ''}
               title={number?.type === 'value' ? title + ' · ' + number.content : title}
               overview={overview}
               membership={row.statement}
@@ -363,7 +364,7 @@ export function MusicEditionRows({
                 {active && canRead && (
                   <EditionCheck
                     choice={{ comparison, choose, pair, setPair }}
-                    title={number?.type === 'value' ? title + ' · ' + number.content : title}
+                    title={title}
                     row={row}
                     overview={overview}
                     address={address}
