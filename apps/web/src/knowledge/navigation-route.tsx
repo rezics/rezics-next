@@ -286,7 +286,7 @@ export function KnowledgeNavigationRoute({
           {canStartDocument && (
             <Link
               to="/knowledge/new"
-              search={notebookId ? { rootNotebookId: notebookId } : {}}
+              search={notebookId ? { rootNotebookId: notebookId } : { destination: 'notebook' }}
               preload={false}
               className={buttonVariants({ className: knowledgeControl })}
             >

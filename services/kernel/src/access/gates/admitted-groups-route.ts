@@ -80,7 +80,9 @@ export function admittedGroupsRoutes(
           if (token.startsWith('gate:')) admitted.add(token.slice(5));
         }
         const scopedKnowledgeOperation =
-          (operationId.startsWith('knowledge_document.') || operationId.startsWith('knowledge_notebook.')) &&
+          (operationId.startsWith('knowledge_document.') ||
+            operationId.startsWith('knowledge_memo.') ||
+            operationId.startsWith('knowledge_notebook.')) &&
           (action === 'account:read' || action === 'account:update');
         const scopedAccountOperation =
           actor.kind === 'account' &&

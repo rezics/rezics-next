@@ -9,6 +9,7 @@ A notebook gives its author a way to collect and arrange documents. A reference 
 | Object                | Meaning and authority                                                                             | Important boundary                                                                                          |
 | --------------------- | ------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | Subject               | Semantic identity for a public or otherwise authorized topic, work, character or knowledge object | A subject is not owned by a notebook; attaching notes confers no editorial or publication authority over it |
+| Memo                  | Private text owned by a personal account, with dated revisions and optional links to Subjects       | A memo has no notebook, collaborator, public projection or publication action                                |
 | Notebook              | Content-owned routed authoring aggregate, initially owned by one account                          | A product workspace, not another Community Space, Realm, permission engine or private Semantic catalogue    |
 | Document              | Stable authored resource in one notebook; private working head and explicit publication selection | Two documents about the same subject remain different documents                                             |
 | Document revision     | Immutable canonical body, title, language, references, authorship and licence metadata            | Revision identity fixes content, not permanent permission to read it                                        |
@@ -26,6 +27,22 @@ full-key reads. One notebook may be large; it must never be fetched as a whole. 
 a storage hotspot, and a busy notebook can contend on structure mutations; later sharding needs an explicit native
 ownership migration that preserves routed resource identity. Realm-owned notebooks require their later-version
 routing and membership contract before creation is offered.
+
+### Private memos
+
+A signed-in person can save one line from Notes without choosing a title, notebook or Subject. The time list
+shows the original capture date and an excerpt of the current text. Editing or linking keeps that date.
+Opening an older save shows the text and links from that save under current permissions.
+
+A book link points from the memo to an existing Subject. The link gives the book and its readers no access to
+the memo. If the book becomes unavailable, keep the text readable and let the owner remove the unavailable
+link. A link can become visible again when the owner regains access. No memo appears on a public Subject page,
+in notebook collaboration, in Search or in a notebook backup.
+
+Trash hides the body and history immediately. The owner can find the dated excerpt in Trash and restore it
+within 30 days. [Deletion](../deletion.md) governs physical removal and account erasure.
+The [native contract](../../services/kernel/src/content/knowledge-contract.md#private-memo-operations)
+covers concurrent saves, current disclosure and page limits.
 
 ### Native first-loop contract
 

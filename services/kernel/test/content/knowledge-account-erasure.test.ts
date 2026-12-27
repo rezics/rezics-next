@@ -294,6 +294,25 @@ test('account disposition retains all selected revisions and media without priva
     const reportPath = '/v1/benchmarks?view=reports&id=' + report.id;
     expect((await call(null, 'GET', reportPath)).status).toBe(200);
 
+    const memos = `/v1/accounts/${accountId}/knowledge/memos`;
+    const memo = await command(memos, { body: fromPlainText('Private working notes') });
+    let version = memo.versionId;
+    for (let revision = 1; revision <= 4; revision++) {
+      const revised = await call(author, 'PUT', `${memos}/${memo.memoId}`, {
+        expectedVersionId: version,
+        ...(revision === 1 ? { link: { add: subject.id } } : { body: fromPlainText(`Draft ${revision}`) }),
+      });
+      expect(revised.status, JSON.stringify(revised.value)).toBe(200);
+      version = revised.value!.versionId;
+    }
+    const memoRevisions = async () =>
+      (
+        await pool.query('SELECT revision_id FROM content.knowledge_memo_revision WHERE route=$1 AND memo_id=$2', [
+          route,
+          memo.memoId,
+        ])
+      ).rowCount;
+
     // Retention fixtures alter only the real native hold field, not disposition authority.
     await pool.query('UPDATE content.knowledge_document SET legal_hold=true WHERE route=$1 AND document_id=$2', [
       route,
@@ -341,12 +360,22 @@ test('account disposition retains all selected revisions and media without priva
     let heldStep = -1;
     let heldCursor: KnowledgeAccountErasureCursor | null = null;
     let heldValue: typeof firstPage.value | undefined;
+    let resumedMemo = false;
     while (!heldValue) {
       if (!cursor || step > 256) throw new Error('Fixture did not reach its bounded hold');
       expect(isKnowledgeAccountErasureCursor(cursor)).toBe(true);
       const number = step++;
       const result = await page(cursor, number);
       expect(result.value.found).toBeLessThanOrEqual(4);
+      if (!resumedMemo && result.value.next?.phase === 'memos') {
+        const next = result.value.next;
+        expect(isKnowledgeAccountErasureCursor({ ...next, afterNotebook: notebook.notebookId })).toBe(false);
+        expect(isKnowledgeAccountErasureCursor({ ...next, after: [memo.memoId] })).toBe(false);
+        expect(await memoRevisions()).toBe(2);
+        expect((await page(cursor, number)).value).toEqual(result.value);
+        expect(await memoRevisions()).toBe(2);
+        resumedMemo = true;
+      }
       if (result.value.pending) {
         heldStep = number;
         heldCursor = cursor;
@@ -354,6 +383,8 @@ test('account disposition retains all selected revisions and media without priva
       }
       cursor = result.value.next;
     }
+    expect(resumedMemo).toBe(true);
+    expect(await memoRevisions()).toBe(0);
     const markers = (
       await pool.query<{ retained_public_generation: string | null }>(
         'SELECT retained_public_generation::text FROM content.knowledge_document WHERE route=$1 AND document_id=ANY($2::uuid[])',

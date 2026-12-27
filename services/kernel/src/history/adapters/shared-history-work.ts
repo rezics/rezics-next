@@ -15,6 +15,7 @@ import { registerZoneHistoryConsumers } from './zone-consumers.ts';
 import { registerLibraryBulkReceiptConsumer } from './composition.ts';
 import {
   registerFavoriteHistoryConsumers,
+  registerKnowledgeMemoHistoryConsumers,
   registerPrivateFileHistoryConsumers,
   registerWatchHistoryConsumers,
 } from './watch-consumers.ts';
@@ -36,6 +37,7 @@ export const sharedHistoryWorkModule: WorkModule = {
     registerLibraryBulkReceiptConsumer({ history });
     registerWatchHistoryConsumers({ history });
     registerFavoriteHistoryConsumers(history);
+    registerKnowledgeMemoHistoryConsumers(history);
     registerPrivateFileHistoryConsumers(history);
     registerCommunityPollHistoryConsumers(history);
     registerManuscriptEditorHistoryConsumers(history);

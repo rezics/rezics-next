@@ -30,6 +30,7 @@ import {
   createKnowledgeLifecycleRestoreEffect,
   registerKnowledgeLifecycleRestoreWork,
 } from './knowledge-lifecycle-work.ts';
+import { registerKnowledgeMemoPurge } from './knowledge-memo-purge.ts';
 import { createConversationActivityEffect } from './conversation-activity.ts';
 import { createPublicationFrequencyEffect } from './publication-frequency.ts';
 import { registerPublicationFrequencyRetention } from './publication-frequency-retention.ts';
@@ -232,6 +233,7 @@ export function createContentWorkModule(ambient: ContentWorkAmbient): WorkModule
         ...(collectionPartitions === undefined ? {} : { collectionPartitions }),
       }).register(context);
       registerKnowledgeLifecycleRestoreWork(context, access);
+      await registerKnowledgeMemoPurge(context);
       registerReportLocatorWork(context);
       registerModerationDirectoryWork(context);
       await registerPublicationFrequencyRetention(context);

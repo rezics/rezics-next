@@ -1,8 +1,51 @@
-# Publish, copy and restore Knowledge documents
+# Save private memos and manage notebook documents
 
 Check [publication preview](knowledge-publication-preview.ts) against the selected revisions. A [private
 copy](knowledge-transfer.ts) and a [restored document](knowledge-restore.ts) have different identity and
 ownership rules.
+
+## Private memo operations
+
+[Memo routes](memos/routes.ts) live at `/v1/accounts/{accountId}/knowledge/memos`. Only the current
+personal account can use them. Read admission requires `account:read` and writes require `account:update`.
+Check the active account, authentication epoch and erasure fences. A notebook role, delegated actor or
+organization cannot open a memo. Responses use private, no-store caching and the account partition session.
+
+| Operation | Input and result |
+| --- | --- |
+| POST collection | Save one nonblank text-profile snapshot, up to 2 MiB of canonical bytes. The owner route receives a memo, version and first revision. |
+| GET collection | Page through active memos by capture time or request `state=trashed` for restorable memos by deletion time. |
+| GET entry | Read the active head or an exact `revisionId` with its digest, current memo version and currently readable link slots. |
+| GET entry/history | Page through immutable save summaries by save time. |
+| PUT entry | Send `expectedVersionId` with a replacement body, a single link change or both. Preserve omitted fields. |
+| POST entry:trash or entry:restore | Send `expectedVersionId`. Change the version while keeping the same revision. |
+
+[Commands](memos/commands.ts) lock the owner and, for an existing memo, its current head before replay.
+Every write needs an idempotency key. Retry the same key and payload after an uncertain response. A keyed
+request digest protects short thoughts. The receipt carries only memo, revision and version IDs. Each new
+write emits one owner-associated change with an empty payload. Read the memo again to obtain current data.
+A fresh edit locks and compares the current version. On 412, keep the draft and reload before choosing a new
+basis. A trash and restore cycle invalidates a pending edit even when the text has stayed the same.
+
+Each revision stores up to 16 distinct original Subject IDs in order. Add with `{add: subjectId}` or remove
+by zero-based position with `{remove: index}`. [Disclosure](memos/authority.ts) checks both the original
+and the currently released terminal. A missing, hidden or changed mapping yields a null slot on read.
+Removing that slot or editing the text requires no access to the target. Link changes append a revision with
+the previous canonical bytes when the body is omitted. The operation never creates a reverse index.
+
+[Pages](memos/reads.ts) use descending timestamp and routed ID pairs. They select 20 summaries by default,
+up to 50 plus one lookahead, using the owner or revision index. Each summary includes at most 160 Unicode
+code points of excerpt. Pages omit bodies, links, counts and Subject lookups. Bind the cursor to the account,
+client, authentication epoch, scopes, operation, state or memo, page size and partition epoch. Resume after
+the last returned tuple with full database precision. Each page reflects current state. Refresh from the
+start to see new captures. Expiration or partition changes require a restart.
+
+A detail read selects one body and at most 32 distinct Subject endpoints. After preparing their permissions,
+recheck the active version and both endpoints in one owner snapshot. A revision operation reads at most
+one prior body and writes one complete revision. Storage grows with all saved bytes, including link edits.
+[Lifecycle](erasure-contract.md) drains the revisions in bounded steps. The
+[native cases](../../test/content/knowledge-memo.test.ts) exercise retries, time ties, withdrawn targets
+and restore conflicts.
 
 ## Native Knowledge publication
 
