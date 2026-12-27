@@ -66,14 +66,15 @@ fill a free slot or offer more choices through **Shuffle topics**. It leaves the
 selection in place. A fresh visit starts with the combined page. Books never polls.
 
 **All books** works even when the catalogue has no tags or genres. It samples one public page
-of up to 20 works in native ID order. Within that page the [preview](../apps/web/src/feeds/book-directions.ts)
+of up to 20 works. It requests title order explicitly (`sort: 'name'`) on the first page and
+every continuation, with ID breaking ties. Within each page the [preview](../apps/web/src/feeds/book-directions.ts)
 rotates by UTC day and separates repeated titles and similar synopsis openings. The sample
 makes no genre, ranking or publication-date claim. **Show other books** samples the next native
 window on request. A final window can still show its remaining titles. **See all** and the saved
-Search keep the complete Book predicate in normal title order.
+Search keep the complete Book predicate and the default title order.
 
 While a tag or genre list prepares, **Topics in these books** can offer up to two links
-below the displayed sample. Only the opening public ID page can supply these optional
+below the displayed sample. Only the opening public sample page can supply these optional
 Concept labels. Use direct facts on the works shown now. Leave the order of the books
 unchanged. Skip hidden, pinned or selected topics and repeated property and Concept pairs.
 A tag and a genre can share a name. Distinguish their properties on both the shortcut and
