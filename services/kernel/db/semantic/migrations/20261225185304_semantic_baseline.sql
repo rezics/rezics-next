@@ -8853,6 +8853,8 @@ CREATE TABLE semantic.account_agent_moved_link (
     context_id uuid DEFAULT '00000000-0000-8000-8000-000000000000'::uuid NOT NULL,
     source_revision integer,
     source_security_revision bigint,
+    source_key_revision integer,
+    source_date_version bigint,
     present boolean,
     source_type text,
     order_key text,
