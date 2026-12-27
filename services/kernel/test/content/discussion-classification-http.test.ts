@@ -372,10 +372,10 @@ test('only current local management can change protected choices, replay receipt
   }
 });
 
-test('a publication uses the current Realm policy and suspends public filing while the Realm is protected', async () => {
+test('first publication and draft release keep required filing when the Realm becomes protected', async () => {
   const w = await realmBoardWorld();
   try {
-    const writer = { bearer: (await w.person()).bearer };
+    const writer = await w.person();
     const realmId = w.realm.realmId as string;
     const base = '/v1/realms/' + realmId;
     const form = base + '/discussionForm';
@@ -442,14 +442,56 @@ test('a publication uses the current Realm policy and suspends public filing whi
     const changeVisibility = (visibility: string, head: string) =>
       w.checked('PATCH', base, { visibility }, 200, { headers: { 'if-match': JSON.stringify(head) } });
     const hidden = await changeVisibility('protected', w.realm.headRevisionId);
-    await w.checked('GET', form, undefined, 404);
-    // Neither the current nor a stale public form may reveal the hidden policy.
-    await w.checked('POST', threads, empty, 404);
-    await w.checked('POST', threads, empty, 404, lost);
-    await w.checked('POST', threads, { ...opening, classification }, 404);
-    await w.checked('POST', revise, { ...publish, classification }, 404, { headers });
-    await w.checked('POST', threads, opening);
-    await w.checked('POST', revise, publish, 200, { headers });
+    const directory = base + '/discussionClassifications';
+    await w.checked('GET', form, undefined, 404, writer);
+    expect(await w.checked('GET', form, undefined, 200)).toMatchObject({
+      policyRevision: 1,
+      fields: policy.fields,
+    });
+    await w.checked('POST', threads, empty, 409);
+    expect((await w.checked('POST', threads, empty, 201, lost)).thread.id).toBe(accepted.thread.id);
+    await w.checked('POST', threads, opening, 400);
+    await w.checked('POST', revise, publish, 400, { headers });
+    await w.checked('POST', revise, { ...publish, classification }, 200, { headers });
+
+    // A writer can use the form before receiving directory access. Losing only the
+    // Realm grant later retires the list, single opening, policy, form and replay.
+    const membership = {
+      resource: { route: routeOf(realmId), id: realmId },
+      subject: { kind: 'account', id: writer.accountId },
+      actions: ['realm:read', 'realm:participate'],
+      valid: '(,)',
+    };
+    await w.checked('POST', '/v1/grants', membership);
+    const member = await w.checked('GET', form, undefined, 200, writer);
+    expect(member).toMatchObject({ canManage: false, fields: policy.fields });
+    const send = { ...writer, key: key() };
+    const classified = { ...opening, classification };
+    const { thread } = await w.checked('POST', threads, classified, 201, send);
+    await grantDirectory(w, writer.accountId);
+    const selection = directory + '?filters=' + classification.choices[0];
+    const listed = await w.checked('GET', selection, undefined, 200, writer);
+    expect(listed.discussions.map((row: { id: string }) => row.id).sort()).toEqual(
+      [filed.thread.id, draft.id, thread.id].sort(),
+    );
+    const direct = directory + '?threadId=' + thread.id;
+    expect((await w.checked('GET', direct, undefined, 200, writer)).thread.choices).toEqual(classification.choices);
+    await w.checked('POST', '/v1/grants:revoke', membership, 200);
+    for (const path of [form, direct, selection, directory + '?fieldsOnly=yes', base + '/discussionSubjects']) {
+      await w.checked('GET', path, undefined, 404, writer);
+    }
+    await w.checked('POST', threads, classified, 404, send);
+
+    // Even an admitted manager cannot use a public route for a protected Realm.
+    await w.checked('POST', '/v1/platform/exposure/realm_discussion_directory:open', undefined, 200);
+    for (const path of [
+      base + '/publicDiscussionClassifications',
+      base + '/publicDiscussionSubjects',
+      base + '/publicDiscussionLabels/' + thread.id + '?openingRevisionId=' + thread.firstPost.revisionId,
+    ]) {
+      await w.checked('GET', path, undefined, 404);
+      expect((await w.kernel.handle(new Request('http://kernel.test' + path))).status).toBe(404);
+    }
 
     await changeVisibility('public', hidden.realm.headRevisionId);
     await w.checked('POST', threads, opening, 400);

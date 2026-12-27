@@ -119,6 +119,14 @@ test('managed filters combine the Thread question flag with public acceptance of
     expect(await ids('filters=' + bugs + '&' + accepted)).toEqual([]);
     expect(await ids(both + '&' + open)).toEqual([question.id]);
 
+    // A protected club can still distinguish a selected historical answer from no selection.
+    const changeVisibility = (visibility: string, head: string) =>
+      w.checked('PATCH', base(realmId), { visibility }, 200, { headers: { 'if-match': JSON.stringify(head) } });
+    const hidden = await changeVisibility('protected', w.realm.headRevisionId);
+    expect((await list(realmId, both + '&' + accepted)).discussions).toEqual([answered]);
+    expect(await ids(both + '&' + open)).toEqual([question.id]);
+    await changeVisibility('public', hidden.realm.headRevisionId);
+
     // The selected revision remains public but this reader loses access to the reply alone.
     const reader = await w.person();
     await w.checked('POST', '/v1/grants', { ...grant, subject: { kind: 'account', id: reader.accountId } });

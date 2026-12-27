@@ -401,10 +401,34 @@ test('independent direct watch choices preserve continuous enrollment and delive
     const dropped = await publish([books]);
     const retainedStatus = await publish([books, open]);
     await w.checked('PUT', watch, { ...extend, expectedRevision: 3, selection: selected(open) }, 200, viewer);
-    await w.checked('PUT', watch, { ...extend, expectedRevision: 4 }, 200, viewer);
-    expect(await dropped.deliver()).toBe(0);
+    const readRealm = {
+      resource: { route: routeOf(placeId), id: placeId },
+      subject: { kind: 'account', id: reader.accountId },
+      actions: ['realm:read'],
+      valid: '(,)',
+    };
+    await w.checked('POST', '/v1/grants', readRealm);
+    await w.checked('PATCH', realm, { visibility: 'protected' }, 200, {
+      headers: { 'if-match': JSON.stringify(w.realm.headRevisionId) },
+    });
+    const restoreBooks = { ...extend, expectedRevision: 4 };
+    const scopedRetry = { ...viewer, key: crypto.randomUUID() };
+    await w.checked('PUT', watch, restoreBooks, 200, scopedRetry);
+    expect((await w.checked('GET', watch, undefined, 200, viewer)).viewer.scope).toEqual(both.scope);
     expect(await dropped.deliver()).toBe(0);
     expect(await retainedStatus.deliver()).toBe(1);
+
+    // The directory grant stays active throughout loss and restoration of Realm access.
+    const withheld = await publish([books]);
+    await w.checked('POST', '/v1/grants:revoke', readRealm, 200);
+    await w.checked('PUT', watch, restoreBooks, 404, scopedRetry);
+    const concealed = await inventory();
+    expect(concealed).toMatchObject({ id: active.id, state: 'unavailable' });
+    expect(concealed).not.toHaveProperty('scope');
+    expect(await withheld.deliver()).toBe(0);
+    await w.checked('POST', '/v1/grants', readRealm);
+    expect(await withheld.deliver()).toBe(0);
+    expect(await (await publish([books])).deliver()).toBe(1);
 
     const revoked = await publish([books]);
     const removed = await w.db.admin.query(

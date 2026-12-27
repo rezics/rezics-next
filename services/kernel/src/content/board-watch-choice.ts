@@ -15,9 +15,10 @@ import {
   prepareClassificationRead,
   prepareClassificationTargets,
 } from './classification-evidence.ts';
+import { ContentNotFoundError as CommandNotFoundError } from './command-errors.ts';
 import type { ContentCommandDependencies } from './commands.ts';
 import { ancestors, type ClassificationField } from './discussion-classification.ts';
-import { ContentNotFoundError, snapshot } from './reads.ts';
+import { ContentNotFoundError, realmReadableByAccount, snapshot } from './reads.ts';
 import type { WatchScope } from './schemas.ts';
 
 type Target = { boardId: string; realmId: string | null; choiceIds: readonly string[] };
@@ -58,7 +59,7 @@ export async function prepareWatchSelection(
   if (!target.realmId) throw new ContentNotFoundError();
   await classificationGate(deps, actor, deadline, READ_CLASSIFICATIONS_ACTION);
   const realm = classificationRealm(target.realmId);
-  const verifyRealm = await prepareClassificationRead(deps, realm, { actor, deadline }, attempt);
+  const verifyRealm = await prepareClassificationRead(deps, realm, { actor, deadline }, 'private', attempt);
   const { value } = await snapshot(deps, realm.id, { deadline }, (client) => classificationPolicy(client, realm));
   const { options, subjects } = assignments(value.fields, target.choiceIds);
   if (value.boardId !== target.boardId || options.length !== target.choiceIds.length) throw new ContentNotFoundError();
@@ -82,21 +83,25 @@ export async function watchScope(
 ): Promise<WatchScope | null> {
   if (!target.realmId) return null;
   const realm = classificationRealm(target.realmId);
-  const actor = 'actor' in viewer ? viewer.actor : ({ kind: 'anonymous' } as const);
-  const context = { actor, deadline };
   try {
     const admitted = async () => {
       if ('actor' in viewer) {
         await classificationGate(deps, viewer.actor, deadline, READ_CLASSIFICATIONS_ACTION);
         return true;
       }
-      return classificationWatchAdmission(viewer.recipientId, deps.pool, deps.clock(), deadline);
+      return (
+        (await classificationWatchAdmission(viewer.recipientId, deps.pool, deps.clock(), deadline)) &&
+        realmReadableByAccount(deps, viewer.recipientId, realm.id, { deadline })
+      );
     };
     if (!(await admitted())) return null;
     const observe = async () => {
-      const verify = await prepareClassificationRead(deps, realm, context);
-      return snapshot(deps, realm.id, context, async (client) => {
-        await verify(client);
+      const verify =
+        'actor' in viewer
+          ? await prepareClassificationRead(deps, realm, { actor: viewer.actor, deadline }, 'private')
+          : undefined;
+      return snapshot(deps, realm.id, { deadline }, async (client) => {
+        await verify?.(client);
         return classificationPolicy(client, realm);
       });
     };
@@ -105,7 +110,9 @@ export async function watchScope(
     if (boardId !== target.boardId) return null;
     const { options, subjects } = assignments(fields, target.choiceIds);
     if (!options.length) return null;
-    const labels = await classificationLabels(deps, context, subjects);
+    // Delivery needs a public Subject label and independent recipient access to each ancestor.
+    const actor = 'actor' in viewer ? viewer.actor : ({ kind: 'anonymous' } as const);
+    const labels = await classificationLabels(deps, { actor, deadline }, subjects);
     const eligible = new Set(labels.eligible);
     if ('recipientId' in viewer) {
       for (const id of labels.eligible) {
@@ -139,7 +146,12 @@ export async function watchScope(
     if (!(await admitted())) return null;
     return { choices, policyRevision: revision, incomplete: choices.length !== target.choiceIds.length };
   } catch (error) {
-    if (error instanceof ContentNotFoundError || error instanceof PlatformClosedError) return null;
+    if (
+      error instanceof ContentNotFoundError ||
+      error instanceof CommandNotFoundError ||
+      error instanceof PlatformClosedError
+    )
+      return null;
     throw error;
   }
 }
