@@ -7,7 +7,8 @@ const en = {
   runExample:
     'In a new folder with server.ts, replace app-… with your client ID and run these commands. Open the printed address and sign in as the personal app owner or an organization member.',
   saveLink: 'Create a Save to REZICS link',
-  saveLinkGuide: 'Choose an edition and copy the link without registering an app. Readers confirm on REZICS.',
+  saveLinkGuide:
+    'Choose an edition and a link language without registering an app. Readers decide whether to save. Your site receives no confirmation.',
   guide: 'Developer guide',
   readingStatus: 'Read one book’s status',
   exportStatus:
@@ -129,7 +130,8 @@ const messages: Record<Locale, DeveloperMessages> = {
     runExample:
       'Speichere server.ts in einem neuen Ordner. Ersetze app-… durch deine Client-ID und führe dort die Befehle aus. Öffne die angezeigte Adresse und melde dich als Inhaber der persönlichen App oder als Organisationsmitglied an.',
     saveLink: 'Link für „In REZICS speichern“ erstellen',
-    saveLinkGuide: 'Wähle eine Ausgabe und kopiere den Link ohne App-Registrierung. Leser bestätigen auf REZICS.',
+    saveLinkGuide:
+      'Wähle Ausgabe und Linksprache ohne App-Registrierung. Leser entscheiden, ob sie speichern. Deine Website erhält keine Bestätigung.',
     guide: 'Entwicklerleitfaden',
     readingStatus: 'Lesestatus eines Buchs einlesen',
     exportStatus:
@@ -252,7 +254,7 @@ const messages: Record<Locale, DeveloperMessages> = {
       'Guarda server.ts en una carpeta nueva. Sustituye app-… por tu ID de cliente y ejecuta estos comandos allí. Abre la dirección que aparece e inicia sesión como propietario de la aplicación personal o miembro de la organización.',
     saveLink: 'Crear un enlace «Guardar en REZICS»',
     saveLinkGuide:
-      'Elige una edición y copia el enlace sin registrar una aplicación. Los lectores confirman en REZICS.',
+      'Elige la edición y el idioma del enlace sin registrar una aplicación. Los lectores deciden si guardan el libro. Tu sitio no recibe confirmación.',
     guide: 'Guía para desarrolladores',
     readingStatus: 'Leer el estado de un libro',
     exportStatus:
@@ -379,7 +381,7 @@ const messages: Record<Locale, DeveloperMessages> = {
       'Enregistrez server.ts dans un nouveau dossier. Remplacez app-… par votre identifiant client et exécutez ces commandes dans ce dossier. Ouvrez l’adresse affichée et connectez-vous en tant que propriétaire de l’application personnelle ou membre de l’organisation.',
     saveLink: 'Créer un lien « Enregistrer dans REZICS »',
     saveLinkGuide:
-      'Choisissez une édition et copiez le lien sans inscrire d’application. Les lecteurs confirment sur REZICS.',
+      'Choisissez l’édition et la langue du lien sans enregistrer d’application. Les lecteurs décident de sauvegarder ou non le livre. Votre site ne reçoit aucune confirmation.',
     guide: 'Guide de développement',
     readingStatus: 'Lire le statut d’un livre',
     exportStatus:
@@ -505,7 +507,8 @@ const messages: Record<Locale, DeveloperMessages> = {
     runExample:
       '新しいフォルダに server.ts を保存し、app-… を自分のクライアント ID に置き換えて次のコマンドを実行します。表示されたアドレスを開き、個人アプリの所有者または組織のメンバーとしてログインします。',
     saveLink: '「REZICS に保存」リンクを作成',
-    saveLinkGuide: 'アプリを登録せずに版を選んでリンクをコピーできます。保存は読者が REZICS で確定します。',
+    saveLinkGuide:
+      'アプリを登録せずに版とリンクの言語を選べます。保存するかどうかは読者が決めます。結果はリンク元のサイトに通知されません。',
     guide: '開発者ガイド',
     readingStatus: '本 1 件の読書状況を読み込む',
     exportStatus:
@@ -624,7 +627,8 @@ const messages: Record<Locale, DeveloperMessages> = {
     runExample:
       '새 폴더에 server.ts를 저장하고 app-…을 클라이언트 ID로 바꾼 뒤 그 폴더에서 다음 명령을 실행하세요. 표시된 주소를 열고 개인 앱 소유자 또는 조직 구성원으로 로그인하세요.',
     saveLink: '‘REZICS에 저장’ 링크 만들기',
-    saveLinkGuide: '앱을 등록하지 않고 판본을 선택해 링크를 복사하세요. 독자가 REZICS에서 저장을 확정합니다.',
+    saveLinkGuide:
+      '앱을 등록하지 않고 판본과 링크 언어를 선택하세요. 독자가 저장 여부를 결정하며 사이트에는 결과가 전달되지 않습니다.',
     guide: '개발자 가이드',
     readingStatus: '책 한 권의 독서 상태 읽기',
     exportStatus:
@@ -742,7 +746,7 @@ const messages: Record<Locale, DeveloperMessages> = {
     runExample:
       '将 server.ts 保存到新文件夹，把 app-… 换成你的客户端 ID，然后在该文件夹中运行以下命令。打开显示的网址并以个人应用所有者或组织成员身份登录。',
     saveLink: '创建“保存到 REZICS”链接',
-    saveLinkGuide: '无需注册应用。选择版本并复制链接，读者在 REZICS 上确认保存。',
+    saveLinkGuide: '无需注册应用。选择版本和链接语言后即可复制链接。读者自行决定是否保存，你的网站不会收到保存结果。',
     guide: '开发者指南',
     readingStatus: '读取一本书的阅读状态',
     exportStatus: '在已收藏图书或版本的书库菜单中选择“导出这本书的阅读状态”。核对内容后，选择“下载 JSON”。',
@@ -848,7 +852,8 @@ const messages: Record<Locale, DeveloperMessages> = {
     runExample:
       '將 server.ts 存入新資料夾，把 app-… 換成你的用戶端 ID，在該資料夾執行下列指令。開啟顯示的網址，以個人應用程式擁有者或組織成員的身分登入。',
     saveLink: '建立「儲存至 REZICS」連結',
-    saveLinkGuide: '無須註冊應用程式。選擇版本並複製連結，讀者在 REZICS 上確認儲存。',
+    saveLinkGuide:
+      '無須註冊應用程式。選擇版本和連結語言後即可複製連結。讀者自行決定是否儲存，你的網站不會收到儲存結果。',
     guide: '開發者指南',
     readingStatus: '讀取一本書的閱讀狀態',
     exportStatus: '在已收藏書籍或版本的書庫選單中選擇「匯出這本書的閱讀狀態」。確認內容後，選擇「下載 JSON」。',

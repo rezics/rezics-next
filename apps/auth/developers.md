@@ -20,23 +20,8 @@ For example, a French shop selling an English hardback can choose that hardback 
 **Enregistrer dans REZICS** and the ISBN should still match the English hardback. Return to the
 generator and choose **Copy link** for an existing button or **Copy HTML** for a new link.
 
-### Why offer a plain link?
-
-[Google Books static links](https://developers.google.com/books/docs/static-links) distinguish a title search
-from a link to a particular edition. [Telegram’s sharing button](https://core.telegram.org/widgets/share)
-shows the generated embed alongside a preview and documents a separate URL for custom buttons. The person
-following the link still chooses where to send it.
-
-[Sharingbuttons.io](https://sharingbuttons.io/) renders a [sample page](https://github.com/mxstbr/sharingbuttons.io/blob/fd33ca574eeb3e59236ef2eba3ab21391ad495f6/js/components/GeneratorPreview.react.js)
-and makes the generated [HTML and CSS selectable](https://github.com/mxstbr/sharingbuttons.io/blob/fd33ca574eeb3e59236ef2eba3ab21391ad495f6/js/components/GeneratorCode.react.js).
-[Shariff](https://github.com/heiseonline/shariff/blob/e990102d0ed26763522e3044e309985c60ef529f/README.md) separates the language and URL settings, can infer
-a URL from the current page and offers counts through an optional backend.
-
-Keep the public action ahead of client setup, including for signed-out publishers. Link directly to
-the [generator](../web/src/routes/save.tsx) in the current language. It can show the verified edition
-and generate a plain anchor without a widget script or a separate stylesheet. Inferring the target
-from a title or the publisher’s page could select the wrong edition. A click count would tell the
-publisher nothing about the reader’s final choice.
+See the [publisher comparison](../../docs/research/product-visits/PF-59.md) for the choice of a plain
+link, the limits of title matching and why clicks cannot confirm saves.
 
 ## Choose a publisher
 
