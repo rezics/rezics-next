@@ -3,9 +3,11 @@
 [Current contract](../../feeds.md#author-updates)
 
 **Use Author updates for a small reading list of native writers read in sequence.**
-Keep a feed reader for external publications or a backlog that needs independent unread
-flags. Suppose Mira writes five island letters since the last visit. The newest one
-assumes the reader knows about the fog. Her fifth most recent letter explains it.
+Use [Reading queue](issuequeue.md) for independent marks in one browser. Keep a feed
+reader for outside publications or shared read status across devices.
+
+Suppose Mira writes five island letters since the last visit. The newest one assumes
+the reader knows about the fog. Her fifth most recent letter explains it.
 A second writer also named Mira describes the same crossing from the harbour.
 The useful comparison is the next letter from each, with a way back to each account’s
 earlier piece. Sorting the ten newest posts by date could miss either starting point.
@@ -73,6 +75,6 @@ lose the distinction. These are simulated reads, with no live publication eviden
 
 Read letters 1 and 3 while saving 2 for a class. If the reader moves the place to 3,
 the inbox offers 4. Moving it back to 1 recovers 2 but also brings 3 back into the
-sequence. Choose a reader with per-item unread state if that gap matters. Reconsider
-this recommendation if the native product can preserve holes across devices, select
-only letters on this subject and traverse the resulting selection under current access.
+sequence. In one browser, mark 1 and 3 read in Reading queue to keep 2. Choose
+another reader if the class also needs the gap on a second device or a selection
+restricted to letters about this subject.

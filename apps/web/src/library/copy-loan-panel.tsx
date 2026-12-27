@@ -296,7 +296,7 @@ function CopyLoanVisit({
               <LoanControls
                 {...(found ? { item: found, inspectedCopy: copy } : { copy })}
                 today={answer.boundary.today}
-                originating={source}
+                originating={viewer ? { ...source, viewer } : source}
                 disabled={controlsDisabled}
                 onRefresh={refresh}
                 readVersion={readVersion}

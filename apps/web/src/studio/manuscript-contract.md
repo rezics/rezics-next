@@ -174,6 +174,29 @@ read, stored selection, publishing grant or print service is involved.
 [Mounted examples](../stories/content/studio/studio-manuscript-export.stories.tsx) cover a private Book,
 a missing pin, interruption, 521 chapters, a multi-page proof and an order change before delivery.
 
+## Review a returned chapter
+
+[Chapter review copies](manuscript-review-file.ts) use the author’s saved chapter in the Web
+editor. A compiled manuscript can omit a same-named chapter and project an older outline pin.
+Even one matching heading cannot identify the current draft. The chapter file carries a
+fingerprint of catalogue, document, revision and canonical digest. This detects a different
+source without disclosing raw IDs. It cannot authenticate the reviewer. Text is untrusted and
+rendered literally. Neither the file nor its name supplies an address or permission.
+
+One UTF-8 file up to 1 MiB contains the header, title and one numbered line per plain
+paragraph. Rich runs, embedded content, extra, missing or reordered markers, deleted text
+and malformed input cannot silently change structure. The saved block IDs locate the
+corresponding live paragraphs. Local changes prevent adoption of those blocks. Other edits
+preserve the working title, metadata, paragraph attributes, order and unrelated content.
+
+[Review](manuscript-return-view.tsx) shows one changed paragraph per page. The comparison and
+replacement scan the bounded file and chapter linearly. The resulting snapshot must fit in
+2 MiB. Download and application each recheck the current author’s exact head with one read.
+Changing the editor snapshot, dismissal or loss of the visit retires the comparison.
+Applying sets only the working body. Like a whole-body paste it starts a new editor undo
+history. One immediate undo restores the previous working state before further edits.
+**Save draft** still checks the expected revision and uses normal conflict recovery.
+
 ## Confirmed erasure
 
 The [erasure command](manuscript-erase-action.ts) sends the reviewed document head as a quoted `If-Match`

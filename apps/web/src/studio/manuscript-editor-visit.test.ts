@@ -4,6 +4,7 @@ import { atlasDefinition } from '@rezics/document/atlas';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
 import type { HostedDraftPointRequest, HostedOwnedBook, HostedRootAppendRequest } from './hosted-contract';
 import type { ManuscriptNative, ManuscriptView } from './manuscript-contract';
+import { applyParagraphs, chapterCopy, compareChapter } from './manuscript-review-file';
 import { exactTarget, ManuscriptEditorVisit, type ManuscriptSelection } from './manuscript-editor-visit';
 
 const id = (n: number) => '00000000-0000-8000-8000-' + String(n).padStart(12, '0');
@@ -666,4 +667,50 @@ test('a different authorization epoch cannot receive the newly created private b
   visit.edit({ title: opening.title, body: opening.body });
   await visit.save();
   expect(visit.snapshot()).toMatchObject({ phase: 'ended', created: null, working: { title: '' } });
+});
+
+test('the returned second of two identical paragraphs keeps its ID after a local insertion and leaves a local edit intact', async () => {
+  const saved = { ...chapter, body: fromPlainText('At dawn.\nAt dawn.', 'blocks') };
+  const [first, second] = saved.body.doc.content!;
+  const current = normalizeDocument({
+    ...saved.body,
+    doc: {
+      type: 'doc',
+      content: [
+        ...fromPlainText('Before the bell.', 'blocks').doc.content!,
+        { ...first!, content: [{ type: 'text', text: 'By noon.' }] },
+        second!,
+      ],
+    },
+  });
+  const copy = await chapterCopy(saved);
+  const twin = await chapterCopy({ ...saved, documentId: id(19) });
+  if (typeof copy === 'string' || typeof twin === 'string') throw new Error('Missing review copy');
+  const text = (await copy.file.text()).replace('[1] At dawn.', '[1] Early.').replace('[2] At dawn.', '[2] Late.');
+  const file = new File([text], 'review.txt');
+  expect(await compareChapter(file, twin.header, saved, current)).toBe('mismatch');
+  const changes = await compareChapter(file, copy.header, saved, current);
+  if (typeof changes === 'string') throw new Error(changes);
+  expect(applyParagraphs(current, changes, new Set([0, 1]))).toBeNull();
+  const content = applyParagraphs(current, changes, new Set([1]))?.doc.content;
+  expect(content?.slice(0, 2)).toEqual(current.doc.content!.slice(0, 2));
+  expect(content?.[2]).toEqual({ ...second, content: [{ type: 'text', text: 'Late.' }] });
+});
+
+test('an intervening save blocks a returned draft and undo cannot discard later typing', async () => {
+  let head = chapter;
+  const { visit, unexpected } = setup(placed, { readDocument: async () => ok(head) });
+  await visit.open();
+  const state = visit.snapshot();
+  const staged = visit.stageChapter(state, updated.body);
+  if (!staged) throw new Error('Missing undo');
+  visit.edit({ title: 'Still writing' });
+  staged.undo();
+  expect(visit.snapshot().working.title).toBe('Still writing');
+  head = updated;
+  expect(await visit.confirmChapter(visit.snapshot(), new AbortController().signal)).toBe(false);
+  expect(visit.snapshot().error?.kind).toBe('stale');
+  expect(visit.canSave()).toBe(false);
+  expect(unexpected).toEqual([]);
+  visit.dispose();
 });

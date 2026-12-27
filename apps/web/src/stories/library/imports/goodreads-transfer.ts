@@ -1,0 +1,141 @@
+import type { GoodreadsRow } from '../../../library/personal-goodreads-import/native';
+import type { GoodreadsPort } from '../../../library/personal-goodreads-import/port';
+import { GOODREADS_PAGE_SIZE } from '../../../library/personal-goodreads-import/limits';
+
+const subjects = ['Marshes', 'Bridges', 'Islands', 'Rivers', 'Lighthouses', 'Birds', 'Coasts', 'Mountains', 'Gardens'];
+const places = ['South Bay', 'Loch Vale', 'Lake Ebb', 'East Haven', 'Old Harbour', 'Bell Sound'];
+const authors = ['Rosa Lee', 'Jules Kim', 'Dara Levin'];
+const states = [
+  { id: 'planned', label: 'To read' },
+  { id: 'reading', label: 'Reading' },
+  { id: 'completed', label: 'Read' },
+];
+const atlas = 'The Atlas of Quiet Harbours';
+const print = '0192f3a0-6c1e-7b2a-9d4e-00000000aaaa';
+const reprint = '0192f3a0-6c1e-7b2a-a314-00000000aaaa';
+
+function source(ordinal: number) {
+  const subject = subjects[ordinal % subjects.length];
+  const place = places[Math.floor(ordinal / subjects.length) % places.length];
+  const author = authors[Math.floor(ordinal / (subjects.length * places.length)) % authors.length]!;
+  const title = `${subject} of ${place}, a field guide`;
+  const shelf = ['read', 'to-read', 'currently-reading'][ordinal % 3]!;
+  switch (ordinal) {
+    case 0:
+      return [atlas, 'Nao Mizuno', '0306406152', '9780306406157', 'read'];
+    case 1:
+      return ['A Garden for the Rain', 'Leila Haddad', '', '', 'to-read'];
+    case 2:
+      return ['A River Before Dawn', author, '', '9780374602642', shelf];
+    case 8:
+      return [atlas, 'Leila Haddad', '080442957X', '9780374602642', 'to-read'];
+    case 9:
+      return [atlas, 'Nao Mizuno', '', '', 'currently-reading'];
+    case 160:
+      return [atlas, 'Nao Mizuno', '', '', 'read'];
+    case 161:
+      return ['A Different Map', 'Rosa Lee', '', '978-0-306-40615-7', 'to-read'];
+    case 162:
+      return ['The Last Crossing', 'Dara Levin', '', '', 'read'];
+    default:
+      return [title, author, '', '', shelf];
+  }
+}
+
+const rows = Array.from({ length: 163 }, (_, ordinal) => source(ordinal));
+export const transferCsv = [
+  'Title,Author,ISBN,ISBN13,Exclusive Shelf,My Review',
+  ...rows.map((fields) =>
+    [...fields, 'Private note\nnot imported'].map((field) => '"' + field.replaceAll('"', '""') + '"').join(','),
+  ),
+].join('\r\n');
+
+export function transferFixture(interrupt: boolean): GoodreadsPort {
+  const entries = new Map<string, string>();
+  type Choice = { ordinal: number; targetId: string; state: string };
+  const choices = new Map<string, Choice>();
+  let lostPage = interrupt;
+  let lostReply = interrupt;
+  let retry: Parameters<GoodreadsPort['apply']>[0] | null = null;
+  function previewRow(ordinal: number): GoodreadsRow {
+    const [title, author, isbn, isbn13, shelf] = rows[ordinal]!;
+    const duplicateOf = ordinal === 160 ? 9 : ordinal === 161 ? 0 : null;
+    const id = '0192f3a0-6c1e-7b2a-9d4e-' + String(ordinal).padStart(12, '0');
+    const ids = duplicateOf !== null || ordinal === 2 ? [] : ordinal === 0 || ordinal === 9 ? [print, reprint] : [id];
+    const candidates = ids.map((target) => ({
+      id: target,
+      label: title!,
+      states,
+      existingState: ordinal === 1 ? 'reading' : (entries.get(target) ?? null),
+    }));
+    return {
+      ordinal,
+      title: title!,
+      author: author!,
+      isbn: isbn || null,
+      isbn13: isbn13 || null,
+      exclusiveShelf: shelf!,
+      basis: duplicateOf !== null ? 'duplicate' : ordinal === 0 ? 'isbn' : 'title',
+      duplicateOf,
+      candidates,
+      rowToken: ids.length ? String(ordinal) : null,
+      match:
+        duplicateOf !== null
+          ? 'duplicate'
+          : ordinal === 2
+            ? 'unmatched'
+            : ordinal === 10
+              ? 'incomplete'
+              : ids.length === 1
+                ? 'exact'
+                : 'multiple',
+    };
+  }
+  return {
+    async preview({ csv, after = -1 }) {
+      if (csv.trim() === 'Title') return { kind: 'ok', value: { after, next: null, total: 0, rows: [] } };
+      if (csv !== transferCsv) return { kind: 'refused', status: 422 };
+      if (after === 7 && lostPage) {
+        lostPage = false;
+        return { kind: 'uncertain' };
+      }
+      const start = after + 1;
+      const end = Math.min(start + GOODREADS_PAGE_SIZE, rows.length);
+      return {
+        kind: 'ok',
+        value: {
+          after,
+          next: end < rows.length ? end - 1 : null,
+          total: rows.length,
+          rows: rows.slice(start, end).map((_, index) => previewRow(start + index)),
+        },
+      };
+    },
+    async review({ rowToken, targetId, state }) {
+      const ordinal = Number(rowToken);
+      const candidate = previewRow(ordinal).candidates.find((item) => item.id === targetId);
+      if (!candidate || candidate.existingState !== null || !candidate.states.some((item) => item.id === state))
+        return { kind: 'refused', status: 409 };
+      const reviewToken = String(choices.size);
+      choices.set(reviewToken, { ordinal, targetId, state });
+      return { kind: 'ok', value: { ordinal, targetId, state, reviewToken } };
+    },
+    async apply(body) {
+      if (retry && body !== retry) throw new Error('Expected the original batch');
+      const results = body.rows.map(({ reviewToken }) => {
+        const item = choices.get(reviewToken);
+        if (!item) throw new Error('Missing choice');
+        const outcome = !retry && entries.has(item.targetId) ? ('stale' as const) : ('applied' as const);
+        if (!retry && outcome === 'applied') entries.set(item.targetId, item.state);
+        return { ...item, outcome };
+      });
+      if (lostReply) {
+        lostReply = false;
+        retry = body;
+        return { kind: 'uncertain' };
+      }
+      retry = null;
+      return { kind: 'ok', value: { rows: results } };
+    },
+  };
+}

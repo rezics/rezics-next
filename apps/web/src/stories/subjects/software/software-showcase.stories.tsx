@@ -398,7 +398,7 @@ export const WithdrawnBuild: Story = {
 };
 
 export const AlternativeSearchRetry: Story = {
-  args: { release: true, member: false },
+  args: { release: true, member: false, fileChoices: true },
   beforeEach: () => {
     interruptNextPage(true);
     return () => interruptNextPage(false);
@@ -407,7 +407,7 @@ export const AlternativeSearchRetry: Story = {
     docs: {
       description: {
         story:
-          'Find alternatives for offline notes on Linux with an MIT license. Retry the interrupted second page, compare Birch and inspect its license. Return and check Tern for missing evidence.',
+          'Find alternatives for offline notes on Linux with an MIT license. Retry the interrupted second page, compare Birch and inspect its license. Keep Sky Ledger, Birch and Tern. Edit the shortlist requirements to include arm64. Inspect both Birch files on the second page, choose one and reopen the shortlist.',
       },
     },
   },

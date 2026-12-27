@@ -192,6 +192,45 @@ continuing to older records. Keep 20 rows and a lookahead, with at most
 local library, checking up to 48 ranges per marked clip. It never loads
 the library into memory or requests the page.
 
+## Private library backups
+
+In **Web clipper → Saved → Backups**, review a complete local snapshot or
+choose a Connect backup. [Reader instructions](../../docs/products/applications/connect.md#move-saved-clips)
+and [comparison](../../docs/research/product-visits/clipmove.md). Try **Choose backup**
+in [Saved research](http://127.0.0.1:6011/?path=/story/connect-web-clipper--saved-research).
+Inspect the occupied Harbor clocks name, restore, then find the evening
+recording under Highlights. The story uses a sample file and in-memory stores.
+
+The [private JSON format](src/capture/backup.ts) carries saved copies and
+ordered sets. Set members are zero-based positions in the file. They never
+address device records. Check source admission, rebuild passage Markdown,
+validate the part and each mark against the same saved string and reject
+incomplete sets. Article Markdown remains text. Nothing in the file
+requests a site visit, grants permission or changes a template.
+
+Pair complete records in a fixed field order, using sorted device keys
+within each group of identical copies. For two identical copies in one
+file and one on the device, allocate one new key. Assign both in key order
+so repeating the import yields the same set references. Different notes or
+queue positions keep copies separate. Allocate fresh revisions. Reuse a set
+only for the same normalized name and ordered keys, checking numbered
+alternatives for a conflict. Reserve names in the incoming file as well.
+
+Read the two stores together, independent of the 20-row results page.
+At confirmation, the [writer](src/capture/backup-store.ts) rechecks all
+keys and revisions and adds both kinds of record in one transaction.
+A competing edit invalidates the preview. Only completion counts as success.
+A retry after a lost receipt can find every addition already present.
+
+Bound file bytes and the sum of UTF-8 JSON record sizes on device at
+16 MiB each, up to 5,000 clips and 1,000 sets. Check before parsing a
+file, while walking records and before offering a merge. A saved Markdown
+body is limited to one million UTF-16 units for transfer. The complete
+snapshot and matching tables cost memory proportional to the bounded data.
+Identical keys require sorting within a group. Name conflicts can scan
+the occupied suffixes per set. Review ten rows at a time. Browser quota
+can still reject a write independently of these limits.
+
 ## Read later
 
 In **Web clipper → New clip**, preview a passage, article or site template.

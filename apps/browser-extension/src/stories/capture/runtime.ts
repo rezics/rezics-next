@@ -9,7 +9,8 @@ import {
   type SavedClip,
 } from '../../capture/saved';
 import type { CaptureServices } from '../../capture/services';
-import { annotated, discussions, realms, saved, subjects, template } from './fixtures';
+import { createBackup, libraryVersion } from '../../capture/backup';
+import { annotated, highlighted, discussions, realms, saved, subjects, template } from './fixtures';
 import { passageFile, queuePlace } from '../../capture/reading';
 import { createTab } from './tab';
 
@@ -88,6 +89,23 @@ export function createCapture(record: (message: string) => void, options: Option
       if (action === 'delete') clips.delete(clip.id);
       else clips.set(clip.id, next);
       return next;
+    },
+    selectBackup() {
+      const { blob } = createBackup({
+        clips: highlighted,
+        sets: [{ name: 'Harbor clocks', key: 'harbor clocks', revision: '1', ids: ['ferry-times', 'hydrophones'] }],
+      });
+      return new File([blob], 'field-library.json');
+    },
+    async transferLibrary(signal, restore) {
+      signal.throwIfAborted();
+      const library = { clips: [...clips.values()], sets: [...sets.values()] };
+      if (restore) {
+        if (restore.version !== libraryVersion(library)) throw Error('The library changed. Review the backup again.');
+        for (const clip of restore.additions.clips) clips.set(clip.id, clip);
+        for (const set of restore.additions.sets) sets.set(set.key, set);
+      }
+      return library;
     },
     selectPassage() {
       const passage = passageFile({

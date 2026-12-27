@@ -151,6 +151,79 @@ keeps already shared pages in place and treats inherited access separately. Thes
 showing independent routes to the same work. REZICS keeps its existing notebook boundary. No nested
 overrides, administrative reassignment or implicit successor is needed for a departing collaborator.
 
+#### Before the notebook owner leaves
+
+If the team and contributors consent to an independent copy, agree on the last saved
+revision, the person who may retain it and a private delivery channel while both accounts
+still have access. The [departure comparison](../research/product-visits/successor.md)
+explains when to keep a team workspace. The pilot stays test-only. This operation leaves
+the original owner, account rights, publication, grants and erasure rules unchanged.
+
+1. **Check the source.** Open the saved manual from the notebook. Compare the text and
+   inspect the notebook, document and revision IDs. Save outstanding edits first.
+   Under **Document actions**, choose **Hand off this manual**. Review references,
+   media, licence and Subject IDs. **Explore children** pages through visible direct
+   children left behind. Check deeper branches from the outline. The file includes
+   private text, metadata and reference addresses, even when a linked target cannot be
+   opened. Exclude unsuitable material before starting. Child documents, target bodies,
+   image files, history, publication and permissions do not travel with it.
+2. **As owner**, ask the intended editor to open the exact manual in their own session
+   and check that **Accept a manual** is available. **Review editors** lists direct
+   Editors only. Continue past pages with no match. Check the exact account ID together.
+   A Realm grant alone cannot identify an individual on this roster. Review the entire
+   notebook audience before considering any separate role change. Approve the download
+   only with permission to give this editor a lasting copy. Deliver it privately yourself.
+   Anyone who gets the file can read it. Revocation cannot retrieve it.
+3. **As the receiving editor**, confirm the sender and permission independently. On the
+   same working revision choose **Accept a manual**, enter a distinct notebook name and
+   choose the file. Check the preview and confirm. This creates one new account-owned
+   notebook with one root document and no grants. Restoring to an existing notebook
+   could expose the manual to that notebook’s audience. Retry an uncertain creation
+   in the same visit. If you leave with the result unknown, check your notebooks before
+   trying another creation.
+4. **Read the new copy** and append a real first update. Save and reopen. An uncertain
+   revision keeps its exact retry. A failed readback repeats only the read. Download
+   the acknowledgement and send it back privately. Keep it with the approved source
+   file as the private record of origin. Open the new editor, check links and replace
+   missing images with permitted uploads. [Review access](#when-a-contributor-leaves)
+   on this new notebook independently. Ask continuing editors to save and reopen an
+   actual correction there before anyone exits.
+5. **As the departing owner**, return to the same source and direct editor. Choose
+   the returned acknowledgement. Compare the destination IDs with the editor directly.
+   Files are unsigned. A match authenticates neither the sender nor the current state
+   of the destination. If the source has changed, reconcile the later edits together.
+   Stop if either party loses access before the review. No step completes an account
+   exit, withdraws a publication or redirects an old link.
+
+**Operation and bounds.** [Web](../../apps/web/src/knowledge/manual-succession.tsx)
+requires the existing collaboration and owner export admissions to send. To receive,
+the editor needs collaboration revision, owner outline, private read and revision,
+and the gated [notebook preview and restore](references.md#restore-authoring-files).
+Each requested grant or child page replaces at most 20 rows in native order. Row 21
+needs a continuation. Children use the observed structure, one parent at a time.
+Download checks a fresh owner export, current role and head and the selected direct
+grant page. No membership expansion or notebook backup read is required.
+
+The [file reader](../../apps/web/src/knowledge/manual-file.ts) bounds the handoff at
+3 MiB plus 1 KiB for its wrapper. It checks duplicate keys, recipient, source IDs,
+revision and digest, then compares the complete canonical authoring payload with the
+admitted head. Exports carrying separate copy provenance are ineligible because the
+collaborator cannot verify those fields. Web wraps the checked export in a single-root
+backup for native validation and atomic creation under the recipient’s authority.
+Preview, confirmation and restore retry recheck the current collaborative role and
+head. These observations cannot lock two accounts or prevent a later change.
+
+[Readback](../../apps/web/src/knowledge/manual-receive.tsx) checks the new structure,
+single root and private text. The first update appends up to 4,000 characters within
+the ordinary 2 MiB body bound. It uses the destination’s observed revision and
+credential. The receipt must lead to that saved body before acknowledgement. Another
+source check and destination head read precede download. The 4 KiB acknowledgement
+limit covers the source IDs and body digest, receiving account, new notebook,
+document and both destination revisions. No prose, credentials or new server-side
+ownership record is included. The ordinary restore starts independent history.
+Each file pass is bounded by the selected document and its manifest, independent
+of the size of the rest of the notebook.
+
 ### Private lifecycle
 
 Trash, restoration, erasure, legal holds, moderation and account termination follow [Deletion](../deletion.md).

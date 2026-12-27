@@ -2,7 +2,7 @@ import { ImportPageContent } from '../personal-list-import/catalogue-target';
 import { PageContent } from '../../shell/page-content';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ImportFileField } from '../../features/import-review/file-field';
-import { ImportBatchItem, ImportBatchList } from '../../features/import-review/batch-list';
+import { TransferBatch } from './batch';
 import { ImportDeparture } from '../../features/import-review/departure';
 import { useRouter } from '@tanstack/react-router';
 import { ImportAction as Button } from '../../features/import-review/controls';
@@ -17,29 +17,25 @@ import {
   ImportReviewHeader,
   useImportPageFocus,
 } from '../personal-list-import/page-navigation';
-import {
-  ImportEmpty,
-  ImportJourney,
-  ImportReturn,
-  ImportUploadPanel,
-  ReviewedChoices,
-} from '../personal-list-import/presentation';
+import { ImportJourney, ImportReturn, ImportUploadPanel, ReviewedChoices } from '../personal-list-import/presentation';
 import { ImportReviewJump } from '../personal-list-import/review-jump';
 import { usePersonalImportVisit, type VndbVisit } from '../personal-list-import/visit';
 import { GOODREADS_CSV_BYTES, GOODREADS_MAX_ROWS, GOODREADS_PAGE_SIZE } from './limits';
 import type { GoodreadsOutcome, GoodreadsPreview, GoodreadsReply, GoodreadsRequest, GoodreadsRow } from './native';
 import { useGoodreadsPort } from './port';
-import { GoodreadsReviewRow, ReviewedEdition, type GoodreadsChoice, type GoodreadsDisposition } from './row';
+import { GoodreadsReviewRow, type GoodreadsChoice, type GoodreadsDisposition } from './row';
 
-type Reviewed = {
-  ordinal: number;
-  title: string;
-  targetId: string;
-  edition: GoodreadsChoice['edition'];
-  state: string;
-  stateId: string;
-  token: string;
-};
+import {
+  reconcile,
+  remainingRows,
+  reopen,
+  reviewedItems,
+  type Decisions,
+  type Draft,
+  type Reviewed,
+} from './decisions';
+import { TransferProgress } from './progress';
+
 type ApplyCommand = Extract<GoodreadsRequest, { kind: 'apply' }>['body'];
 type Confirmation = { items: Reviewed[]; body: ApplyCommand };
 /** Partial, duplicated or unrelated results cannot settle a sealed confirmation. */
@@ -123,11 +119,14 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
   const [page, setPage] = useState<GoodreadsPreview | null>(null);
   const [revision, setRevision] = useState(0);
   const [positions] = useState(() => new ImportPageCoordinates(-1));
-  const [failedAfter, setFailedAfter] = useState<number | null>(null);
+  const [failed, setFailed] = useState<{ after: number; focus: number | null } | null>(null);
+  const focusRow = useRef<number | null>(null);
+  const list = useRef<HTMLUListElement>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   const [noticeRow, setNoticeRow] = useState<number | null>(null);
-  const [reviews, setReviews] = useState<Map<number, Reviewed>>(() => new Map());
-  const [dispositions, setDispositions] = useState<Map<number, GoodreadsDisposition>>(() => new Map());
+  const [decisions, setDecisions] = useState<Decisions>(() => new Map());
+  const reviews = reviewedItems(decisions);
+  const progress = remainingRows(page?.total ?? 0, decisions);
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null);
   const [outcomes, setOutcomes] = useState<GoodreadsOutcome[]>([]);
   const [uncertain, setUncertain] = useState(false);
@@ -135,15 +134,24 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
   const [file, setFile] = useState<File | null>(null);
   const pageStatus = useImportPageFocus(revision);
   const fileInput = useRef<HTMLInputElement>(null);
+  const recovery = useRef<HTMLDivElement>(null);
   const stageHeading = useRef<HTMLHeadingElement>(null);
   useLoadingFeedback(busy);
 
   useEffect(() => () => visit.retire(), [visit]);
   useEffect(() => {
     if (stage === 'confirm' || stage === 'results') stageHeading.current?.focus();
-    if (stage === 'review') pageStatus.current?.focus();
+    if (stage === 'review') {
+      if (focusRow.current === null) pageStatus.current?.focus();
+      else focusSource(focusRow.current);
+      focusRow.current = null;
+    }
     if (stage === 'upload' && revision > 0) fileInput.current?.focus();
   }, [pageStatus, stage, revision]);
+
+  useEffect(() => {
+    if (failed) recovery.current?.querySelector('button')?.focus();
+  }, [failed]);
 
   async function run(task: () => Promise<void>) {
     if (!visit.current() || reading.current) return;
@@ -161,8 +169,8 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
   function observe(current: GoodreadsPreview) {
     positions.observe(current.after);
     setPage(current);
-    setReviews(new Map());
-    setFailedAfter(null);
+    setDecisions((saved) => reconcile(saved, current, mustRefresh));
+    setFailed(null);
     setConfirmation(null);
     setNoticeRow(null);
     setStage('review');
@@ -175,11 +183,11 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
     setFile(null);
     setStage('upload');
     setPage(null);
-    setReviews(new Map());
-    setDispositions(new Map());
+    setDecisions(new Map());
+    focusRow.current = null;
     setConfirmation(null);
     setOutcomes([]);
-    setFailedAfter(null);
+    setFailed(null);
     setNotice(null);
     setUncertain(false);
     setMustRefresh(false);
@@ -231,45 +239,62 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
     });
   }
 
-  function read(after: number | null) {
+  function focusSource(ordinal: number) {
+    const heading = list.current?.querySelector<HTMLElement>(`[data-source-row="${ordinal}"] h3`);
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView?.({ block: 'center' });
+  }
+
+  function locate(ordinal: number) {
+    if (!page || busy || ordinal < 0 || ordinal >= page.total) return;
+    if (stage === 'review' && page.rows.some((row) => row.ordinal === ordinal)) {
+      focusSource(ordinal);
+      return;
+    }
+    read(Math.floor(ordinal / GOODREADS_PAGE_SIZE) * GOODREADS_PAGE_SIZE - 1, ordinal);
+  }
+
+  function read(after: number | null, focus: number | null = null) {
     const csv = source.current;
     if (after === null || csv === null || (uncertain && !mustRefresh)) return;
     void run(async () => {
       const result = await port.preview({ csv, after }, visit).catch(() => ({ kind: 'uncertain' as const }));
       if (!visit.current() || denied(result)) return;
-      if (result.kind === 'ok' && result.value.after === after) {
+      if (
+        result.kind === 'ok' &&
+        result.value.after === after &&
+        result.value.total === page?.total &&
+        (focus === null || result.value.rows.some((row) => row.ordinal === focus))
+      ) {
+        focusRow.current = focus;
         if (mustRefresh) {
           setConfirmation(null);
           setMustRefresh(false);
           setUncertain(false);
         }
         observe(result.value);
+        if (stage === 'confirm' && !mustRefresh && focus !== null) {
+          setDecisions((current) => {
+            const item = current.get(focus);
+            return item?.kind === 'reviewed' ? new Map(current).set(focus, reopen(item)) : current;
+          });
+        }
       } else if (mustRefresh) {
         setNotice('conflict');
       } else {
-        setFailedAfter(after);
+        setFailed({ after, focus });
       }
     });
   }
 
-  function removeReview(ordinal: number) {
-    if (noticeRow === ordinal) {
-      setNotice(null);
-      setNoticeRow(null);
-    }
-    setReviews((current) => {
+  function edit(row: GoodreadsRow, value: GoodreadsDisposition | Draft | null) {
+    if (busy) return;
+    setNotice(null);
+    setNoticeRow(null);
+    setDecisions((current) => {
       const next = new Map(current);
-      next.delete(ordinal);
-      return next;
-    });
-  }
-
-  function dispose(ordinal: number, value: GoodreadsDisposition | null) {
-    removeReview(ordinal);
-    setDispositions((current) => {
-      const next = new Map(current);
-      if (value === null) next.delete(ordinal);
-      else next.set(ordinal, value);
+      if (value === null) next.delete(row.ordinal);
+      else next.set(row.ordinal, { ordinal: row.ordinal, title: row.title, ...value });
       return next;
     });
   }
@@ -277,6 +302,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
   function review(row: GoodreadsRow, { edition, stateLabel, ...body }: GoodreadsChoice) {
     if (
       stage !== 'review' ||
+      reviews.length >= GOODREADS_PAGE_SIZE ||
       !row.rowToken ||
       row.rowToken !== body.rowToken ||
       !row.candidates.some(
@@ -287,9 +313,8 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
       )
     )
       return;
-    removeReview(row.ordinal);
     setNoticeRow(row.ordinal);
-    if ([...reviews.values()].some((item) => item.ordinal !== row.ordinal && item.targetId === body.targetId)) {
+    if (reviews.some((item) => item.ordinal !== row.ordinal && item.targetId === body.targetId)) {
       setNotice('target');
       return;
     }
@@ -306,7 +331,13 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
         setNotice('review');
         return;
       }
-      const reviewed = {
+      const reviewed: Reviewed = {
+        kind: 'reviewed',
+        author: row.author,
+        isbn: row.isbn,
+        isbn13: row.isbn13,
+        basis: row.basis,
+        exclusiveShelf: row.exclusiveShelf,
         ordinal: row.ordinal,
         title: row.title || m.library_goodreads_untitled(),
         targetId: body.targetId,
@@ -315,15 +346,16 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
         stateId: body.state,
         token: result.value.reviewToken,
       };
-      setReviews((current) => new Map(current).set(row.ordinal, reviewed));
+      setDecisions((current) => new Map(current).set(row.ordinal, reviewed));
     });
   }
 
   function openConfirmation() {
-    const items = page?.rows.flatMap((row) => reviews.get(row.ordinal) ?? []) ?? [];
+    const items = reviews;
     if (!items.length) return;
     const body = { rows: items.map(({ token }) => Object.freeze({ reviewToken: token })) };
     Object.freeze(body.rows);
+    setFailed(null);
     setConfirmation({ items, body: Object.freeze(body) });
     setNotice(null);
     setStage('confirm');
@@ -332,6 +364,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
   function apply() {
     if (stage !== 'confirm' || !confirmation || mustRefresh) return;
     void run(async () => {
+      setFailed(null);
       const result = await port.apply(confirmation.body, visit).catch(() => ({ kind: 'uncertain' as const }));
       if (!visit.current() || denied(result)) return;
       if (
@@ -352,20 +385,26 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
         return;
       }
       setUncertain(false);
-      setReviews(new Map());
-      setFailedAfter(null);
+      setFailed(null);
       setOutcomes(result.value.rows);
-      setDispositions((current) => {
+      setDecisions((current) => {
         const next = new Map(current);
-        for (const item of result.value.rows) {
-          const choice = confirmation.items.find((review) => review.ordinal === item.ordinal);
-          if (item.outcome === 'applied' && choice)
-            next.set(item.ordinal, {
-              kind: 'applied',
-              targetId: choice.targetId,
-              edition: choice.edition,
-              state: choice.state,
-            });
+        for (const choice of confirmation.items) {
+          const outcome = result.value.rows.find((row) => row.ordinal === choice.ordinal);
+          next.set(
+            choice.ordinal,
+            outcome?.outcome === 'applied'
+              ? {
+                  kind: 'applied',
+                  ordinal: choice.ordinal,
+                  title: choice.title,
+                  targetId: choice.targetId,
+                  edition: choice.edition,
+                  state: choice.state,
+                  stateId: choice.stateId,
+                }
+              : reopen(choice),
+          );
         }
         return next;
       });
@@ -379,6 +418,7 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
       return;
     }
     setConfirmation(null);
+    setFailed(null);
     setNotice(null);
     setStage('review');
   }
@@ -390,6 +430,13 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
       : notice === 'size' || notice === 'format'
         ? noticeText(notice)
         : undefined;
+  const conflict = noticeRow === null ? undefined : decisions.get(noticeRow);
+  const conflictRow = conflict?.kind === 'draft' ? reviews.find((item) => item.targetId === conflict.targetId) : null;
+  const retryPage = failed && (
+    <div ref={recovery}>
+      <ImportPageReadRecovery busy={busy} onRetry={() => read(failed.after, failed.focus)} />
+    </div>
+  );
   const position = positions.position();
   const pages =
     page &&
@@ -410,7 +457,13 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
     >
       <header className="space-y-4">
         <PageHeading>{m.library_goodreads_title()}</PageHeading>
-        <ImportJourney stage={stage} allowSourceChange={!busy} help={m.library_goodreads_private_help()} />
+        <ImportJourney
+          stage={stage}
+          allowSourceChange={!busy}
+          help={[m.library_goodreads_private_help(), m.library_goodreads_batch({ count: GOODREADS_PAGE_SIZE })].join(
+            ' ',
+          )}
+        />
       </header>
       {notice && !fileError && notice !== 'file' && notice !== 'target' && notice !== 'review' ? (
         <p role="alert" className="border-l-2 border-primary pl-4 text-sm">
@@ -458,59 +511,95 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
               onNext={() => read(page.next)}
             />
           ) : null}
-          {failedAfter !== null ? <ImportPageReadRecovery busy={busy} onRetry={() => read(failedAfter)} /> : null}
-          {page.rows.length === 0 ? <ImportEmpty /> : null}
+          {stage === 'review' && retryPage}
+          {page.rows.length > 0 && (
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <div className="flex items-center gap-1">
+                  <ReviewedChoices count={reviews.length} />
+                  <span className="text-sm text-muted-foreground">/ {GOODREADS_PAGE_SIZE}</span>
+                </div>
+                <Button type="button" disabled={busy || !reviews.length} onClick={openConfirmation}>
+                  {m.library_anilist_continue_confirm()}
+                </Button>
+              </div>
+              <TransferProgress
+                decisions={decisions}
+                remaining={progress.remaining}
+                added={progress.added}
+                busy={busy}
+                onLocate={locate}
+              />
+            </div>
+          )}
+          {page.rows.length === 0 && (
+            <p role="status" className="text-muted-foreground">
+              {m.library_goodreads_empty()}
+            </p>
+          )}
           <ImportReviewJump
             key={revision}
             listId={reviewListId}
             offset={page.after + 1}
             busy={busy}
             rows={page.rows.map((row) => {
-              const disposition = dispositions.get(row.ordinal);
+              const decision = decisions.get(row.ordinal);
               return {
                 title: row.title || m.library_goodreads_untitled(),
-                reviewed: reviews.has(row.ordinal) || !!disposition,
+                reviewed: !!decision && decision.kind !== 'draft',
               };
             })}
           />
-          <ul id={reviewListId} className="divide-y border-y">
+          <ul ref={list} id={reviewListId} className="divide-y border-y">
             {page.rows.map((row) => (
               <GoodreadsReviewRow
                 key={`${revision}:${row.ordinal}`}
                 row={row}
                 busy={busy}
-                disposition={dispositions.get(row.ordinal)}
-                reviewed={reviews.has(row.ordinal)}
+                decision={decisions.get(row.ordinal)}
+                full={reviews.length >= GOODREADS_PAGE_SIZE}
+                onLocate={locate}
                 feedback={
                   noticeRow === row.ordinal && (notice === 'review' || notice === 'target') ? (
                     <div className="space-y-2">
                       <p role="alert" className="text-sm text-destructive">
                         {noticeText(notice)}
                       </p>
+                      {notice === 'target' && conflictRow && (
+                        <Button
+                          type="button"
+                          variant="link"
+                          disabled={busy}
+                          onClick={() => locate(conflictRow.ordinal)}
+                        >
+                          {m.rwimportjump_position({ position: conflictRow.ordinal + 1 })}
+                        </Button>
+                      )}
                       {notice === 'review' ? (
-                        <Button type="button" variant="outline" disabled={busy} onClick={() => read(page.after)}>
+                        <Button
+                          type="button"
+                          variant="outline"
+                          disabled={busy}
+                          onClick={() => read(page.after, row.ordinal)}
+                        >
                           {m.library_goodreads_refresh()}
                         </Button>
                       ) : null}
                     </div>
                   ) : null
                 }
-                onEdit={() => removeReview(row.ordinal)}
+                onEdit={(draft) => edit(row, draft)}
                 onChoose={(choice) => review(row, choice)}
-                onDisposition={(value) => dispose(row.ordinal, value)}
+                onDisposition={(value) => edit(row, value)}
               />
             ))}
           </ul>
           {pages.bottom}
-          <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-            <div className="min-w-0 flex-1 basis-60 space-y-1">
-              <ReviewedChoices count={reviews.size} />
-              <p className="text-sm text-muted-foreground">{m.library_import_page_confirm_local()}</p>
-            </div>
-            <Button type="button" disabled={busy || !reviews.size} onClick={openConfirmation}>
-              {m.library_anilist_continue_confirm()}
+          {progress.remaining > 0 && page.total > page.rows.length && (
+            <Button type="button" variant="outline" disabled={busy} onClick={() => locate(progress.first)}>
+              {m.library_goodreads_continue({ position: progress.first + 1 })}
             </Button>
-          </div>
+          )}
         </section>
       ) : null}
       {stage === 'confirm' && confirmation ? (
@@ -519,13 +608,8 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
             {m.library_import_confirm()}
           </h2>
           <p className="text-sm text-muted-foreground">{m.library_goodreads_confirm_help()}</p>
-          <ImportBatchList>
-            {confirmation.items.map((item) => (
-              <ImportBatchItem key={item.ordinal} title={item.title}>
-                <ReviewedEdition item={item} />
-              </ImportBatchItem>
-            ))}
-          </ImportBatchList>
+          <TransferBatch items={confirmation.items} busy={busy} onLocate={uncertain || mustRefresh ? null : locate} />
+          {retryPage}
           <div className="flex flex-wrap gap-2">
             {mustRefresh ? (
               <Button type="button" disabled={busy} onClick={() => read(page?.after ?? null)}>
@@ -555,30 +639,24 @@ function GoodreadsSession({ visit }: { visit: VndbVisit }) {
               total: confirmation.items.length,
             })}
           </p>
-          <ImportBatchList>
-            {confirmation.items.map((item) => {
-              const outcome = outcomes.find((row) => row.ordinal === item.ordinal);
-              return (
-                <ImportBatchItem key={item.ordinal} title={item.title}>
-                  <ReviewedEdition item={item} />
-                  <p>{outcome?.outcome === 'applied' ? m.library_goodreads_applied() : m.library_goodreads_stale()}</p>
-                </ImportBatchItem>
-              );
-            })}
-          </ImportBatchList>
-          {failedAfter !== null ? (
-            <ImportPageReadRecovery busy={busy} onRetry={() => read(failedAfter)} />
-          ) : (
+          <TransferBatch items={confirmation.items} outcomes={outcomes} busy={busy} onLocate={null} />
+          {retryPage}
+          <div className="flex flex-wrap gap-2">
+            {progress.remaining > 0 && (
+              <Button type="button" disabled={busy} onClick={() => locate(progress.first)}>
+                {m.library_goodreads_continue({ position: progress.first + 1 })}
+              </Button>
+            )}
             <Button type="button" variant="outline" disabled={busy} onClick={returnToReview}>
               {m.library_anilist_return_review()}
             </Button>
-          )}
+          </div>
         </section>
       ) : null}
       {router ? (
         <ImportDeparture
           title={m.rw_portability_leave_goodreads()}
-          active={busy || stage === 'review' || stage === 'confirm'}
+          active={busy || stage === 'review' || stage === 'confirm' || (stage === 'results' && progress.remaining > 0)}
           locked={busy || uncertain}
           description={busy || uncertain ? m.library_anilist_leave_pending() : m.library_anilist_leave_help()}
           stayLabel={m.library_anilist_stay()}

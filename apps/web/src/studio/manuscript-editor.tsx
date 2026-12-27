@@ -54,6 +54,7 @@ import { writingDeskCopy } from './writing-desk-copy';
 import { releaseCopy } from './hosted-release-preparation-copy';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { ManuscriptList, ManuscriptReadOnly, ManuscriptVersions } from './manuscript-editor-history';
+import { ChapterReturn } from './manuscript-return-view';
 import { ManuscriptPaste } from './manuscript-editor-paste';
 import type { ManuscriptSubjectReturn } from './manuscript-subject-return';
 import { ManuscriptSubjects } from './manuscript-editor-subjects';
@@ -323,12 +324,11 @@ function Editor({
   const busy = phase !== 'editing';
   const stale = error?.kind === 'stale';
   // After a save or visibility change the live document can be newer than the inventory row.
-  const currentDocument =
+  const activeDocument =
     selection.kind !== 'create' &&
     phase === 'editing' &&
     !error &&
     !history &&
-    !dirty &&
     !uploading &&
     !state.copiedFrom &&
     owner?.item.threadId === null &&
@@ -340,6 +340,7 @@ function Editor({
     saved.revisionId === saved.headRevisionId &&
     saved.authorId === binding.viewer.accountId &&
     visit.isCurrent();
+  const currentDocument = activeDocument && !dirty;
   const readerOpening = currentDocument && opening && published;
   const update = published && saved.openingChanged;
   const openingReview = review?.kind === 'opening' ? review : null;
@@ -1148,6 +1149,9 @@ function Editor({
                     locale={options.locale}
                   />
                 </p>
+              ) : null}
+              {activeDocument && !opening && snapshot === 'ready' ? (
+                <ChapterReturn key={saved.documentId} visit={visit} state={state} locale={locale} />
               ) : null}
               {currentDocument && !placementDirty && visit.canCopyVersion() ? (
                 <ManuscriptPaste key={saved.revisionId} visit={visit} state={state} locale={locale} />

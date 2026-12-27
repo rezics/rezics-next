@@ -21,12 +21,13 @@ import { SidebarContext } from '../shell/sidebar-controls';
 import { firstPosition, targetPosition, type Position } from './reading';
 import { operations, Retry, useUpdateRead } from './update-read';
 import { IssueInbox, type InboxPosition, type InboxVisit } from './issue-inbox';
+import { ReadingQueue, type QueueVisit } from './reading-queue';
 import type { Issue } from './next-issue';
 
 type Subscription = NonNullable<SidebarSettings['authorUpdates']>[number];
 type Order = 'newest' | 'oldest';
 type Visit = { key: string; owner: string; accountId: string; order: Order; position: Position };
-const returns = new WeakMap<AnyRouter, Visit | InboxVisit>();
+const returns = new WeakMap<AnyRouter, Visit | InboxVisit | QueueVisit>();
 
 // A Channel can open an exact preview without putting this account selection in a shared URL.
 const previews = new WeakMap<AnyRouter, { visit: string; accountId: string; session: object }>();
@@ -99,6 +100,7 @@ export function AuthorUpdates() {
     const last = returns.get(router);
     return last?.owner === owner && last.key === router.history.location.state.__TSR_key ? last : undefined;
   });
+  const [initialMarked, setInitialMarked] = useState(false);
   const inboxVisit = resume && 'inbox' in resume ? resume : undefined;
   const [position, move] = useState<InboxPosition>(() => inboxVisit?.inbox ?? { offset: 0, scans: {} });
   const [selected, select] = useState(() => {
@@ -125,7 +127,8 @@ export function AuthorUpdates() {
   }, [busy, subscriptions.length, position]);
 
   const ids = subscriptions.map((row) => row.accountId);
-  if (selected && !ids.includes(selected)) ids.push(selected);
+  const queue = selected === 'queue' && subscriptions.length > 0 && !handle;
+  if (selected && selected !== 'queue' && !ids.includes(selected)) ids.push(selected);
   const directory = useUpdateRead(ids, ids.length > 0, async (options) => {
     const { updateAuthors } = await import('./actions');
     return updateAuthors({ ...options, data: { ...options.data, lookup: { ids } } });
@@ -135,8 +138,8 @@ export function AuthorUpdates() {
     return updateAuthors({ ...options, data: { ...options.data, lookup: { handle } } });
   });
   const found = preview.isError ? undefined : preview.data?.[0];
-  const accountId = handle ? found?.id : selected;
-  const inbox = !handle && !selected && subscriptions.length > 0;
+  const accountId = handle ? found?.id : selected === 'queue' ? undefined : selected;
+  const inbox = !handle && (!selected || queue) && subscriptions.length > 0;
   const author = handle ? found : directory.isError ? undefined : directory.data?.find((row) => row.id === accountId);
   const saved = subscriptions.find((item) => item.accountId === accountId);
   const full = subscriptions.length >= 16;
@@ -145,7 +148,14 @@ export function AuthorUpdates() {
       found?.id === id ? found : directory.isError ? undefined : directory.data?.find((row) => row.id === id);
     return person ? '@' + person.handle : id;
   };
+  function refresh() {
+    restore.current = true;
+    move({ offset: position.offset, scans: {} });
+    void directory.refetch();
+  }
   function switchTo(id: string) {
+    if (resume && 'queue' in resume) returns.delete(router);
+    setInitialMarked(false);
     setInput('');
     setHandle('');
     setInvalid(false);
@@ -190,10 +200,11 @@ export function AuthorUpdates() {
             ref={choose}
             aria-label={m.feeds_authors()}
             disabled={busy}
-            value={inbox ? 'inbox' : (saved?.accountId ?? '')}
+            value={queue ? 'queue' : inbox ? 'inbox' : (saved?.accountId ?? '')}
             items={[
               ...(!saved && !inbox ? [{ value: '', label: m.feeds_authors() }] : []),
               { value: 'inbox', label: m.feeds_issues_inbox() },
+              { value: 'queue', label: m.feeds_queue_title() },
               ...subscriptions.map(({ accountId }) => ({ value: accountId, label: name(accountId) })),
             ]}
             onValueChange={(id) => {
@@ -273,6 +284,21 @@ export function AuthorUpdates() {
         !directory.isError &&
         (directory.isFetching || !directory.data ? (
           <p role="status">{m.candidate_loading()}</p>
+        ) : queue ? (
+          <ReadingQueue
+            key={JSON.stringify(ids)}
+            owner={owner}
+            ids={ids}
+            authors={directory.data}
+            resume={resume && 'queue' in resume && returns.get(router) === resume ? resume : undefined}
+            remember={(visit) => returns.set(router, visit)}
+            initialMarked={initialMarked}
+            refresh={(marked) => {
+              returns.delete(router);
+              setInitialMarked(marked);
+              refresh();
+            }}
+          />
         ) : (
           <IssueInbox
             owner={owner}
@@ -287,11 +313,7 @@ export function AuthorUpdates() {
             move={move}
             returnTo={inboxVisit?.accountId}
             remember={(visit) => returns.set(router, visit)}
-            refresh={() => {
-              restore.current = true;
-              move({ offset: position.offset, scans: {} });
-              void directory.refetch();
-            }}
+            refresh={refresh}
           />
         ))}
       {accountId && (

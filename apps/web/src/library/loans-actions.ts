@@ -163,23 +163,48 @@ export type CopyLoanSummary = {
   overdue: boolean;
 };
 
+async function selectedOpenLoans(ids: string[]) {
+  const request = new Request(getRequest());
+
+  if (
+    request.headers.has('authorization') ||
+    !Array.isArray(ids) ||
+    !ids.length ||
+    ids.length > 100 ||
+    ids.some((id) => !loanAddressId(id)) ||
+    new Set(ids).size !== ids.length
+  )
+    return null;
+  return openLoansForCopies(request, ids);
+}
+
+export const readLoanCalendar = createServerFn({ method: 'GET' })
+  .validator((input: { copyIds: string[] }) => input)
+  .handler(async ({ data }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const result = await selectedOpenLoans(data?.copyIds);
+    if (!result || 'error' in result) return null;
+    return {
+      sessionSubject: result.sessionSubject,
+      open: result.items.map(({ loan, copy }) => ({
+        id: loan.id,
+        copyId: loan.copyId,
+        revision: loan.revision,
+        copyRevision: copy.revision,
+        direction: loan.direction,
+        dueOn: loan.dueOn,
+        state: loan.state,
+      })),
+    };
+  });
+
 export const readCopyLoanSummaries = createServerFn({ method: 'GET' })
   .validator((input: { copyIds: string[] }) => input)
   .handler(async ({ data }): Promise<{ sessionSubject: string; open: CopyLoanSummary[] } | null> => {
     setResponseHeader('cache-control', 'private, no-store');
-    const request = new Request(getRequest());
-    const ids = data?.copyIds;
+    const result = await selectedOpenLoans(data?.copyIds);
     if (
-      request.headers.has('authorization') ||
-      !Array.isArray(ids) ||
-      !ids.length ||
-      ids.length > 100 ||
-      ids.some((id) => !loanAddressId(id)) ||
-      new Set(ids).size !== ids.length
-    )
-      return null;
-    const result = await openLoansForCopies(request, ids);
-    if (
+      !result ||
       'error' in result ||
       result.items.some(
         ({ loan, copy }) =>

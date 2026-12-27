@@ -136,11 +136,11 @@ export function useStudyCards({
 
   useLayoutEffect(() => {
     if (!focus.current) return;
-    if (!panel.current || (storage && recovery.current)) {
+    if (!panel.current || (mode === 'transfer' && storage && recovery.current)) {
       if (recovery.current) {
         focus.current = false;
         const active = document.activeElement;
-        if (storage || active === document.body || active === document.getElementById('main-content'))
+        if (mode === 'transfer' || active === document.body || active === document.getElementById('main-content'))
           recovery.current.focus();
       }
       return;
@@ -238,7 +238,8 @@ export function useStudyCards({
   const readable = target && (
     <StudySource target={target} source={source} loading={loading} cards={cards} locale={locale} reveal={reveal} />
   );
-  const previous = undo?.target && !undo.imported && cards.find((card) => idOf(card) === passageId(undo.target!));
+  const previousKey = undo?.target && !undo.imported && passageId(undo.target);
+  const previous = previousKey && cards.find((card) => idOf(card) === previousKey);
   const cancel = () => review(draft?.previous?.target ?? current?.target);
   const full = cards.length >= cardLimit;
   const date = (time: number) => new Date(time).toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short' });

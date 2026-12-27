@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { DownloadIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -8,7 +8,7 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { downloadLocalBlob } from '../../shell/local-download';
 import type { PassageKey, PassageRead, PassageResult } from './passage-directory-read';
-import { cardLimit, studyDeck, type Deck, type StudyCard } from './study-deck';
+import { cardLimit, retryMinutes, studyDeck, type Deck, type StudyCard } from './study-deck';
 import { compareCards, mergeCards, readStudyFile, studyFile, type Difference } from './study-file';
 
 type Props = {
@@ -24,14 +24,16 @@ type Props = {
 };
 
 const control = 'h-auto min-h-10 max-w-full py-1 whitespace-normal';
-type Preview = ReturnType<typeof compareCards> & { name: string };
+type Preview = ReturnType<typeof compareCards> & { name: string; entries: ReturnType<typeof comparisonEntries> };
 
 export function StudyTransfer({ deck, reader, locale, busy, cancel, request, denied, conflict, apply }: Props) {
   const [preview, setPreview] = useState<Preview>();
   const [selected, setSelected] = useState(new Set<string>());
   const [notice, setNotice] = useState('');
   const [working, setWorking] = useState(false);
-  const [source, setSource] = useState<{ key: string; result?: PassageResult }>();
+  const group = useId();
+  const [checking, setChecking] = useState<string>();
+  const [sources, setSources] = useState(new Map<string, string>());
   const pending = useRef<AbortController | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const summary = useRef<HTMLDivElement>(null);
@@ -49,7 +51,7 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
   function begin() {
     pending.current?.abort();
     pending.current = new AbortController();
-    setSource(undefined);
+    setChecking(undefined);
     setNotice('');
     return pending.current.signal;
   }
@@ -79,7 +81,7 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
       if (file && incoming) {
         const comparison = compareCards(cards, incoming);
         setSelected(new Set(comparison.additions));
-        setPreview({ name: file.name, ...comparison });
+        setPreview({ name: file.name, ...comparison, entries: comparisonEntries(comparison.rows, locale) });
       } else {
         downloadLocalBlob(studyFile(reader, cards), 'rezics-study-cards.json');
         setNotice(m.library_export_check_downloads());
@@ -93,11 +95,20 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
 
   async function inspect({ key, incoming }: Difference) {
     const signal = begin();
-    setSource({ key });
+    setChecking(key);
     const result = await request({ kind: 'inspect', target: incoming.target }, signal);
     if (signal.aborted) return;
     if (result?.state === 'denied') return denied();
-    setSource({ key, result: result ?? { state: 'unavailable' } });
+    setChecking(undefined);
+    const status =
+      result?.state === 'inspected'
+        ? [result.book, result.title].filter(Boolean).join(' · ')
+        : result?.state === 'missing'
+          ? m.study_transfer_missing()
+          : result?.state === 'withheld'
+            ? m.library_passage_notebook_target_unavailable()
+            : m.library_passage_error();
+    setSources((previous) => new Map(previous).set(key, status));
   }
 
   async function save(next: StudyCard[], target: PassageKey) {
@@ -146,25 +157,6 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
 
   const { rows, identical, additions } = preview;
   const plan = mergeCards(cards, rows, selected);
-  const releases = rows.map((row) => row.incoming.target.publicationRevisionId);
-  const bookmarks = rows.map((row) => row.incoming.target.id);
-  const catalogues = rows.map((row) => row.incoming.target.catalogueId);
-  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' });
-  const days = new Intl.NumberFormat(locale, { style: 'unit', unit: 'day', unitDisplay: 'short' });
-  const version = (card: StudyCard, label?: string) => (
-    <div className="min-w-0 space-y-1">
-      {label && <p className="text-sm font-medium">{label}</p>}
-      <p dir="auto" className="text-base font-semibold whitespace-pre-wrap">
-        {card.prompt}
-      </p>
-      <p className="text-muted-foreground">
-        {m.study_history({ reviews: card.reviews, misses: card.misses })} · {days.format(card.days)}
-        <br />
-        {m.study_next({ date: date.format(card.due) })}
-      </p>
-    </div>
-  );
-  const result = source?.result;
   return (
     <>
       {title}
@@ -192,65 +184,34 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
             </div>
           )}
           <ul className="divide-y border-y">
-            {rows.map((row) => {
-              const { key, local, incoming } = row;
-              const { target } = incoming;
-              const release = target.publicationRevisionId;
-              const same = rows.filter((item) => item.incoming.target.publicationRevisionId === release);
+            {preview.entries.map(({ row, reference, comparison }, index) => {
+              const { key, local } = row;
+              const id = group + '-' + index;
+              const description = id + '-source ' + id;
+              const source = checking === key ? m.library_passage_loading() : sources.get(key);
               return (
                 <li key={key} className="space-y-2 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-x-2 text-muted-foreground">
-                    <span>
-                      {m.library_passage_release({ ref: shortenIdentifier(release, releases) })}
-                      {same.length > 1 && (
-                        <>
-                          {' '}
-                          · <bdi>{shortenIdentifier(target.id, bookmarks)}</bdi>
-                        </>
-                      )}
-                      {same.some((item) => item !== row && item.incoming.target.id === target.id) && (
-                        <>
-                          {' '}
-                          · <bdi>{shortenIdentifier(target.catalogueId, catalogues)}</bdi>
-                        </>
-                      )}
-                    </span>
-                    <Button variant="link" size="sm" disabled={disabled} onClick={() => void inspect(row)}>
+                    <span id={id + '-source'}>{reference}</span>
+                    <Button
+                      variant="link"
+                      size="sm"
+                      aria-describedby={description}
+                      disabled={disabled}
+                      onClick={() => void inspect(row)}
+                    >
                       {m.study_transfer_check()}
                     </Button>
                   </div>
-                  {source?.key === key && (
-                    <p role="status">
-                      {!result ? (
-                        m.library_passage_loading()
-                      ) : result.state === 'inspected' ? (
-                        <>
-                          {result.book && (
-                            <>
-                              <bdi>{result.book}</bdi> ·{' '}
-                            </>
-                          )}
-                          <bdi>{result.title}</bdi>
-                        </>
-                      ) : result.state === 'missing' ? (
-                        m.study_transfer_missing()
-                      ) : result.state === 'withheld' ? (
-                        m.library_passage_notebook_target_unavailable()
-                      ) : (
-                        m.library_passage_error()
-                      )}
+                  {source && (
+                    <p role="status" dir="auto">
+                      {source}
                     </p>
                   )}
-                  {local ? (
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      {version(local, m.study_transfer_local())}
-                      {version(incoming, m.study_transfer_incoming())}
-                    </div>
-                  ) : (
-                    version(incoming)
-                  )}
+                  <div id={id}>{comparison}</div>
                   <label className="flex min-h-10 w-fit items-center gap-2 font-medium">
                     <Checkbox
+                      aria-describedby={description}
                       checked={selected.has(key)}
                       disabled={disabled}
                       onCheckedChange={(checked) => {
@@ -289,6 +250,7 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
             disabled={disabled}
             onClick={() => {
               begin();
+              setSources(new Map());
               setPreview(undefined);
               heading.current?.focus();
             }}
@@ -299,4 +261,48 @@ export function StudyTransfer({ deck, reader, locale, busy, cancel, request, den
       </div>
     </>
   );
+}
+
+// Build peer-aware labels and date comparisons once. A checkbox change only changes the plan.
+function comparisonEntries(rows: Difference[], locale: Locale) {
+  const releases = rows.map((row) => row.incoming.target.publicationRevisionId);
+  const bookmarks = rows.map((row) => row.incoming.target.id);
+  const catalogues = rows.map((row) => row.incoming.target.catalogueId);
+  const minutes = new Intl.NumberFormat(locale, { style: 'unit', unit: 'minute', unitDisplay: 'short' });
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium' });
+  const days = new Intl.NumberFormat(locale, { style: 'unit', unit: 'day', unitDisplay: 'short' });
+  const version = (card: StudyCard, label?: string, exact = false) => (
+    <div className="min-w-0 space-y-1">
+      {label && <p className="text-sm font-medium">{label}</p>}
+      <p dir="auto" className="text-base font-semibold whitespace-pre-wrap">
+        {card.prompt}
+      </p>
+      <p className="text-muted-foreground">
+        {m.study_history({ reviews: card.reviews, misses: card.misses })}
+        {card.reviews > 0 && <> · {card.days ? days.format(card.days) : minutes.format(retryMinutes)}</>}
+        <br />
+        {m.study_next({ date: exact ? new Date(card.due).toISOString() : date.format(card.due) })}
+      </p>
+    </div>
+  );
+
+  return rows.map((row) => {
+    const { incoming, local } = row;
+    const { publicationRevisionId: release, id, catalogueId } = incoming.target;
+    const same = rows.filter((item) => item.incoming.target.publicationRevisionId === release);
+    const reference: string[] = [m.library_passage_release({ ref: shortenIdentifier(release, releases) })];
+    if (same.length > 1) reference.push(shortenIdentifier(id, bookmarks));
+    if (same.some((item) => item !== row && item.incoming.target.id === id))
+      reference.push(shortenIdentifier(catalogueId, catalogues));
+    const exact = !!local && local.due !== incoming.due && date.format(local.due) === date.format(incoming.due);
+    const comparison = local ? (
+      <div className="grid gap-3 sm:grid-cols-2">
+        {version(local, m.study_transfer_local(), exact)}
+        {version(incoming, m.study_transfer_incoming(), exact)}
+      </div>
+    ) : (
+      version(incoming)
+    );
+    return { row, comparison, reference: reference.join(' · ') };
+  });
 }

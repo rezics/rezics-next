@@ -56,7 +56,7 @@ export function draft(value: Clipping): SavedClip {
   };
 }
 
-function database() {
+export function database() {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open('rezics-clips', 3);
     request.onupgradeneeded = ({ oldVersion }) => {
@@ -72,8 +72,16 @@ function database() {
       // Only queued clips contribute keys. Advancing through a copy preserves its place in the list.
       clips.createIndex('later', ['reading.added', 'id']);
     };
+    let blocked = false;
+    request.onblocked = () => {
+      blocked = true;
+      reject(Error('Close other Connect windows and try again.'));
+    };
     request.onerror = () => reject(Error('Cannot open local clips. Check browser storage.'));
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      if (blocked) request.result.close();
+      else resolve(request.result);
+    };
   });
 }
 

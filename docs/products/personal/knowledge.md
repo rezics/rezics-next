@@ -37,6 +37,13 @@ skip days without memos. Imported entries use the original date if you kept it.
 **Search this day** looks only within the selected local day. Choosing a new day
 clears that search. **Exit journal** brings back your previous filters and page.
 
+Choose **Month** to see counts by capture date in your device’s time zone.
+Use the month arrows to look around, or **Earlier with notes** and **Later
+with notes** to skip empty months. Select a date to open its list. **20+**
+means more than twenty memos. The count includes all active memos on that
+day, even during a text search. If counts have changed, choose **Refresh
+list**. Close **Review week** to return to the same calendar.
+
 Choose **Write today** to start a new memo or return to your current draft.
 To build on an older memo, open it and choose **Copy to new memo**. Edit the
 copy and choose **Save**. It gets today's date and its own history. The original

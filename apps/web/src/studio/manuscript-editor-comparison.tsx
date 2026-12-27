@@ -7,12 +7,7 @@ import { boundedHistoryText } from '../threads/revision-history-summary';
 import { writingDeskCopy } from './writing-desk-copy';
 import type { ManuscriptInput, ManuscriptView } from './manuscript-contract';
 
-function firstTextChange(source: ManuscriptInput, head: ManuscriptView) {
-  const before = documentTextOutsideSpoilers(source.body).join('\n');
-  const after = documentTextOutsideSpoilers(head.body).join('\n');
-  if (before === after) return null;
-
-  // Keep the actual edit in view even when it falls near the end of a long chapter.
+export function changeRange(before: string, after: string) {
   let offset = 0;
   const limit = Math.min(before.length, after.length);
   while (offset < limit && before[offset] === after[offset]) offset++;
@@ -21,6 +16,16 @@ function firstTextChange(source: ManuscriptInput, head: ManuscriptView) {
   while (suffix < limit - offset && before.at(-suffix - 1) === after.at(-suffix - 1)) suffix++;
   if (suffix && /^[\uDC00-\uDFFF]/.test(before.slice(-suffix))) suffix--;
 
+  return { offset, suffix };
+}
+
+function firstTextChange(source: ManuscriptInput, head: ManuscriptView) {
+  const before = documentTextOutsideSpoilers(source.body).join('\n');
+  const after = documentTextOutsideSpoilers(head.body).join('\n');
+  if (before === after) return null;
+
+  // Keep the actual edit in view even when it falls near the end of a long chapter.
+  const { offset, suffix } = changeRange(before, after);
   const start = Math.max(0, offset - 48);
   const context = before.slice(start, offset).replace(/^[\uDC00-\uDFFF]/, '');
   const tail = suffix ? boundedHistoryText(before.slice(-suffix), 48) : '';

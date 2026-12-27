@@ -1,3 +1,4 @@
+import { LoanCalendar } from './loan-calendar';
 import { LoanPlan } from './loan-plan';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
@@ -189,8 +190,19 @@ export function LoansPage({
   };
   return (
     <div className="@container/loans min-w-0 max-w-5xl space-y-2 sm:space-y-4 text-foreground [overflow-wrap:anywhere]">
-      <header className="flex flex-wrap items-center justify-between gap-4">
-        <PageHeading>{m.library_loans_heading()}</PageHeading>
+      <header className="flex flex-wrap items-center gap-2">
+        <div className="me-auto">
+          <PageHeading>{m.library_loans_heading()}</PageHeading>
+        </div>
+        {address.filter === 'open' && !page.inventoryState && !!page.items.length && originating.viewer && current && (
+          <Exposure operation="copy.list">
+            <LoanCalendar
+              address={receipts.size ? { ...address, cursor: null } : address}
+              origin={originating}
+              disabled={locked || refreshing}
+            />
+          </Exposure>
+        )}
         <Link to="/library/copies" className={canCreate ? loanButton : loanQuiet} preload={false}>
           {canCreate ? m.library_loans_create() : m.library_loans_copies()}
         </Link>

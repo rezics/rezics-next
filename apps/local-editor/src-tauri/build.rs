@@ -17,6 +17,7 @@ fn main() {
             "release_manuscript",
             "save_manuscript",
             "save_manuscript_as",
+            "write_proof",
         ]),
     ))
     .expect("failed to prepare the local editor");
