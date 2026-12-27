@@ -7,6 +7,8 @@ import { developerMessages } from './developer-messages';
 import { useInterfaceLocale } from './locale-observation';
 import { websiteOrigin } from './recovery-navigation';
 
+const guideLink = authFocusClass + ' ui-control inline-flex w-fit items-center rounded-sm underline underline-offset-4';
+
 const endpoints = [
   ['GET', '/connect/authorize'],
   ['POST', '/connect/token'],
@@ -119,7 +121,7 @@ export function DeveloperGuide() {
           <p>{t.readingRule}</p>
           <p>{t.readingChoice}</p>
           <p>{t.userInfo}</p>
-          <a href="/sharing" className={'w-fit underline underline-offset-4 ' + authFocusClass}>
+          <a href="/sharing" className={guideLink}>
             {connectClaimMessages(locale).sharing}
           </a>
         </div>
@@ -149,11 +151,7 @@ export function DeveloperGuide() {
         </section>
       ) : null}
       {origin ? (
-        <a
-          href={`${origin}/${locale}/save`}
-          referrerPolicy="no-referrer"
-          className={'w-fit underline underline-offset-4 ' + authFocusClass}
-        >
+        <a href={`${origin}/${locale}/save`} referrerPolicy="no-referrer" className={guideLink}>
           {t.saveLink}
         </a>
       ) : null}
