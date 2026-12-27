@@ -101,12 +101,25 @@ can appear. Omit deprecated or gated statements and qualifiers other than litera
 and each dependency. A package’s own page supplies its kind and other requirements. The reader does
 not evaluate version expressions, inspect story content or fetch individual package records in the list.
 
-The closed reader retains its original cost. Each deliberate page costs O(rows + disclosed bytes) under
-the existing Game content limits of 20 rows, 128 KiB per row and 20 × 128 KiB + 64 KiB per response.
-Keep one current page and at most 64 addresses with 4,096-character cursors. Empty pages can advance.
-Failure retires the rows and permits retry. Repeated addresses and the traversal limit offer a fresh
-start. Return carries only the usual Subject address, holder, statement and optional cursor. Restore
-focus after rereading the matching visible occurrence. Closing discards the current window.
+Choose a second package beyond the first 20 results. Hold at most two distinct package IDs, their
+exact dependency statements and page cursors. Each selection, successful page replacement with a
+selection, or pair return checks each chosen occurrence again on its own inverse page. Only then
+read that holder under the same Context. Match its type and accepted definition digest. If the
+dependency appears in the forward preview, check its target and literal version constraints. If it
+is absent, the relation count must indicate a longer list. The exact inverse occurrence remains
+necessary in both cases. The result carries only a label, requirement, public kind, language,
+package version, visible direct prerequisite preview and their admitted citations. Omit qualified
+scalar claims and leave missing values unknown. No expansion of prerequisites or compatibility test.
+
+**Cost.** Each explicit list page costs one inverse read of at most 20 rows, 128 KiB each and
+20 × 128 KiB + 64 KiB per response. Empty pages can advance. With both choices, at most four more
+reads recheck the two inverse pages and two Subjects (2 MiB each). Each comparison result is capped
+at 128 KiB. Work is linear in bounded input and projected bytes, independent of page depth.
+Keep one list, two projections and at most 64 list addresses with 4,096-character cursors. Failure
+retires the page and permits retry. Repeated addresses and the traversal limit offer a fresh start.
+Closing discards the mounted selection. The existing game return fragment can carry one distinct
+peer slot for a package. It carries no package facts. Only a freshly disclosed matching occurrence
+can receive focus. A failed choice can be retried or removed independently.
 
 ## Subject preparation handoffs
 

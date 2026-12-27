@@ -98,14 +98,13 @@ export function PackageChoice({
             ? assetCodeLabel(value, locale)
             : value,
       );
-      return [
-        { label, text: text.join(' · ') || unknown, sources: [...new Set(values.flatMap((item) => item.sources))] },
-      ];
+      const evidence = values.map(({ sources }, index) => ({ label: [label, text[index]].join(' · '), sources }));
+      return [{ label, text: text.join(' · ') || unknown, evidence }];
     }) ?? [];
   const others = choice?.others.filter((item) => gameTarget(definitions, packageRequirement, item.type)) ?? [];
   const evidence = [
     { label: required, sources: choice?.requirement.sources ?? [] },
-    ...fields,
+    ...fields.flatMap((field) => field.evidence),
     ...others.map((item) => ({ label: item.label.text, sources: item.sources })),
   ];
   return (

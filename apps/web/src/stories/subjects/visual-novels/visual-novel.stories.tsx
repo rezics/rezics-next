@@ -3,21 +3,42 @@ import { useMemo } from 'react';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, within } from 'storybook/test';
 import { prepareGameShowcase } from '../../../kernel/fake/game-showcase';
-import { gameDirector, gameSummary, letterReleases, visualNovel } from '../../../kernel/fixtures/game-showcase';
+import { gameItemFragment } from '../../../features/catalogue/game-content-visit';
+import {
+  gameDirector,
+  gameId,
+  gameSubjectMap,
+  gameSummary,
+  letterReleases,
+  visualNovel,
+} from '../../../kernel/fixtures/game-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectHref } from '../../../subject/subject-href';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { PageStory } from '../../page';
 
-function VisualNovelWork({ entry = 'work' }: { entry?: 'work' | 'exact' | 'pack' | 'linux' | 'cartridge' }) {
+function packageSlot(number: number) {
+  const holder = gameId(number);
+  return { holder, statement: gameSubjectMap.get(holder)!.statements['rezics:requires']![0]!.id };
+}
+
+function VisualNovelWork({
+  entry = 'work',
+}: {
+  entry?: 'work' | 'exact' | 'pack' | 'linux' | 'cartridge' | 'changed';
+}) {
   const locale = getLocale();
   const prepare = useMemo(
     () => () => prepareGameShowcase(entry === 'linux' ? 'package-failure' : 'rich', 'show'),
     [entry],
   );
   const id =
-    entry === 'work' ? visualNovel.id : letterReleases[{ pack: 0, cartridge: 1, exact: 2, linux: 3 }[entry]]!.id;
+    entry === 'work'
+      ? visualNovel.id
+      : letterReleases[{ pack: 0, changed: 0, cartridge: 1, exact: 2, linux: 3 }[entry]]!.id;
+  const fragment =
+    entry === 'changed' ? gameItemFragment({ group: 'package', ...packageSlot(541), compare: packageSlot(542) }) : '';
   const start = subjectHref({ id, label: gameSummary(id, locale).label.value }, locale).href;
   return (
     <PageStory
@@ -25,7 +46,7 @@ function VisualNovelWork({ entry = 'work' }: { entry?: 'work' | 'exact' | 'pack'
       visitor="Signed In"
       accountId={accounts.accounts[0]!.id}
       credentialMode="session"
-      path={start}
+      path={start + fragment}
       prepareFixture={prepare}
       audienceFixture="game"
       ratingsFixture="subject-ratings-empty"
@@ -102,6 +123,19 @@ export const LanguagePack: Story = {
       description: {
         story:
           'Compare the Traditional Chinese pack and the bilingual reader for the June Windows release. Follow a package and return, then replace it with the community translation. The later Windows release and the cartridge list Traditional Chinese directly.',
+      },
+    },
+  },
+};
+
+export const ChangedRequirement: Story = {
+  name: 'Return after a package changes its required release',
+  args: { entry: 'changed' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The second package now requires August. Keep the first June package and select a replacement without revealing the other release’s facts.',
       },
     },
   },

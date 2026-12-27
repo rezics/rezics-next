@@ -2,12 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import type { SubjectRead } from '@rezics/client';
 import { pickText } from '@rezics/composition';
-import type { GameSlot } from '../../game-content-visit';
-import { PackageChoice, Sources } from './package-choice';
 import { Button } from '@rezics/ui/shadcn/button';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { m } from '../../../../paraglide/messages.js';
 import { subjectHref } from '../../../../subject/subject-href';
+import type { GameSlot } from '../../game-content-visit';
+import { PackageChoice, Sources } from './package-choice';
 import { loadGameContent } from '../actions';
 import { packageRequirement, packageRequirementsAdmitted, type GameDefinitions } from '../contents';
 import { gameOrigin, gameReturnAt, gameVisit, useGameReturnFocus } from './navigation';
@@ -27,27 +27,41 @@ export function ReleasePackages(props: Props) {
   const { definitions, subject, locale, visitHref } = props;
   const returning = gameReturnAt(visitHref);
   const [open, setOpen] = useState(returning?.group === 'package');
+  const [restore, setRestore] = useState(true);
   if (!packageRequirementsAdmitted(definitions, subject.type)) return null;
   return (
     <details
       data-slot="game-release-packages"
       className="min-w-0 border-y border-border text-sm wrap-anywhere"
       open={open}
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      onToggle={(event) => {
+        setOpen(event.currentTarget.open);
+        if (!event.currentTarget.open) setRestore(false);
+      }}
     >
       <NativeDisclosureSummary className="min-h-11 py-3 font-semibold">
         {m.game_reader_packages({}, { locale: locale as never })}
       </NativeDisclosureSummary>
-      {open && <PackageWindow {...props} />}
+      {open && <PackageWindow {...props} restore={restore} />}
     </details>
   );
 }
 
-function PackageWindow({ subject, definitions, locale, realm, visitHref, current, version, versionSources }: Props) {
+function PackageWindow({
+  subject,
+  definitions,
+  locale,
+  realm,
+  visitHref,
+  current,
+  version,
+  versionSources,
+  restore,
+}: Props & { restore: boolean }) {
   const o = { locale: locale as never };
   const { id, context } = subject;
   const returning = gameReturnAt(visitHref);
-  const slot = returning?.group === 'package' ? returning : undefined;
+  const slot = restore && returning?.group === 'package' ? returning : undefined;
   const origin = gameOrigin({ id, context, label: pickText(subject.labels, locale).text }, locale, realm, visitHref);
   const instance = useId();
   const section = useRef<HTMLDivElement>(null);

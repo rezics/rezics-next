@@ -8,13 +8,13 @@ import { gameSources } from './external';
 import { packageRequirement, readGameContent, versionRequirements } from './contents';
 
 export type PackageAddress = GameSlot & { id: string; context: string };
-export const packageFields = ['rezics:packageKind', 'schema:inLanguage', 'rezics:versionLabel'] as const;
+const packageFields = ['rezics:packageKind', 'schema:inLanguage', 'rezics:versionLabel'] as const;
 
 function packageFacts({ subject, related }: SubjectRead, base: string, locale: string) {
   const fields = packageFields.map((property) => {
     const selected = selectedStatements(subject.statements[property]);
     const values =
-      subject.resolution?.[property] === 'unresolved'
+      subject.resolution?.[property] !== undefined
         ? []
         : selected.flatMap((row) => {
             if (
@@ -72,7 +72,7 @@ export async function readPackageChoice(client: KernelClient, address: PackageAd
     subject.context !== context ||
     subject.type !== row.summary.type ||
     subject.release !== row.requirement.digest ||
-    subject.resolution?.[packageRequirement] === 'unresolved'
+    subject.resolution?.[packageRequirement] !== undefined
   )
     return null;
   const preview = subject.statements[packageRequirement] ?? [];
