@@ -1,6 +1,6 @@
 import { preparePublicSubjectObservation, privateSubjectReader } from '../access/adapters/collection-reader.ts';
 import { collectionBatchProfile } from '../access/collection-reader-cut.ts';
-import { authoritativeTimeValue, type AuthoritativeTime } from '../command/command.ts';
+import type { AuthoritativeTime } from '../command/command.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
 import { routeOf } from '../route/route.ts';
@@ -131,7 +131,7 @@ async function signedPacket(
 export async function observeVisitorPairs(
   input: CollectionInput,
   ledger: CollectionSourceLedger,
-  at: AuthoritativeTime,
+  at: AuthoritativeTime | number,
   pairs: readonly Pair[],
   source: OrderedCollectionSource,
   reader: OrderedCollectionReader,
@@ -141,12 +141,13 @@ export async function observeVisitorPairs(
   if (!Number.isFinite(deadline) || Date.now() >= deadline) unavailable();
   if (actor.kind === 'account') {
     // Even an empty signed vector must return the current viewer row.
+    if (typeof at === 'number') unavailable();
     return (await signedPacket(input, ledger, at, pairs, { source, reader })).allowed;
   }
+  if (typeof at !== 'number') unavailable();
   const access = accessRoot(input.access);
   const check = () => {
-    const time = Date.parse(authoritativeTimeValue(at));
-    if (collectionBatchProfile(reader, source, access, actor, pool, time) !== null) unavailable();
+    if (collectionBatchProfile(reader, source, access, actor, pool, at) !== null) unavailable();
   };
   check();
   if (!pairs.length) return [];
