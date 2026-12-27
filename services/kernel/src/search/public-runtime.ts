@@ -53,6 +53,7 @@ import type { PublicFilterConsumer } from '../semantic/public-filter-source-cont
 import { ProblemError } from '../http/problem-error.ts';
 import { createPublicSuggestionOperations, type PublicSuggestionOperations } from './public-suggestion.ts';
 import { createPublicFilterConsumerOperations, finishPublicFilterPit } from './public-filter-consumer.ts';
+import type { SubjectLiteralStep } from './subject-literal-step.ts';
 import type {
   BookViewSettlement,
   PublicFilterConsumerCapture,
@@ -106,6 +107,7 @@ export type DefaultPublicFilterRuntimeConfig = Readonly<{
   facetAccess?: FacetAccessObservationPort;
   /** An injected worker services the exact published Book pointer outside ordinary publication. */
   bookRankPublisher?: BookRankPublisher;
+  subjectLiteralStep?: SubjectLiteralStep;
 }>;
 export type BoundPublicRequest = Readonly<{
   operations: PublicFilterConsumerOperations;
@@ -548,6 +550,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       clock: config.clock,
       context,
       physicalTarget,
+      ...(!registry && !scope && config.subjectLiteralStep && { subjectLiteralStep: config.subjectLiteralStep }),
       meaning: retainNativePublicFilterMeaning(
         { digest: meaning.digest, release: meaning.release },
         sourcePublication.hasVerifiedReleaseDigest,

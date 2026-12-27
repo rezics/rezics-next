@@ -509,6 +509,7 @@ export function createSearchWorkModule(
             clock: context.clock,
             facetAccess: defaults.facetAccess,
             ...(bookRankPublisher && { bookRankPublisher }),
+            ...(rankReceiver && rankLifetime && { subjectLiteralStep: rankReceiver.subjectLiteralStep }),
             ...(searchConfig.catalogueProperties && { catalogueProperties: searchConfig.catalogueProperties }),
             ...(searchConfig.subjectSubscriptionProtocol === 1 ? { subjectSubscriptionProtocol: 1 } : {}),
             ...(searchConfig.subjectAckProtocol === undefined
