@@ -201,10 +201,16 @@ directory when the managed read disclosed its type. Hide that switch on a denied
 On a Thread, public labels require the same opening revision. They link back to a single
 filter without granting editorial access. The private view can additionally offer
 **Edit classification** when `realm.discussion_classifications_set` and the current Thread
-both allow it. Replace a complete set only after a current authorized read. Reload
-on a revision conflict. A definitive refusal discards the command and requires a new
-read. A former manager who can still edit as the author can start a new decision. An
-uncertain response retains the exact original command, including its acting capacity.
+both allow it. A current participant can file their own opening. A
+[delegate](../accounts/resource-access/README.md#delegate-discussion-filing) can also
+file other participants' openings in that Realm. Both preserve reserved choices and
+Subject approvals. Only a manager can change them.
+
+Use the private read's `filingAs` capacity for the complete replacement. Reload on a
+revision conflict. A definitive refusal discards the command and requires a new read.
+An uncertain response retains the exact original command for retry under the same
+capacity. If that capacity changes, discard the draft and any retry. A former manager
+who can still file as author or delegate can start a new decision.
 The [field editor](realm-management/discussion-fields/README.md)
 manages the policy separately. Posting uses the destination's own form even when the private
 directory is unavailable.

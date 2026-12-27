@@ -14,6 +14,7 @@ import { m } from '../../../paraglide/messages.js';
 import { managedHref, type ManagedFilters } from '../../../community/realm-community/managed-address';
 import { threadHref } from '../../../threads/thread-href';
 import { PageStory, pageReady } from '../../page';
+import { readerId } from '../../account/account-access/fixtures';
 
 const first = interfaceRealmDiscussionThreads[0]!;
 const comparison = interfaceRealmDiscussionThreads[4]!;
@@ -141,6 +142,41 @@ export const Empty: Story = { render: render({}, 'none') };
 export const Incomplete: Story = { render: render({}, 'incomplete') };
 export const Assignment: Story = { render: render('thread') };
 export const Author: Story = { render: render('thread', 'current', first.authorId) };
+export const DelegatedFiling: Story = { render: render('thread', 'delegate', readerId) };
+export const FileAnotherReadersDiscussion: Story = {
+  ...DelegatedFiling,
+  tags: ['interaction', '!dev'],
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const edit = await view.findByRole('button', { name: m.rcm_edit() });
+    await userEvent.click(edit);
+    await expect(await view.findByText(m.rcm_delegate_scope())).toBeVisible();
+    await expect(view.getByRole('checkbox', { name: /Featured/ })).toHaveAttribute('aria-disabled', 'true');
+    await expect(view.getByRole('checkbox', { name: /Group reading/ })).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(view.getByRole('button', { name: m.rcm_edit() })).toHaveFocus());
+    await userEvent.keyboard('{Enter}');
+    await userEvent.click(await view.findByRole('checkbox', { name: /Open for suggestions/ }));
+    await userEvent.click(view.getByRole('button', { name: m.rcm_save() }));
+    await expect(await view.findByText(m.rcm_saved())).toBeVisible();
+    await expect(await view.findByRole('link', { name: /Status.*Open for suggestions/ })).toBeVisible();
+  },
+};
+export const DelegationRevoked: Story = {
+  render: render('thread', 'losing-delegation', readerId),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.rcm_edit() }));
+    await userEvent.click(await view.findByRole('checkbox', { name: /Open for suggestions/ }));
+    await userEvent.click(view.getByRole('button', { name: m.rcm_save() }));
+    await expect(await view.findByText(m.rcm_change_denied())).toBeVisible();
+    await expect(view.queryByRole('button', { name: m.rcm_edit() })).toBeNull();
+    await expect(view.queryByRole('link', { name: /Status.*Open for suggestions/ })).toBeNull();
+    await expect(view.getByRole('link', { name: /Section.*Comparing editions/ })).toBeVisible();
+  },
+};
 export const ManagerOnly: Story = {
   render: render('thread', 'manager-only', first.authorId),
   play: async (context) => {

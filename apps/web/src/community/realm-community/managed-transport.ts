@@ -40,6 +40,7 @@ const requestSelection = v.pipe(
   v.check((value) => singleClassificationRead(value)),
 );
 const entry = { id, boardId: id, title: v.nullable(v.pipe(v.string(), v.maxLength(1024))), choices };
+const filingCapacity = v.picklist(['author', 'delegate', 'manager']);
 const response = v.strictObject({
   realmId: id,
   canManage: v.boolean(),
@@ -53,7 +54,7 @@ const response = v.strictObject({
       ...entry,
       revision,
       openingRevisionId: id,
-      canClassify: v.boolean(),
+      filingAs: v.nullable(filingCapacity),
       approvable: v.pipe(v.array(id), v.maxLength(64)),
     }),
   ),
@@ -64,7 +65,7 @@ const decision = v.strictObject({
   ...target.entries,
   threadId: id,
   key: id,
-  asManager: v.boolean(),
+  filingAs: filingCapacity,
   policyRevision: revision,
   revision,
   openingRevisionId: id,
@@ -79,6 +80,7 @@ type Read = Awaited<ReturnType<typeof displayClassifications<DiscussionClassific
 
 function matches(page: DiscussionClassificationsPage, realmId: string, query: DiscussionClassificationsQuery) {
   if (!v.is(response, page) || page.realmId !== realmId || page.thread?.id !== query.threadId) return false;
+  if (page.thread?.filingAs && (page.thread.filingAs === 'manager') !== page.canManage) return false;
   if (query.fieldsOnly && !fieldsAlone(page)) return false;
   if (query.threadId && (page.discussions.length || page.nextCursor)) return false;
   if (!matchesAcceptance(page, query.answerStatus)) return false;

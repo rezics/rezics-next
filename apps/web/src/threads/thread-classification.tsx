@@ -82,7 +82,7 @@ export function ThreadClassification({ realmId, threadId, openingRevisionId, isC
   }
   if (!viewer || session.state !== 'signed-in' || !page.fields.length || !page.thread) return null;
   if (page.thread?.openingRevisionId !== openingRevisionId) return null;
-  const allowed = action === 'available' && page.thread.canClassify && !!session.csrfToken;
+  const allowed = action === 'available' && page.thread.filingAs && !!session.csrfToken;
   return (
     <ClassificationEditor
       key={JSON.stringify([visit.owner, visit.state.__TSR_key, openingRevisionId])}
@@ -135,8 +135,13 @@ function ClassificationLink({
   );
 }
 
-type Status = 'saving' | 'saved' | 'denied' | 'conflict' | 'invalid' | 'unknown';
-type Edit = { policy: number; revision: number; asManager: boolean; choices: string[] };
+type Status = 'saving' | 'saved' | 'denied' | 'conflict' | 'invalid' | 'unknown' | 'authority';
+type Edit = {
+  policy: number;
+  revision: number;
+  filingAs: DiscussionDecision['filingAs'];
+  choices: string[];
+};
 
 function ClassificationEditor({
   page,
@@ -180,7 +185,7 @@ function ClassificationEditor({
   const conflict =
     status === 'conflict' ||
     (edit &&
-      (edit.policy !== policyRevision || edit.revision !== thread.revision || edit.asManager !== page.canManage));
+      (edit.policy !== policyRevision || edit.revision !== thread.revision || edit.filingAs !== thread.filingAs));
   const stale = accepted !== undefined && thread.revision < accepted;
   // A refused command loses its intent. Only a later admitted read may offer another edit.
   const canEdit = !!csrfToken && (refusedAt === undefined || readVersion() > refusedAt) && page.coverage === 'current';
@@ -194,6 +199,14 @@ function ClassificationEditor({
       mounted.current = false;
     };
   }, []);
+  // A later grant cannot revive an old draft or retry it under another capacity.
+  useLayoutEffect(() => {
+    if (!active || !edit || status === 'saving' || edit.filingAs === thread.filingAs) return;
+    pending.current = null;
+    change(undefined);
+    report('authority');
+    focus.current = 'notice';
+  }, [active, edit, status, thread.filingAs]);
   useLayoutEffect(() => {
     if (!active || !focus.current || !current()) return;
     const destination =
@@ -252,7 +265,7 @@ function ClassificationEditor({
       policyRevision,
       revision: thread.revision,
       openingRevisionId: thread.openingRevisionId,
-      asManager: edit.asManager,
+      filingAs: edit.filingAs,
       choices: [...choices],
     };
     pending.current = command;
@@ -274,21 +287,23 @@ function ClassificationEditor({
     focus.current = 'notice';
   }
   const message =
-    status === 'unknown'
-      ? m.rfm_unknown()
-      : status === 'denied'
-        ? m.rcm_change_denied()
-        : status === 'saving'
-          ? m.realm_shelf_loading()
-          : conflict
-            ? m.rcm_changed()
-            : stale
-              ? m.realm_shelf_unavailable()
-              : status === 'saved'
-                ? m.rcm_saved()
-                : status === 'invalid'
-                  ? m.rfm_invalid()
-                  : null;
+    status === 'authority'
+      ? m.rcm_capacity_changed()
+      : status === 'unknown'
+        ? m.rfm_unknown()
+        : status === 'denied'
+          ? m.rcm_change_denied()
+          : status === 'saving'
+            ? m.realm_shelf_loading()
+            : conflict
+              ? m.rcm_changed()
+              : stale
+                ? m.realm_shelf_unavailable()
+                : status === 'saved'
+                  ? m.rcm_saved()
+                  : status === 'invalid'
+                    ? m.rfm_invalid()
+                    : null;
   if (!active) return null;
   const rules = discussionChoices(page);
   const canOpen =
@@ -338,11 +353,11 @@ function ClassificationEditor({
               size="sm"
               className="ui-control"
               onClick={() => {
-                if (!current()) return;
+                if (!current() || !thread.filingAs) return;
                 change({
                   policy: policyRevision,
                   revision: thread.revision,
-                  asManager: page.canManage,
+                  filingAs: thread.filingAs,
                   choices: thread.choices,
                 });
                 report(undefined);
@@ -370,6 +385,9 @@ function ClassificationEditor({
           <h2 tabIndex={-1} id={heading} ref={title} className="font-semibold">
             {m.rfm_title()}
           </h2>
+          {!conflict && edit.filingAs === 'delegate' ? (
+            <p className="max-w-prose text-sm text-muted-foreground">{m.rcm_delegate_scope()}</p>
+          ) : null}
           {!conflict ? (
             <DiscussionChoicePicker
               page={page}

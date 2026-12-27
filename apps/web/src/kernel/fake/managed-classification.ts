@@ -108,6 +108,9 @@ type Scenario =
   | 'incomplete'
   | 'missing-starter'
   | 'manager-only'
+  | 'delegate'
+  | 'losing-delegation'
+  | 'revoked'
   | 'manager-to-author'
   | 'after-refusal';
 const missingStarter = key(88);
@@ -172,7 +175,13 @@ function discussionPage(params: URLSearchParams) {
           ...row,
           revision: active?.changed.has(id) ? 2 : 1,
           openingRevisionId: item.firstPost.revisionId,
-          canClassify: page.canManage || storyAccountId() === item.authorId,
+          filingAs: page.canManage
+            ? 'manager'
+            : storyAccountId() === item.authorId
+              ? 'author'
+              : active?.scenario === 'delegate' || active?.scenario === 'losing-delegation'
+                ? 'delegate'
+                : null,
           approvable: linked ? [key(10)] : [],
         };
       continue;
@@ -312,7 +321,13 @@ export const routes: FakeRoute[] = [
         visit.scenario = 'after-refusal';
         return { status: 403 };
       }
-      if (visit.scenario === 'after-refusal' && (body.asManager || body.choices.includes(featured)))
+      if (visit.scenario === 'losing-delegation') {
+        visit.scenario = 'revoked';
+        return { status: 403 };
+      }
+      if (visit.scenario === 'revoked' || (visit.scenario === 'delegate' && body.filingAs !== 'delegate'))
+        return { status: 403 };
+      if (visit.scenario === 'after-refusal' && (body.filingAs !== 'author' || body.choices.includes(featured)))
         return { status: 403 };
       if (visit.scenario === 'conflict') {
         visit.scenario = 'current';
