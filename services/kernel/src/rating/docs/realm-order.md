@@ -74,6 +74,11 @@ Eligible selected questions use the released integer vote range (0–20 inclusiv
 scores use that question's stored units, while the standard question retains its 0–10 display units.
 For standard selection, [one question point](../realm-rank-standard-question.sql) binds the routed home
 epoch and position, definition, caption and lifecycle. A change elsewhere in that home can restart the read.
+On the installed native path, [Global preparation](../../semantic/standard-question-preparation.ts) can read
+the active Context on that same route when the returned ID is the standard question and its Realm is null.
+Rating validates the home and definition before any grant can release the metadata. Missing active evidence
+denies the request. Each selection still makes a fresh Global decision and reads the population prior last.
+Unsupported readers select separate preparation before dispatch. Neither path retries a failed observation.
 Other selections and the scored-only compatibility page use `readVisibleRatingQuestion`. Each path releases
 metadata before checking Realm readability for Realm questions or `definitions:read` otherwise.
 It returns `ratingQuestionView` as `question`, including Realm provenance and meaning when present.

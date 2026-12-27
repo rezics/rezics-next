@@ -64,7 +64,13 @@ import type {
   VerifyKindAudienceSourceInput,
 } from './kind-audience.ts';
 import { installResourceRoleCatalogue, resourceRoleCatalogue } from './resource-roles.ts';
-import { createAccess as permissionAccess, readDecisionTime, authorizePreparedReadGate } from './permission.ts';
+import {
+  createAccess as permissionAccess,
+  readDecisionTime,
+  authorizePreparedReadGate,
+  ordinaryPermissionPoint,
+} from './permission.ts';
+import { installDefinitionPoint } from './permission-point.ts';
 import { authoritativeTimeValue, releaseOperationalTime, type AuthoritativeTime } from '../command/command.ts';
 import { currentOperationalResources, hasLiveOperationalTransaction } from '../command/operational.ts';
 import timeRead from './permission-time.sql';
@@ -1049,6 +1055,16 @@ export function createAccess(config: AccessConfig): Access {
     };
   });
   installSubjectPreparation(access, (actor, pool) => privateSubjectBearer(access, actor, pool) !== null);
+  if (config.clock && actions.get('definitions:read')?.anonymous)
+    installDefinitionPoint(
+      access,
+      (actor, pool) =>
+        ordinaryPermissionPoint() &&
+        !hasPretransactionReadSession(pool) &&
+        !hasQueryAccounting(pool) &&
+        (actor.kind === 'anonymous' ||
+          (!standingAccounts.has(actor) && privateSubjectBearer(access, actor, pool) !== null)),
+    );
   return access;
 }
 
