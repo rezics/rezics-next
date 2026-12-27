@@ -57,8 +57,9 @@ and retains draft fields for the next native read. A returned page retires missi
 VNDB counts distinct rows with recorded choices across visited pages. Returning to a saved skip or retain
 selects the corresponding action without selecting a new target or confirming a replacement.
 
-Goodreads rereads the requested page from the in-memory CSV through the native preview. A new page retires local review authority, and confirmation includes only its explicitly
-reviewed rows. Compare the bounded set of editions directly, including existing private status and exact IDs
+Goodreads rereads the requested page from the in-memory CSV through the native preview. Up to eight
+explicitly reviewed choices from the same file can be confirmed together across pages. Saved decisions
+open the exact source row or Edition. Expiry withdraws the batch for fresh review. Compare the bounded set of editions directly, including existing private status and exact IDs
 for identical labels. Switching editions clears the status and review. The native label stays authoritative
 when cover previews fail. Skip, retain and acknowledged results follow the current file by source row, including
 the exact retained or added edition and its status. While confirmation is
