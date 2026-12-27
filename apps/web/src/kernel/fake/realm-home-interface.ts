@@ -1,3 +1,4 @@
+import { newestPublication } from './discussion-selection';
 import { storyFollowPoint } from './follow-point';
 import { documentText, fromPlainText } from '@rezics/document';
 import type { ReadingPageResponse } from '@rezics/client';
@@ -137,7 +138,7 @@ const fixtureVotes = new Map<string, Map<string, Vote>>();
 let votePosition = 1;
 const voteSource = () => ({ epoch: 1, position: String(votePosition) });
 const { mira, jonas } = discussionAuthors;
-const interfaceRealmReplies = [
+export const interfaceRealmReplies = [
   { writer: mira, text: 'I liked the one that kept the fox’s lines short.' },
   { writer: jonas, text: 'The older edition felt more direct to me.' },
   { writer: mira, text: 'The notes changed how I read the opening.' },
@@ -169,11 +170,12 @@ export const realmProfilePost = {
   thread: { id: thread.id, title: thread.title },
 };
 function discussionComments(threadId: string) {
-  return threadId === thread.id
+  const replies = realmDiscussionReplies(threadId);
+  return replies.length
     ? {
         ...emptyComments,
-        count: { kind: 'exact' as const, value: interfaceRealmReplies.length },
-        lastActivityAt: interfaceRealmReplies.at(-1)!.createdAt,
+        count: { kind: 'exact' as const, value: replies.length },
+        lastActivityAt: replies.at(-1)!.createdAt,
       }
     : emptyComments;
 }
@@ -315,9 +317,99 @@ export const interfaceRealmDiscussionThreads = [
   ),
 ];
 
-export const newestRealmDiscussions = interfaceRealmDiscussionThreads.toSorted((left, right) =>
-  right.createdAt.localeCompare(left.createdAt),
-);
+const earlier = interfaceRealmDiscussionThreads[4]!;
+export const lateComparisonReply = {
+  ...interfaceRealmReplies[0]!,
+  id: id(601),
+  revisionId: id(602),
+  threadId: earlier.id,
+  parentId: earlier.firstPost.id,
+  createdAt: '2026-11-04T15:32:00.000Z',
+  body: fromPlainText('I mark the passages that sound different, then read those pages side by side.', 'blocks'),
+};
+
+export const newestRealmDiscussions = interfaceRealmDiscussionThreads.toSorted(newestPublication);
+
+const reports = [
+  ['Long chapters lose their final paragraph', 'The last paragraph goes missing only in chapters above 8,000 words.'],
+  ['Apostrophes split proper names', 'In the French edition, O’Connor appears as two names in the index.'],
+  ['Mixed scripts change the line order', 'The source and translation switch places in a bilingual caption.'],
+  ['The glossary repeats the first entry', 'Each new page starts with a translated copy of the same term.'],
+  ['Why do translated footnotes disappear?', 'I can see the markers, but the notes disappear after export.'],
+] as const;
+let bugReports: ReturnType<typeof createBugReports> | undefined;
+
+function createBugReports(subjectId: string) {
+  const discussions = reports.map(([title, description], index) => {
+    const item = fixtureThread(400 + index * 3, title, description, '2026-11-0' + (6 - index), 'd'.repeat(64), {
+      question: true,
+    });
+    const subjectIds = [subjectId];
+    return { ...item, subjectIds, firstPost: { ...item.firstPost, subjectIds } };
+  });
+  const footnotes = discussions.at(-1)!;
+  const replies = [
+    'Does the source have endnotes or footnotes?',
+    'Footnotes, with a separate marker for each note.',
+    'The first edition uses the same markers. I can reproduce it there.',
+    'I still see the translated notes in the editor.',
+    'The preview shows every note for me as well.',
+    'Which languages did you select?',
+    'French to English. It happens in English to Spanish too.',
+    'I tried a short passage with two notes and both survived.',
+    'Try it with notes on different pages.',
+    'That did it. My second page loses its notes.',
+    'I see the markers on both pages after saving.',
+    'Plain text export keeps the notes at the end.',
+    'Can you try the side-by-side layout?',
+    'The two-column layout keeps only the source notes.',
+    'I checked the output before the layout step. The notes are missing there already.',
+    'Does splitting the chapters change the output?',
+    'Yes, but the numbering starts over for each part.',
+    'Could the model be treating markers as ordinary punctuation?',
+    'The old model keeps the same markers, even on long chapters.',
+    'The issue began after I changed the export preset.',
+    'Which setting keeps the markers and the translated text together?',
+    'Choose decoder_42% in the export preset. It preserves note numbers across page breaks.',
+  ].map((text, index) => ({
+    ...thread.firstPost,
+    threadId: footnotes.id,
+    authorId: (index % 2 ? mira : jonas).id,
+    id: id(500 + index),
+    revisionId: id(600 + index),
+    parentId: index === 21 ? id(520) : footnotes.firstPost.id,
+    createdAt: new Date(Date.parse(footnotes.createdAt) + (index + 1) * 300_000).toISOString(),
+    body: fromPlainText(text, 'blocks'),
+  }));
+  return { discussions, replies };
+}
+
+export function prepareBugReports(subjectId: string) {
+  const visit = createBugReports(subjectId);
+  bugReports = visit;
+  return {
+    discussions: visit.discussions,
+    release: () => {
+      if (bugReports === visit) bugReports = undefined;
+    },
+  };
+}
+
+function discussionById(threadId?: string) {
+  return (
+    interfaceRealmDiscussionThreads.find((item) => item.id === threadId) ??
+    bugReports?.discussions.find((item) => item.id === threadId)
+  );
+}
+
+export function realmDiscussionReplies(threadId: string, signedIn = false) {
+  if (threadId === earlier.id && signedIn && storyAccountId() === metadata.creator) return [lateComparisonReply];
+  if (threadId === thread.id) return interfaceRealmReplies;
+  return bugReports?.replies[0]?.threadId === threadId ? bugReports.replies : [];
+}
+
+const lateReplies = 'later_footnotes';
+const replyWindow = 20;
 
 function workSummary(languages: readonly string[]) {
   const [language, value] = Object.entries(chosenLabels(interfaceWork.labels, languages))[0] ?? [
@@ -442,6 +534,28 @@ export function interfaceConcepts(locale = 'en') {
   return categoryPage('concepts', [locale]);
 }
 
+let protectedVisit: { readable: boolean } | undefined;
+
+export function prepareProtectedClub() {
+  const visit = { readable: true };
+  protectedVisit = visit;
+  return () => {
+    if (protectedVisit === visit) protectedVisit = undefined;
+  };
+}
+
+export function withdrawClubAccess() {
+  if (protectedVisit) protectedVisit.readable = false;
+}
+
+export function clubAccessDenied(request: Request) {
+  return protectedVisit && (!protectedVisit.readable || !request.headers.has('authorization'));
+}
+
+export function isProtectedClub() {
+  return protectedVisit !== undefined;
+}
+
 export function interfaceRealmHome(signedIn: boolean, languages: readonly string[] = ['en']): NativeRealmHomePage {
   return {
     realm: {
@@ -449,7 +563,7 @@ export function interfaceRealmHome(signedIn: boolean, languages: readonly string
       realmId: interfaceRealmId,
       address: interfaceRealmAddress,
       contextId: id(7),
-      visibility: 'public',
+      visibility: isProtectedClub() ? 'protected' : 'public',
       title: interfaceRealmTitle,
       summary: description,
       ownershipState: 'owned',
@@ -614,6 +728,7 @@ function homeRecovery() {
 
 function fixtureRealmHome(request: Request) {
   const signedIn = request.headers.has('authorization');
+  if (clubAccessDenied(request)) return { status: 404 };
   const recovery = homeRecovery();
   if (recovery?.failNext === (signedIn ? 'personal' : 'public')) {
     recovery.failNext = null;
@@ -738,14 +853,16 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/posts\/([^/]+)\/location$/,
-    story: ({ match }) => {
-      const selected = interfaceRealmDiscussionThreads.find((row) => row.id === match?.[1]);
+    story: ({ match, request }) => {
+      const selected = discussionById(match?.[1]);
       if (!selected) return;
       const post = match?.[2];
-      return selected.firstPost.id === post ||
-        (selected.id === thread.id && interfaceRealmReplies.some((reply) => reply.id === post))
-        ? { status: 200, cursor: null }
-        : { status: 404, code: 'not_found' };
+      if (post === selected.firstPost.id) return { status: 200, cursor: null };
+      const replies = realmDiscussionReplies(selected.id, request.headers.has('authorization'));
+      const index = replies.findIndex((reply) => reply.id === post);
+      if (index < 0) return { status: 404, code: 'not_found' };
+      const position = new URL(request.url).searchParams.get('sort') === 'new' ? replies.length - index - 1 : index;
+      return { status: 200, cursor: position >= replyWindow ? lateReplies : null };
     },
   },
   {
@@ -911,7 +1028,8 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: `/v1/realms/${interfaceRealmId}`,
-    story: () => ({ status: 200, realm: interfaceRealmHome(false).realm }),
+    story: ({ request }) =>
+      clubAccessDenied(request) ? { status: 404 } : { status: 200, realm: interfaceRealmHome(false).realm },
   },
   {
     method: 'GET',
@@ -935,9 +1053,26 @@ export const routes: FakeRoute[] = [
   },
   {
     method: 'GET',
+    path: /^\/v1\/threads\/([^/]+)\/read-frontier$/,
+    story: ({ match, request }) => {
+      const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
+      if (!selected) return;
+      if (request.headers.get('authorization') !== 'Bearer recorded-story-token') return { status: 401 };
+      if (storyAccountId() !== metadata.creator || selected.id !== thread.id) return { status: 200, state: 'none' };
+      return {
+        status: 200,
+        state: 'marked',
+        version: id(7420),
+        mark: { postId: thread.firstPost.id, edge: 'through' },
+        next: { state: 'unread', postId: interfaceRealmReplies[0]!.id },
+      };
+    },
+  },
+  {
+    method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/reply-lock$/,
     story: ({ match }) => {
-      if (!interfaceRealmDiscussionThreads.some((item) => item.id === match?.[1])) return;
+      if (!discussionById(match?.[1])) return;
       return { status: 200, __responseBody: { version: null, reason: null, canManage: false } };
     },
   },
@@ -945,7 +1080,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)(\/reading-page)?$/,
     story: ({ match, request }) => {
-      const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
+      const selected = discussionById(match?.[1]);
       if (!selected) return;
       const signedIn = request.headers.has('authorization');
       const voter = storyAccountId();
@@ -954,14 +1089,22 @@ export const routes: FakeRoute[] = [
         ? { ...selected, ...observation }
         : { ...selected, reactions: observation.reactions };
       if (!match?.[2]) return { status: 200, thread: countedThread, reactionsAsOf: voteSource() };
-      const replies = selected.id === thread.id ? [...interfaceRealmReplies] : [];
-      const page = authoredReadingPage(countedThread, replies, replies.length ? [author, mira, jonas] : [author]);
+      const params = new URL(request.url).searchParams;
+      const replies = realmDiscussionReplies(selected.id, request.headers.has('authorization'));
+      const ordered = params.get('sort') === 'new' ? replies.toReversed() : replies;
+      const cursor = params.get('cursor');
+      if (cursor && (cursor !== lateReplies || ordered.length <= replyWindow))
+        return { status: 400, code: 'invalid_cursor' };
+      const items = cursor ? ordered.slice(replyWindow) : ordered.slice(0, replyWindow);
+      const page = authoredReadingPage(countedThread, items, items.length ? [author, mira, jonas] : [author]);
+      page.query.cursor = cursor;
+      page.replies.next = !cursor && ordered.length > replyWindow ? lateReplies : null;
       const comments = discussionComments(selected.id);
       page.conversationActivity = {
         state: 'current',
         cohort: 'public',
-        count: comments.count,
-        lastActivityAt: comments.lastActivityAt,
+        count: { kind: 'exact', value: replies.length },
+        lastActivityAt: replies.at(-1)?.createdAt ?? comments.lastActivityAt,
       };
       if (retryActivity && selected.id === thread.id) {
         retryActivity = false;
@@ -995,7 +1138,7 @@ export const routes: FakeRoute[] = [
     method: 'PUT',
     path: /^\/v1\/threads\/([^/]+)\/reaction$/,
     story: async ({ match, request }) => {
-      const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
+      const selected = discussionById(match?.[1]);
       if (!selected) return;
       if (!request.headers.has('authorization')) return { status: 401, code: 'need_authentication' };
       if (readOnlyParticipant()) return { status: 403 };
@@ -1012,7 +1155,7 @@ export const routes: FakeRoute[] = [
     method: 'DELETE',
     path: /^\/v1\/threads\/([^/]+)\/reaction$/,
     story: ({ match, request }) => {
-      const selected = interfaceRealmDiscussionThreads.find((item) => item.id === match?.[1]);
+      const selected = discussionById(match?.[1]);
       if (!selected) return;
       if (!request.headers.has('authorization')) return { status: 401, code: 'need_authentication' };
       if (readOnlyParticipant()) return { status: 403 };

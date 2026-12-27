@@ -13,7 +13,8 @@ owned item; it never advances the bulk marker. The inbox is private to its accou
 for list, count and either seen action. The GET list returns newest first, using an immutable notice ordering to break
 time ties. `limit` is 1–50, default 20. `selection` is `all` or `unread`, default `all`. Unread seeks the recipient home
 index for unacknowledged notices newer than the seen frontier and stops after the same candidate budget. Optional
-`kind=reply`, `kind=mention` or `kind=moderation_decision` seeks the matching ordered recipient index before the candidate cap.
+filters `reply`, `mention`, `moderation_decision`, `answer_change`, `status_change` and `discussion_view`
+seek the matching ordered recipient index before the candidate cap.
 Moderation includes the recipient's report outcomes, author decisions and appeal outcomes. Access to a receipt
 is independent of access to its original target. Both selections still apply current disclosure to every result.
 The opaque list cursor ([`src/tokens/list-cursor.ts`](../tokens/list-cursor.ts)) binds the account,
@@ -50,9 +51,9 @@ notices, subscriptions, or required notification delivery.
 Each item contains its installed kind, a current actor projection, current board/thread labels where disclosed, an
 exact target action, a one-item seen action and `unread`. Current actor names come from bounded Accounts identity observations on this
 request; admitted avatar summaries come independently from Content Media; deleted or unavailable actors have the explicit `Former or unavailable account` form. Moderation notices use
-the `Moderation team` actor. Reply, mention, thread-watch and board-watch candidates prove the exact source id, target,
+the `Moderation team` actor. Reply, mention, watch and saved-view candidates prove the exact source id, target,
 full bounded post ancestry, thread, board and Realm using header/reference reads without reading post bodies.
-For replies, `target.place` names Global or the currently admitted Realm (ID, title and nullable address). The
+For replies, decisions on discussions and saved-view matches, `target.place` names Global or the currently admitted Realm (ID, title and nullable address). The
 existing Realm head join reads the label and address in the same rounds as the visibility decision. These fields
 add the size of the current Realm title and address to that row and each disclosed reply, with no per-item lookup.
 No notice stores a copy. The final
@@ -60,6 +61,14 @@ target and Access witnesses are checked again before an item is returned. Modera
 author ownership; moderator inspection does not grant an Inbox notice. Report outcomes require the recipient's current
 reporter-owned record and never include its reason or evidence. A reporter's retained record can remain visible while
 its target context is withheld. Unreadable ordinary targets are omitted without exposing their notice or target ids.
+
+[Decision notices](notifications-contract.md#notify-a-participant-about-a-decision) also verify the
+selection and place policy before and after actor composition. A selected answer adds two exact
+Post metadata reads per round for the opening and selected revision. The target context checks
+the current head. A status adds a private classification gate per round. Only a current status
+assignment carries `target.status`, the current option label up to 80 code points. Clears open
+the opening Post. The list and summary stop before a thirteenth decision candidate. The list
+cursor resumes with that unexamined row and the summary signals a lower bound.
 
 The page examines at most four times its limit (maximum 200) raw notice candidates from the selected population. Sparse pages advance across the
 last candidate examined and are neither an empty Inbox nor an exhausted unread range. A dependency failure returns an error without a cursor, so retry does not skip candidates.

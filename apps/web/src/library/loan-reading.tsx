@@ -16,6 +16,7 @@ import { cn } from '@rezics/ui/utils';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import type { LoansPageData, LoanWriteResult } from './loans-read';
+import { loanInterval } from './loan-days';
 import { loanVoidCopy } from './loans-void-copy';
 
 export type LoanItem = LoansPageData['items'][number];
@@ -240,6 +241,10 @@ export function LoanIdentity({
 
 export function LoanFacts({ loan, today, summary = false }: { loan: Loan; today: string | null; summary?: boolean }) {
   const voidCopy = loanVoidCopy(getLocale());
+  const relative =
+    today && loan.dueOn && (loan.state === 'overdue' || loan.state === 'due')
+      ? loanInterval(loan.dueOn, today, getLocale())
+      : undefined;
   const urgency =
     loan.state === 'overdue'
       ? m.library_loans_overdue()
@@ -266,7 +271,8 @@ export function LoanFacts({ loan, today, summary = false }: { loan: Loan; today:
                   : 'text-muted-foreground'
               }
             >
-              {urgency ?? (summary ? m.library_loans_due_new() : m.library_loans_due())}
+              <span>{urgency ?? (summary ? m.library_loans_due_new() : m.library_loans_due())}</span>
+              {relative && <span className="font-normal"> · {relative}</span>}
             </dt>
             <dd>{loan.dueOn ? <time dateTime={loan.dueOn}>{loan.dueOn}</time> : m.library_loans_undated()}</dd>
           </div>

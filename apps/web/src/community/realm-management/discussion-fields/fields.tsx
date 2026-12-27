@@ -5,6 +5,7 @@ import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import type { CommunityVisitApplication } from '../../contract/visit';
+import { canTrackStatus } from '../../realm-community/discussion-policy-schema';
 import { OptionEditor, OptionSummary, PolicyInput, Toggle, optionNames, optionProblem, ruleOptions } from './options';
 import {
   fieldIssue,
@@ -33,6 +34,7 @@ function problem(field: Field, fields: Field[], names: ReturnType<typeof optionN
 
 function summary(field: Field) {
   return [
+    ...(field.status ? [m.rfm_status_summary()] : []),
     field.source === 'approval' ? m.rfm_approval() : field.required ? m.rfm_required() : m.rfm_optional(),
     field.maximum > field.options.length
       ? m.rfm_maximum() + ' ' + field.maximum
@@ -120,7 +122,12 @@ export function FieldList({
       </div>
       <ul className="space-y-1">
         {fields.map((field) => {
-          const issue = problem(field, fields, names, before.find((item) => item.id === field.id));
+          const issue = problem(
+            field,
+            fields,
+            names,
+            before.find((item) => item.id === field.id),
+          );
           return (
             <ListRow key={field.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
               <div className="min-w-0 flex-1 basis-48">
@@ -213,6 +220,13 @@ export function FieldEditor({
   }
 
   const issue = problem(field, all, names, saved);
+  const statusField = fields.find((item) => item.id !== field.id && item.status);
+  const statusIssue = statusField
+    ? m.rfm_status_used({ name: statusField.name })
+    : !canTrackStatus(field)
+      ? m.rfm_status_requirements()
+      : null;
+  const statusHelp = statusIssue ?? (field.status ? m.rfm_status_help() : null);
   const warnLimit = reducesLimit(saved, field);
   const affected = affectedRule(field, all, names);
   return (
@@ -240,6 +254,7 @@ export function FieldEditor({
         ) : (
           <ChoiceField
             label={m.rfm_source()}
+            disabled={field.status}
             value={field.source}
             items={[
               { value: 'assignment', label: m.rfm_assignment() },
@@ -252,6 +267,7 @@ export function FieldEditor({
         )}
         <ChoiceField
           label={m.rfm_maximum()}
+          disabled={field.status}
           aria-describedby={affected || warnLimit ? input + '-limit' : undefined}
           value={String(field.maximum)}
           items={Array.from({ length: 8 }, (_, index) => ({ value: String(index + 1), label: index + 1 }))}
@@ -260,11 +276,31 @@ export function FieldEditor({
         {approval ? (
           <p className="self-center text-sm text-muted-foreground">{m.rfm_approval_help()}</p>
         ) : (
-          <div className="self-end">
-            <Toggle checked={field.required} onChange={(required) => change({ required })}>
-              {m.rfm_required()}
-            </Toggle>
-          </div>
+          <>
+            <div className="flex flex-wrap gap-x-5 self-end">
+              <Toggle checked={field.required} disabled={field.status} onChange={(required) => change({ required })}>
+                {m.rfm_required()}
+              </Toggle>
+              <Toggle
+                checked={!!field.status}
+                disabled={!!statusIssue}
+                describedBy={statusHelp ? input + '-status' : undefined}
+                onChange={(checked) => {
+                  const next = { ...field };
+                  if (checked) next.status = true;
+                  else delete next.status;
+                  update({ ...editing, field: next });
+                }}
+              >
+                {m.rfm_status()}
+              </Toggle>
+            </div>
+            {statusHelp && (
+              <p id={input + '-status'} className="text-sm text-muted-foreground wrap-anywhere sm:col-span-2">
+                {statusHelp}
+              </p>
+            )}
+          </>
         )}
         {!issue && <SubjectWarning field={field} />}
         {affected ? (
@@ -297,7 +333,11 @@ export function FieldEditor({
           onClick={() =>
             update({
               ...editing,
-              option: { id: crypto.randomUUID(), managerOnly: approval, ...(approval ? {} : { label: '' }) },
+              option: {
+                id: crypto.randomUUID(),
+                managerOnly: approval || !!field.status,
+                ...(approval ? {} : { label: '' }),
+              },
             })
           }
         >
@@ -341,11 +381,17 @@ export function FieldEditor({
 export function PolicyReview({ before, fields, subjects }: { before: Field[]; fields: Field[]; subjects: Subject[] }) {
   const names = optionNames(subjects, before);
   const removed = removedOptions(before, fields);
+  const removedStatus = before.find((item) => item.status && !fields.some((field) => field.id === item.id));
   return (
     <div className="space-y-4">
       {removed.length > 0 && (
         <div className="space-y-2">
           <p className="font-medium text-destructive">{m.rfm_remove_warning()}</p>
+          {removedStatus && (
+            <p className="text-sm">
+              <bdi>{removedStatus.name}</bdi> · {m.rfm_status_off()}
+            </p>
+          )}
           <ul className="list-disc space-y-1 ps-5 text-sm">
             {removed.map(({ field, value }) => (
               <li key={value.id}>
@@ -370,6 +416,8 @@ export function PolicyReview({ before, fields, subjects }: { before: Field[]; fi
               <bdi>{field.name}</bdi>
             </h3>
             <p className="text-sm text-muted-foreground">{summary(field)}</p>
+            {field.status && !previous?.status && <p className="text-sm">{m.rfm_status_help()}</p>}
+            {previous?.status && !field.status && <p className="text-sm">{m.rfm_status_off()}</p>}
             <SubjectWarning field={field} />
             {reducesLimit(previous, field) && <p className="text-sm">{m.rfm_lower_limit()}</p>}
             <ul className="grid gap-x-4 gap-y-2 pt-1 sm:grid-cols-2">

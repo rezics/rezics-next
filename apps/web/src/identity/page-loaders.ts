@@ -11,6 +11,7 @@ export type PageInput = { id: string; cursor?: string };
 
 type ThreadPageInput = PageInput & {
   sort?: 'new';
+  feedSubjectId?: string;
   expectedSlug?: string;
   post?: string;
   expectedReaderSubject?: string;

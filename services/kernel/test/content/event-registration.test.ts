@@ -46,6 +46,7 @@ const fixtures = {
   },
   'com.rezics.content.watch.removed.v1': { accountId: actorId, kind: 'publication', watchId: itemId },
   'com.rezics.content.discussion-list.changed.v1': {},
+  'com.rezics.content.discussion-view.changed.v1': {},
   'com.rezics.content.thread.read-frontier.changed.v1': {},
   'com.rezics.content.own-drafts.repaired.v1': {},
   'com.rezics.content.hosted-catalogue.locator-repaired.v1': {},

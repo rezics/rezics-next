@@ -64,7 +64,7 @@ test('GET and PATCH 200 carry the catalogue page, compulsory policy and admitted
       kind: entry.kind,
       optional: entry.optional,
       default: entry.default,
-      enabled: true,
+      enabled: entry.default,
     })),
   );
   expect(read.value.page.kinds.some((entry: { kind: string }) => entry.kind === 'moderation_decision')).toBe(true);

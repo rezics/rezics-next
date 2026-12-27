@@ -122,7 +122,7 @@ original result before submitting a different intent. A discarded draft cannot b
 
 The [schedule editor](../../apps/web/src/library/collections/editor/reading-schedule-editor.tsx)
 changes one draft occurrence through the ordinary curator-note operation. A schedule is a
-[plain-text note convention](../../apps/web/src/library/collections/reading-schedule.ts).
+[plain-text note convention](../../packages/operations/src/reading-schedule.ts).
 The first line is `[readalong 2027-01-12] Chapter 2`. Use a valid four-digit Gregorian year,
 month and day, a space after the bracket and a nonempty single-line stopping point. Subsequent
 lines hold the optional prompt. The entire note shares the 1,000-character limit. Unrecognized
@@ -138,13 +138,28 @@ available in full through the API and note-bearing exports. Only the existing Co
 resource checks grant access. A shared entry link conveys neither the reader's place nor their
 Library state. It creates no group, invitation, attendance record or discussion.
 
-Two consecutive readings of the same book defeat a work-level completion flag. Choose the
-earliest target on or after today among the displayed occurrences, breaking ties in display
-order. For two or more rows, offer a jump only when there is such a date. Never claim to have
-found the next date across a cursor. The first unseen entry still requires the existing native
-continuation. This adds one linear scan of the bounded page and no queries, index or stored
-reader history. The [Collection operation costs](../../services/kernel/src/library/cost-publication.md#collection-operation-costs)
-for membership, order, admission and edits stay unchanged.
+**Schedule** can also link a REZICS Thread or one Post in it. Insert a space and the
+lowercase Thread UUID, optionally followed by `/` and the Post UUID, before the closing
+bracket. [Local parsing](../../apps/web/src/library/collections/reading-discussion.ts)
+keeps neither the title slug nor the reader’s cursor and private returns. The IDs are
+part of the admitted note. Do not put private invitations in this field. Only the
+destination can decide whether someone may read or join the discussion.
+
+**Next reading on this page** focuses the earliest visible date on or after today,
+breaking ties in display order. **[Reading dates](../../apps/web/src/library/collections/reader/collection-public-reading/reading-calendar.tsx)**
+uses an independent public member read from a chosen day, initially today. Offer it
+also on paginated public guides without a visible date. Ignore the reader’s page,
+filters, temporary sort and personal progress. Follow a supplied continuation even
+on an empty page. A changed or expired window restarts from the requested day.
+[Cost and cursor](../../services/kernel/src/library/cost-collection-reads.md#public-reading-dates)
+
+Open the exact occurrence again to see current plans. Removing the entry or changing
+access can make that address unavailable. Never substitute a sibling. Its
+[calendar download](../../apps/web/src/library/collections/reader/collection-public-reading/reading-download.tsx)
+contains one transparent all-day event with title, stopping point and the occurrence
+URL. Its identity survives a date edit. The file contains no prompt, discussion,
+attendees or alarm. A saved copy does not synchronise or send an RSVP.
+[When a club needs a meeting service](../research/product-visits/clubagenda.md)
 
 #### Evidence behind the schedule
 

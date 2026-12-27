@@ -1114,12 +1114,19 @@ export function HostedBookVisitView({
         }}
         {...(viewer.kind === 'session' && (subjectId || visit.address.kind === 'chapter')
           ? {
-              renderCheckpoint: (page: BookPage, isCurrent: () => boolean, position: ReaderPassagePosition) => {
+              renderCheckpoint: (
+                page: BookPage,
+                isCurrent: () => boolean,
+                position: ReaderPassagePosition,
+                ending: HTMLElement | null,
+              ) => {
                 const chapter = page.kind === 'chapter' ? passageBookmarkChapterOf(page) : null;
                 return (
                   <>
                     {subjectId && (
                       <HostedBookCheckpoint
+                        ending={ending}
+                        returnToList={savedExit?.preview === false ? savedExit.go : undefined}
                         fromChapterStart={location?.search.start === 'chapter'}
                         onSaved={savedExit?.saved}
                         subjectId={subjectId}

@@ -19,7 +19,11 @@ const ownerView: RealmExplanationOwnerView = {
   visibility: 'protected',
   discussion: {
     state: 'ready',
-    context: { subjectId, subjectLabel: null, place: { kind: 'realm', id: realmId, title: 'Reading club' } },
+    context: {
+      subjectId,
+      subjectLabel: null,
+      place: { kind: 'realm', id: realmId, title: 'Reading club', visibility: 'protected' },
+    },
     request: {
       kind: 'subjectThreads',
       id: subjectId,

@@ -108,6 +108,7 @@ function GuestReviewFollow({ handle, render }: { handle: string; render: (button
 
 export function SubjectReviewRow({
   followReader,
+  source,
   thread,
   author,
   peers,
@@ -118,6 +119,7 @@ export function SubjectReviewRow({
   headingLevel,
 }: {
   followReader?: { viewerId: string | null; isCurrent: () => boolean } | undefined;
+  source?: ReactNode;
   thread: CommunityThread;
   author?: PageAuthor | undefined;
   peers: PageAuthors;
@@ -205,6 +207,7 @@ export function SubjectReviewRow({
           data-slot="subject-review-metadata"
           className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1"
         >
+          {source && <div className="min-w-0 flex-1 space-y-1 wrap-anywhere">{source}</div>}
           <SubjectReviewScore thread={thread} locale={locale} />
           <ActivityTime
             className="ms-auto text-sm text-muted-foreground"

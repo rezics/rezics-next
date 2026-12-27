@@ -5,7 +5,7 @@ import { act, createElement, StrictMode } from 'react';
 import { QueryClient } from '@tanstack/react-query';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import * as start from '../.storybook/react-start';
-import { settingsPreferencePage } from '../src/kernel/fake/settings-notifications';
+import { optionalDefaults, settingsPreferencePage } from '../src/kernel/fake/settings-notifications';
 import { NotificationEditor } from '../src/settings/notification-recovery';
 import { CollectionPrivacyEditor, CollectionPrivacyPager } from '../src/settings/collection-privacy-recovery';
 import {
@@ -47,13 +47,7 @@ const { SettingsNavigationDrafts } = await import('../src/settings/reading-navig
 const { m } = await import('../src/paraglide/messages.js');
 
 const identity = { state: 'signed-in' as const, subject: 'alice', csrfToken: 'original-token' };
-const notifications = {
-  reply: true,
-  mention: false,
-  thread_watch: true,
-  publication_activity: true,
-  geo_subscription: true,
-};
+const notifications = { ...optionalDefaults, mention: false };
 const page = {
   signedIn: true as const,
   accountId: 'alice',

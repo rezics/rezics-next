@@ -21,7 +21,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AccountActionDialog } from '../session/account-action-dialog';
-import { useDiscussionRealmVisit } from '../community/realm-discussion-return';
+import { useDiscussionVisit } from '../community/realm-discussion-return';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { Trash2Icon } from 'lucide-react';
 import type { ThreadReadingPost } from './thread-page-view';
@@ -64,6 +64,8 @@ import { authorErasureSessionIsReady, authorErasureSessionSource } from './autho
 import { UnavailableOpeningActions, useThreadActivity } from './thread-activity/view';
 import type { SlowModeVisitOwner } from './slow-mode/contract';
 import { mentionsForThreadPost } from './thread-page-context';
+import { subjectPublicationReturn } from '../features/pages/subject-community-navigation';
+import { ReplyCorrection } from './reply-correction';
 import { AcceptedAnswerCard } from './accepted-answer-card';
 import { CommunityPoll } from './community-poll';
 import { useAcceptedAnswerCommand } from './accepted-answer-command';
@@ -211,6 +213,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
   const {
     realm: _realm,
     publicationPlace: _publicationPlace,
+    dedicatedFeed: _dedicatedFeed,
     documentMedia: _documentMedia,
     documentMediaProjection: _documentMediaProjection,
     mentionProjection: _mentionProjection,
@@ -226,6 +229,7 @@ function redactThreadReadingPage(page: ThreadReadingPage): ThreadReadingPage {
   void [
     _realm,
     _publicationPlace,
+    _dedicatedFeed,
     _documentMedia,
     _documentMediaProjection,
     _mentionProjection,
@@ -296,7 +300,7 @@ export function ThreadReading({
 }) {
   const phone = useIsMobile();
   const location = useLocation();
-  const visitRealm = useDiscussionRealmVisit();
+  const visitRealm = useDiscussionVisit('realm');
   const router = useRouter();
   const {
     cursor,
@@ -689,6 +693,10 @@ export function ThreadReading({
     thread.visibility === 'published' &&
     thread.firstPost.availability === 'available' &&
     (!replyParents.has(thread.firstPost.id) || replyParents.get(thread.firstPost.id)?.availability === 'available');
+  const originSubject =
+    readableDiscussion && thread.subjectIds?.length
+      ? subjectPublicationReturn(subjectReturn, thread.subjectIds, getLocale(), thread.id)?.split('/')[3]
+      : undefined;
   const signedOutReader = session === 'signed-out' && answerSession?.state === 'signed-out';
   const pageDenied =
     page.composed?.currentness.actions === 'current' &&
@@ -1239,7 +1247,19 @@ export function ThreadReading({
                   <AcceptedAnswerCard
                     answer={answer}
                     locale={getLocale()}
-                    action={clearAnswer}
+                    action={
+                      <>
+                        {readableDiscussion && !!thread.subjectIds?.length && (
+                          <ReplyCorrection
+                            key={JSON.stringify([answer.postId, answer.revisionId, sessionRevision])}
+                            originSubject={originSubject}
+                            reply={answer}
+                            current={() => isPageCallbackCurrent() && observation.snapshot() === sessionRevision}
+                          />
+                        )}
+                        {clearAnswer}
+                      </>
+                    }
                     opening={
                       opening?.availability === 'available' && opening.revisionId
                         ? { postId: opening.id, revisionId: opening.revisionId }
@@ -1382,6 +1402,11 @@ export function ThreadReading({
                             selectReplyParent(keepTarget ? replyTarget.parentId : (replyTarget.parentId ?? post.id));
                             return true;
                           }
+                        : undefined
+                    }
+                    linkedReply={
+                      readableDiscussion && reply && row.readable && !!thread.subjectIds?.length
+                        ? { originSubject }
                         : undefined
                     }
                     acceptedAnswerAction={

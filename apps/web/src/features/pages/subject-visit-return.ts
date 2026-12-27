@@ -9,6 +9,7 @@ import { stepAt } from '../../subject/step-locator';
 import { arcReturn } from '../catalogue/story-arc-reader/navigation';
 import { encyclopediaFieldForFragment } from '../catalogue/encyclopedia-sections';
 import { questionListReturn } from '../../threads/publication-return';
+import { subjectReplyStatus } from '../../threads/subject-discussion-selection';
 import { realmReadingReturn } from '../../community/realm-reading-return';
 import { subjectHref } from '../../subject/subject-href';
 import { CAST_PROPERTIES } from '../../subject/cast';
@@ -43,7 +44,7 @@ const characterPersonDestination = /^\/(en|zh-Hant|zh-Hans|ja|ko|fr|de|es)\/sear
 const returnAddressCap = 32768;
 const literaryHistoryLimit = 8;
 const collectionDestination = new RegExp(`^/(en|zh-Hant|zh-Hans|ja|ko|fr|de|es)/collections/${uuid}$`);
-const discussionRowFragment = new RegExp(`^#subject-(?:question|replies)-${uuid}$`);
+const discussionRowFragment = new RegExp(`^#subject-(?:question|opening|replies)-${uuid}$`);
 const subjectCommunityFragment = /^#subject-community-[A-Za-z0-9_-]{1,64}$/u;
 const personBiographyWindows = ['biography', 'occupations', 'languages', 'affiliations'] as const;
 export { bookContentsChaptersFragment };
@@ -1152,7 +1153,7 @@ export function subjectGraphVisitReturn(value: unknown, locale?: string): string
   return subjectDestination.exec(url.pathname)?.[2] === 'graph' ? accepted : undefined;
 }
 
-function subjectDiscussionReturn(value: unknown, locale?: string): string | undefined {
+export function subjectDiscussionReturn(value: unknown, locale?: string): string | undefined {
   if (
     typeof value !== 'string' ||
     value.length > returnAddressCap ||
@@ -1167,6 +1168,7 @@ function subjectDiscussionReturn(value: unknown, locale?: string): string | unde
   if (
     url.origin !== 'https://rezics.invalid' ||
     (match?.[2] !== 'discussion' && match?.[2] !== 'questions') ||
+    (match[2] === 'questions' && url.hash.startsWith('#subject-opening-')) ||
     (locale !== undefined && locale !== match[1]) ||
     (url.hash !== '#subject-community-feed' && !discussionRowFragment.test(url.hash))
   )
@@ -1175,7 +1177,8 @@ function subjectDiscussionReturn(value: unknown, locale?: string): string | unde
   if (
     new Set(keys).size !== keys.length ||
     keys.some((key) => {
-      if (key === 'sort') return !['newest', 'oldest'].includes(url.searchParams.get(key) ?? '');
+      if (key === 'sort') return !['newest', 'oldest', 'active'].includes(url.searchParams.get(key) ?? '');
+      if (key === 'replyStatus') return !subjectReplyStatus(url.searchParams.get(key));
       if (key === 'placeReturn')
         return (
           match[2] !== 'questions' ||

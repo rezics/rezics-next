@@ -346,6 +346,27 @@ sends no SQL; uncertain native I/O discards its client, and cleanup shares the o
 - Bound: The member statement is `R` `O(s+1)`, `B` `O(L(N)+s)`, `S` 1, plus the Collection load and up to `s` subject resolves. Those resolves cost linear rows, blocks and statements in the id count.
 - Growth check: `test/library/collection-reads.test.ts`: `reads keep the same statement count as unrelated Collections, members and pairs grow` uses limit 1 and compares statements. `test/library/collection-store.test.ts`: `member page, insert and neighbour read have constant row and statement cost at three scales` keeps a limit-1 member page, one insert and one neighbour read at constant rows and statements and logarithmic blocks, against unrelated Collections. `test/library/subject-anchor.test.ts`: `subject anchoring has constant resolve cost and input-bounded page cost as unrelated subjects grow`.
 
+### Public reading dates
+
+On a 100-row page, the first date can be at position 101. At one million placements,
+finding the earliest by ordinal could need 10,000 pages even with a match on page one.
+For a public curated guide, `GET /v1/collections/{collectionId}/members?readingFrom=2027-01-12`
+uses the [date seek](collection-reads-calendar.sql) instead. Reject calendar-invalid
+inputs and combinations with filter or sort. BASIC and FULL use the ordinary target
+checks and no management placeholders or personal overlay.
+
+The live partial index stores date-shaped note prefixes by route, parent, day in C
+order, ordinal and member ID. Insert, edit, move, removal and restore maintain at
+most one key per affected row, with logarithmic index work and the existing
+1,000-character note bound. Each [capture](collection-reads.ts) reads the parent
+and seeks at most s + 1 candidates. Repeat after disclosure under the same deadline.
+This costs two indexed ranges, each O(log N + s) blocks and one statement, plus
+parent and target costs above. Web requests 12, the API allows 100. Invalid notes
+and withheld targets consume slots. Advance past the last raw candidate without
+refilling. The sealed cursor binds collection, starting day, limit and parent
+revision, including note edits. Keep the last raw date even for an impossible
+calendar day so a malformed header cannot trap the next page.
+
 ## Subject page
 
 - Touches: Subject resolution, maintained count, partition and immutable pair seek with `s + 1`; Collection and curator public-view reads for each considered pair, including repeated curators. Missing/nonpublic positive pairs are unavailable. Withheld curators do not alter count or multiplicity; continuation advances from the last considered pair without refill. FULL hydration precedes terminal Subject, considered Collection/disclosure and partition observations under the original deadline.

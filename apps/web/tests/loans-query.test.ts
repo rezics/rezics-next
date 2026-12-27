@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test';
+import { loanWeek, shiftLoanDay } from '../src/library/loan-days';
 import {
   loansAddress,
   loansFirstSearch,
@@ -36,4 +37,13 @@ test('loan directions and exact due days stay in the address and the native requ
   expect(loansAddress({ ...input, direction: ['lent', 'borrowed'] }, 'en').issue).toBe('direction');
   expect(sameLoansAddress(current, loansAddress({ ...input, direction: 'borrowed' }, 'en'))).toBe(false);
   expect(sameLoansAddress(current, loansAddress({ ...input, dueThrough: '2028-03-01' }, 'en'))).toBe(false);
+});
+
+test('loan shortcuts keep complete UTC days and advance from the later agreement', () => {
+  expect(shiftLoanDay('0001-01-01', -1)).toBeUndefined();
+  expect(shiftLoanDay('0100-01-01', -1)).toBe('0099-12-31');
+  expect(shiftLoanDay('2028-03-01', -1)).toBe('2028-02-29');
+  expect(loanWeek('2026-11-14', '2026-11-10')).toBe('2026-11-21');
+  expect(loanWeek('2026-11-14', '2026-12-28')).toBe('2027-01-04');
+  expect(loanWeek('9999-12-10', '9999-12-25')).toBeUndefined();
 });

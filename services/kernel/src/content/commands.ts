@@ -96,6 +96,7 @@ import insertPost from './create-post.sql';
 import insertRevision from './create-revision.sql';
 import updateHead from './update-head.sql';
 import publishOpeningThread from './publish-opening-thread.sql';
+import reviseOpeningTitle from './revise-opening-title.sql';
 import readReviewVote from './read-review-vote.sql';
 import { BoardSlowAdmissionUnavailableError, boardSlowAdmission } from './board-slow.ts';
 
@@ -747,6 +748,7 @@ type ThreadIndexEventFields = Readonly<{
   threadPublishedAt?: string;
   question?: true;
   previousSubjectIds?: readonly string[];
+  draftReply?: true;
 }>;
 
 function eventActivityAt(time: AuthoritativeTime): string {
@@ -766,7 +768,7 @@ function result<Noun extends keyof typeof CREATED_EVENT>(
   firstPublication = false,
 ) {
   // Publication events key the author index, watches and erasure. The command retains the executor.
-  const { previousSubjectIds: _previous, ...publicationIndex } = index;
+  const { previousSubjectIds: _previous, draftReply: _draftReply, ...publicationIndex } = index;
   return {
     value,
     events: [
@@ -1018,7 +1020,7 @@ export async function createThread(
         await actionCheck.authorize(tx, attempt);
         const decision = await base.authorize(tx, attempt, evidence);
         if (publishingAs) await requirePublicDiscussionPlace(tx, placeId, boardId, attempt.time);
-        if (selection && !(await scopeChecks.get(attempt.time)?.classification?.(tx, boardId)))
+        if (selection && !(await scopeChecks.get(attempt.time)?.classification?.verify(tx, boardId)))
           throw new ContentNotFoundError();
         if (primarySubject && !(await scopeChecks.get(attempt.time)?.subject?.(tx, attempt.time)))
           throw new ContentNotFoundError();
@@ -1098,6 +1100,8 @@ export async function createThread(
         review_subject_id: isReview ? body.subjectIds[0]! : null,
         discussion_subject_id: isReview ? null : (primarySubject ?? null),
         choices: selection?.choices ?? [],
+        publication_revision: body.visibility === 'published' ? value.revisionId : null,
+        lineage: scopeChecks.get(command.time)?.classification?.lineage ?? {},
         title: body.title,
         visibility: body.visibility,
         transaction_id: command.transactionId,
@@ -1333,6 +1337,7 @@ export async function createPost(
           kind: container.current.thread.kind,
           subjectIds: storedSubjectIds(firstPost.subject_ids),
           activityAt: eventActivityAt(command.time),
+          ...(visibility === 'draft' ? { draftReply: true as const } : {}),
           ...(root.published_at ? { threadPublishedAt: root.published_at } : {}),
           ...(root.question ? { question: true } : {}),
         },
@@ -1469,7 +1474,10 @@ async function writePostRevision(
     );
   };
   const checkSelection = async (tx: CommandTransaction, attempt: CommandAttempt) => {
-    if (revision.classification && !(await classifications.get(attempt.time)?.(tx, container.current.thread.board_id)))
+    if (
+      revision.classification &&
+      !(await classifications.get(attempt.time)?.verify(tx, container.current.thread.board_id))
+    )
       throw new ContentNotFoundError();
   };
   const preflightAuthorization = container.wrap(baseAuthorization, undefined, prepareSelection, checkSelection);
@@ -1681,6 +1689,7 @@ async function writePostRevision(
           throw new RevisionPreconditionError();
       }
       const changed = await updateHead.run(tx, {
+        at: authoritativeTimeValue(command.time),
         route: r,
         thread_id: value.threadId,
         post_id: value.itemId,
@@ -1696,6 +1705,8 @@ async function writePostRevision(
         const published = await publishOpeningThread.run(tx, {
           route: r,
           choices: classification?.choices ?? [],
+          publication_revision: value.revisionId,
+          lineage: classifications.get(command.time)?.lineage ?? {},
           thread_id: value.threadId,
           post_id: value.itemId,
           author_id: author.accountId,
@@ -1713,21 +1724,16 @@ async function writePostRevision(
           revisionId: value.revisionId,
         });
       if (revision.title !== undefined) {
-        const title = await tx.query(
-          `UPDATE content.thread SET title=$6,security_revision=security_revision+1
-           WHERE route=$1 AND thread_id=$2 AND first_post_id=$3 AND author_account_id=$4
-             AND security_revision=$5::bigint AND availability='available' AND kind IN ('discussion','review')
-           RETURNING thread_id`,
-          [
-            r,
-            value.threadId,
-            value.itemId,
-            author.accountId,
-            (BigInt(threadSecurityRevision) + (firstPublication ? 1n : 0n)).toString(),
-            revision.title,
-          ],
-        );
-        if (title.rowCount !== 1) throw new ContentNotFoundError();
+        const title = await reviseOpeningTitle.run(tx, {
+          route: r,
+          thread_id: value.threadId,
+          post_id: value.itemId,
+          author_id: author.accountId,
+          security_revision: BigInt(threadSecurityRevision) + (firstPublication ? 1n : 0n),
+          title: revision.title,
+          draft: previous.visibility === 'draft',
+        });
+        if (!title) throw new ContentNotFoundError();
       }
       const indexSubjectIds = isFirstPost
         ? revisedSubjectIds
@@ -1754,6 +1760,7 @@ async function writePostRevision(
               : {}),
           ...(container.current.thread.question ? { question: true } : {}),
           ...(isFirstPost ? { previousSubjectIds } : {}),
+          ...(!isFirstPost && visibility === 'draft' ? { draftReply: true as const } : {}),
         },
         firstPublication,
       );

@@ -31,6 +31,12 @@ identity keys, with an explicit withheld state for any other slots. Content's fe
 from the exact settings row and checks current native adoption and Realm disclosure for each selected source.
 Content retains the current publication-place, inherited audience and item-level disclosure checks for feed cards.
 
+To check an exact publication place, supply `realmId` without a cursor. The directory checks that one
+Realm directly and returns at most one row with no continuation. This skips the candidate seek and
+uses the same adoption, Realm, Subject and settings checks as the list. A concealed or withdrawn
+adoption contributes no row. Only `includeInFeed` establishes a dedicated source for a
+[Subject return](../../../../../docs/catalogue/community.md#ask-and-return).
+
 **Cost.** Directory defaults to six and accepts at most ten returned Realms. One route-prefixed seek reads at most
 `2 × limit + 1` candidate keys. The first `2 × limit` keys share one head batch and at most one active address
 batch before admission. Admission checks run at most four at a time. Each observed key uses one ordinary

@@ -54,23 +54,23 @@ function FollowUp({ page }: { page: Observation }) {
       <p className={subtle}>
         {m.rw_activity_active_scope()} {page.questions !== undefined && m.rw_activity_active_status()}
       </p>
-      {page.questions !== undefined && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm font-medium">{m.board_question_heading()}</span>
-          {(['no-public-replies', 'unaccepted'] as const).map((questionStatus) => (
-            <a
-              key={questionStatus}
-              data-history-return-key={questionStatus}
-              className={outline}
-              href={realmDiscussionsHref(locale, realmId, 'active', undefined, { questionStatus, questionsOnly: 'yes' })}
-            >
-              {questionStatus === 'no-public-replies'
-                ? m.board_question_no_public_replies()
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm font-medium">{m.board_question_heading()}</span>
+        {(['no-replies', 'unaccepted'] as const).map((replyStatus) => (
+          <a
+            key={replyStatus}
+            data-history-return-key={replyStatus}
+            className={outline}
+            href={realmDiscussionsHref(locale, realmId, 'active', undefined, { replyStatus, questionsOnly: 'yes' })}
+          >
+            {replyStatus === 'no-replies'
+              ? m.board_question_no_public_replies()
+              : page.questions === undefined
+                ? m.board_visible_replies()
                 : m.board_question_unaccepted()}
-            </a>
-          ))}
-        </div>
-      )}
+          </a>
+        ))}
+      </div>
     </nav>
   );
 }
@@ -104,13 +104,14 @@ function DiscussionList({
   const { realmId, locale, cursor } = page.selection;
   const comparison = compareDiscussions(page, days);
   const selected = comparison[window];
-  const { control: discussionFilter, rowsId, rows, statusFor, replyFor, remember } = usePeriodQuestions(
-    owner,
-    page,
-    selected,
-    busy,
-    current,
-  );
+  const {
+    control: discussionFilter,
+    rowsId,
+    rows,
+    statusFor,
+    replyFor,
+    remember,
+  } = usePeriodQuestions(owner, page, selected, busy, current);
   const scale = selected.count.partial ? 0 : Math.max(comparison.current.count.value, comparison.previous.count.value);
   const paged = !!cursor || !!page.next;
 
@@ -354,7 +355,12 @@ export function ParticipationView({
             </div>
           )}
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
-            <PageHeading className="text-2xl sm:text-4xl" tabIndex={-1} data-history-return-heading data-discovery-heading="activity">
+            <PageHeading
+              className="text-2xl sm:text-4xl"
+              tabIndex={-1}
+              data-history-return-heading
+              data-discovery-heading="activity"
+            >
               {m.rw_activity_title()}
             </PageHeading>
             {page && <WorkspaceSectionButton compact label={m.rw_realm_manage()} current={m.rw_activity_title()} />}
@@ -416,7 +422,14 @@ export function ParticipationView({
                 </a>
               )}
               {result.kind === 'unavailable' && (
-                <Button className="ui-control" type="button" variant="outline" disabled={busy} focusableWhenDisabled onClick={onRead}>
+                <Button
+                  className="ui-control"
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  focusableWhenDisabled
+                  onClick={onRead}
+                >
                   {m.status_retry()}
                 </Button>
               )}

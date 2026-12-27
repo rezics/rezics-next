@@ -41,12 +41,17 @@ and saved rules.
    in reading order, even if your group plans to revisit an earlier chapter.
 2. Choose **Edit** and then **Schedule** beside an entry. Enter a stopping point such as “Chapter 3”
    and a target date. An existing note becomes the optional discussion prompt. Everyone who can read
-   the entry can reveal it. Keep private meeting details out of the list.
+   the entry can reveal it. Paste a REZICS thread or post link to direct readers to that discussion.
+   They still need access there. Keep private meeting details out of the list.
 3. **Apply** changes the draft. Check **Preview this page**, then save. To change the date, reopen
    **Schedule**. Removing the schedule makes the prompt an ordinary visible note when you save.
 4. Share the public guide or use **Details** to copy the link for just this week's entry. Readers
    can reveal that prompt after reading. **Next reading on this page** jumps to the nearest date
-   today or later among visible entries. Continue to the next page for later chapters.
+   today or later among visible entries.
+5. Choose **Reading dates** for the whole public guide. Choose a starting day and **Apply** to
+   revisit earlier chapters. Open the chapter you want, then **Open discussion** when ready.
+   **Download reading date** saves an all-day calendar copy with a link back to that chapter.
+   Check the link for changes. The file does not update itself or confirm attendance.
 
 You can reuse the same guide by changing the dates. Existing links follow the updated entries.
 To start an independent guide, copy selected public entries to a private list. The copy keeps the

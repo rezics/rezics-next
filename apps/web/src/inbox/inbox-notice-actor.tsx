@@ -96,7 +96,10 @@ export function InboxNoticeActorVisual({
       ? MapPin
       : iconKind === 'report_outcome'
         ? Flag
-        : notice.watch || iconKind === 'thread_watch' || iconKind === 'publication_activity'
+        : notice.watch ||
+            ['thread_watch', 'publication_activity', 'answer_change', 'status_change', 'discussion_view'].includes(
+              iconKind,
+            )
           ? Bell
           : iconKind === 'moderation_decision'
             ? Gavel

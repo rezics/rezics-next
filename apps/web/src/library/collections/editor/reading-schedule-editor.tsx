@@ -6,6 +6,8 @@ import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { CalendarDays } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
+import { getLocale } from '../../../paraglide/runtime.js';
+import { discussionHref, readingDiscussion } from '../reading-discussion';
 import { readingNote, readingTarget, type ReadingTarget } from '../reading-schedule';
 import { collectionTextIssue, collectionTextLimits } from './collection-text-input';
 
@@ -23,10 +25,20 @@ export function ReadingScheduleEditor({
   const id = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const [draft, setDraft] = useState<ReadingTarget>();
+  const [link, setLink] = useState('');
   const [open, setOpen] = useState(false);
   const saved = readingTarget(note);
   const label = m.collection_lists_reading_schedule();
-  const value = draft && readingNote({ ...draft, chapter: draft.chapter.trim() });
+  const discussion = link.trim() ? readingDiscussion(link, window.location.origin) : undefined;
+  const invalid = !!link.trim() && !discussion;
+  const value =
+    draft &&
+    readingNote({
+      chapter: draft.chapter.trim(),
+      day: draft.day,
+      prompt: draft.prompt,
+      ...(discussion ? { discussion } : {}),
+    });
   const issue = value && collectionTextIssue('note', value);
   function apply(next: string) {
     onChange(next);
@@ -45,6 +57,7 @@ export function ReadingScheduleEditor({
         aria-controls={draft ? id : undefined}
         disabled={disabled}
         onClick={() => {
+          setLink(saved?.discussion ? discussionHref(saved.discussion, getLocale()) : '');
           setDraft(saved ?? { day: '', chapter: '', prompt: note ?? '' });
           setOpen(true);
         }}
@@ -71,7 +84,7 @@ export function ReadingScheduleEditor({
             onSubmit={(event) => {
               event.preventDefault();
               event.stopPropagation();
-              if (!disabled && !issue && value && readingTarget(value)) apply(value);
+              if (!disabled && !invalid && !issue && value && readingTarget(value)) apply(value);
             }}
           >
             <div className="grid min-w-0 gap-3 sm:grid-cols-[1fr_auto]">
@@ -98,6 +111,23 @@ export function ReadingScheduleEditor({
                 />
               </Field>
             </div>
+            <Field>
+              <FieldLabel htmlFor={id + '-discussion'}>{m.collection_lists_agenda_link()}</FieldLabel>
+              <Input
+                id={id + '-discussion'}
+                inputMode="url"
+                dir="ltr"
+                autoComplete="off"
+                maxLength={8192}
+                aria-invalid={invalid}
+                aria-describedby={id + '-hint'}
+                value={link}
+                onChange={(event) => setLink(event.target.value)}
+              />
+              <p id={id + '-hint'} className={invalid ? 'text-sm text-destructive' : 'text-sm text-muted-foreground'}>
+                {invalid ? m.collection_lists_agenda_invalid() : m.collection_lists_agenda_audience()}
+              </p>
+            </Field>
             <Field>
               <FieldLabel htmlFor={id + '-prompt'}>{m.collection_lists_reading_prompt()}</FieldLabel>
               <Textarea
@@ -130,7 +160,7 @@ export function ReadingScheduleEditor({
               </Button>
             )}
             <div className="flex justify-end gap-2">
-              <Button type="submit" className="ui-control" disabled={disabled || !!issue}>
+              <Button type="submit" className="ui-control" disabled={disabled || invalid || !!issue}>
                 {m.search_apply()}
               </Button>
             </div>

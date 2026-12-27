@@ -14,8 +14,11 @@ import { useQueryClient } from '@tanstack/react-query';
 import { isRedirect, useLocation } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
-import { requestForStory } from '../../../../.storybook/react-start';
+import { prepareStoryServerRequests, requestForStory } from '../../../../.storybook/react-start';
+import { prepareRoutedReadingFixture } from '../../../kernel/fake/settings-preferences-reading';
+import { storyViewerId } from '../../../kernel/fake/identities';
 import settingsPreferencesRecording from '../../../kernel/recorded/settings-preferences.json';
+import { notificationName } from '../../../settings/notification-target';
 import { demoAgentSubjects } from '../../../kernel/agent-fixtures';
 import { exampleAccountId } from '../../../kernel/fake/settings-account';
 import { setFakeVerificationState } from '../../../kernel/fake/verification';
@@ -71,14 +74,6 @@ function SettingsSignInRedirect() {
   );
 }
 
-const notificationLabels = {
-  reply: m.settings_notification_reply,
-  mention: m.settings_notification_mention,
-  thread_watch: m.settings_notification_thread_watch,
-  publication_activity: m.settings_notification_publication_activity,
-  geo_subscription: m.settings_notification_geo_subscription,
-} satisfies Record<keyof typeof settingsPreferencesRecording.notifications, () => string>;
-
 /** The page shows the recorded level as chosen and the other controls ready to change. */
 async function settingsReady(context: { canvasElement: HTMLElement }, expectVerification = true) {
   await pageReady(context);
@@ -94,16 +89,13 @@ async function settingsReady(context: { canvasElement: HTMLElement }, expectVeri
   const notificationGroup = await notices.findByRole('group', { name: m.settings_notifications_heading() });
   const notificationView = within(notificationGroup);
   const notificationSwitches = await notificationView.findAllByRole('switch');
-  const notifications = Object.entries(notificationLabels);
+  const notifications = Object.entries(settingsPreferencesRecording.notifications);
   await expect(notificationSwitches).toHaveLength(notifications.length);
-  const recorded = Object.entries(settingsPreferencesRecording.notifications);
-  for (const [index, [kind, label]] of notifications.entries()) {
-    const [recordedKind, checked] = recorded[index]!;
-    await expect(recordedKind).toBe(kind);
-    const control = notificationView.getByRole('switch', { name: label() });
+  for (const [index, [kind, checked]] of notifications.entries()) {
+    const control = notificationSwitches[index]!;
+    await expect(control).toHaveAccessibleName(notificationName(kind));
     if (checked) await expect(control).toBeChecked();
     else await expect(control).not.toBeChecked();
-    await expect(notificationSwitches[index]).toHaveAccessibleName(label());
   }
   await expect(
     notificationView.getByRole('link', { name: m.settings_notifications_watches_destination() }),
@@ -590,6 +582,32 @@ async function settingsFailureReady(context: { canvasElement: HTMLElement }, sta
   await expect(alert).toHaveTextContent(message());
   await view.findByRole('button', { name: m.settings_retry() });
 }
+
+function prepareDiscussionNotifications() {
+  const releaseRequests = prepareStoryServerRequests();
+  const releasePreferences = prepareRoutedReadingFixture(storyViewerId);
+  return () => {
+    releasePreferences();
+    releaseRequests();
+  };
+}
+
+export const DiscussionNotifications: Story = {
+  name: 'Discussion notifications',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={storyViewerId}
+      credentialMode="session"
+      path="/settings#notifications"
+      prepareFixture={prepareDiscussionNotifications}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    await within(context.canvasElement).findByRole('switch', { name: m.settings_notification_answer_change() });
+  },
+};
 
 export const NotificationSettingsDependencyUnavailable: Story = {
   name: 'Notification settings dependency unavailable',

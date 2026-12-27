@@ -6,7 +6,7 @@ import { m } from '../paraglide/messages.js';
 import { browserPublicOrigin } from '../shell/origin';
 
 /** Key by the current public destination so a late copy result never labels a different item. */
-export function CopyLink({ href }: { href: string }) {
+export function CopyLink({ href, label = m.report_copy() }: { href: string; label?: string }) {
   const [result, setResult] = useState<'idle' | 'pending' | 'copied' | { url: string }>('idle');
   const trigger = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLTextAreaElement>(null);
@@ -40,13 +40,13 @@ export function CopyLink({ href }: { href: string }) {
         size="sm"
         className="ui-control"
         ref={trigger}
-        aria-label={m.report_copy()}
+        aria-label={label}
         aria-busy={result === 'pending'}
         aria-disabled={result === 'pending'}
         onClick={copy}
       >
         <Link2 aria-hidden />
-        <span aria-hidden="true">{result === 'copied' ? m.report_copy_success() : m.report_copy()}</span>
+        <span aria-hidden="true">{result === 'copied' ? m.report_copy_success() : label}</span>
       </Button>
       <p role="status" id={description} className={result === 'copied' ? 'sr-only' : 'empty:hidden'}>
         {result === 'copied'

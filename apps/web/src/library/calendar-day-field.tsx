@@ -119,6 +119,7 @@ function monthDays(month: Date, start: number): Date[] {
 function DayGrid({
   locale,
   selected,
+  focusOn,
   min,
   max,
   required,
@@ -126,13 +127,14 @@ function DayGrid({
 }: {
   locale: string;
   selected: Date | undefined;
+  focusOn?: string | undefined;
   min?: string | undefined;
   max?: string | undefined;
   required: boolean;
   onSelect: (value: string) => void;
 }) {
   const [visit, setVisit] = useState(() => {
-    const focusDay = initialDay(selected, min, max);
+    const focusDay = initialDay(selected ?? calendarDayDate(focusOn ?? ''), min, max);
     const focusDate = calendarDayDate(focusDay) ?? new Date();
     return { focusDay, visible: monthStart(focusDate) };
   });
@@ -285,6 +287,7 @@ export function CalendarDayField({
   label,
   value,
   describedBy,
+  focusOn,
   disabled = false,
   required = false,
   min,
@@ -296,6 +299,7 @@ export function CalendarDayField({
   label: string;
   value: string;
   describedBy?: string | undefined;
+  focusOn?: string | undefined;
   disabled?: boolean | undefined;
   required?: boolean | undefined;
   min?: string | undefined;
@@ -343,6 +347,7 @@ export function CalendarDayField({
             <DayGrid
               locale={locale}
               selected={selected}
+              focusOn={focusOn}
               min={min}
               max={max}
               required={required}

@@ -10,6 +10,7 @@ import { defineRateLimit, type createApp } from '../http/route-metadata.ts';
 import { memoizedValue } from '../memoized.ts';
 import type { Actor } from '../request/access.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
+import { readAnswerSettings, setAnswerPolicy } from './answer-policy.ts';
 import { contentRequestId } from './adapters/bind.ts';
 import { BoardPinLimitError, setBoardThreadPin } from './board-pin.ts';
 import { readSelectedBoardPinAdvice } from './board-pin-advice.ts';
@@ -21,6 +22,7 @@ import {
 } from './board-slow.ts';
 import { setBoardWatch } from './board-watch.ts';
 import { readBoardWatchPage } from './board-watch-page.ts';
+import { ContentNotFoundError as CommandNotFoundError } from './command-errors.ts';
 import type { ContentCommandDependencies } from './commands.ts';
 import type { AnchoredPosition, ReadContext } from './model.ts';
 import { readPublicationPolicy, type PublicationPolicySelection } from './publication-policy.ts';
@@ -105,7 +107,8 @@ async function controlOperation<T>(operation: () => Promise<T>): Promise<T> {
   try {
     return await operation();
   } catch (error) {
-    if (error instanceof ContentNotFoundError) throw new ProblemError('not_found');
+    if (error instanceof ContentNotFoundError || error instanceof CommandNotFoundError)
+      throw new ProblemError('not_found');
     if (error instanceof GrantDeniedError) throw new ProblemError('forbidden');
     if (error instanceof BoardPinLimitError) throw new ProblemError('conflict');
     if (error instanceof BoardSlowModeInputError) throw new ProblemError('invalid_request');
@@ -159,6 +162,8 @@ export function publicationPlaceControlRoutes(app: ReturnType<typeof createApp>,
   );
   const pinParams = t.Object({ placeId: ContentIdSchema, threadId: ContentIdSchema }, closed);
   const query = t.Object({ kind: t.Union([t.Literal('discussion'), t.Literal('review')]) }, closed);
+  const answerMode = t.Union([t.Literal('off'), t.Literal('questions'), t.Literal('discussions')]);
+  const policyRevision = t.Integer({ minimum: 0, maximum: 2147483647 });
   const interval = t.Integer({ minimum: 0, maximum: 86400 });
   const retryAt = t.Union([t.String({ format: 'date-time' }), t.Null()]);
   const slowMode = t.Object(
@@ -221,6 +226,98 @@ export function publicationPlaceControlRoutes(app: ReturnType<typeof createApp>,
   const readSecurity = [{ bearerAuth: [] }, {}];
   const privateOperation = { 'x-exposure': 'public', 'x-private-response': true };
   return app
+    .get(
+      '/v1/publication-places/:placeId/answer-policy',
+      {
+        params,
+        response: {
+          200: withHeaders(
+            t.Object(
+              { placeId: ContentIdSchema, mode: answerMode, revision: policyRevision, canManage: t.Boolean() },
+              closed,
+            ),
+            sessionHeader(),
+          ),
+          ...failures(),
+        },
+        detail: {
+          ...privateOperation,
+          operationId: 'publication_place.answer_policy',
+          description: 'Read this place’s discussion answer policy and the current caller’s management authority.',
+          'x-action': 'board:read',
+          security: readSecurity,
+        },
+      },
+      ({ params: { placeId }, actor, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        return controlOperation(() =>
+          admission.run('normal', job, async () => {
+            const policy = await controlPolicy(
+              dependencies,
+              { placeId, kind: 'discussion' },
+              { actor, deadline: job.deadline },
+            );
+            await policy.disclose();
+            const result = await readAnswerSettings(dependencies, actor, { placeId, boardId: policy.id }, job.deadline);
+            const final = await policy.disclose();
+            if (result.anchor.epoch !== final.anchor.epoch || result.anchor.position !== final.anchor.position)
+              throw new ProblemError('dependency_unavailable');
+            session.record(position(final.anchor));
+            return result.value;
+          }),
+        );
+      },
+    )
+    .put(
+      '/v1/publication-places/:placeId/answer-policy',
+      {
+        params,
+        headers: commandHeaders(),
+        body: strictContentSchema(t.Object({ mode: answerMode, expectedRevision: policyRevision }, closed)),
+        response: {
+          204: withHeaders(t.Void(), sessionHeader()),
+          ...failures(),
+          412: problemSchema('precondition_failed'),
+        },
+        detail: {
+          ...privateOperation,
+          operationId: 'publication_place.set_answer_policy',
+          description:
+            'As a Realm manager or Global moderator, allow accepted answers on questions, all discussions or neither.',
+          'x-action': 'realm:manage',
+          'x-resource-types': ['community.realm'],
+          'x-alternate-resource-actions': { 'semantic.context': 'moderation:takedown' },
+          'x-rate-limit': writeRate(),
+          security: accountSecurity,
+        },
+      },
+      ({ params: { placeId }, body, actor, request, admission, job, session, set }) => {
+        set.headers['cache-control'] = 'private, no-store';
+        const viewer = account(actor);
+        return controlOperation(() =>
+          admission.run('normal', job, async () => {
+            const policy = await controlPolicy(
+              dependencies,
+              { placeId, kind: 'discussion' },
+              { actor, deadline: job.deadline },
+            );
+            const result = await setAnswerPolicy(
+              dependencies,
+              viewer,
+              { placeId, boardId: policy.id },
+              body,
+              requestContext(request, job.deadline),
+              async () => {
+                await policy.current();
+                await policy.disclose();
+              },
+            );
+            session.record(result);
+            set.status = 204;
+          }),
+        );
+      },
+    )
     .get(
       '/v1/publication-places/:placeId/review-summaries/:subjectId',
       {

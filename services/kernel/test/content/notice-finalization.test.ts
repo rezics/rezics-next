@@ -4,6 +4,7 @@ import {
   deleteExpiredNoticesPage,
   eraseAccountNoticesPage,
   finalizeOptionalNotice,
+  finalizeDiscussionViewNotice,
 } from '../../src/content/notices.ts';
 import { createModerationDecisionEffect } from '../../src/content/moderation-decisions.ts';
 import { createReplyNoticeEffect } from '../../src/content/reply-notices.ts';
@@ -336,6 +337,63 @@ test('current recipient preference or eligibility before commit suppresses perma
       // success: the already committed recipient refusal must still win.
       await createReplyNoticeEffect(f.db.pool, f.accounts.access).run(event);
       expect(await f.notices(post.id)).toEqual([]);
+    }
+  } finally {
+    await f.close();
+  }
+}, 120_000);
+
+test('a withdrawn view spends no decision, even with delivery off, and surviving matches send only once', async () => {
+  const f = await replyNoticeFixture();
+  try {
+    const { principal: recipientId, recipient: actorId } = f.accounts;
+    const preference = (expectedVersion: number, enabled: boolean) =>
+      f.call(recipientId, 'PATCH', `/v1/accounts/${recipientId}/preferences`, {
+        expectedVersion,
+        notifications: { discussion_view: enabled },
+      });
+    for (const first of ['discussion_view', 'publication_activity', 'withdrawn', 'withdrawn-while-disabled']) {
+      const {
+        id: threadId,
+        firstPost: { id: postId },
+      } = await f.thread();
+      const match = { recipientId, actorId, threadId, postId, createdAt: new Date() };
+      const deadline = Date.now() + 30_000;
+      const view = (active: boolean) =>
+        finalizeDiscussionViewNotice(f.db.pool, { ...match, readable: true }, deadline, async () => active);
+      const place = () =>
+        finalizeOptionalNotice(
+          f.db.pool,
+          {
+            ...match,
+            noticeId: newId(routeOf(recipientId)!),
+            kind: 'publication_activity',
+            sourceId: postId,
+            decisionId: null,
+            reportId: null,
+          },
+          true,
+          deadline,
+        );
+      if (first === 'withdrawn-while-disabled') {
+        const disabled = await preference(0, false);
+        expect(disabled.status).toBe(200);
+        expect(await view(false)).toBe('reconsider');
+        expect((await preference(disabled.value.version, true)).status).toBe(200);
+      } else if (first === 'withdrawn') {
+        expect(await view(false)).toBe('reconsider');
+      }
+      if (first === 'publication_activity' || first === 'withdrawn') await place();
+      // A surviving subscription can qualify on a later answer. A prior real decision still wins.
+      await view(true);
+      await view(true);
+      await place();
+      expect(await f.notices(postId)).toMatchObject([
+        {
+          recipient_id: recipientId,
+          kind: first === 'publication_activity' || first === 'withdrawn' ? 'publication_activity' : 'discussion_view',
+        },
+      ]);
     }
   } finally {
     await f.close();

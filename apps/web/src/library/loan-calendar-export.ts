@@ -1,3 +1,4 @@
+import { foldContentLine, summaryLine } from './calendar-lines';
 import { downloadLocalBlob } from '../shell/local-download';
 import type { Loan } from '@rezics/client';
 import type { Locale } from '../paraglide/runtime.js';
@@ -5,32 +6,6 @@ import { exactLoanHref, loanCalendarDay } from './loans-query';
 
 type CalendarLoan = Pick<Loan, 'id' | 'dueOn' | 'returnedOn' | 'state'>;
 type CalendarLink = { origin: string; locale: Locale };
-
-function summaryLine(title: string) {
-  const escaped = title
-    .replaceAll('\\', '\\\\')
-    .replace(/\r\n?|\n/g, '\\n')
-    .replace(/\p{Cc}/gu, '')
-    .replace(/[,;]/g, '\\$&');
-  return foldContentLine(`SUMMARY:${escaped}`);
-}
-
-function foldContentLine(content: string) {
-  const encoder = new TextEncoder();
-  let line = '';
-  let bytesOnLine = 0;
-  // Fold at UTF-8 character boundaries, counting the continuation space.
-  for (const character of content) {
-    const bytes = encoder.encode(character).length;
-    if (bytesOnLine + bytes > 75) {
-      line += '\r\n ';
-      bytesOnLine = 1;
-    }
-    line += character;
-    bytesOnLine += bytes;
-  }
-  return line;
-}
 
 function calendarLoanUrl(id: string, link: CalendarLink) {
   const path = exactLoanHref(id, link.locale);

@@ -12,17 +12,22 @@ import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { QuestionStatus } from './question-status';
-import { discussionFilters, discussionQueryLimit, type DiscussionFiltersValue } from './discussion-filter-values';
+import {
+  canSearchBoardReplies,
+  discussionFilters,
+  discussionQueryLimit,
+  type DiscussionFiltersValue,
+} from './discussion-filter-values';
 
 type Props = {
   value: DiscussionFiltersValue;
-  questionsEnabled: boolean;
+  answersEnabled: boolean;
   href: (next: DiscussionFiltersValue) => string;
   locale: string;
   origin: { key: string; isCurrent(): boolean } | undefined;
 };
 
-export function DiscussionFilters({ value, questionsEnabled, href, locale, origin }: Props) {
+export function DiscussionFilters({ value, answersEnabled, href, locale, origin }: Props) {
   const id = useId();
   const router = useRouter();
   const options = { locale: locale as Locale };
@@ -30,7 +35,7 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
   const scopeLabel = useIsMobile()
     ? m.board_discussion_search_compact({}, options)
     : m.board_discussion_search_scope({}, options);
-  const hint = m.board_discussion_search_hint({}, options);
+  const hint = canSearchBoardReplies(value) ? m.board_discussion_search_hint({}, options) : m.rcm_search({}, options);
   const visit = origin?.key;
   // The route supplies fresh callbacks on each render. Register once per admitted window.
   const latest = useRef({ origin, href, value });
@@ -63,10 +68,10 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
   const clear = href(mounted ? discussionFilters({ query: value.query }) : {});
   const listing = new URL(clear, 'https://rezics.invalid');
   const sort = listing.searchParams.get('sort');
-  const active = (!mounted && value.query) || value.questionsOnly || value.questionStatus;
+  const active = (!mounted && value.query) || value.questionsOnly || value.replyStatus;
   const form = (
     <form
-      key={JSON.stringify([clear, value.query, value.questionsOnly, value.questionStatus])}
+      key={JSON.stringify([clear, value.query, value.questionsOnly, value.replyStatus, answersEnabled])}
       role={mounted ? 'group' : 'search'}
       aria-label={mounted ? m.search_filters({}, options) : label}
       method="get"
@@ -79,7 +84,7 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
         const next = discussionFilters({
           query: data.get('query'),
           questionsOnly: questionsOnly.length === 1 ? questionsOnly[0] : undefined,
-          questionStatus: data.get('questionStatus'),
+          replyStatus: data.get('replyStatus'),
         });
         void router.navigate({ href: href(next), resetScroll: false });
       }}
@@ -93,38 +98,7 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
           <Input type="search" name="query" id={id} defaultValue={value.query ?? ''} maxLength={discussionQueryLimit} />
         </Field>
       )}
-      <Field orientation="horizontal" className="w-auto max-w-full gap-2 px-1">
-        <Checkbox
-          id={`${id}-questions`}
-          name="questionsOnly"
-          value="yes"
-          defaultChecked={value.questionsOnly === 'yes'}
-        />
-        <FieldLabel htmlFor={`${id}-questions`} className="min-h-9 cursor-pointer items-center pointer-coarse:min-h-11">
-          {m.board_discussion_questions_only({}, options)}
-        </FieldLabel>
-      </Field>
-      {questionsEnabled ? (
-        <Field className="min-w-0 flex-[1_1_14rem] gap-1.5">
-          <FieldLabel htmlFor={`${id}-status`}>{m.board_question_filter({}, options)}</FieldLabel>
-          <ChoiceField
-            id={`${id}-status`}
-            name="questionStatus"
-            defaultValue={value.questionStatus ?? ''}
-            items={[
-              { value: '', label: m.board_discussion_any_status({}, options) },
-              { value: 'no-public-replies', label: m.board_question_no_public_replies({}, options) },
-              { value: 'unaccepted', label: m.board_question_unaccepted({}, options) },
-              { value: 'answered', label: m.board_question_answered({}, options) },
-            ]}
-          />
-        </Field>
-      ) : value.questionStatus ? (
-        <div className="flex min-h-9 min-w-0 items-center">
-          <input type="hidden" name="questionStatus" value={value.questionStatus} />
-          <QuestionStatus status={value.questionStatus} />
-        </div>
-      ) : null}
+      <ReplyFilters id={id} value={value} answersEnabled={answersEnabled} locale={locale} />
       <Button type="submit" className="ui-control">
         {mounted ? m.search_apply({}, options) : m.search_submit({}, options)}
       </Button>
@@ -162,14 +136,14 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
         form
       ) : (
         <NativeDisclosure
-          key={JSON.stringify([clear, value.questionsOnly, value.questionStatus])}
+          key={JSON.stringify([clear, value.questionsOnly, value.replyStatus])}
           label={
             mounted ? (
               <span className="inline-flex max-w-full flex-wrap items-center gap-x-2">
                 <ListFilter aria-hidden className="size-4 shrink-0" />
                 {m.search_filters({}, options)}
                 {value.questionsOnly && <span>{m.board_discussion_questions_only({}, options)}</span>}
-                {value.questionStatus && <QuestionStatus status={value.questionStatus} />}
+                {value.replyStatus && <QuestionStatus status={value.replyStatus} answersEnabled={answersEnabled} />}
               </span>
             ) : (
               m.board_discussion_find({}, options)
@@ -179,6 +153,49 @@ export function DiscussionFilters({ value, questionsEnabled, href, locale, origi
           {form}
         </NativeDisclosure>
       )}
+    </>
+  );
+}
+
+function ReplyFilters({
+  id,
+  value,
+  answersEnabled,
+  locale,
+}: Pick<Props, 'value' | 'answersEnabled' | 'locale'> & { id: string }) {
+  const options = { locale: locale as Locale };
+  return (
+    <>
+      <Field orientation="horizontal" className="w-auto max-w-full gap-2 px-1">
+        <Checkbox
+          id={`${id}-questions`}
+          name="questionsOnly"
+          value="yes"
+          defaultChecked={value.questionsOnly === 'yes'}
+        />
+        <FieldLabel htmlFor={`${id}-questions`} className="min-h-9 cursor-pointer items-center pointer-coarse:min-h-11">
+          {m.board_discussion_questions_only({}, options)}
+        </FieldLabel>
+      </Field>
+      <Field className="min-w-0 flex-[1_1_14rem] gap-1.5">
+        <FieldLabel htmlFor={`${id}-status`}>{m.board_question_filter({}, options)}</FieldLabel>
+        <ChoiceField
+          id={`${id}-status`}
+          name="replyStatus"
+          defaultValue={value.replyStatus ?? ''}
+          items={[
+            { value: '', label: m.board_discussion_any_status({}, options) },
+            { value: 'no-replies', label: m.discussion_no_replies({}, options) },
+            {
+              value: 'unaccepted',
+              label: answersEnabled ? m.discussion_with_replies({}, options) : m.board_visible_replies({}, options),
+            },
+            ...(answersEnabled || value.replyStatus === 'answered'
+              ? [{ value: 'answered', label: m.board_question_answered({}, options) }]
+              : []),
+          ]}
+        />
+      </Field>
     </>
   );
 }

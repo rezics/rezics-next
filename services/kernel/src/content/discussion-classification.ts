@@ -36,6 +36,7 @@ const field = t.Object(
     id,
     name,
     source: t.Union([t.Literal('assignment'), t.Literal('approval')]),
+    status: t.Optional(t.Literal(true)),
     required: t.Boolean(),
     maximum: t.Integer({ minimum: 1, maximum: 8 }),
     options: t.Array(option, { minItems: 1, maxItems: 64 }),
@@ -63,17 +64,20 @@ function validText(input: string) {
 
 export function validateFields(input: unknown): ClassificationField[] {
   if (!Value.Check(ClassificationFields, input)) invalid();
+  if (input.filter((field) => field.status).length > 1) invalid();
   const names = new Set<string>();
   const owners = new Map<string, string>();
   const keys = new Set<string>();
   for (const field of input) {
     if (!validText(field.name) || names.has(field.name) || keys.has(field.id)) invalid();
+    if (field.status && (field.source !== 'assignment' || field.required || field.maximum !== 1)) invalid();
     names.add(field.name);
     keys.add(field.id);
     const subjects = new Set<string>();
     const labels = new Set<string>();
     for (const value of field.options) {
       if (keys.has(value.id)) invalid();
+      if (field.status && (!value.managerOnly || value.subjectId !== undefined)) invalid();
       if (value.description !== undefined && !validText(value.description)) invalid();
       keys.add(value.id);
       owners.set(value.id, field.id);
@@ -287,4 +291,15 @@ export function checkClassificationChange(
     if ((field.required && !count) || count > field.maximum) invalid();
   }
   if (known !== after.length) invalid();
+}
+
+export function classificationLineage(fields: ClassificationField[], choices: readonly string[]) {
+  const lineage: Record<string, string> = {};
+  for (const field of fields) {
+    for (const option of field.options) {
+      if (!choices.includes(option.id)) continue;
+      for (const item of ancestors(field, option)) lineage[item.id] = item.parentId ?? field.id;
+    }
+  }
+  return lineage;
 }

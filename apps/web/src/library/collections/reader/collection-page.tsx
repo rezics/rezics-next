@@ -1,4 +1,6 @@
 import { CollectionPageTrail, memberPageLabel, useCollectionPages } from '../directory/collection-page-trail';
+import { readingTarget } from '../reading-schedule';
+import { ReadingCalendar } from './collection-public-reading/reading-calendar';
 import { usePublicCollectionRestore } from './collection-public-reading/document';
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
 import { CollectionApplicationFilter, SubjectApplicationsEditor } from '../collection-applications';
@@ -1698,6 +1700,14 @@ function CollectionPageLifetime({
           copy: writeCurrentLink,
         }
       : undefined;
+  const calendar =
+    shareMembers &&
+    (!page.firstPage ||
+      page.next ||
+      page.filteredMembers ||
+      page.members.some((member) => readingTarget(member.note))) ? (
+      <ReadingCalendar key={readPageKey} collectionId={page.id} pageHref={shareMembers.pageHref} />
+    ) : null;
   // This window already came from the anonymous membership read. Never substitute the editor's rows or count.
   const hasPublicOrder =
     !!page.publicMemberWindow &&
@@ -1855,6 +1865,7 @@ function CollectionPageLifetime({
           {page.title}
         </h1>
       </header>
+      {calendar}
       {!page.members.length ? (
         <p>{m.collection_visitor_empty()}</p>
       ) : (
@@ -2060,6 +2071,7 @@ function CollectionPageLifetime({
                       {m.collection_reading_public_order()}
                     </Button>
                   ) : null}
+                  {!showingPublicOrder && calendar}
                   {page.visibility === null ? (
                     <CollectionFollow
                       id={page.id}

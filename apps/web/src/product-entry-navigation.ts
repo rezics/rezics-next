@@ -17,6 +17,7 @@ import { seriesEntries, seriesSearch } from './knowledge/series/address';
 import { isWithinGlobalSearchQueryLimit } from './search/query-text-limit';
 import { collectionFindTarget, sharedCollectionMemberReturn } from './subject/collection-return';
 import { referenceId } from './subject/pasted-reference';
+import { replyReference, replySelector } from './threads/exact-revision-href';
 import { postFromLink } from './threads/post-link';
 import { zoneSubjectVisitReturn, zoneVisitReturn } from './zones/visit';
 import { baseLocale, locales } from './paraglide/runtime.js';
@@ -102,6 +103,12 @@ function subjectResult(
   entry?: ProductEntry,
 ) {
   if (!referenceId.test(id)) return;
+  if (view === 'edit' && url.searchParams.has('reply')) {
+    const reply = replyReference(select(url, 'reply').reply);
+    if (!reply) return;
+    target.searchParams.set('reply', replySelector(reply));
+    return target;
+  }
   if (view === 'value') {
     const fields = select(url, 'property', 'statement', 'context', 'realm');
     const value = valueRequest({ ...fields, id, locale });

@@ -1,4 +1,5 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
+import { ChapterFollow } from './hosted-checkpoint-follow';
 import { subjectViewHref } from '../../subject/subject-href';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useLayoutEffect, useState, type MouseEvent } from 'react';
@@ -8,11 +9,13 @@ import type { HostedCheckpointItem } from './hosted-checkpoint-source';
 import type { CheckpointUpdate } from './hosted-checkpoint-update';
 
 export type AvailableChapter = Extract<HostedCheckpointItem, { availability: 'available' }>;
-export type CheckChapter = (item: AvailableChapter, signal: AbortSignal) => Promise<CheckpointUpdate>;
+export type UpdateSource = Pick<AvailableChapter, 'subjectId' | 'revision' | 'bodyLanguage' | 'resolvedLanguage'>;
+export type CheckChapter = (item: UpdateSource, signal: AbortSignal) => Promise<CheckpointUpdate>;
 
 /** A single expanded row owns the request. Its result is never part of the shelf cache or browser history. */
 export function HostedCheckpointComparison({
   check,
+  reference,
   item,
   locale,
   openChapter,
@@ -20,7 +23,8 @@ export function HostedCheckpointComparison({
   focusTrigger,
 }: {
   check: CheckChapter;
-  item: AvailableChapter;
+  reference?: string | undefined;
+  item: UpdateSource;
   locale: Locale;
   openChapter?: ((event: MouseEvent<HTMLAnchorElement>) => void) | undefined;
   refresh: (event: MouseEvent<HTMLButtonElement>) => void;
@@ -96,21 +100,32 @@ export function HostedCheckpointComparison({
   );
   return (
     <>
-      <p>
-        {chapter.state === 'current'
-          ? m.library_hosted_current({}, options)
-          : chapter.state === 'same'
-            ? m.library_hosted_same({}, options)
-            : m.library_hosted_revised({}, options)}{' '}
+      {next.state === 'available' && next.change && (
+        <p className="font-medium">
+          {next.change === 'appended' ? m.gaprelease_after_end({}, options) : m.gaprelease_next_changed({}, options)}
+        </p>
+      )}
+      {next.state === 'available' ? (
+        <a {...link} href={next.href}>
+          <span className="min-w-0">
+            <span className="font-semibold text-foreground">{m.book_reader_next({}, options)} · </span>
+            <bdi className="underline" lang={language}>
+              {next.title}
+            </bdi>
+          </span>
+        </a>
+      ) : null}
+      <p className="text-muted-foreground">
         {next.state === 'end'
           ? m.gaprelease_end({}, options)
           : next.state === 'unavailable'
             ? m.gaprelease_next_unavailable({}, options)
-            : next.state === 'available' && next.change === 'appended'
-              ? m.gaprelease_after_end({}, options)
-              : next.state === 'available' && next.change === 'different'
-                ? m.gaprelease_next_changed({}, options)
-                : null}
+            : null}{' '}
+        {chapter.state === 'current'
+          ? next.state !== 'end' && m.library_hosted_current({}, options)
+          : chapter.state === 'same'
+            ? m.library_hosted_same({}, options)
+            : m.library_hosted_revised({}, options)}
       </p>
       {chapter.state !== 'current' ? (
         <a {...link} href={chapter.href}>
@@ -142,16 +157,9 @@ export function HostedCheckpointComparison({
           </a>
         );
       })}
-      {next.state === 'available' ? (
-        <a {...link} href={next.href}>
-          <span className="min-w-0">
-            <span className="text-muted-foreground">{m.book_reader_next({}, options)} · </span>
-            <bdi className="underline" lang={language}>
-              {next.title}
-            </bdi>
-          </span>
-        </a>
-      ) : null}
+      {result.follow && (
+        <ChapterFollow reference={reference} subjectId={item.subjectId} target={result.follow} locale={locale} />
+      )}
     </>
   );
 }

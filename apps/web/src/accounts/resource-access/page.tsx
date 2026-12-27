@@ -161,18 +161,26 @@ function GrantForm({
   onCancel(): void;
 }) {
   const [retained] = useState(() => drafts.readGrant(page, grant));
+  // A new Realm grant must never start with ownership or a preselected permission.
+  const choosePermission = !grant && page.resource.type === 'community.realm';
   const [kind, setKind] = useState<'role' | 'direct'>(
     template
       ? 'direct'
-      : (retained?.kind ?? grant?.kind ?? (!staff && page.roles.some((item) => item.delegable) ? 'role' : 'direct')),
+      : (retained?.kind ??
+          grant?.kind ??
+          (!staff && !choosePermission && page.roles.some((item) => item.delegable) ? 'role' : 'direct')),
   );
   const [role, setRole] = useState(
-    retained?.role ?? grant?.role ?? (staff ? '' : (page.roles.find((role) => role.delegable)?.id ?? '')),
+    retained?.role ??
+      grant?.role ??
+      (staff || choosePermission ? '' : (page.roles.find((role) => role.delegable)?.id ?? '')),
   );
   const bundle = grant?.kind === 'direct' && grant.actions.length > 1 ? grant.actions : null;
   const bundleLabel = bundle ? `${m.access_review_current()} (${bundle.length})` : '';
   const [action, setAction] = useState(
-    retained?.action ?? (bundle ? 'current' : grant?.actions[0]) ?? (staff ? '' : (page.actions[0] ?? '')),
+    retained?.action ??
+      (bundle ? 'current' : grant?.actions[0]) ??
+      (staff || choosePermission ? '' : (page.actions[0] ?? '')),
   );
   const { recipient, handle, identity, finding, error, setError, lookup, retire, changeHandle, changeRecipient } =
     useRecipientLookup(

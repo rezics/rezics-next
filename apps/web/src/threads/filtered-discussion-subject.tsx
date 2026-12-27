@@ -52,6 +52,7 @@ type Result =
 
 type Props = {
   realmId: string;
+  publicRealm: boolean;
   accountId: string;
   filter: Filter;
   inputId: string;
@@ -103,6 +104,7 @@ export function FilteredDiscussionSubject(props: Props) {
   const id = useId();
   const editor = useThreadCreationVisit();
   const visit = useClassificationVisit(realmId, {
+    publicRealm: props.publicRealm,
     operation: filter.source === 'managed' ? 'realm.discussion_classifications' : 'realm.discussion_subjects',
     target: JSON.stringify(['opening', filter]),
     isCurrent: editor.isEditable,

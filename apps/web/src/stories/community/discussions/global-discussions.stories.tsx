@@ -1,3 +1,5 @@
+import { newestPublication } from '../../../kernel/fake/discussion-selection';
+import { answerPolicyFixture, globalAnswerModerator, globalAnswersEnabled } from '../../../kernel/fake/answer-policy';
 import { chooseSelectOptionByName } from '../../support/select-option';
 import { publicPostText } from '../../../features/pages/document-excerpt';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
@@ -9,7 +11,8 @@ import {
   conversationLong,
   conversationUntitled,
   discussionAuthors,
-  largeBoardThread,
+  globalBoardRow,
+  globalDiscussionWindows,
   largeConversationThread,
   otherAuthorsQuestionThread,
   questionThread,
@@ -25,20 +28,14 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { discussionWindowHref } from '../../../threads/publication-discussions';
 import { exactRevisionHref } from '../../../threads/exact-revision-href';
 import { threadLocation } from '../../../threads/thread-href';
-import { PageStory } from '../../page';
+import { PageStory, pageReady, type PageStoryContext } from '../../page';
+import { setStoryRequestContext } from '../../../../.storybook/react-start';
+import { sessionQuery } from '../../../session/query';
 
+const activeCursor = 'translation group/active+next==';
 const hotCursor = 'translation group/hot+next==';
 const newCursor = 'translation group/new+next==';
-const more = Array.from({ length: 16 }, (_, index) => largeBoardThread(index + 1));
-const newest = [
-  largeConversationThread,
-  ...more,
-  conversationLong,
-  unansweredQuestionThread,
-  otherAuthorsQuestionThread,
-];
-const hot = [otherAuthorsQuestionThread, largeConversationThread, ...more, conversationLong, unansweredQuestionThread];
-const second = [questionThread, ...Array.from({ length: 8 }, (_, index) => largeBoardThread(index + 17))];
+const { newest, hot, second } = globalDiscussionWindows;
 const authors = [
   [conversationDiscussion.authorId, 'Mira Okabe', 'mira'],
   [conversationLong.authorId, 'Jonas Lind', 'jonas'],
@@ -46,16 +43,18 @@ const authors = [
   [questionThread.authorId, 'Casey Reader', 'casey'],
 ].map(([id, displayName, handle]) => ({ id, displayName, handle, state: 'active', kind: 'actor', automated: false }));
 
-type Scenario = 'normal' | 'empty' | 'sparse' | 'unavailable' | 'delayed' | 'withdrawn';
+type Scenario = 'normal' | 'off' | 'activity' | 'empty' | 'sparse' | 'unavailable' | 'delayed' | 'withdrawn';
 let releaseHot: (() => void) | undefined;
 
 function directory(scenario: Scenario) {
   return () => {
+    const releasePolicy = answerPolicyFixture(false, scenario === 'off' ? 'off' : 'questions');
     resetQuestionExamples();
     seedAcceptedQuestionAnswer(1);
     if (scenario === 'withdrawn') concealQuestionAnswerOnExactRead();
     const previous = globalThis.fetch;
     let failed = false;
+    let memberReplyVisible = true;
     const recorded = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const request = new Request(input, init);
       const { origin, pathname, searchParams } = new URL(request.url);
@@ -69,7 +68,13 @@ function directory(scenario: Scenario) {
       }
       if (pathname !== `/v1/publication-places/${PAGE_GLOBAL_CONTEXT}/threads`) return previous(input, init);
       const rank = searchParams.get('sort') === 'hot';
-      const next = rank ? hotCursor : newCursor;
+      const active = searchParams.get('sort') === 'recent';
+      if (scenario === 'activity' && memberReplyVisible !== request.headers.has('authorization')) {
+        memberReplyVisible = request.headers.has('authorization');
+        resetQuestionExamples();
+        seedAcceptedQuestionAnswer(1, { concealed: !memberReplyVisible });
+      }
+      const next = rank ? hotCursor : active ? activeCursor : newCursor;
       const cursor = searchParams.get('cursor');
       const last = next + 'last';
       if (cursor && cursor !== next && cursor !== last)
@@ -84,45 +89,47 @@ function directory(scenario: Scenario) {
         });
       }
       const blank = scenario === 'empty' || (scenario === 'sparse' && !cursor);
-      const status = searchParams.get('questionStatus');
+      const status = searchParams.get('replyStatus');
       const query = searchParams.get('query')?.toLowerCase() ?? '';
-      const questionsOnly = searchParams.get('questionsOnly') === 'yes' || !!status;
-      const matches = (row: typeof questionThread) =>
-        ((row.title ?? '') + ' ' + publicPostText(row.firstPost)).toLowerCase().includes(query);
+      const questionsOnly = searchParams.get('questionsOnly') === 'yes';
+      const answersEnabled = globalAnswersEnabled();
+      if (status === 'answered' && !answersEnabled) return Response.json({ code: 'invalid_request' }, { status: 400 });
       const ordinary = [...(rank ? hot : newest), ...second, conversationUntitled];
-      const rows =
-        status === 'answered'
-          ? [otherAuthorsQuestionThread, questionThread].filter((row) => publicAcceptedAnswer(row.id))
-          : status === 'no-public-replies'
-            ? [unansweredQuestionThread]
-            : status
-              ? []
-              : ordinary;
-      const found =
-        scenario === 'empty'
-          ? []
-          : rows.filter(matches).flatMap((row) => {
-              if ([otherAuthorsQuestionThread, questionThread, unansweredQuestionThread].includes(row))
-                return [{ ...row, question: true }];
-              return questionsOnly ? [] : [row];
-            });
+      // Reply-presence queues include the pin in ordinary order so sparse pages can resume within it.
+      const separatePin = !status || (status === 'answered' && !active);
+      if (!separatePin) ordinary.push(conversationDiscussion);
+      if (!rank && !active) ordinary.sort(newestPublication);
+      if (searchParams.get('sort') === 'oldest') ordinary.reverse();
+      const matches = (row: typeof questionThread) =>
+        (!questionsOnly || row.question) &&
+        ((row.title ?? '') + ' ' + publicPostText(row.firstPost)).toLowerCase().includes(query);
+      const select = (rows: (typeof questionThread)[]) =>
+        rows
+          .filter(matches)
+          .map(globalBoardRow)
+          .filter((row) => !status || row.activity.replyStatus === status);
+      const found = scenario === 'empty' ? [] : select(ordinary);
+      if (active) {
+        const at = (row: (typeof found)[number]) => row.activity.latestReply?.at ?? row.publishedAt ?? row.createdAt;
+        found.sort((a, b) => at(b).localeCompare(at(a)));
+      }
       // Preserve a final short window so the story can revisit two prior cursors.
       const boundary = newest.length + second.length;
       const start = cursor === last ? boundary : cursor ? newest.length : 0;
       const end = cursor === last ? found.length : cursor ? boundary : newest.length;
       const threads = blank ? [] : found.slice(start, end);
+      const pinnedThreads = !separatePin || blank || cursor ? [] : select([conversationDiscussion]);
       return Response.json({
         placeId: PAGE_GLOBAL_CONTEXT,
-        pinnedThreads: questionsOnly || blank || cursor ? [] : [conversationDiscussion].filter(matches),
+        pinnedThreads,
         threads,
-        questions: threads.flatMap(({ id }) => {
-          if (id === unansweredQuestionThread.id) return [{ threadId: id, status: 'no-public-replies' }];
-          const answer = publicAcceptedAnswer(id);
-          if (answer) return [{ threadId: id, status: 'answered', ...(status === 'answered' ? { answer } : {}) }];
-          if (id === questionThread.id || id === otherAuthorsQuestionThread.id)
-            return [{ threadId: id, status: 'unaccepted' }];
-          return [];
-        }),
+        questions: answersEnabled
+          ? [...pinnedThreads, ...threads].map(({ id, activity }) => ({
+              threadId: id,
+              status: activity.replyStatus,
+              answer: publicAcceptedAnswer(id),
+            }))
+          : undefined,
         next: found.length > end ? (cursor ? last : next) : null,
         rankRefreshedAt: rank && threads.length ? '2026-12-01T09:30:00.000Z' : null,
       });
@@ -133,6 +140,7 @@ function directory(scenario: Scenario) {
       releaseHot = undefined;
       if (globalThis.fetch === recorded) globalThis.fetch = previous;
       resetQuestionExamples();
+      releasePolicy();
     };
   };
 }
@@ -160,13 +168,32 @@ export const NewDiscussions: Story = {
     await expect(within(pins).getByRole('link', { name: conversationDiscussion.title! })).toBeVisible();
     await expect(canvas.getByRole('link', { name: conversationLong.title! })).toBeVisible();
     const rows = within(canvas.getByRole('list', { name: m.board_directory_discussion() }));
-    await expect(rows.getByText(m.board_question_answered())).toBeVisible();
-    await expect(rows.getByText(m.board_question_no_public_replies())).toBeVisible();
+    const answer = rows.getByText(m.board_question_answered()).closest('a');
+    await expect(answer).toBeVisible();
+    await expect(answer).toHaveAttribute(
+      'href',
+      exactRevisionHref(publicAcceptedAnswer(otherAuthorsQuestionThread.id)!, getLocale()),
+    );
+    const noReplies = rows.getByRole('link', { name: unansweredQuestionThread.title! }).closest('li')!;
+    await expect(noReplies).toHaveTextContent(m.discussion_no_replies());
     await expect(canvas.getAllByRole('link', { name: 'Mira Okabe' })[0]).toHaveAttribute(
       'href',
       `/${getLocale()}/@mira`,
     );
     await expect(canvasElement.scrollWidth).toBeLessThanOrEqual(canvasElement.clientWidth + 1);
+  },
+};
+export const RepliesWithoutAnswers: Story = {
+  name: 'Find discussions with replies before answers are enabled',
+  args: { path: '/discussions?sort=hot', prepareFixture: directory('off'), previewNewTabs: true },
+};
+
+export const GlobalAnswers: Story = {
+  name: 'Global moderator sets the answer policy',
+  args: {
+    visitor: 'Signed In',
+    credentialMode: 'session',
+    accountId: globalAnswerModerator,
   },
 };
 export const HotDiscussions: Story = {
@@ -180,13 +207,92 @@ export const HotDiscussions: Story = {
     await expect(href.searchParams.get('returnTo')).toBe(discussionWindowHref(getLocale(), { sort: 'hot' }));
   },
 };
+export const VisibleActivity: Story = {
+  name: 'A member sees a new reply on an older question',
+  args: {
+    visitor: 'Signed In',
+    credentialMode: 'session',
+    path: '/discussions?sort=active',
+    prepareFixture: directory('activity'),
+  },
+  play: async ({ canvasElement }) => {
+    await within(canvasElement).findByRole('link', { name: questionThread.title! });
+    const row = canvasElement.querySelector('ol [data-content-item-link="discussion"]')!;
+    await expect(row).toHaveAccessibleName(questionThread.title!);
+    const origin = discussionWindowHref(getLocale(), { sort: 'active' });
+    await expect(row.closest('li')!.querySelector('[data-discussion-activity]')).toHaveAttribute(
+      'href',
+      threadLocation(getLocale(), questionThread, undefined, questionReplies[1]!.id, undefined, origin),
+    );
+  },
+};
+
+let activityVisit: PageStoryContext | undefined;
+function captureActivityWindow(context: PageStoryContext) {
+  activityVisit = context;
+  return () => {
+    if (activityVisit === context) activityVisit = undefined;
+  };
+}
+
+export const ActivityReturnInteraction: Story = {
+  tags: ['!dev', 'interaction'],
+  args: { ...VisibleActivity.args, onReady: captureActivityWindow },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const question = await view.findByRole('link', { name: questionThread.title! });
+    const latest = question.closest('li')!.querySelector<HTMLAnchorElement>('a[data-discussion-activity]')!;
+    latest.focus();
+    await userEvent.keyboard('{Enter}');
+    await view.findByRole('heading', { name: questionThread.title!, level: 1 });
+    await waitFor(() => expect(canvasElement.querySelector('#post-' + questionReplies[1]!.id)).toBeVisible());
+    const back = within(canvasElement.querySelector<HTMLElement>('[data-slot="conversation-navigation"]')!).getByRole(
+      'link',
+      { name: m.board_directory_global() },
+    );
+    back.focus();
+    await userEvent.keyboard('{Enter}');
+    const activity = () => canvasElement.querySelector(`a[data-discussion-activity="${questionThread.id}"]`);
+    await waitFor(() => expect(activity()).toHaveFocus());
+    await expect(view.getAllByText(m.thread_unread_title()).length).toBeGreaterThan(0);
+
+    // An account change in a second tab replaces the reader without remounting this route.
+    const { queryClient, router } = activityVisit!;
+    setStoryRequestContext({ visitor: 'Signed Out', url: router.state.location.publicHref });
+    queryClient.setQueryData(sessionQuery.queryKey, { state: 'signed-out', subject: null, csrfToken: null });
+    await waitFor(() => expect(view.queryByRole('link', { name: questionThread.title! })).toBeNull());
+    await view.findByRole('link', { name: largeConversationThread.title! });
+    await expect(view.queryAllByText(m.thread_unread_title())).toHaveLength(0);
+    await expect(activity()).toBeNull();
+  },
+};
+
+export const WithheldActivity: Story = {
+  name: 'A guest sees the earlier visible reply on the next page',
+  args: { path: '/discussions?sort=active', prepareFixture: directory('activity') },
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const nav = await view.findByRole('navigation', { name: m.rw_discussion_pages_after_list() });
+    await expect(view.queryByRole('link', { name: questionThread.title! })).toBeNull();
+    await userEvent.click(within(nav).getByRole('link', { name: m.board_directory_next() }));
+    const question = await view.findByRole('link', { name: questionThread.title! });
+    const row = question.closest('li')!;
+    const origin = discussionWindowHref(getLocale(), { sort: 'active', cursor: activeCursor });
+    await expect(row.querySelector('[data-discussion-activity]')).toHaveAttribute(
+      'href',
+      threadLocation(getLocale(), questionThread, undefined, questionReplies[0]!.id, undefined, origin),
+    );
+    await expect(row).not.toHaveTextContent(m.board_question_answered());
+  },
+};
+
 export const AnsweredQuestions: Story = {
-  args: { path: '/discussions?questionStatus=answered' },
+  args: { path: '/discussions?replyStatus=answered&questionsOnly=yes' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(await canvas.findByRole('link', { name: questionThread.title! })).toBeVisible();
     const selected = publicAcceptedAnswer(questionThread.id)!;
-    const jump = canvas.getByRole('link', { name: m.rw_discussion_answer_jump() + ' · ' + questionThread.title });
+    const jump = canvas.getByRole('link', { name: m.board_question_answered() + ' · ' + questionThread.title });
     await expect(jump).toHaveAttribute('href', exactRevisionHref(selected, getLocale()));
     const filter = await canvas.findByText(m.search_filters());
     await expect(filter).toHaveTextContent(m.board_question_answered());
@@ -194,6 +300,13 @@ export const AnsweredQuestions: Story = {
     const status = canvas.getByRole('combobox', { name: m.board_question_filter() });
     await waitFor(() => expect(status).toBeVisible());
     await expect(status).toHaveTextContent(m.board_question_answered());
+    const check = canvas.getByRole('checkbox', { name: m.board_discussion_questions_only() });
+    await expect(check).toBeChecked();
+    await userEvent.click(check);
+    await expect(status).toHaveTextContent(m.board_question_answered());
+    await chooseSelectOptionByName(status, m.board_discussion_any_status());
+    await chooseSelectOptionByName(status, m.board_question_answered());
+    await expect(check).not.toBeChecked();
     await expect(canvas.getByRole('link', { name: m.board_discussion_reset() })).toBeVisible();
     await userEvent.click(filter);
   },
@@ -203,14 +316,14 @@ const replyPhrase = 'restores the pause';
 
 function matchedAnswer() {
   const reply = questionReplies[1]!;
-  const place = discussionWindowHref(getLocale(), { sort: 'hot', questionStatus: 'answered' });
+  const place = discussionWindowHref(getLocale(), { sort: 'hot', replyStatus: 'answered', questionsOnly: 'yes' });
   return {
     context: threadLocation(getLocale(), questionThread, undefined, reply.id, undefined, place),
     version: exactRevisionHref({ postId: reply.id, revisionId: reply.revisionId }, getLocale()),
   };
 }
 
-// Give the recorded answer its own tab so the reader can return to the still-open picker.
+// Keep the submitted search and position in the original tab.
 function answerTab(destination: URL) {
   const href = destination.pathname + destination.search + destination.hash;
   const { context, version } = matchedAnswer();
@@ -230,27 +343,26 @@ function answerDestination() {
 
 export const FindAnswerInReplies: Story = {
   name: 'Find a phrase from an answer after opening posts have no matches',
-  args: { path: '/discussions?sort=hot&questionStatus=answered' },
+  args: { path: '/discussions?sort=hot&replyStatus=answered&questionsOnly=yes' },
   render: (args) => <PageStory {...args} path={answerDestination() ?? args.path} previewNewTabs={answerTab} />,
-  play: async ({ canvasElement }) => {
+  play: async (story) => {
     if (answerDestination()) return;
-    const canvas = within(canvasElement);
-    const opening = await canvas.findByRole('searchbox', { name: m.board_discussion_search_label() });
+    await pageReady(story);
+    const canvas = within(story.canvasElement);
+    const opening = await waitFor(() => {
+      const field = canvas.getByRole('searchbox', { name: m.board_discussion_search_label() });
+      expect(field.closest('header')).toBeTruthy();
+      return field;
+    });
     await userEvent.type(opening, replyPhrase + '{Enter}');
     await canvas.findByText(m.board_discussion_search_open_empty());
     await userEvent.click(await canvas.findByRole('button', { name: m.board_discussion_search_replies_choose() }));
-    const picker = within(await canvas.findByRole('search', { name: m.discussion_reply_search_title() }));
+    const picker = within(await canvas.findByRole('search', { name: m.thread_search_replies() }));
     await expect(picker.getByRole('searchbox', { name: m.gapreplysearch_field() })).toHaveValue(replyPhrase);
     const submit = picker.getByRole('button', { name: m.search_submit() });
-    const choices = picker.getAllByRole('checkbox');
-    await expect(choices).toHaveLength(2);
-    for (const choice of choices) await expect(choice).not.toBeChecked();
-    const selected = picker.getByRole('checkbox', { name: /Which translation keeps the repeated line/ });
-    selected.focus();
-    await userEvent.keyboard(' ');
-    await waitFor(() => expect(selected).toBeChecked());
     await userEvent.click(submit);
-    const matches = await canvas.findByRole('list', { name: /Which translation keeps the repeated line/ });
+    const matches = await canvas.findByRole('list', { name: m.thread_search_replies() });
+    await expect(within(matches).getByText(/Which translation keeps the repeated line/)).toBeVisible();
     await expect(within(matches).getByText(/restores the pause/)).toBeVisible();
     const [context, version] = within(matches).getAllByRole('link');
     await expect(context).toHaveAttribute('href', matchedAnswer().context);
@@ -260,12 +372,12 @@ export const FindAnswerInReplies: Story = {
 };
 
 export const WithdrawnAnswer: Story = {
-  args: { path: '/discussions?questionStatus=answered', prepareFixture: directory('withdrawn') },
+  args: { path: '/discussions?replyStatus=answered&questionsOnly=yes', prepareFixture: directory('withdrawn') },
 };
 export const Empty: Story = { args: { prepareFixture: directory('empty') } };
 export const Sparse: Story = { args: { prepareFixture: directory('sparse') } };
 export const Expired: Story = {
-  args: { path: '/discussions?sort=hot&questionStatus=answered&cursor=expired' },
+  args: { path: '/discussions?sort=hot&replyStatus=answered&questionsOnly=yes&cursor=expired' },
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByText(m.board_discussion_search_restart_help());
@@ -274,7 +386,7 @@ export const Expired: Story = {
     await expect(filters.getByRole('link', { name: m.board_discussion_reset() })).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.board_directory_restart() })).toHaveAttribute(
       'href',
-      expect.stringContaining('questionStatus=answered'),
+      expect.stringContaining('replyStatus=answered&questionsOnly=yes'),
     );
   },
 };

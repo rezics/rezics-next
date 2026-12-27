@@ -37,7 +37,7 @@ export function isUtcTimestamp(value: unknown): value is string {
 export function isBoardCursorKey(value: unknown): value is ContentBoardCursorKey {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
   const key = value as Record<string, unknown>;
-  return isUtcTimestamp(key.createdAt) && typeof key.threadId === 'string' && CONTENT_UUID_PATTERN.test(key.threadId);
+  return isUtcTimestamp(key.publishedAt) && typeof key.threadId === 'string' && CONTENT_UUID_PATTERN.test(key.threadId);
 }
 
 export function isBoardRankCursorKey(value: unknown): value is ContentBoardRankCursorKey {

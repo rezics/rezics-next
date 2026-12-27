@@ -1,6 +1,9 @@
 import { SESSION_HEADER } from '@rezics/client';
 import { fromPlainText } from '@rezics/document';
 import type { FakeRoute } from '../fake-modules.ts';
+import { authoredReadingPage, prepareLinkedDiscussion } from './thread-reading-page';
+import { interfaceRealmAddress, interfaceRealmId, interfaceRealmTitle } from './realm-home-interface';
+import type { ReadingPage } from '../../threads/thread-page';
 import { pendingDecisionId } from './moderation-decisions';
 import { inboxPageSearch, nativeInboxEnvelope } from '../../inbox/inbox-decode';
 import { INBOX_PAGE_SIZE } from '../../inbox/inbox-work';
@@ -100,7 +103,15 @@ const withheldTarget = {
 function composeNotice(
   item: {
     id: string;
-    kind: 'reply' | 'mention' | 'moderation_decision' | 'thread_watch' | 'publication_activity';
+    kind:
+      | 'reply'
+      | 'mention'
+      | 'moderation_decision'
+      | 'thread_watch'
+      | 'publication_activity'
+      | 'answer_change'
+      | 'status_change'
+      | 'discussion_view';
     createdAt: string;
     actorId: string | null;
     threadId: string | null;
@@ -146,6 +157,15 @@ function composeNotice(
           threadId: item.threadId,
           postId: item.postId,
           ...(item.kind === 'reply' && { place: { kind: 'global' as const } }),
+          ...(['answer_change', 'status_change', 'discussion_view'].includes(item.kind) && {
+            place: {
+              kind: 'realm' as const,
+              id: interfaceRealmId,
+              title: interfaceRealmTitle,
+              address: interfaceRealmAddress,
+            },
+          }),
+          ...(item.kind === 'status_change' && { status: 'Fixed' }),
           ...(publishedByDelegate ? { publishedByDelegate } : {}),
           boardId: board ? storyBoard : null,
           threadTitle: threadTitle ?? (item.threadId === storyThread ? 'Reading together' : 'Current discussion'),
@@ -194,6 +214,9 @@ const summaries = {
   mention: 'mentioned you',
   thread_watch: 'new activity in a watched discussion',
   publication_activity: 'new discussion in a watched place',
+  answer_change: 'accepted an answer',
+  status_change: 'changed the discussion status',
+  discussion_view: 'new match for a saved view',
 };
 const storyId = (value: number) => `01a17a3b-0884-721b-91ef-${value.toString(16).padStart(12, '0')}`;
 export const recordedReply = recordedPosts.posts.find((post) => post.parentId === recordedThread.thread.firstPost.id)!;
@@ -251,7 +274,20 @@ const largeInboxRows = Array.from(
   },
 );
 
+export const reportTitle = 'Page numbers missing in shared lists';
 const fixtureRows = {
+  'discussion-alerts': (['status_change', 'answer_change', 'discussion_view'] as const).map((kind, index) => ({
+    ...replyTarget,
+    threadTitle: reportTitle,
+    id: storyId(80_000 + index),
+    kind,
+    actorId: recordedThread.thread.authorId,
+    postId: kind === 'answer_change' ? recordedReply.id : recordedThread.thread.firstPost.id,
+    createdAt: new Date(Date.parse('2026-11-03T09:45:00.000Z') - 86_400_000 * index).toISOString(),
+    decisionId: null,
+    reportId: null,
+    unread: index < 2,
+  })),
   mixed: [
     {
       id: '01a17a3b-0884-721b-91ef-d7ffd7bb5801',
@@ -392,9 +428,12 @@ function currentInboxRows() {
   return inboxVisit?.replyWithdrawn ? largeInboxRows.filter((row) => row.postId !== withdrawnReplyId) : largeInboxRows;
 }
 
-const originalReadStates = [...largeInboxRows, fixtureRows.mixed[0]!, ...fixtureRows['thread-watch']].map(
-  (row) => [row, row.unread] as const,
-);
+const originalReadStates = [
+  ...largeInboxRows,
+  fixtureRows.mixed[0]!,
+  ...fixtureRows['thread-watch'],
+  ...fixtureRows['discussion-alerts'],
+].map((row) => [row, row.unread] as const);
 
 export const inboxNoticeStoryIds = {
   reply: fixtureRows.mixed[0]!.id,
@@ -412,9 +451,12 @@ const noticeDetail: FakeRoute = {
   path: /^\/v1\/accounts\/([^/]+)\/notifications\/([^/]+)$/,
   story: ({ request, match }) => {
     const accountId = match?.[1];
-    const item = [...mixedRows(), ...fixtureRows['thread-watch'], ...largeInboxRows].find(
-      ({ id }) => id === match?.[2],
-    );
+    const item = [
+      ...mixedRows(),
+      ...fixtureRows['thread-watch'],
+      ...fixtureRows['discussion-alerts'],
+      ...largeInboxRows,
+    ].find(({ id }) => id === match?.[2]);
     if (accountId && item) {
       if (inboxVisit?.replyWithdrawn && item.postId === withdrawnReplyId) return { status: 404, code: 'not_found' };
       const notice =
@@ -666,6 +708,42 @@ const storyTargets: FakeRoute[] = [
     method: 'GET',
     path: `/v1/threads/${recordedReply.threadId}/reading-page`,
     story: ({ request }) => {
+      if (inboxVisit?.fixture === 'discussion-alerts') {
+        const original = recordedThread.thread;
+        const answer =
+          'Open the list menu and choose Show page numbers. We fixed the missing default for newly shared lists.';
+        const thread = {
+          ...original,
+          title: reportTitle,
+          question: true,
+          placeId: interfaceRealmId,
+          subjectIds: [],
+          firstPost: {
+            ...original.firstPost,
+            subjectIds: [],
+            body: fromPlainText(
+              'After I shared our reading list, the page numbers disappeared. How can I get them back?',
+            ),
+          },
+        } as ReadingPage['thread'];
+        const reply = {
+          ...recordedReply,
+          subjectIds: [],
+          authorId: inboxStoryRecipient,
+          body: fromPlainText(answer),
+        } as ReadingPage['replies']['items'][number];
+        const page = authoredReadingPage(
+          thread,
+          [reply],
+          [
+            { id: original.authorId, displayName: 'Mira Okabe', handle: 'mira', avatar: null },
+            { id: inboxStoryRecipient, displayName: 'Ellis Chen', handle: null, avatar: null },
+          ],
+        );
+        if (!prepareLinkedDiscussion(request, page)) return;
+        const acceptedAnswer = { postId: reply.id, revisionId: recordedReply.revisionId, excerpt: answer };
+        return { status: 200, __responseBody: { ...page, acceptedAnswer } };
+      }
       if (!inboxVisit?.opening) return;
       const first = !inboxVisit.attempted;
       inboxVisit.attempted = true;
@@ -732,7 +810,12 @@ const seen: FakeRoute = {
   path: /^\/v1\/accounts\/[^/]+\/notifications:markSeen$/,
   story: async ({ request }) => {
     const fixture = storyFixture(request);
-    if (fixture === 'large-inbox' || fixture === 'mixed' || fixture === 'thread-watch') {
+    if (
+      fixture === 'large-inbox' ||
+      fixture === 'mixed' ||
+      fixture === 'thread-watch' ||
+      fixture === 'discussion-alerts'
+    ) {
       const rows = fixture === 'large-inbox' ? currentInboxRows() : fixtureRows[fixture];
       const { through } = (await request.json()) as { through: string };
       const index = rows.findIndex((row) => row.id === through);
@@ -796,6 +879,7 @@ const noticeSeen: FakeRoute = {
     if (
       fixture === 'large-inbox' ||
       fixture === 'mixed' ||
+      fixture === 'discussion-alerts' ||
       fixture?.startsWith('report-') ||
       fixture === 'triage-journey' ||
       fixture === 'thread-watch' ||
@@ -806,9 +890,11 @@ const noticeSeen: FakeRoute = {
       const rows =
         fixture === 'large-inbox'
           ? currentInboxRows()
-          : fixture === 'mixed' || fixture?.startsWith('report-') || fixture === 'triage-journey'
-            ? fixtureRows.mixed
-            : fixtureRows['thread-watch'];
+          : fixture === 'discussion-alerts'
+            ? fixtureRows[fixture]
+            : fixture === 'mixed' || fixture?.startsWith('report-') || fixture === 'triage-journey'
+              ? fixtureRows.mixed
+              : fixtureRows['thread-watch'];
       const item = rows.find((row) => path.endsWith(`/${row.id}:markSeen`));
       if (!item) return { status: 404 };
       inboxTriageStory.writes.push({ through: path, key: request.headers.get('idempotency-key'), body: null });
@@ -893,7 +979,11 @@ const discussionMute: FakeRoute[] = ['GET', 'PUT'].map((method) => ({
   path: mutePath,
   story: async ({ request, match }) => {
     const fixture = storyFixture(request);
-    if ((fixture !== 'mixed' && fixture !== 'large-inbox') || match?.[1] !== recordedReply.threadId) return;
+    if (
+      (fixture !== 'mixed' && fixture !== 'large-inbox' && fixture !== 'discussion-alerts') ||
+      match?.[1] !== recordedReply.threadId
+    )
+      return;
     if (method === 'PUT') {
       const choice = (await request.json()) as { muted: boolean };
       muteId = choice.muted ? (muteId ?? storyId(++muteSequence)) : null;

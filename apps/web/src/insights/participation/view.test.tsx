@@ -46,6 +46,8 @@ test('the selected period opens only its exact discussions and retains the valid
   const current = show(page);
   expect(current).toContain(threadLocation(locale, row));
   expect(current).toContain(m.board_pin_badge());
+  expect(current).toContain('replyStatus=no-replies&amp;questionsOnly=yes');
+  expect(current).toContain(m.board_visible_replies());
   expect(current).toContain('/realms/' + realmId + '/manage?from=' + encodeURIComponent(filters.from!));
   expect(current).not.toContain('moderation');
   expect(current).not.toContain('/insights/realms/');
@@ -64,7 +66,11 @@ test('only statuses observed on this page in the selected period appear in the l
     next: 'earlier',
     discussions: [row, { ...row, id: other, publishedAt: '2026-12-01T10:00:00Z' }],
     questions: [
-      { threadId: row.id, status: 'answered' },
+      {
+        threadId: row.id,
+        status: 'answered',
+        answer: { postId: '01934567-80ac-7e78-9161-000000000114', revisionId: '01934567-80ac-7e78-9161-000000000115' },
+      },
       { threadId: other, status: 'unaccepted' },
     ],
   };
@@ -72,7 +78,7 @@ test('only statuses observed on this page in the selected period appear in the l
   expect(current).toContain(m.rwactivityq_filter());
   expect(current).toContain('value="answered"');
   expect(current).not.toContain('value="unaccepted"');
-  expect(current).toContain('questionStatus=unaccepted');
+  expect(current).toContain('replyStatus=unaccepted');
   expect(current).toContain(m.rw_activity_partial());
   const previous = show(observation, { ...filters, window: 'previous' });
   expect(previous).toContain('value="unaccepted"');
@@ -122,10 +128,9 @@ test('a known previous window keeps the selected period and admitted origin with
   const result = { ...page, selection: { ...selection, cursor: 'here' }, discussions: [], next: 'after' };
   const html = show(result, targeted, false, 'before/+window=');
   const href = (key: string) =>
-    html.match(new RegExp('<a [^>]*href="([^"]+)"[^>]*data-history-return-key="' + key + '"'))?.[1]?.replaceAll(
-      '&amp;',
-      '&',
-    );
+    html
+      .match(new RegExp('<a [^>]*href="([^"]+)"[^>]*data-history-return-key="' + key + '"'))?.[1]
+      ?.replaceAll('&amp;', '&');
   expect(html).toContain(m.rwrealmperiod_previous());
   expect(href('previous')).toBe('/' + locale + participationHref(realmId, targeted, 'before/+window='));
   expect(href('first')).toBe('/' + locale + participationHref(realmId, targeted, null));

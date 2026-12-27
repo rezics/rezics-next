@@ -4,6 +4,17 @@ import { creationStatement } from './statement-edit-application';
 import type { SnakInput, StatementInput } from './statement-editor';
 import { factHolder, factWritable, type FactDraft } from './subject-facts';
 
+// Local additions stay removable across field remounts. Never attach editor metadata to a native reference.
+export const localStatementAdditions = new WeakSet<object>();
+
+export function citesUrl(statement: StatementInput, url: string) {
+  return statement.references.some(({ parts }) =>
+    parts.some(
+      ({ property, value }) => property.id === 'schema:url' && value.type === 'value' && value.content === url,
+    ),
+  );
+}
+
 export const reuseTargetLimit = 16;
 export const referenceGroupLimit = 16;
 export type ReferenceGroup = { parts: SnakInput[] };
@@ -170,7 +181,11 @@ export function applyReuse(
       refused.push({ holder, property: draft.property, reason: preview.reason });
       return draft;
     }
-    applied.push({ holder, property: draft.property, index: preview.next.references.length - 1 });
+    const index = preview.next.references.length - 1;
+    const copy = preview.next.references[index]!;
+    localStatementAdditions.add(copy);
+    for (const part of copy.parts) localStatementAdditions.add(part);
+    applied.push({ holder, property: draft.property, index });
     return { ...draft, statement: preview.next, command: undefined, result: undefined };
   });
   for (const holder of chosen) {

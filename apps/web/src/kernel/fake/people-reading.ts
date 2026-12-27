@@ -35,6 +35,7 @@ export const peopleReadingIds = {
   person: peopleReadingId(2),
   organization: peopleReadingId(3),
 };
+export const readingModel = { id: peopleReadingId(43), type: 'rezics:AIModel', name: 'NLLB-200' };
 export const namesakeWork = { id: peopleReadingId(280), label: 'Letters to the Tide Archive' };
 export const namesakeRealm = { id: peopleReadingId(281), title: 'Harbour readers' };
 const namesakeContext = peopleReadingId(282);
@@ -250,6 +251,7 @@ export function peopleReadingFixture(scenario: PeopleReadingState = state) {
   const director = concept(40, 'Animation director', 'アニメーション監督');
   const japanese = concept(41, 'Japanese', '日本語');
   const role = concept(42, 'Voice performance', '声の出演');
+  subjects.set(readingModel.id, subject(readingModel.id, readingModel.type, { en: readingModel.name }, ''));
   const predecessor = subject(
     peopleReadingId(4),
     'schema:Organization',

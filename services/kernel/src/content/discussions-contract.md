@@ -35,10 +35,36 @@ defaults to first publication time descending, then ID descending, then quotatio
 revision can change the card without moving its original position. An opening initially saved as a draft
 takes its position only when first published.
 
+Each Thread entry reports a `source` for this exact Subject. `direct` means the current opening
+references it. `realm` means the publication place is a dedicated source. `both` records both
+reasons on one card. A question can only be `direct`. The reason comes from the disclosed opening
+and the confirmed source set, even when one index has yet to catch up. It adds no read or reference.
+An included review still concerns its original Subject. A quotation keeps its own identity.
+
 An author publishes a question through the normal discussion policy with `question: true` and an exact primary
 `subjectId`. The classification and primary Subject are immutable. The same thread owns replies, moderation,
 media, reactions and any available accepted-answer capability. The optional list filters are `discussion`,
 `review`, `question` and `quotation`. The dedicated question list consumes the exact question filter.
+
+Choose `kind=discussion` or `kind=question` to filter by `replyStatus` under any order.
+`no-replies` requires no readable reply, `unaccepted` requires a readable reply without a readable
+accepted revision, and `answered` requires that revision. Choosing a reply filter on the general
+Discussion page narrows the mixed feed to ordinary discussions. Clearing it restores the mixed feed
+under either publication order. Questions retain their direct reference requirement. Choosing where to
+ask a question does not limit where to read.
+
+`POST /v1/subjects/{id}/community-search` applies the same kind, order selection and reply filter to
+its private search. It checks current membership again before returning hits and traverses publication
+keys even when the list displays activity order. A hit in the current text and the revision quoted
+as the accepted answer can differ. The private phrase and search cursor stay out of the list URL.
+
+Both this feed and the place-specific Subject threads page can include `thread.card.acceptedAnswer`
+on a current discussion or question. [Answer disclosure](accepted-answer.ts) checks the publication
+place's policy, the opening and the reader's access to the exact selected reply revision. A later edit
+does not replace that revision. A readable selection returns `postId`, `revisionId` and an optional
+text excerpt represented by `null` for spoilers or missing text. Otherwise omit the whole field,
+including any indication of a hidden selection. This grants no action and changes neither the order
+nor which Subjects the discussion references.
 
 The query seeks a bounded window from each direct, Realm and Semantic quotation source. It merges one ordered
 frontier and deduplicates direct and Realm discoveries by thread identity. Native disclosure consumes at most
@@ -47,9 +73,58 @@ viewer, filter, order, limit, selected Realm sources and involved partition epoc
 opening, place and Subject authority. Index entries convey candidate identity only. Source discovery and card
 hydration release their reads before opening the next owner phase.
 
+A publication window can end inside a reply scan before a status is known. The sealed continuation
+retains the exact opening publication key and the pending reply seek. Resume checks that opening
+inclusively with one lookahead and the same Thread home epoch and position. It then advances past
+the opening or continues the pending seek. A changed source invalidates the pending proof. Both the
+list and private search can therefore offer another page after an empty window.
+
+A skipped or carried reply is evidence for one reader. Subject, managed and Board activity cursors
+and private searches bind the [current reader](discussion-cursor.ts), including client, authentication
+epoch, delegated identity and effective scopes. A different credential on the same account can make
+a protected reply visible. Restart from the selection if those facts change.
+
+## Visible discussion activity
+
+The managed Realm and Subject community readers accept `sort=active`. Subject community requires
+`kind=discussion` or `kind=question` for that order. Board and publication-place readers use
+`sort=recent` for the same operation. Their existing `active` and `hot` remain weighted ranks.
+The latest reply the current visitor can read sets the key, with the first publication of the opening as
+fallback. Break equal times by descending thread ID and equal reply times by descending post ID. A draft
+first contributes on publication. The Board and Subject projections skip draft reply creation and edits,
+including delayed replay. A retained public reply can still count after account erasure. A readable child
+of an erased public parent needs an exact metadata decision on its current revision.
+
+Each visit seeks at most twelve candidate keys plus a lookahead per indexed source. Indexed activity is an
+upper bound only. The reply reader seeks at most 96 post keys per batch and reuses native position disclosure
+for the actual visitor. The list emits rows only above all unseen bounds. Its sealed continuation retains
+up to eight displaced winners and an unfinished reply seek. Overflow searches again below the last emitted
+key after making progress. Follow the continuation even on an empty page. Current disclosure is required
+again before returning a carried reply. Paused reply seeks and displaced results bind the epoch and position
+of each contributing Thread home. A change there can require a fresh visit.
+
+A change to an existing published upper bound rotates one generation on its Board or direct Subject home.
+The reader checks each included source in the same snapshot as the indexed seek. When both the
+Subject and a designated Realm supply a Thread, the higher indexed occurrence owns its place in
+the scan. The bounded window checks for an earlier occurrence by primary key on at most five sources.
+
+On an upper-bound change or an overflow restart, the reader checks the whole consumed prefix before
+emitting another row. Its cursor stores a fixed-size checksum of the Thread, visible time and reply
+identity for each settled position, combined independently of indexed order. The replay advances
+across sparse pages until every unseen bound is below the last settled key. A hidden bump can
+therefore change raw order without invalidating an unchanged visible prefix. Losing an earlier
+visible reply, a second movement before progress or a movement during a paused reply seek requires
+a fresh visit. Start over to include new visible activity above a previously consumed position.
+
+Managed `replyStatus` accepts `no-replies`, `unaccepted` or `answered`. It is independent of
+`questionsOnly=yes` and mutually exclusive with `answerStatus`. A visible accepted revision establishes
+`answered` independently of the latest reply. The ordinary publication list may report `unknown` and
+incomplete coverage when denied replies exceed its window. A filtered list continues the unfinished seek
+before deciding absence. No list operation reads or advances private reading marks.
+
 ## Subject threads
 
-Omit `sort` for recent activity (last activity descending, thread ID ascending). Optional `newest` and
+Omit `sort` for recent activity. Discussions use visible activity and reviews retain indexed activity with ascending ID ties. Optional `newest` and
 `oldest` order published openings by publication time and thread ID, both descending or both ascending.
 The response echoes the selected publication order. The signed cursor binds that order and advances
 from the last scanned key, including on a page emptied by disclosure or review filters. The bounded
@@ -196,9 +271,10 @@ The response retains `threads` and `next` and adds required `context: {subject, 
 uses Semantic's `readSubjectReference` and Content's installed current label disclosure
 `prepareEditionSubjectIdentities`; a readable Subject without a label carries `label: null`. The Subject's
 `source: {partition, epoch, position}` is the actual Semantic reference component, with its position serialized
-as a decimal string. Realm identity uses the ordinary `readRealm` result: its exact id, current title
-and head revision. Only the exact Global Context id produces `place.kind: global`. Missing and concealed Realms
-both return 404, including on an empty index; they never produce a Global page.
+as a decimal string. The ordinary `readRealm` observation supplies the exact Realm id, current title,
+head revision and `public` or `protected` visibility. The Subject thread context, current posting
+observations and mixed feed use the same place shape. Only the exact Global Context id produces
+`place.kind: global`. Missing and concealed Realms both return 404, including on an empty index.
 
 Retain requested Subject/place keys, conceal redirected Subject identities, and fail the page when
 a required current context observation changes; context conveys no creation or command authority.
@@ -293,6 +369,14 @@ Realm policy can cross a separate community presentation read. Keep its addition
 post-presentation source check. An unavailable destination, an unavailable policy
 and a denied read keep their distinct paths. The identity lookup by place and
 purpose supplies no posting permission.
+
+Both Subject reads use [one candidate query](subject-answer-candidates.sql) over at most 20 retained
+current discussion keys, skipping the query when none qualify. Release that checkout before the
+sequential exact reads. Charge at most one [answer disclosure](accepted-answer.ts) per candidate
+under the page deadline, including policy, opening, ancestor, Access and selection rechecks. No
+reply list is scanned. Each selected revision uses the native 2 MiB document limit. Inspect at most
+4096 nodes to depth 64 and retain at most 160 characters (640 UTF-8 bytes), two IDs and one additional
+source anchor per disclosed answer. Dependency failures leave the input cursor available for retry.
 
 - Touches: selection performs one released Subject Access snapshot and a bounded Subject/place/kind prefix read in the requested order. Subject context prepares and finalizes one Semantic reference/current-label observation and, for Realm places, two separate ordinary Realm reads with Realm binding, membership/ban and native Access work. Candidate disclosure reads at most 80 raw keys until it retains 20 through native Board batches. Card composition adds the shared selected-card batch, including one bounded reaction count/viewer-slot projection, plus final source/author/reaction/action/watch observations and fresh Subject-scoped thread batches in preparation and finish; Home's bounded feed-context factory reads the exact opening post, immediate parent, identity summaries and recorded question/revision/scale/units citation, then rechecks selected thread/post/parent and owner observations with a Subject-scoped thread batch. Conversation activity selects and confirms at most 20 keys in one released read-only repeatable-read transaction per database per phase. Media presents only IDs on each available opening post, in chunks of at most 32; each media key performs exact native enumeration and two ordinary source/authority validations, including media Access, container/ancestor/Board, Realm and rights/credit checks. Each phase releases its checkout before opening a foreign home or preparing/evaluating Access; transaction controls, pool releases, nested Access executor/fence work, retries and the actual Subject, Semantic, Realm, Content, account-discovery, activity, reaction and media runner phases remain charged. Empty, denied, withheld and dependency-failure branches pay their reached work and never turn a failed observation into a successful empty result.
 - Bound: raw scanning is at most 80 candidates, output and all per-card context batches are at most 20, each thread body is bounded by the native 2 MiB body admission, each opening post has at most 32 unique media IDs and the page therefore presents at most 640 media IDs through at most 20 chunks. Feed context admits at most 20 exact keys, up to three authors per key, one immediate parent preview capped at 640 bytes per key, and one exact review question per key; action references are limited to each selected thread and available opening post, with the mounted operation catalogue's existing 256-operation ceiling. Reaction rows remain at most seven count rows and one viewer slot per target. The activity batch selects no protected cohort and returns only current coverage or typed unavailable state. Retained memory includes initial/final selected entries, parsed documents, parent excerpts, author and citation intermediates, reaction/activity maps, image metadata and final serialized entries; repeated source comparisons retain bounded native bodies and JSON witnesses. Semantic redirect/history/current-term rows, label aggregation, ordinary Realm summaries, nested Access materialization and database examined history inherit their owners' physical behavior and have no claimed output-derived ceiling. No total serialized-byte or examined-work ceiling is inferred from Page20/raw80 or the per-image caps.

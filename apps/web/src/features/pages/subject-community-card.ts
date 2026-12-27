@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { receiveAcceptedAnswer, type AcceptedAnswerPreview } from '../../threads/accepted-answer-preview';
 import { projectPostPhotos } from '../../threads/post-photo-source';
 import { DOCUMENT_MEDIA_LIMIT } from '../../threads/document-media-limit';
 import type { DocumentImagePresentation } from '../../threads/document-media';
@@ -116,6 +117,7 @@ const comments = v.variant('state', [
 
 /** A bounded display projection of Content's installed card, separate from historical provenance. */
 export type CommunityNativeCard = {
+  acceptedAnswer?: AcceptedAnswerPreview;
   author: v.InferOutput<typeof author> | null;
   presentation: v.InferOutput<typeof presentation> | null;
   comments: v.InferOutput<typeof comments> | null;
@@ -124,7 +126,12 @@ export type CommunityNativeCard = {
 
 export function projectNativeCommunityCard(
   value: unknown,
-  source: { threadId: string; mediaIds: readonly unknown[]; images: ReadonlyMap<string, string> },
+  source: {
+    threadId: string;
+    discussionOpeningId?: string;
+    mediaIds: readonly unknown[];
+    images: ReadonlyMap<string, string>;
+  },
 ): CommunityNativeCard | undefined {
   if (
     !isRecord(value) ||
@@ -165,7 +172,9 @@ export function projectNativeCommunityCard(
       media.push(...projectPostPhotos(source.threadId, source.mediaIds, source.images, images.output));
     }
   }
+  const answer = source.discussionOpeningId && receiveAcceptedAnswer(value.acceptedAnswer, source.discussionOpeningId);
   return {
+    ...(answer ? { acceptedAnswer: answer } : {}),
     author: identity?.success ? identity.output : null,
     presentation: display.success ? display.output : null,
     comments: activity?.success ? activity.output : null,

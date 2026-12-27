@@ -151,6 +151,20 @@ the open list to see what still needs attention or open **History** for the retu
 These are observations from public documentation and source. The decision to keep the result beside
 the binding while other rows remain actionable belongs to REZICS. No private catalogue was inspected.
 
+## Planning a reading group
+
+Open **Loans** and choose **Lent**. **Overdue only** uses the day before the response’s UTC day.
+**By today** includes today. Choose the date one week ahead or pick a meeting day in **Due on or before**.
+These shortcuts set an exact inclusive cutoff in the address. Opening a saved address later keeps that
+day. **All dates** removes the cutoff and includes undated loans again. Direction survives each change.
+
+Review the binding and borrower together. **Extend due date** offers the meeting cutoff when legal and
+a week after the later of today and the saved due day (start day for an undated loan). The Calendar
+can choose another legal day. These choices only edit a draft. Check for a still overdue date or a date
+after the cutoff before submitting. Earlier due dates cannot be negotiated here. A successful extension
+beyond the cutoff stays beside its receipt until the next read. Reopen **Loan details** for the current
+record, including when it no longer matches the plan. [Personal lending comparison](../research/product-visits/loanbook.md)
+
 ## Installed web journey
 
 The exact active loan's private controls can download an all-day calendar event with its stored due date, a stable
@@ -187,7 +201,9 @@ boundaries, rather than the browser clock, initialize dates. Receipts and explic
 
 The list and exact view pair each copy ID with its loan ID. Return review uses the selected record. A saved
 receipt identifies the loan and copy from the acknowledged result, including after an exact retry. Back to loans
-keeps the original list predicates and cursor. Its history state can focus the matching review button in the
+keeps the original list predicates. Keep the cursor until an acknowledged change invalidates it. Refresh
+from the first matching page after such a change. If another visit invalidated the cursor or it expired,
+offer the same restart without labeling the list empty. History state can focus the matching review button in the
 current owner's accepted page, never open a review or submit a command. If that loan has left the page, focus
 returns to the list heading.
 

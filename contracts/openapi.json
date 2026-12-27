@@ -44659,6 +44659,409 @@
         }
       }
     },
+    "/v1/accounts/{accountId}/discussion-views": {
+      "get": {
+        "operationId": "discussion_view.list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "views": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "name": {
+                            "maxLength": 80,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "realmId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "revision": {
+                            "maximum": 2147483647,
+                            "minimum": 1,
+                            "type": "integer"
+                          },
+                          "selection": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "answerStatus": {
+                                "enum": [
+                                  "accepted",
+                                  "no-accepted-answer"
+                                ],
+                                "type": "string"
+                              },
+                              "descendants": {
+                                "const": "yes",
+                                "type": "string"
+                              },
+                              "emptyFieldId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "filters": {
+                                "maxLength": 1183,
+                                "minLength": 36,
+                                "type": "string"
+                              },
+                              "match": {
+                                "const": "any",
+                                "type": "string"
+                              },
+                              "query": {
+                                "maxLength": 256,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "questionsOnly": {
+                                "const": "yes",
+                                "type": "string"
+                              },
+                              "replyStatus": {
+                                "enum": [
+                                  "no-replies",
+                                  "unaccepted",
+                                  "answered"
+                                ],
+                                "type": "string"
+                              },
+                              "sort": {
+                                "enum": [
+                                  "newest",
+                                  "oldest",
+                                  "active"
+                                ],
+                                "type": "string"
+                              },
+                              "subjectId": {
+                                "format": "uuid",
+                                "type": "string"
+                              }
+                            },
+                            "type": "object"
+                          },
+                          "subscribed": {
+                            "type": "boolean"
+                          },
+                          "viewId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "viewId",
+                          "name",
+                          "realmId",
+                          "selection",
+                          "revision",
+                          "subscribed"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 20,
+                      "type": "array"
+                    }
+                  },
+                  "required": [
+                    "views"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "account:read",
+        "x-exposure": "public",
+        "x-private-response": true
+      },
+      "put": {
+        "operationId": "discussion_view.change",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "action": {
+                        "const": "save",
+                        "type": "string"
+                      },
+                      "expectedRevision": {
+                        "maximum": 2147483646,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "name": {
+                        "maxLength": 80,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "policyRevision": {
+                        "maximum": 2147483647,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "realmId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      },
+                      "selection": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "answerStatus": {
+                            "enum": [
+                              "accepted",
+                              "no-accepted-answer"
+                            ],
+                            "type": "string"
+                          },
+                          "descendants": {
+                            "const": "yes",
+                            "type": "string"
+                          },
+                          "emptyFieldId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "filters": {
+                            "maxLength": 1183,
+                            "minLength": 36,
+                            "type": "string"
+                          },
+                          "match": {
+                            "const": "any",
+                            "type": "string"
+                          },
+                          "query": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "questionsOnly": {
+                            "const": "yes",
+                            "type": "string"
+                          },
+                          "replyStatus": {
+                            "enum": [
+                              "no-replies",
+                              "unaccepted",
+                              "answered"
+                            ],
+                            "type": "string"
+                          },
+                          "sort": {
+                            "enum": [
+                              "newest",
+                              "oldest",
+                              "active"
+                            ],
+                            "type": "string"
+                          },
+                          "subjectId": {
+                            "format": "uuid",
+                            "type": "string"
+                          }
+                        },
+                        "type": "object"
+                      },
+                      "viewId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "name",
+                      "realmId",
+                      "selection",
+                      "policyRevision",
+                      "expectedRevision"
+                    ],
+                    "type": "object"
+                  },
+                  {
+                    "additionalProperties": false,
+                    "properties": {
+                      "action": {
+                        "enum": [
+                          "subscribe",
+                          "unsubscribe",
+                          "remove"
+                        ],
+                        "type": "string"
+                      },
+                      "expectedRevision": {
+                        "maximum": 2147483647,
+                        "minimum": 1,
+                        "type": "integer"
+                      },
+                      "viewId": {
+                        "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "action",
+                      "viewId",
+                      "expectedRevision"
+                    ],
+                    "type": "object"
+                  }
+                ]
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "revision": {
+                      "maximum": 2147483647,
+                      "minimum": 1,
+                      "type": "integer"
+                    },
+                    "viewId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "viewId",
+                    "revision"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_f387b321ce2bb4da"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_e4a4e8772c012010"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_a5e19a1a29a675ce"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "account:update",
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        }
+      }
+    },
     "/v1/accounts/{accountId}/drafts": {
       "get": {
         "operationId": "own_drafts.list",
@@ -57095,6 +57498,9 @@
               "enum": [
                 "reply",
                 "mention",
+                "answer_change",
+                "status_change",
+                "discussion_view",
                 "moderation_decision"
               ],
               "type": "string"
@@ -57494,6 +57900,9 @@
                               "mention",
                               "thread_watch",
                               "publication_activity",
+                              "answer_change",
+                              "status_change",
+                              "discussion_view",
                               "geo_subscription",
                               "moderation_decision"
                             ],
@@ -57591,6 +58000,11 @@
                                 ],
                                 "type": "string"
                               },
+                              "status": {
+                                "maxLength": 80,
+                                "minLength": 1,
+                                "type": "string"
+                              },
                               "subjectId": {
                                 "type": "string"
                               },
@@ -57650,6 +58064,9 @@
                       "enum": [
                         "reply",
                         "mention",
+                        "answer_change",
+                        "status_change",
+                        "discussion_view",
                         "moderation_decision"
                       ],
                       "type": "string"
@@ -58202,6 +58619,9 @@
                             "mention",
                             "thread_watch",
                             "publication_activity",
+                            "answer_change",
+                            "status_change",
+                            "discussion_view",
                             "geo_subscription",
                             "moderation_decision"
                           ],
@@ -58297,6 +58717,11 @@
                                 "available",
                                 "withheld"
                               ],
+                              "type": "string"
+                            },
+                            "status": {
+                              "maxLength": 80,
+                              "minLength": 1,
                               "type": "string"
                             },
                             "subjectId": {
@@ -60111,6 +60536,12 @@
                     "notifications": {
                       "additionalProperties": false,
                       "properties": {
+                        "answer_change": {
+                          "type": "boolean"
+                        },
+                        "discussion_view": {
+                          "type": "boolean"
+                        },
                         "geo_subscription": {
                           "type": "boolean"
                         },
@@ -60123,6 +60554,9 @@
                         "reply": {
                           "type": "boolean"
                         },
+                        "status_change": {
+                          "type": "boolean"
+                        },
                         "thread_watch": {
                           "type": "boolean"
                         }
@@ -60131,7 +60565,10 @@
                         "reply",
                         "mention",
                         "thread_watch",
+                        "answer_change",
+                        "status_change",
                         "publication_activity",
+                        "discussion_view",
                         "geo_subscription"
                       ],
                       "type": "object"
@@ -62809,6 +63246,18 @@
                   "notifications": {
                     "additionalProperties": false,
                     "properties": {
+                      "answer_change": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "discussion_view": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
                       "geo_subscription": {
                         "type": [
                           "boolean",
@@ -62828,6 +63277,12 @@
                         ]
                       },
                       "reply": {
+                        "type": [
+                          "boolean",
+                          "null"
+                        ]
+                      },
+                      "status_change": {
                         "type": [
                           "boolean",
                           "null"
@@ -64712,6 +65167,12 @@
                     "notifications": {
                       "additionalProperties": false,
                       "properties": {
+                        "answer_change": {
+                          "type": "boolean"
+                        },
+                        "discussion_view": {
+                          "type": "boolean"
+                        },
                         "geo_subscription": {
                           "type": "boolean"
                         },
@@ -64724,6 +65185,9 @@
                         "reply": {
                           "type": "boolean"
                         },
+                        "status_change": {
+                          "type": "boolean"
+                        },
                         "thread_watch": {
                           "type": "boolean"
                         }
@@ -64732,7 +65196,10 @@
                         "reply",
                         "mention",
                         "thread_watch",
+                        "answer_change",
+                        "status_change",
                         "publication_activity",
+                        "discussion_view",
                         "geo_subscription"
                       ],
                       "type": "object"
@@ -70323,6 +70790,49 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "activity": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "latestReply": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "at": {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "postId": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "postId",
+                                  "at"
+                                ],
+                                "type": "object"
+                              },
+                              "replyStatus": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "no-replies",
+                                      "unaccepted",
+                                      "answered"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "unknown",
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "replyStatus"
+                            ],
+                            "type": "object"
+                          },
                           "authorId": {
                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                             "type": "string"
@@ -90962,6 +91472,18 @@
             "name": "sort",
             "required": false,
             "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "readingFrom",
+            "required": false,
+            "schema": {
+              "description": "Public curated readings on or after this Gregorian date, ordered by date then placement. Follow next even on an empty page. Excludes filter and sort.",
+              "maxLength": 10,
+              "minLength": 10,
+              "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
               "type": "string"
             }
           }
@@ -288081,6 +288603,220 @@
         "x-private-response": true
       }
     },
+    "/v1/publication-places/{placeId}/answer-policy": {
+      "get": {
+        "description": "Read this place’s discussion answer policy and the current caller’s management authority.",
+        "operationId": "publication_place.answer_policy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "placeId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "canManage": {
+                      "type": "boolean"
+                    },
+                    "mode": {
+                      "enum": [
+                        "off",
+                        "questions",
+                        "discussions"
+                      ],
+                      "type": "string"
+                    },
+                    "placeId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "revision": {
+                      "maximum": 2147483647,
+                      "minimum": 0,
+                      "type": "integer"
+                    }
+                  },
+                  "required": [
+                    "placeId",
+                    "mode",
+                    "revision",
+                    "canManage"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_f387b321ce2bb4da"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "x-action": "board:read",
+        "x-exposure": "public",
+        "x-private-response": true
+      },
+      "put": {
+        "description": "As a Realm manager or Global moderator, allow accepted answers on questions, all discussions or neither.",
+        "operationId": "publication_place.set_answer_policy",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "placeId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "expectedRevision": {
+                    "maximum": 2147483647,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  "mode": {
+                    "enum": [
+                      "off",
+                      "questions",
+                      "discussions"
+                    ],
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "mode",
+                  "expectedRevision"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Response for status 204",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_f387b321ce2bb4da"
+          },
+          "412": {
+            "$ref": "#/components/responses/Problem412_fb07d771f7ad6b87"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_e4a4e8772c012010"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_a5e19a1a29a675ce"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "realm:manage",
+        "x-alternate-resource-actions": {
+          "semantic.context": "moderation:takedown"
+        },
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        },
+        "x-resource-types": [
+          "community.realm"
+        ]
+      }
+    },
     "/v1/publication-places/{placeId}/appeals": {
       "get": {
         "operationId": "publication_place.appeals",
@@ -289264,6 +290000,248 @@
         ],
         "x-action": "moderation:read_reports",
         "x-exposure": "public"
+      }
+    },
+    "/v1/publication-places/{placeId}/discussion-search": {
+      "post": {
+        "operationId": "publication_place.search_discussions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "placeId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cursor": {
+                    "maxLength": 4864,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "includeOpenings": {
+                    "type": "boolean"
+                  },
+                  "phrase": {
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "selection": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "query": {
+                        "maxLength": 4096,
+                        "type": "string"
+                      },
+                      "questionsOnly": {
+                        "const": "yes",
+                        "type": "string"
+                      },
+                      "replyStatus": {
+                        "enum": [
+                          "no-replies",
+                          "unaccepted",
+                          "answered"
+                        ],
+                        "type": "string"
+                      },
+                      "sort": {
+                        "enum": [
+                          "newest",
+                          "oldest",
+                          "active",
+                          "recent",
+                          "hot"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "phrase",
+                  "selection"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "coverage": {
+                      "enum": [
+                        "current",
+                        "incomplete"
+                      ],
+                      "type": "string"
+                    },
+                    "matches": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "excerpt": {
+                                "maxLength": 640,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "title",
+                                "type": "string"
+                              },
+                              "threadId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 1024,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "threadId",
+                              "excerpt",
+                              "kind",
+                              "title"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "excerpt": {
+                                "maxLength": 640,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "opening",
+                                  "reply"
+                                ],
+                                "type": "string"
+                              },
+                              "postId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "threadId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 1024,
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "threadId",
+                              "excerpt",
+                              "kind",
+                              "title",
+                              "postId",
+                              "revisionId"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "maxItems": 12,
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "maxLength": 4864,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "matches",
+                    "coverage",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "x-action": "thread:read",
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-read-only": true,
+        "x-required-actions": [
+          "thread:read",
+          "post:read"
+        ],
+        "x-resource-types": [
+          "content.thread"
+        ]
       }
     },
     "/v1/publication-places/{placeId}/moderation-history": {
@@ -291322,6 +292300,7 @@
                 "newest",
                 "oldest",
                 "active",
+                "recent",
                 "hot"
               ],
               "type": "string"
@@ -291347,11 +292326,11 @@
           },
           {
             "in": "query",
-            "name": "questionStatus",
+            "name": "replyStatus",
             "required": false,
             "schema": {
               "enum": [
-                "no-public-replies",
+                "no-replies",
                 "unaccepted",
                 "answered"
               ],
@@ -291397,6 +292376,49 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "activity": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "latestReply": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "at": {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "postId": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "postId",
+                                  "at"
+                                ],
+                                "type": "object"
+                              },
+                              "replyStatus": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "no-replies",
+                                      "unaccepted",
+                                      "answered"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "unknown",
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "replyStatus"
+                            ],
+                            "type": "object"
+                          },
                           "authorId": {
                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                             "type": "string"
@@ -293005,12 +294027,20 @@
                             "type": "object"
                           },
                           "status": {
-                            "enum": [
-                              "no-public-replies",
-                              "unaccepted",
-                              "answered"
-                            ],
-                            "type": "string"
+                            "anyOf": [
+                              {
+                                "enum": [
+                                  "no-replies",
+                                  "unaccepted",
+                                  "answered"
+                                ],
+                                "type": "string"
+                              },
+                              {
+                                "const": "unknown",
+                                "type": "string"
+                              }
+                            ]
                           },
                           "threadId": {
                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
@@ -293037,6 +294067,49 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "activity": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "latestReply": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "at": {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "postId": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "postId",
+                                  "at"
+                                ],
+                                "type": "object"
+                              },
+                              "replyStatus": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "no-replies",
+                                      "unaccepted",
+                                      "answered"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "unknown",
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "replyStatus"
+                            ],
+                            "type": "object"
+                          },
                           "authorId": {
                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                             "type": "string"
@@ -302727,6 +303800,19 @@
           },
           {
             "in": "query",
+            "name": "replyStatus",
+            "required": false,
+            "schema": {
+              "enum": [
+                "no-replies",
+                "unaccepted",
+                "answered"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "answerStatus",
             "required": false,
             "schema": {
@@ -302780,7 +303866,8 @@
             "schema": {
               "enum": [
                 "newest",
-                "oldest"
+                "oldest",
+                "active"
               ],
               "type": "string"
             }
@@ -302817,6 +303904,67 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "acceptedAnswer": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "postId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "format": "uuid",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId"
+                            ],
+                            "type": "object"
+                          },
+                          "activity": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "latestReply": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "at": {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "postId": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "postId",
+                                  "at"
+                                ],
+                                "type": "object"
+                              },
+                              "replyStatus": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "no-replies",
+                                      "unaccepted",
+                                      "answered"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "unknown",
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "replyStatus"
+                            ],
+                            "type": "object"
+                          },
                           "authorId": {
                             "format": "uuid",
                             "type": "string"
@@ -302868,6 +304016,7 @@
                           "authorId",
                           "publishedAt",
                           "question",
+                          "activity",
                           "boardId"
                         ],
                         "type": "object"
@@ -302952,6 +304101,10 @@
                               "approval"
                             ],
                             "type": "string"
+                          },
+                          "status": {
+                            "const": true,
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -303031,9 +304184,6 @@
                           "format": "uuid",
                           "type": "string"
                         },
-                        "canClassify": {
-                          "type": "boolean"
-                        },
                         "choices": {
                           "items": {
                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[47-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
@@ -303042,6 +304192,18 @@
                           "maxItems": 32,
                           "type": "array",
                           "uniqueItems": true
+                        },
+                        "filingAs": {
+                          "enum": [
+                            "author",
+                            "delegate",
+                            "manager",
+                            null
+                          ],
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "id": {
                           "format": "uuid",
@@ -303071,7 +304233,7 @@
                         "boardId",
                         "revision",
                         "openingRevisionId",
-                        "canClassify",
+                        "filingAs",
                         "approvable"
                       ],
                       "type": [
@@ -303136,7 +304298,7 @@
     },
     "/v1/realms/{realmId}/discussionClassifications/{threadId}": {
       "put": {
-        "description": "Change filing as the opening author with participation, or with current Realm management.",
+        "description": "Classify as the opening author, a delegated participant or a manager of this Realm.",
         "operationId": "realm.discussion_classifications_set",
         "parameters": [
           {
@@ -303172,9 +304334,6 @@
               "schema": {
                 "additionalProperties": false,
                 "properties": {
-                  "asManager": {
-                    "type": "boolean"
-                  },
                   "choices": {
                     "items": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[47-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
@@ -303183,6 +304342,14 @@
                     "maxItems": 32,
                     "type": "array",
                     "uniqueItems": true
+                  },
+                  "filingAs": {
+                    "enum": [
+                      "author",
+                      "delegate",
+                      "manager"
+                    ],
+                    "type": "string"
                   },
                   "openingRevisionId": {
                     "format": "uuid",
@@ -303203,7 +304370,7 @@
                   "policyRevision",
                   "revision",
                   "openingRevisionId",
-                  "asManager",
+                  "filingAs",
                   "choices"
                 ],
                 "type": "object"
@@ -303278,10 +304445,6 @@
           }
         ],
         "x-action": "thread:classify",
-        "x-authority-resource-types": [
-          "community.realm",
-          "content.thread"
-        ],
         "x-exposure": "gate:realm_discussion_classification",
         "x-private-response": true,
         "x-rate-limit": {
@@ -303291,6 +304454,9 @@
         "x-required-actions": [
           "thread:classify",
           "realm:read"
+        ],
+        "x-resource-types": [
+          "community.realm"
         ]
       }
     },
@@ -303399,6 +304565,10 @@
                             "approval"
                           ],
                           "type": "string"
+                        },
+                        "status": {
+                          "const": true,
+                          "type": "boolean"
                         }
                       },
                       "required": [
@@ -303547,6 +304717,67 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "acceptedAnswer": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "postId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "format": "uuid",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId"
+                            ],
+                            "type": "object"
+                          },
+                          "activity": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "latestReply": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "at": {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "postId": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "postId",
+                                  "at"
+                                ],
+                                "type": "object"
+                              },
+                              "replyStatus": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "no-replies",
+                                      "unaccepted",
+                                      "answered"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "unknown",
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "replyStatus"
+                            ],
+                            "type": "object"
+                          },
                           "authorId": {
                             "format": "uuid",
                             "type": "string"
@@ -303598,6 +304829,7 @@
                           "authorId",
                           "publishedAt",
                           "question",
+                          "activity",
                           "boardId"
                         ],
                         "type": "object"
@@ -303682,6 +304914,10 @@
                               "approval"
                             ],
                             "type": "string"
+                          },
+                          "status": {
+                            "const": true,
+                            "type": "boolean"
                           }
                         },
                         "required": [
@@ -303761,9 +304997,6 @@
                           "format": "uuid",
                           "type": "string"
                         },
-                        "canClassify": {
-                          "type": "boolean"
-                        },
                         "choices": {
                           "items": {
                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[47-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
@@ -303772,6 +305005,18 @@
                           "maxItems": 32,
                           "type": "array",
                           "uniqueItems": true
+                        },
+                        "filingAs": {
+                          "enum": [
+                            "author",
+                            "delegate",
+                            "manager",
+                            null
+                          ],
+                          "type": [
+                            "string",
+                            "null"
+                          ]
                         },
                         "id": {
                           "format": "uuid",
@@ -303801,7 +305046,7 @@
                         "boardId",
                         "revision",
                         "openingRevisionId",
-                        "canClassify",
+                        "filingAs",
                         "approvable"
                       ],
                       "type": [
@@ -303865,6 +305110,587 @@
         ],
         "x-resource-types": [
           "community.realm"
+        ]
+      }
+    },
+    "/v1/realms/{realmId}/discussionLinks/{threadId}": {
+      "get": {
+        "operationId": "realm.discussion_links",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "realmId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "threadId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "openingRevisionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "canManage": {
+                      "type": "boolean"
+                    },
+                    "links": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "linkId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "openingRevisionId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "relation": {
+                            "enum": [
+                              "duplicateOf",
+                              "duplicate",
+                              "related"
+                            ],
+                            "type": "string"
+                          },
+                          "title": {
+                            "maxLength": 1024,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "openingRevisionId",
+                          "linkId",
+                          "relation"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 4,
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "maxLength": 4096,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "openingRevisionId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "realmId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "threadId": {
+                      "format": "uuid",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "realmId",
+                    "threadId",
+                    "openingRevisionId",
+                    "canManage",
+                    "links",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "realm:read_discussion_classifications",
+        "x-authority-resource-types": [
+          "community.realm"
+        ],
+        "x-exposure": "gate:realm_discussion_classification",
+        "x-private-response": true,
+        "x-required-actions": [
+          "realm:read_discussion_classifications",
+          "realm:read"
+        ]
+      },
+      "put": {
+        "description": "Link two current Realm discussions or withdraw the identified link without moving replies.",
+        "operationId": "realm.discussion_links_set",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "realmId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "threadId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "idempotency-key",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "openingRevisionId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "relation": {
+                    "enum": [
+                      "duplicateOf",
+                      "duplicate",
+                      "related"
+                    ],
+                    "type": "string"
+                  },
+                  "removeLinkId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "targetId": {
+                    "format": "uuid",
+                    "type": "string"
+                  },
+                  "targetOpeningRevisionId": {
+                    "format": "uuid",
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "targetId",
+                  "openingRevisionId",
+                  "targetOpeningRevisionId",
+                  "relation"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "linked": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "linked"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_5cd2d78b56d2dd39"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_f387b321ce2bb4da"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "422": {
+            "$ref": "#/components/responses/Problem422_e4a4e8772c012010"
+          },
+          "429": {
+            "$ref": "#/components/responses/Problem429_b71fc481c3e321c4"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_a5e19a1a29a675ce"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "realm:manage",
+        "x-exposure": "gate:realm_discussion_classification",
+        "x-private-response": true,
+        "x-rate-limit": {
+          "family": "write",
+          "units": 1
+        },
+        "x-required-actions": [
+          "realm:manage",
+          "realm:read"
+        ],
+        "x-resource-types": [
+          "community.realm"
+        ]
+      }
+    },
+    "/v1/realms/{realmId}/discussionSearch": {
+      "post": {
+        "description": "Search readable replies in the selected Realm. Include titles and openings for discovery.",
+        "operationId": "realm.discussion_search",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "realmId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cursor": {
+                    "maxLength": 4864,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "includeOpenings": {
+                    "type": "boolean"
+                  },
+                  "phrase": {
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "selection": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "answerStatus": {
+                        "enum": [
+                          "accepted",
+                          "no-accepted-answer"
+                        ],
+                        "type": "string"
+                      },
+                      "descendants": {
+                        "const": "yes",
+                        "type": "string"
+                      },
+                      "emptyFieldId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "filters": {
+                        "maxLength": 1183,
+                        "minLength": 36,
+                        "type": "string"
+                      },
+                      "match": {
+                        "const": "any",
+                        "type": "string"
+                      },
+                      "query": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "questionsOnly": {
+                        "const": "yes",
+                        "type": "string"
+                      },
+                      "replyStatus": {
+                        "enum": [
+                          "no-replies",
+                          "unaccepted",
+                          "answered"
+                        ],
+                        "type": "string"
+                      },
+                      "sort": {
+                        "enum": [
+                          "newest",
+                          "oldest",
+                          "active"
+                        ],
+                        "type": "string"
+                      },
+                      "subjectId": {
+                        "format": "uuid",
+                        "type": "string"
+                      }
+                    },
+                    "required": [],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "phrase",
+                  "selection"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "coverage": {
+                      "enum": [
+                        "current",
+                        "incomplete"
+                      ],
+                      "type": "string"
+                    },
+                    "matches": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "excerpt": {
+                                "maxLength": 640,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "title",
+                                "type": "string"
+                              },
+                              "threadId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 1024,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "threadId",
+                              "excerpt",
+                              "kind",
+                              "title"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "excerpt": {
+                                "maxLength": 640,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "opening",
+                                  "reply"
+                                ],
+                                "type": "string"
+                              },
+                              "postId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "threadId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 1024,
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "threadId",
+                              "excerpt",
+                              "kind",
+                              "title",
+                              "postId",
+                              "revisionId"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "maxItems": 12,
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "maxLength": 4864,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "matches",
+                    "coverage",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "realm:read_discussion_classifications",
+        "x-authority-resource-types": [
+          "community.realm"
+        ],
+        "x-exposure": "gate:realm_discussion_classification",
+        "x-private-response": true,
+        "x-read-only": true,
+        "x-required-actions": [
+          "realm:read_discussion_classifications",
+          "realm:read"
         ]
       }
     },
@@ -304755,6 +306581,49 @@
                                   "thread": {
                                     "additionalProperties": false,
                                     "properties": {
+                                      "activity": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "latestReply": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "at": {
+                                                "format": "date-time",
+                                                "type": "string"
+                                              },
+                                              "postId": {
+                                                "format": "uuid",
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "postId",
+                                              "at"
+                                            ],
+                                            "type": "object"
+                                          },
+                                          "replyStatus": {
+                                            "anyOf": [
+                                              {
+                                                "enum": [
+                                                  "no-replies",
+                                                  "unaccepted",
+                                                  "answered"
+                                                ],
+                                                "type": "string"
+                                              },
+                                              {
+                                                "const": "unknown",
+                                                "type": "string"
+                                              }
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "replyStatus"
+                                        ],
+                                        "type": "object"
+                                      },
                                       "authorId": {
                                         "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                         "type": "string"
@@ -312315,6 +314184,19 @@
           },
           {
             "in": "query",
+            "name": "replyStatus",
+            "required": false,
+            "schema": {
+              "enum": [
+                "no-replies",
+                "unaccepted",
+                "answered"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "answerStatus",
             "required": false,
             "schema": {
@@ -312368,7 +314250,8 @@
             "schema": {
               "enum": [
                 "newest",
-                "oldest"
+                "oldest",
+                "active"
               ],
               "type": "string"
             }
@@ -312402,6 +314285,67 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "acceptedAnswer": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "postId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "format": "uuid",
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "postId",
+                              "revisionId"
+                            ],
+                            "type": "object"
+                          },
+                          "activity": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "latestReply": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "at": {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "postId": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "postId",
+                                  "at"
+                                ],
+                                "type": "object"
+                              },
+                              "replyStatus": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "no-replies",
+                                      "unaccepted",
+                                      "answered"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "unknown",
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "replyStatus"
+                            ],
+                            "type": "object"
+                          },
                           "authorId": {
                             "format": "uuid",
                             "type": "string"
@@ -312448,7 +314392,8 @@
                           "choices",
                           "authorId",
                           "publishedAt",
-                          "question"
+                          "question",
+                          "activity"
                         ],
                         "type": "object"
                       },
@@ -312750,6 +314695,430 @@
         "x-action": "realm:read",
         "x-exposure": "gate:realm_discussion_directory",
         "x-private-response": true,
+        "x-resource-types": [
+          "community.realm"
+        ]
+      }
+    },
+    "/v1/realms/{realmId}/publicDiscussionLinks/{threadId}": {
+      "get": {
+        "description": "Follow disclosed discussion links from this opening in the public Realm directory.",
+        "operationId": "realm.public_discussion_links",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "realmId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "threadId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "openingRevisionId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "maxLength": 4096,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "canManage": {
+                      "type": "boolean"
+                    },
+                    "links": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "id": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "linkId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "openingRevisionId": {
+                            "format": "uuid",
+                            "type": "string"
+                          },
+                          "relation": {
+                            "enum": [
+                              "duplicateOf",
+                              "duplicate",
+                              "related"
+                            ],
+                            "type": "string"
+                          },
+                          "title": {
+                            "maxLength": 1024,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "title",
+                          "openingRevisionId",
+                          "linkId",
+                          "relation"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 4,
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "maxLength": 4096,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "openingRevisionId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "realmId": {
+                      "format": "uuid",
+                      "type": "string"
+                    },
+                    "threadId": {
+                      "format": "uuid",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "realmId",
+                    "threadId",
+                    "openingRevisionId",
+                    "canManage",
+                    "links",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "x-action": "realm:read",
+        "x-exposure": "gate:realm_discussion_directory",
+        "x-private-response": true,
+        "x-resource-types": [
+          "community.realm"
+        ]
+      }
+    },
+    "/v1/realms/{realmId}/publicDiscussionSearch": {
+      "post": {
+        "description": "Search readable replies in the selected public directory. Continue even after an empty window.",
+        "operationId": "realm.public_discussion_search",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "realmId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cursor": {
+                    "maxLength": 4864,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "includeOpenings": {
+                    "type": "boolean"
+                  },
+                  "phrase": {
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "selection": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "answerStatus": {
+                        "enum": [
+                          "accepted",
+                          "no-accepted-answer"
+                        ],
+                        "type": "string"
+                      },
+                      "descendants": {
+                        "const": "yes",
+                        "type": "string"
+                      },
+                      "emptyFieldId": {
+                        "format": "uuid",
+                        "type": "string"
+                      },
+                      "filters": {
+                        "maxLength": 1183,
+                        "minLength": 36,
+                        "type": "string"
+                      },
+                      "match": {
+                        "const": "any",
+                        "type": "string"
+                      },
+                      "query": {
+                        "maxLength": 256,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "questionsOnly": {
+                        "const": "yes",
+                        "type": "string"
+                      },
+                      "replyStatus": {
+                        "enum": [
+                          "no-replies",
+                          "unaccepted",
+                          "answered"
+                        ],
+                        "type": "string"
+                      },
+                      "sort": {
+                        "enum": [
+                          "newest",
+                          "oldest",
+                          "active"
+                        ],
+                        "type": "string"
+                      },
+                      "subjectId": {
+                        "format": "uuid",
+                        "type": "string"
+                      }
+                    },
+                    "required": [],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "phrase",
+                  "selection"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "coverage": {
+                      "enum": [
+                        "current",
+                        "incomplete"
+                      ],
+                      "type": "string"
+                    },
+                    "matches": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "excerpt": {
+                                "maxLength": 640,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "title",
+                                "type": "string"
+                              },
+                              "threadId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 1024,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "threadId",
+                              "excerpt",
+                              "kind",
+                              "title"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "excerpt": {
+                                "maxLength": 640,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "opening",
+                                  "reply"
+                                ],
+                                "type": "string"
+                              },
+                              "postId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "threadId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 1024,
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "threadId",
+                              "excerpt",
+                              "kind",
+                              "title",
+                              "postId",
+                              "revisionId"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "maxItems": 12,
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "maxLength": 4864,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "matches",
+                    "coverage",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "x-action": "realm:read",
+        "x-exposure": "gate:realm_discussion_directory",
+        "x-private-response": true,
+        "x-read-only": true,
         "x-resource-types": [
           "community.realm"
         ]
@@ -317747,6 +320116,49 @@
                     "thread": {
                       "additionalProperties": false,
                       "properties": {
+                        "activity": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "latestReply": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "at": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "postId": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "postId",
+                                "at"
+                              ],
+                              "type": "object"
+                            },
+                            "replyStatus": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "no-replies",
+                                    "unaccepted",
+                                    "answered"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "unknown",
+                                  "type": "string"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "replyStatus"
+                          ],
+                          "type": "object"
+                        },
                         "authorId": {
                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                           "type": "string"
@@ -335606,12 +338018,26 @@
           },
           {
             "in": "query",
+            "name": "replyStatus",
+            "required": false,
+            "schema": {
+              "enum": [
+                "no-replies",
+                "unaccepted",
+                "answered"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "sort",
             "required": false,
             "schema": {
               "enum": [
                 "newest",
-                "oldest"
+                "oldest",
+                "active"
               ],
               "type": "string"
             }
@@ -335674,6 +338100,49 @@
                           {
                             "additionalProperties": false,
                             "properties": {
+                              "activity": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "latestReply": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "at": {
+                                        "format": "date-time",
+                                        "type": "string"
+                                      },
+                                      "postId": {
+                                        "format": "uuid",
+                                        "type": "string"
+                                      }
+                                    },
+                                    "required": [
+                                      "postId",
+                                      "at"
+                                    ],
+                                    "type": "object"
+                                  },
+                                  "replyStatus": {
+                                    "anyOf": [
+                                      {
+                                        "enum": [
+                                          "no-replies",
+                                          "unaccepted",
+                                          "answered"
+                                        ],
+                                        "type": "string"
+                                      },
+                                      {
+                                        "const": "unknown",
+                                        "type": "string"
+                                      }
+                                    ]
+                                  }
+                                },
+                                "required": [
+                                  "replyStatus"
+                                ],
+                                "type": "object"
+                              },
                               "context": {
                                 "additionalProperties": false,
                                 "properties": {
@@ -335721,13 +338190,21 @@
                                           },
                                           "title": {
                                             "type": "string"
+                                          },
+                                          "visibility": {
+                                            "enum": [
+                                              "public",
+                                              "protected"
+                                            ],
+                                            "type": "string"
                                           }
                                         },
                                         "required": [
                                           "kind",
                                           "id",
                                           "title",
-                                          "headRevisionId"
+                                          "headRevisionId",
+                                          "visibility"
                                         ],
                                         "type": "object"
                                       }
@@ -335811,9 +338288,60 @@
                                 "format": "date-time",
                                 "type": "string"
                               },
+                              "source": {
+                                "enum": [
+                                  "direct",
+                                  "realm",
+                                  "both"
+                                ],
+                                "type": "string"
+                              },
                               "thread": {
                                 "additionalProperties": false,
                                 "properties": {
+                                  "activity": {
+                                    "additionalProperties": false,
+                                    "properties": {
+                                      "latestReply": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "at": {
+                                            "format": "date-time",
+                                            "type": "string"
+                                          },
+                                          "postId": {
+                                            "format": "uuid",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "postId",
+                                          "at"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "replyStatus": {
+                                        "anyOf": [
+                                          {
+                                            "enum": [
+                                              "no-replies",
+                                              "unaccepted",
+                                              "answered"
+                                            ],
+                                            "type": "string"
+                                          },
+                                          {
+                                            "const": "unknown",
+                                            "type": "string"
+                                          }
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "replyStatus"
+                                    ],
+                                    "type": "object"
+                                  },
                                   "authorId": {
                                     "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                                     "type": "string"
@@ -335832,6 +338360,32 @@
                                   "card": {
                                     "additionalProperties": false,
                                     "properties": {
+                                      "acceptedAnswer": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "excerpt": {
+                                            "maxLength": 320,
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "postId": {
+                                            "format": "uuid",
+                                            "type": "string"
+                                          },
+                                          "revisionId": {
+                                            "format": "uuid",
+                                            "type": "string"
+                                          }
+                                        },
+                                        "required": [
+                                          "postId",
+                                          "revisionId",
+                                          "excerpt"
+                                        ],
+                                        "type": "object"
+                                      },
                                       "actions": {
                                         "additionalProperties": false,
                                         "properties": {
@@ -338442,6 +340996,7 @@
                             },
                             "required": [
                               "kind",
+                              "source",
                               "publishedAt",
                               "context",
                               "thread"
@@ -338655,13 +341210,21 @@
                                         },
                                         "title": {
                                           "type": "string"
+                                        },
+                                        "visibility": {
+                                          "enum": [
+                                            "public",
+                                            "protected"
+                                          ],
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
                                         "kind",
                                         "id",
                                         "title",
-                                        "headRevisionId"
+                                        "headRevisionId",
+                                        "visibility"
                                       ],
                                       "type": "object"
                                     }
@@ -339499,6 +342062,15 @@
           },
           {
             "in": "query",
+            "name": "realmId",
+            "required": false,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
             "name": "cursor",
             "required": false,
             "schema": {
@@ -339558,11 +342130,19 @@
                           },
                           "title": {
                             "type": "string"
+                          },
+                          "visibility": {
+                            "enum": [
+                              "public",
+                              "protected"
+                            ],
+                            "type": "string"
                           }
                         },
                         "required": [
                           "id",
                           "title",
+                          "visibility",
                           "official",
                           "includeInFeed"
                         ],
@@ -339858,6 +342438,245 @@
           "family": "write",
           "units": 1
         }
+      }
+    },
+    "/v1/subjects/{id}/community-search": {
+      "post": {
+        "operationId": "subject_community.search_discussions",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cursor": {
+                    "maxLength": 4864,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "includeOpenings": {
+                    "type": "boolean"
+                  },
+                  "phrase": {
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "selection": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "kind": {
+                        "enum": [
+                          "all",
+                          "discussion",
+                          "question"
+                        ],
+                        "type": "string"
+                      },
+                      "replyStatus": {
+                        "enum": [
+                          "no-replies",
+                          "unaccepted",
+                          "answered"
+                        ],
+                        "type": "string"
+                      },
+                      "sort": {
+                        "enum": [
+                          "newest",
+                          "oldest",
+                          "active"
+                        ],
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "kind"
+                    ],
+                    "type": "object"
+                  }
+                },
+                "required": [
+                  "phrase",
+                  "selection"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "coverage": {
+                      "enum": [
+                        "current",
+                        "incomplete"
+                      ],
+                      "type": "string"
+                    },
+                    "matches": {
+                      "items": {
+                        "anyOf": [
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "excerpt": {
+                                "maxLength": 640,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "kind": {
+                                "const": "title",
+                                "type": "string"
+                              },
+                              "threadId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 1024,
+                                "minLength": 1,
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "threadId",
+                              "excerpt",
+                              "kind",
+                              "title"
+                            ],
+                            "type": "object"
+                          },
+                          {
+                            "additionalProperties": false,
+                            "properties": {
+                              "excerpt": {
+                                "maxLength": 640,
+                                "minLength": 1,
+                                "type": "string"
+                              },
+                              "kind": {
+                                "enum": [
+                                  "opening",
+                                  "reply"
+                                ],
+                                "type": "string"
+                              },
+                              "postId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "revisionId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "threadId": {
+                                "format": "uuid",
+                                "type": "string"
+                              },
+                              "title": {
+                                "maxLength": 1024,
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "threadId",
+                              "excerpt",
+                              "kind",
+                              "title",
+                              "postId",
+                              "revisionId"
+                            ],
+                            "type": "object"
+                          }
+                        ]
+                      },
+                      "maxItems": 12,
+                      "type": "array"
+                    },
+                    "nextCursor": {
+                      "maxLength": 4864,
+                      "minLength": 1,
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  },
+                  "required": [
+                    "matches",
+                    "coverage",
+                    "nextCursor"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_887294d6bab54a3c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {}
+        ],
+        "x-action": "subject:read",
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-read-only": true,
+        "x-required-actions": [
+          "subject:read",
+          "thread:read",
+          "post:read"
+        ]
       }
     },
     "/v1/subjects/{id}/conversations": {
@@ -358274,13 +361093,21 @@
                                 },
                                 "title": {
                                   "type": "string"
+                                },
+                                "visibility": {
+                                  "enum": [
+                                    "public",
+                                    "protected"
+                                  ],
+                                  "type": "string"
                                 }
                               },
                               "required": [
                                 "kind",
                                 "id",
                                 "title",
-                                "headRevisionId"
+                                "headRevisionId",
+                                "visibility"
                               ],
                               "type": "object"
                             }
@@ -358524,13 +361351,21 @@
                                         },
                                         "title": {
                                           "type": "string"
+                                        },
+                                        "visibility": {
+                                          "enum": [
+                                            "public",
+                                            "protected"
+                                          ],
+                                          "type": "string"
                                         }
                                       },
                                       "required": [
                                         "kind",
                                         "id",
                                         "title",
-                                        "headRevisionId"
+                                        "headRevisionId",
+                                        "visibility"
                                       ],
                                       "type": "object"
                                     }
@@ -359439,6 +362274,49 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "activity": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "latestReply": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "at": {
+                                    "format": "date-time",
+                                    "type": "string"
+                                  },
+                                  "postId": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "postId",
+                                  "at"
+                                ],
+                                "type": "object"
+                              },
+                              "replyStatus": {
+                                "anyOf": [
+                                  {
+                                    "enum": [
+                                      "no-replies",
+                                      "unaccepted",
+                                      "answered"
+                                    ],
+                                    "type": "string"
+                                  },
+                                  {
+                                    "const": "unknown",
+                                    "type": "string"
+                                  }
+                                ]
+                              }
+                            },
+                            "required": [
+                              "replyStatus"
+                            ],
+                            "type": "object"
+                          },
                           "authorId": {
                             "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                             "type": "string"
@@ -359457,6 +362335,32 @@
                           "card": {
                             "additionalProperties": false,
                             "properties": {
+                              "acceptedAnswer": {
+                                "additionalProperties": false,
+                                "properties": {
+                                  "excerpt": {
+                                    "maxLength": 320,
+                                    "type": [
+                                      "string",
+                                      "null"
+                                    ]
+                                  },
+                                  "postId": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  },
+                                  "revisionId": {
+                                    "format": "uuid",
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "postId",
+                                  "revisionId",
+                                  "excerpt"
+                                ],
+                                "type": "object"
+                              },
                               "actions": {
                                 "additionalProperties": false,
                                 "properties": {
@@ -382321,6 +385225,49 @@
                     "thread": {
                       "additionalProperties": false,
                       "properties": {
+                        "activity": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "latestReply": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "at": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "postId": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "postId",
+                                "at"
+                              ],
+                              "type": "object"
+                            },
+                            "replyStatus": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "no-replies",
+                                    "unaccepted",
+                                    "answered"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "unknown",
+                                  "type": "string"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "replyStatus"
+                          ],
+                          "type": "object"
+                        },
                         "authorId": {
                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                           "type": "string"
@@ -384182,6 +387129,49 @@
                     "thread": {
                       "additionalProperties": false,
                       "properties": {
+                        "activity": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "latestReply": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "at": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "postId": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "postId",
+                                "at"
+                              ],
+                              "type": "object"
+                            },
+                            "replyStatus": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "no-replies",
+                                    "unaccepted",
+                                    "answered"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "unknown",
+                                  "type": "string"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "replyStatus"
+                          ],
+                          "type": "object"
+                        },
                         "authorId": {
                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                           "type": "string"
@@ -393702,6 +396692,49 @@
                     "thread": {
                       "additionalProperties": false,
                       "properties": {
+                        "activity": {
+                          "additionalProperties": false,
+                          "properties": {
+                            "latestReply": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "at": {
+                                  "format": "date-time",
+                                  "type": "string"
+                                },
+                                "postId": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "postId",
+                                "at"
+                              ],
+                              "type": "object"
+                            },
+                            "replyStatus": {
+                              "anyOf": [
+                                {
+                                  "enum": [
+                                    "no-replies",
+                                    "unaccepted",
+                                    "answered"
+                                  ],
+                                  "type": "string"
+                                },
+                                {
+                                  "const": "unknown",
+                                  "type": "string"
+                                }
+                              ]
+                            }
+                          },
+                          "required": [
+                            "replyStatus"
+                          ],
+                          "type": "object"
+                        },
                         "authorId": {
                           "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                           "type": "string"

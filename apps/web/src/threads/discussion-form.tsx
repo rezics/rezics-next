@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { useEffect, useId, useRef, useState } from 'react';
+import { useClassificationRefresh } from '../community/realm-community/classification-refresh';
 import { classificationLabels } from '../community/realm-community/classification-labels';
 import {
   DiscussionChoiceLabel,
@@ -60,12 +61,10 @@ function reviewAfterRead(previous: State | undefined, result: FormResult): Revie
   if (!previous) return null;
   const original = previous.result;
   if (original.kind === 'ready') {
-    if (result.kind === 'protected') return 'changed';
     if (result.kind !== 'ready') return 'verify';
     if (result.page.policyRevision !== original.page.policyRevision) return 'changed';
     if (discussionChoices(result.page).blocked(previous.choices, previous.choices)) return 'verify';
   }
-  if (original.kind === 'protected' && result.kind === 'ready') return 'changed';
   return previous.review;
 }
 
@@ -85,18 +84,21 @@ export function useDiscussionForm({
   const [attempt, retry] = useState(0);
   const [state, setState] = useState<State>();
   const key = JSON.stringify([scope, attempt, protectedRealm]);
+  useClassificationRefresh(!!scope, () => {
+    if (current()) retry((previous) => previous + 1);
+  });
   const active = useRef({ key, disabled });
   active.current = { key, disabled };
   const visit = useRef<AbortSignal | null>(null);
   const admitted = () => active.current.key === key && getLocale() === locale && current();
   useEffect(() => {
-    if (!scope || !realmId || !admitted()) return;
+    if (!scope || !realmId || !admitted()) {
+      setState(undefined);
+      return;
+    }
     const controller = new AbortController();
     visit.current = controller.signal;
-    const reading = protectedRealm
-      ? Promise.resolve<FormResult>({ kind: 'protected' })
-      : readForm({ realmId, accountId, locale }, controller.signal);
-    void reading.then((result) => {
+    void readForm({ realmId, accountId, locale }, controller.signal).then((result) => {
       if (controller.signal.aborted || !admitted()) return;
       setState((previous) => {
         const prior = previous?.scope === scope ? previous : undefined;
@@ -124,7 +126,7 @@ export function useDiscussionForm({
   const view = state?.key === key ? state : undefined;
   const page = view?.result.kind === 'ready' ? view.result.page : undefined;
   const choices = view?.choices ?? [];
-  const valid = !scope || view?.result.kind === 'protected' || (!!page && validDiscussionChoices(page, choices));
+  const valid = !scope || (!!page && validDiscussionChoices(page, choices));
   const ready = valid && (!view?.review || !!externalConsent || view.confirmed);
   const classification = page && ready ? { policyRevision: page.policyRevision, choices: [...choices] } : undefined;
 
@@ -168,7 +170,7 @@ export function useDiscussionForm({
     if (!active.current.disabled && admitted()) retry(attempt + 1);
   };
   const control =
-    !scope || (!view?.review && (view?.result.kind === 'protected' || page?.fields.length === 0)) ? null : !view ? (
+    !scope || (!view?.review && page?.fields.length === 0) ? null : !view ? (
       <p role="status" className="text-sm text-muted-foreground">
         {m.rfc_loading()}
       </p>
@@ -181,11 +183,7 @@ export function useDiscussionForm({
         disabled={!!disabled}
         promotion={!!promotion}
         review={view.review}
-        confirmation={
-          view.review && !externalConsent && view.result.kind !== 'unavailable'
-            ? { confirmed: view.confirmed, valid, confirm }
-            : null
-        }
+        confirmation={view.review && !externalConsent && page ? { confirmed: view.confirmed, valid, confirm } : null}
       />
     );
   return {
@@ -284,9 +282,9 @@ function DiscussionForm({
     <section className="min-w-0 space-y-3 border-y border-border py-4" aria-label={m.rfm_title()}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-medium">{m.rfm_title()}</h3>
-        {result.kind !== 'protected' ? refreshButton : null}
+        {refreshButton}
       </div>
-      {review || result.kind === 'unavailable' ? (
+      {review || result.kind !== 'ready' ? (
         <p
           ref={notice}
           role="alert"
@@ -295,8 +293,8 @@ function DiscussionForm({
         >
           {result.kind === 'unavailable'
             ? m.rfc_unavailable()
-            : result.kind === 'protected'
-              ? m.rfc_protected()
+            : result.kind === 'denied'
+              ? m.board_start_unavailable()
               : review === 'changed'
                 ? m.rfc_changed()
                 : m.rfc_review()}

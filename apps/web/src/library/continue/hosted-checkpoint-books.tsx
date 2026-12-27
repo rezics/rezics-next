@@ -545,6 +545,11 @@ export function HostedCheckpointBooksView({
                             <HostedCheckpointComparison
                               item={item}
                               check={checkChapter}
+                              reference={
+                                peers.has(item.subjectId)
+                                  ? shortenIdentifier(item.subjectId, peers.get(item.subjectId))
+                                  : undefined
+                              }
                               focusTrigger={() => disclosure.current?.focus()}
                               openChapter={openChapter}
                               locale={locale}
@@ -606,3 +611,5 @@ export function HostedCheckpointBooksView({
     </section>
   );
 }
+
+export { SavedChapterEnding } from './hosted-checkpoint-ending';

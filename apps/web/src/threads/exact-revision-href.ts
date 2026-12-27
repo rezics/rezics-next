@@ -1,5 +1,6 @@
 import { locales } from '../paraglide/runtime.js';
 import type { ExactRevisionIdentity } from './exact-revision';
+import { isPublicationScopeId } from './publication-scope';
 
 export type ExactRevisionRoute = {
   to: '/posts/$id/revisions/$revisionId';
@@ -10,6 +11,17 @@ export type ExactRevisionRoute = {
 /** The selected native revision identity is the address; there is no head or ordinal fallback. */
 export function exactRevisionHref({ postId, revisionId }: ExactRevisionIdentity, locale: string): string {
   return `/${encodeURIComponent(locale)}/posts/${encodeURIComponent(postId)}/revisions/${encodeURIComponent(revisionId)}`;
+}
+
+/** Only the reply and its revision travel to the chosen Subject. The editor rechecks public disclosure. */
+export function replySelector({ postId, revisionId }: ExactRevisionIdentity) {
+  return postId + '.' + revisionId;
+}
+
+export function replyReference(value: unknown): ExactRevisionIdentity | undefined {
+  if (typeof value !== 'string' || value.length !== 73) return;
+  const [postId, revisionId] = value.split('.');
+  if (isPublicationScopeId(postId) && isPublicationScopeId(revisionId)) return { postId, revisionId };
 }
 
 const nativeId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;

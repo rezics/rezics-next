@@ -20,6 +20,7 @@ import {
   prepareSoftwareShowcase,
   withdrawFieldnotesCurrent,
 } from '../../../kernel/fake/software-showcase';
+import { interruptNextPage } from '../../../kernel/fake/software-alternatives';
 import { SoftwareDemoContext } from '../../../features/catalogue/software-overview/demo-presentation';
 import { currentSoftwareRelease } from '../../../features/catalogue/software-releases/model';
 import { fieldnotesPresentation } from './software-presentation-fixture';
@@ -393,6 +394,22 @@ export const WithdrawnBuild: Story = {
     await files.findByText('application/zip');
     expect(fileActivity.reads).toHaveLength(2);
     expect(fileActivity.reads[1]).toBe(fieldnotesFile.id);
+  },
+};
+
+export const AlternativeSearchRetry: Story = {
+  args: { release: true, member: false },
+  beforeEach: () => {
+    interruptNextPage(true);
+    return () => interruptNextPage(false);
+  },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Find alternatives for offline notes on Linux with an MIT license. Retry the interrupted second page, compare Birch and inspect its license. Return and check Tern for missing evidence.',
+      },
+    },
   },
 };
 

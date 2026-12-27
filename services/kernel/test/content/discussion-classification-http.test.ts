@@ -69,6 +69,23 @@ test('a protected intersection cannot be changed through the other field, a desc
   expect(restored[1]!.options[0]!.restrictedWith).toEqual([restored[0]!.options[0]!.id]);
 });
 
+test('one optional manager-controlled field can track status independently of its name', () => {
+  const fixed = { ...option('Fixed'), managerOnly: true };
+  const status = { ...field('Resolution'), status: true as const, options: [fixed] };
+  const other = { ...field('Status'), options: [{ ...option('Scheduled'), managerOnly: true }] };
+  const saved = bindFields([], [status, other]);
+  expect(saved.map((item) => item.status)).toEqual([true, undefined]);
+  expect(() => validateFields([status, { ...other, status: true }])).toThrow();
+  for (const override of [
+    { maximum: 2 },
+    { required: true },
+    { options: [option('Open')] },
+    { options: [{ id: key(), subjectId: Bun.randomUUIDv7(), managerOnly: true }] },
+  ]) {
+    expect(() => validateFields([{ ...status, ...override }])).toThrow();
+  }
+});
+
 test('guidance belongs to the existing option and uses the same Unicode boundary in every language', () => {
   const fields = bindFields([], [{ ...field('Topic'), options: [option('Translation')] }]);
   const original = fields[0]!.options[0]!;
@@ -135,7 +152,7 @@ test('Realm filing is atomic at publication, remains independent of references a
     const request = {
       revision: 1,
       policyRevision: 1,
-      asManager: true,
+      filingAs: 'manager',
       openingRevisionId: before.openingRevisionId,
       choices: [specific, assigned, approved],
     };
@@ -146,9 +163,9 @@ test('Realm filing is atomic at publication, remains independent of references a
     expect((await w.call('PUT', configure, { ...definition, policyRevision: 1 }, credentials)).response.status).toBe(
       403,
     );
-    for (const asManager of [false, true]) {
+    for (const filingAs of ['author', 'delegate', 'manager']) {
       expect(
-        (await w.call('PUT', decision, { ...request, asManager, revision: 2, choices: [specific] }, credentials))
+        (await w.call('PUT', decision, { ...request, filingAs, revision: 2, choices: [specific] }, credentials))
           .response.status,
       ).toBe(403);
     }
@@ -300,7 +317,7 @@ test('only current local management can change protected choices, replay receipt
       policyRevision: 1,
       revision: 1,
       openingRevisionId,
-      asManager: true,
+      filingAs: 'manager',
       choices: [notes, ...protectedIds],
     };
     const assignKey = { ...writer, key: key() };
@@ -311,10 +328,10 @@ test('only current local management can change protected choices, replay receipt
     expect((await policy(realmId, author.bearer)).canManage).toBe(false);
     await w.checked('PUT', configure, definition, 403, configureKey);
     await w.checked('PUT', decision, assign, 403, assignKey);
-    expect((await w.checked('PUT', decision, { ...assign, asManager: false }, 422, assignKey)).code).toBe(
+    expect((await w.checked('PUT', decision, { ...assign, filingAs: 'author' }, 422, assignKey)).code).toBe(
       'idempotency_conflict',
     );
-    const move = { ...assign, revision: 2, asManager: false, choices: [questions, ...protectedIds] };
+    const move = { ...assign, revision: 2, filingAs: 'author', choices: [questions, ...protectedIds] };
     const reduce = { policyRevision: 1, fields: [section, { ...reviews, maximum: 1 }] };
     for (const { bearer } of [moderator, elsewhere]) {
       expect((await policy(realmId, bearer)).canManage).toBe(false);
@@ -351,7 +368,7 @@ test('only current local management can change protected choices, replay receipt
       openingRevisionId: edited.openingRevisionId,
       choices: [questions, keep],
     };
-    await w.checked('PUT', decision, { ...repair, asManager: false }, 403, writer);
+    await w.checked('PUT', decision, { ...repair, filingAs: 'author' }, 403, writer);
     await w.checked('PUT', decision, { ...repair, choices: [questions, ...protectedIds.slice(1)] }, 400);
     const repairKey = { key: key() };
     expect(await w.checked('PUT', decision, repair, 200, repairKey)).toEqual({ revision: 4 });
@@ -367,15 +384,40 @@ test('only current local management can change protected choices, replay receipt
     await w.checked('PUT', decision, { ...repair, revision: 4 }, 409);
     expect(await w.checked('PUT', decision, repair, 200, repairKey)).toEqual({ revision: 4 });
     expect(await read()).toMatchObject({ revision: 4, choices: [questions] });
+
+    // An unrelated manager has the client scope and the product grant. Only a local
+    // filing grant lets them change this opening, with the same restrictions as its author.
+    const operator = { bearer: elsewhere.bearer };
+    const advice = async () =>
+      (await w.checked('GET', directory + '?threadId=' + thread.id, undefined, 200, operator)).thread.filingAs;
+    const ordinary = { ...repair, policyRevision: 4, revision: 4, choices: [notes], filingAs: 'delegate' };
+    expect(await advice()).toBeNull();
+    await w.checked('PUT', decision, ordinary, 403, operator);
+    const filing = { ...management(realmId, elsewhere.accountId), actions: ['thread:classify'] };
+    await w.checked('POST', '/v1/grants', filing);
+    expect(await advice()).toBe('delegate');
+    expect((await policy(realmId, elsewhere.bearer)).canManage).toBe(false);
+    await w.checked('PUT', configure, { ...reduce, policyRevision: 4 }, 403, operator);
+    await w.checked('PUT', decision, { ...ordinary, filingAs: 'manager' }, 403, operator);
+    await w.checked('PUT', decision, { ...ordinary, filingAs: 'author' }, 403, operator);
+    await w.checked('PUT', decision, { ...ordinary, choices: [notes, restored.options[1]!.id] }, 403, operator);
+    const filed = { ...operator, key: key() };
+    expect(await w.checked('PUT', decision, ordinary, 200, filed)).toEqual({ revision: 5 });
+    await w.checked('POST', '/v1/grants:revoke', filing, 200);
+    expect(await advice()).toBeNull();
+    await w.checked('PUT', decision, ordinary, 403, filed);
+    expect(await read()).toMatchObject({ revision: 5, choices: [notes], filingAs: 'manager' });
+    const authorRead = await w.checked('GET', directory + '?threadId=' + thread.id, undefined, 200, writer);
+    expect(authorRead.thread.filingAs).toBe('author');
   } finally {
     await w.close();
   }
 });
 
-test('a publication uses the current Realm policy and suspends public filing while the Realm is protected', async () => {
+test('first publication and draft release keep required filing when the Realm becomes protected', async () => {
   const w = await realmBoardWorld();
   try {
-    const writer = { bearer: (await w.person()).bearer };
+    const writer = await w.person();
     const realmId = w.realm.realmId as string;
     const base = '/v1/realms/' + realmId;
     const form = base + '/discussionForm';
@@ -442,14 +484,64 @@ test('a publication uses the current Realm policy and suspends public filing whi
     const changeVisibility = (visibility: string, head: string) =>
       w.checked('PATCH', base, { visibility }, 200, { headers: { 'if-match': JSON.stringify(head) } });
     const hidden = await changeVisibility('protected', w.realm.headRevisionId);
-    await w.checked('GET', form, undefined, 404);
-    // Neither the current nor a stale public form may reveal the hidden policy.
-    await w.checked('POST', threads, empty, 404);
-    await w.checked('POST', threads, empty, 404, lost);
-    await w.checked('POST', threads, { ...opening, classification }, 404);
-    await w.checked('POST', revise, { ...publish, classification }, 404, { headers });
-    await w.checked('POST', threads, opening);
-    await w.checked('POST', revise, publish, 200, { headers });
+    const directory = base + '/discussionClassifications';
+    await w.checked('GET', form, undefined, 404, writer);
+    expect(await w.checked('GET', form, undefined, 200)).toMatchObject({
+      policyRevision: 1,
+      fields: policy.fields,
+    });
+    await w.checked('POST', threads, empty, 409);
+    expect((await w.checked('POST', threads, empty, 201, lost)).thread.id).toBe(accepted.thread.id);
+    await w.checked('POST', threads, opening, 400);
+    await w.checked('POST', revise, publish, 400, { headers });
+    await w.checked('POST', revise, { ...publish, classification }, 200, { headers });
+
+    // A writer can use the form before receiving directory access. Losing only the
+    // Realm grant later retires the list, single opening, policy, form and replay.
+    const membership = {
+      resource: { route: routeOf(realmId), id: realmId },
+      subject: { kind: 'account', id: writer.accountId },
+      actions: ['realm:read', 'realm:participate'],
+      valid: '(,)',
+    };
+    await w.checked('POST', '/v1/grants', membership);
+    const member = await w.checked('GET', form, undefined, 200, writer);
+    expect(member).toMatchObject({ canManage: false, fields: policy.fields });
+    const send = { ...writer, key: key() };
+    const classified = { ...opening, classification };
+    const { thread } = await w.checked('POST', threads, classified, 201, send);
+    await grantDirectory(w, writer.accountId);
+    const selection = directory + '?filters=' + classification.choices[0];
+    const listed = await w.checked('GET', selection, undefined, 200, writer);
+    expect(listed.discussions.map((row: { id: string }) => row.id).sort()).toEqual(
+      [filed.thread.id, draft.id, thread.id].sort(),
+    );
+    const direct = directory + '?threadId=' + thread.id;
+    expect((await w.checked('GET', direct, undefined, 200, writer)).thread.choices).toEqual(classification.choices);
+    const fields = structuredClone(policy.fields);
+    fields[0].options[0].description = 'Notes for our club';
+    const edit = { policyRevision: policy.policyRevision, fields };
+    const settings = base + '/discussionFields';
+    await w.checked('PUT', settings, edit, 403, writer);
+    await w.checked('POST', '/v1/grants:revoke', membership, 200);
+    for (const path of [form, direct, selection, directory + '?fieldsOnly=yes', base + '/discussionSubjects']) {
+      await w.checked('GET', path, undefined, 404, writer);
+    }
+    await w.checked('POST', threads, classified, 404, send);
+
+    // Even an admitted manager cannot use a public route for a protected Realm.
+    await w.checked('POST', '/v1/platform/exposure/realm_discussion_directory:open', undefined, 200);
+    for (const path of [
+      base + '/publicDiscussionClassifications',
+      base + '/publicDiscussionSubjects',
+      base + '/publicDiscussionLabels/' + thread.id + '?openingRevisionId=' + thread.firstPost.revisionId,
+    ]) {
+      await w.checked('GET', path, undefined, 404);
+      expect((await w.kernel.handle(new Request('http://kernel.test' + path))).status).toBe(404);
+    }
+
+    const changed = await w.checked('PUT', settings, edit, 200);
+    expect((await w.checked('GET', form, undefined, 200)).fields).toEqual(fields);
 
     await changeVisibility('public', hidden.realm.headRevisionId);
     await w.checked('POST', threads, opening, 400);
@@ -460,7 +552,7 @@ test('a publication uses the current Realm policy and suspends public filing whi
       200,
     );
     expect(restored).toMatchObject({
-      policyRevision: policy.policyRevision,
+      policyRevision: changed.revision,
       thread: { choices: classification.choices },
     });
   } finally {

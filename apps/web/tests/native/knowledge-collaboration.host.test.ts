@@ -103,17 +103,20 @@ nativeTest(
     await knowledgeJourneyClick(ownerNotebook, m.knowledge_collaboration_manage());
     const sharing = ownerNotebook.getByRole('region', { name: m.knowledge_collaboration_manage(), exact: true });
     const review = sharing.getByRole('region', { name: m.knowledge_collaboration_review(), exact: true });
-    const roster = sharing.getByRole('list', { name: m.knowledge_collaboration_members(), exact: true });
+    const selected = sharing.getByRole('heading').filter({ hasText: `@${bobHandle}` });
     await expect(sharing.getByText(m.knowledge_collaboration_empty(), { exact: true })).toBeVisible();
     await sharing.getByLabel(m.knowledge_collaboration_account_handle(), { exact: true }).fill(bobHandle);
     await sharing.getByRole('button', { name: m.realm_bans_target_lookup(), exact: true }).click();
-    await expect(sharing.getByRole('status').filter({ hasText: `@${bobHandle}` })).toBeVisible();
+    await expect(selected).toBeVisible();
+    await expect(sharing.getByText(m.knowledge_handover_absent(), { exact: true })).toBeVisible();
     await expect(sharing.getByRole('combobox', { name: m.knowledge_collaboration_role(), exact: true })).toHaveText(
       m.knowledge_collaboration_reader(),
     );
     await sharing.getByRole('button', { name: m.knowledge_collaboration_review_invite(), exact: true }).click();
     await review.getByRole('button', { name: m.knowledge_collaboration_confirm_role(), exact: true }).click();
-    const member = roster.getByRole('listitem').filter({ hasText: `@${bobHandle}` });
+    const member = sharing
+      .getByRole('list', { name: m.knowledge_collaboration_role(), exact: true })
+      .getByRole('listitem');
     await expect(member).toContainText(m.knowledge_collaboration_reader());
 
     await owner.context.grantPermissions(['clipboard-read', 'clipboard-write'], {
@@ -143,6 +146,7 @@ nativeTest(
     await member.getByRole('button', { name: m.knowledge_collaboration_change_role(), exact: true }).click();
     await review.getByRole('button', { name: m.knowledge_collaboration_confirm_role(), exact: true }).click();
     await expect(member).toContainText(m.knowledge_collaboration_editor());
+    await expect(selected).toBeVisible();
     await fixture.open(peerEditor, privateHref);
     await expect(peerEditor.locator('.ProseMirror')).toHaveText(baseBody);
     await expect(ownerEditor.locator('.ProseMirror')).toHaveText(baseBody);
@@ -220,6 +224,9 @@ nativeTest(
 
     await member.getByRole('button', { name: m.knowledge_collaboration_revoke(), exact: true }).click();
     await review.getByRole('button', { name: m.knowledge_collaboration_confirm_revoke(), exact: true }).click();
+    await expect(sharing.getByText(m.knowledge_handover_absent(), { exact: true })).toBeVisible();
+    await expect(selected).toBeVisible();
+    await sharing.getByRole('button', { name: m.knowledge_handover_all(), exact: true }).click();
     await expect(sharing.getByText(m.knowledge_collaboration_empty(), { exact: true })).toBeVisible();
     await fixture.fillBody(peerEditor, revokedBody);
     await knowledgeJourneyClick(peerEditor, copy.save);

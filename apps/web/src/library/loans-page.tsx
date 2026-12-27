@@ -1,10 +1,8 @@
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { LoanPlan } from './loan-plan';
 import { ResultEmptyState } from '../search/result-empty-state';
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
-import { Link, useLocation } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
-import { GetChoiceField } from '../search/get-choice-field';
 import { m } from '../paraglide/messages.js';
 import { PageHeading } from '../shell/page-heading';
 import { Exposure } from '../kernel/exposure';
@@ -23,7 +21,6 @@ import {
   loanQuiet,
   type LoanItem,
 } from './loan-reading';
-import { CalendarDayField } from './calendar-day-field';
 export type { LoansOrigin } from './loan-intent';
 
 type Selection = { item: LoanItem; expanded: boolean; trigger: HTMLButtonElement };
@@ -41,6 +38,7 @@ export function LoansPage({
   onRefresh: () => void;
   refreshing?: boolean;
 }) {
+  const navigate = useNavigate();
   const [source, setSource] = useState({ page, address, guard: originating.isCurrent });
   const [selected, setSelected] = useState<Selection | null>(null);
   // Only the accepted page owns these results. Never derive new command advice from a receipt.
@@ -128,6 +126,10 @@ export function LoansPage({
   }, [address, originating, page]);
   const refreshCurrent = (trigger: HTMLButtonElement, reason?: 'holding') => {
     if (!originating.isCurrent('copy.list')) return;
+    if (address.cursor && receipts.size) {
+      void navigate({ to: '/library/loans', search: loansFirstSearch(address) });
+      return;
+    }
     const review = reason === 'holding' ? selected?.trigger : undefined;
     refreshFocus.current = { trigger, page, address, moved: false, review };
     onRefresh();
@@ -151,17 +153,19 @@ export function LoansPage({
   const empty =
     page.inventoryState === 'forbidden'
       ? m.library_loans_forbidden()
-      : page.inventoryState === 'unavailable'
-        ? m.library_loans_unavailable()
-        : page.items.length
-          ? null
-          : address.cursor || page.next
-            ? m.library_loans_page_empty()
-            : address.direction || address.dueThrough
-              ? loansFilterCopy(address.locale).noMatches
-              : address.filter === 'history'
-                ? loanVoidCopy(address.locale).historyEmpty
-                : m.library_loans_empty();
+      : page.inventoryState === 'expired'
+        ? loansFilterCopy(address.locale).expired
+        : page.inventoryState === 'unavailable'
+          ? m.library_loans_unavailable()
+          : page.items.length
+            ? null
+            : address.cursor || page.next
+              ? m.library_loans_page_empty()
+              : address.direction || address.dueThrough
+                ? loansFilterCopy(address.locale).noMatches
+                : address.filter === 'history'
+                  ? loanVoidCopy(address.locale).historyEmpty
+                  : m.library_loans_empty();
   const canCreate =
     address.filter === 'open' &&
     !page.inventoryState &&
@@ -172,17 +176,19 @@ export function LoansPage({
   const canOpenCopy = () => originating.isCurrent('copy.list') && originating.isCurrent('copy.get');
   const peers = loanPeers(page.items);
   const copyLinksAllowed = !page.inventoryState && canOpenCopy();
+  const cursor = receipts.size ? null : address.cursor;
+  const reviewingReceipt = selected?.expanded && receipts.has(selected.item);
   const copyReturnSearch = {
     loanFilter: address.filter,
     ...(address.direction ? { loanDirection: address.direction } : {}),
     ...(address.dueThrough ? { loanDueThrough: address.dueThrough } : {}),
-    ...(address.cursor ? { loanCursor: address.cursor } : {}),
+    ...(cursor ? { loanCursor: cursor } : {}),
   };
   const guardCopyLink = (event: MouseEvent<HTMLAnchorElement>) => {
     if (!canOpenCopy()) event.preventDefault();
   };
   return (
-    <div className="@container/loans min-w-0 max-w-5xl space-y-4 text-foreground [overflow-wrap:anywhere]">
+    <div className="@container/loans min-w-0 max-w-5xl space-y-2 sm:space-y-4 text-foreground [overflow-wrap:anywhere]">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading>{m.library_loans_heading()}</PageHeading>
         <Link to="/library/copies" className={canCreate ? loanButton : loanQuiet} preload={false}>
@@ -218,19 +224,20 @@ export function LoansPage({
           >
             {m.library_loans_filter_history()}
           </Link>
+          {address.filter === 'open' && page.boundary && (
+            <span className="ms-auto self-center text-xs font-normal text-muted-foreground tabular-nums">
+              {loansFilterCopy(address.locale).today} <time dateTime={page.boundary.today}>{page.boundary.today}</time>{' '}
+              UTC
+            </span>
+          )}
         </nav>
         {page.inventoryState !== 'forbidden' && !emptyList ? (
-          <NativeDisclosure
-            label={m.library_shelf_filters()}
-            open={!!(address.direction || address.dueThrough)}
-            className="text-sm"
-          >
-            <LoanFilterForm
-              key={JSON.stringify(firstSearch)}
-              address={address}
-              isCurrent={() => originating.isCurrent('copy.list')}
-            />
-          </NativeDisclosure>
+          <LoanPlan
+            key={JSON.stringify(firstSearch)}
+            address={address}
+            today={page.boundary?.today}
+            isCurrent={() => !locked && originating.isCurrent('copy.list')}
+          />
         ) : null}
       </Exposure>
       <h2
@@ -248,6 +255,19 @@ export function LoansPage({
           <ResultEmptyState locale={address.locale} title={empty} />
         )
       ) : null}
+      {address.cursor && (page.inventoryState === 'expired' || page.inventoryState === 'unavailable') && (
+        <Link
+          to="/library/loans"
+          search={firstSearch}
+          className={loanQuiet}
+          preload={false}
+          onClick={(event) => {
+            if (!originating.isCurrent('copy.list')) event.preventDefault();
+          }}
+        >
+          {m.library_collections_first_page()}
+        </Link>
+      )}
       {page.inventoryState === 'unavailable' ? (
         <Button
           type="button"
@@ -268,7 +288,7 @@ export function LoansPage({
             const identityId = `${listId}-identity-${index}`;
             const factsId = `${listId}-facts-${index}`;
             return (
-              <li key={item.loan.id} className="group/loan min-w-0 space-y-4 py-4">
+              <li key={item.loan.id} className="group/loan min-w-0 space-y-4 py-3 sm:py-4">
                 <div className="grid min-w-0 items-start gap-1 @min-[44rem]/loans:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_9rem] @min-[44rem]/loans:gap-5">
                   {invalidCopies.has(item.copy.id) ? (
                     <LoanReferences loan={item.loan} id={identityId} />
@@ -330,6 +350,7 @@ export function LoansPage({
                     onSaved={rememberReceipt}
                     reviewLabel={reviewLabel}
                     address={address}
+                    restart={!!address.cursor && receipts.size > 0}
                     item={item}
                     expanded={selected.expanded}
                     onClose={close}
@@ -346,8 +367,19 @@ export function LoansPage({
           })}
         </ul>
       ) : null}
-      {!page.inventoryState && (page.next || address.cursor) ? (
+      {!page.inventoryState && !reviewingReceipt && (page.next || address.cursor) ? (
         <nav className="flex flex-wrap gap-3" aria-label={m.library_loans_more()}>
+          {receipts.size && page.next && !address.cursor ? (
+            <Button
+              type="button"
+              variant="outline"
+              className="ui-control"
+              disabled={locked || refreshing || !current}
+              onClick={(event) => refreshCurrent(event.currentTarget)}
+            >
+              {m.library_loans_refresh()}
+            </Button>
+          ) : null}
           {address.cursor ? (
             <Link
               to="/library/loans"
@@ -360,7 +392,7 @@ export function LoansPage({
               {m.library_collections_first_page()}
             </Link>
           ) : null}
-          {page.next ? (
+          {page.next && !receipts.size ? (
             <Link
               to="/library/loans"
               search={{ ...firstSearch, cursor: page.next }}
@@ -378,73 +410,12 @@ export function LoansPage({
   );
 }
 
-function LoanFilterForm({ address, isCurrent }: { address: LoansAddress; isCurrent: () => boolean }) {
-  const id = useId();
-  const [dueThrough, setDueThrough] = useState(address.dueThrough ?? '');
-  const current = isCurrent();
-  return (
-    <form
-      method="get"
-      action={`/${encodeURIComponent(address.locale)}/library/loans`}
-      aria-label={m.collection_filter_apply()}
-      className="grid min-w-0 items-end gap-3 @min-[20rem]/loans:grid-cols-2 @min-[44rem]/loans:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"
-      onSubmit={(event) => {
-        if (!isCurrent()) event.preventDefault();
-      }}
-    >
-      {address.filter === 'history' ? <input type="hidden" name="filter" value="history" /> : null}
-      <Field className="min-w-0">
-        <FieldLabel htmlFor={`${id}-direction`}>{m.library_loans_direction()}</FieldLabel>
-        <GetChoiceField
-          id={`${id}-direction`}
-          name="direction"
-          defaultValue={address.direction ?? ''}
-          disabled={!current}
-          items={[
-            { value: '', label: m.library_copy_filter_any() },
-            { value: 'borrowed', label: m.library_loans_borrowed() },
-            { value: 'lent', label: m.library_loans_lent() },
-          ]}
-        />
-      </Field>
-      {address.filter === 'open' ? (
-        <CalendarDayField
-          id={`${id}-due-through`}
-          name="dueThrough"
-          label={loansFilterCopy(address.locale).dueThrough}
-          value={dueThrough}
-          disabled={!current}
-          onChange={(value) => {
-            if (isCurrent()) setDueThrough(value);
-          }}
-        />
-      ) : null}
-      <div className="flex min-w-0 flex-wrap items-center gap-2 @max-[44rem]/loans:col-span-full">
-        <Button className="ui-control" type="submit" variant="outline" disabled={!current}>
-          {m.collection_filter_apply()}
-        </Button>
-        {address.direction || address.dueThrough ? (
-          <Link
-            to="/library/loans"
-            search={loansFirstSearch({ filter: address.filter })}
-            className={loanQuiet}
-            onClick={(event) => {
-              if (!isCurrent()) event.preventDefault();
-            }}
-          >
-            {m.collection_filter_clear()}
-          </Link>
-        ) : null}
-      </div>
-    </form>
-  );
-}
-
 function SelectedLoan({
   panelId,
   receipt,
   onSaved,
   reviewLabel,
+  restart,
   address,
   item,
   expanded,
@@ -460,6 +431,7 @@ function SelectedLoan({
   receipt: LoanSaved | undefined;
   onSaved: (item: LoanItem, result: LoanSaved) => void;
   reviewLabel: string;
+  restart: boolean;
   address: LoansAddress;
   item: LoanItem;
   expanded: boolean;
@@ -503,7 +475,7 @@ function SelectedLoan({
             <Link
               to="/library/loans/$id"
               params={{ id: item.loan.id }}
-              search={loansReadQuery(address)}
+              search={loansReadQuery(restart ? { ...address, cursor: null } : address)}
               preload={false}
               className="ui-control inline-flex items-center text-sm text-primary underline underline-offset-4"
               onClick={guardLoanLink}
@@ -520,6 +492,8 @@ function SelectedLoan({
       </header>
       <LoanControls
         savedReceipt={receipt}
+        restart={restart}
+        cutoff={address.dueThrough}
         onSaved={onSaved}
         item={item}
         today={today}

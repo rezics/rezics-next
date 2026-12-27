@@ -17,6 +17,7 @@ import { useSubjectCommunityReading } from '../../pages/subject-community-lifeti
 import { candidateContext } from '../candidate-context';
 import { CopyLink } from '../../../media/copy-link';
 import { comparisonHref, type ComparisonSearch, type ComparisonView } from './address';
+import { ComparisonPanels } from './edition-panels';
 import { ComparisonExport } from './export';
 import { comparisonPresentation, comparisonViews } from './presentation';
 import { ComparisonFinder } from './finder';
@@ -179,6 +180,13 @@ function Reading({ locale, search, navigate, current, changing }: Props & { curr
   }
 
   const href = comparisonHref(locale, search);
+  const actions = presentation && (
+    <>
+      <CopyLink key={href} href={href} />
+      <ComparisonExport key={href + '.export'} presentation={presentation} current={current} />
+    </>
+  );
+  const editions = presentation?.records.every((record) => record.edition);
   return (
     <div className="min-w-0 space-y-4 wrap-anywhere" ref={panel}>
       {setup && !selection ? (
@@ -188,8 +196,7 @@ function Reading({ locale, search, navigate, current, changing }: Props & { curr
           <PageHeading className="text-2xl sm:text-3xl">{m.subject_compare_title({}, o)}</PageHeading>
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-2">
             {failed && <StartOver locale={locale} />}
-            {ready && <CopyLink key={href} href={href} />}
-            {presentation && <ComparisonExport key={href + '.export'} presentation={presentation} current={current} />}
+            {!editions && actions}
           </div>
         </div>
       )}
@@ -227,53 +234,55 @@ function Reading({ locale, search, navigate, current, changing }: Props & { curr
         </div>
       )}
       {ready && presentation && left && right && (
-        <ComparisonTable
-          returning={selection.returning}
-          preview={preview.current}
-          remember={remember}
-          refresh={(origin) => void compare(left, right, origin)}
-          change={change}
-          presentation={presentation}
-          tools={
-            <>
-              {!needs && viewChoice}
-              <RequirementsEditor
-                input={input}
-                locale={locale}
-                needs={needs}
-                pair={selection.pair}
-                apply={(next) => {
-                  if (current()) void navigate({ ...search, needs: next }, true);
-                }}
-              />
-              {needs && (
+        <ComparisonPanels presentation={presentation} actions={actions}>
+          <ComparisonTable
+            returning={selection.returning}
+            preview={preview.current}
+            remember={remember}
+            refresh={(origin) => void compare(left, right, origin)}
+            change={change}
+            presentation={presentation}
+            tools={
+              <>
+                {!needs && viewChoice}
+                <RequirementsEditor
+                  input={input}
+                  locale={locale}
+                  needs={needs}
+                  pair={selection.pair}
+                  apply={(next) => {
+                    if (current()) void navigate({ ...search, needs: next }, true);
+                  }}
+                />
+                {needs && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="ui-control-sm h-auto max-w-full whitespace-normal"
+                    onClick={() => {
+                      if (current())
+                        void navigate({ left, right, view }, true).then(() => document.getElementById(input)?.focus());
+                    }}
+                  >
+                    {m.subject_compare_need_back(
+                      { view: comparisonViews(locale).find((item) => item.value === view)!.label },
+                      o,
+                    )}
+                  </Button>
+                )}
                 <Button
                   type="button"
+                  className="ui-control-sm"
                   variant="outline"
-                  className="ui-control-sm h-auto max-w-full whitespace-normal"
-                  onClick={() => {
-                    if (current())
-                      void navigate({ left, right, view }, true).then(() => document.getElementById(input)?.focus());
-                  }}
+                  onClick={() => void compare(right, left, 'control')}
                 >
-                  {m.subject_compare_need_back(
-                    { view: comparisonViews(locale).find((item) => item.value === view)!.label },
-                    o,
-                  )}
+                  <ArrowRightLeft aria-hidden />
+                  {m.subject_compare_swap({}, o)}
                 </Button>
-              )}
-              <Button
-                type="button"
-                className="ui-control-sm"
-                variant="outline"
-                onClick={() => void compare(right, left, 'control')}
-              >
-                <ArrowRightLeft aria-hidden />
-                {m.subject_compare_swap({}, o)}
-              </Button>
-            </>
-          }
-        />
+              </>
+            }
+          />
+        </ComparisonPanels>
       )}
     </div>
   );

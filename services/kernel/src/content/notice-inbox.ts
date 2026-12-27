@@ -34,11 +34,17 @@ export type InboxDependencies = Readonly<{
 export const INBOX_SELECTIONS = ['all', 'unread'] as const;
 export type InboxSelection = (typeof INBOX_SELECTIONS)[number];
 export const DEFAULT_INBOX_SELECTION: InboxSelection = 'all';
-export type InboxKindFilter = Extract<NoticeCandidate['kind'], 'reply' | 'mention' | 'moderation_decision'>;
+export type InboxKindFilter = Extract<
+  NoticeCandidate['kind'],
+  'reply' | 'mention' | 'moderation_decision' | 'answer_change' | 'status_change' | 'discussion_view'
+>;
 // Literal predicates keep the partial recipient indexes usable with generic plans.
 const kindPredicates: Record<InboxKindFilter, ReturnType<typeof pg>> = {
   reply: pg`AND n.kind='reply'`,
   mention: pg`AND n.kind='mention'`,
+  answer_change: pg`AND n.kind='answer_change'`,
+  status_change: pg`AND n.kind='status_change'`,
+  discussion_view: pg`AND n.kind='discussion_view'`,
   moderation_decision: pg`AND n.kind='moderation_decision'`,
 };
 const LIST_CURSOR_EPOCH = 2;
@@ -198,6 +204,14 @@ function unreadRange(
     ) notices ORDER BY ${order}`.compile();
 }
 
+// A change has an extra pair of exact selection and policy reads. Continue before the next
+// such candidate, leaving it unconsumed even on an otherwise empty page.
+function disclosurePrefix(rows: NoticeCandidate[]) {
+  let changes = 0;
+  const end = rows.findIndex((row) => (row.kind === 'answer_change' || row.kind === 'status_change') && ++changes > 12);
+  return end === -1 ? rows : rows.slice(0, end);
+}
+
 function inboxSelection(value: InboxSelection | undefined): InboxSelection {
   if (value === undefined) return DEFAULT_INBOX_SELECTION;
   if (value === 'all' || value === 'unread') return value;
@@ -293,13 +307,14 @@ export async function listNoticeInbox(
     return result.rows as NoticeCandidate[];
   });
 
-  const projections = await discloseNoticeCandidates(dependenciesForDisclosure(visit), accountId, rows, {
+  const candidates = disclosurePrefix(rows);
+  const projections = await discloseNoticeCandidates(dependenciesForDisclosure(visit), accountId, candidates, {
     actorLimit: input.limit,
   });
   const items: InboxItem[] = [];
   let lastScanned: NoticeCandidate | undefined;
   let scanned = 0;
-  for (const row of rows) {
+  for (const row of candidates) {
     scanned++;
     lastScanned = row;
     const projection = projections.get(row.notice_id);
@@ -379,8 +394,8 @@ export async function countUnreadNotices(
     },
     { repeatableRead: true },
   );
-  const truncated = rows.length > SUMMARY_CANDIDATE_LIMIT;
-  const candidates = rows.slice(0, SUMMARY_CANDIDATE_LIMIT);
+  const candidates = disclosurePrefix(rows.slice(0, SUMMARY_CANDIDATE_LIMIT));
+  const truncated = rows.length > candidates.length;
   let visible = 0;
   if (rows.length) {
     const projections = await discloseNoticeCandidates(dependenciesForDisclosure(visit), accountId, candidates, {

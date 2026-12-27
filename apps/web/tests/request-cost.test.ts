@@ -195,6 +195,7 @@ const kernel = Bun.serve({
             authorId: firstPost.authorId,
             placeId: PAGE_GLOBAL_CONTEXT,
             title: `Discussion ${n}`,
+            activity: { replyStatus: 'no-replies' },
           };
         }),
         next: discussionSize > limit ? 'next-discussions' : null,

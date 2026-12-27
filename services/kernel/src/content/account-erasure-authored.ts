@@ -7,9 +7,15 @@ import markAuthorErased from './account-erasure-authored-mark.sql';
 import disposeItem from './account-erasure-authored-item.sql';
 import deleteItems from './account-erasure-authored-delete.sql';
 import { noteAccountErasureFound } from './account-erasure-progress.ts';
+import { purgeDiscussionLinkPage, purgeErasedDiscussionLinks } from './discussion-link-purge.ts';
 import { disposeHostedAccountItem } from './account-erasure-authored-hosted.ts';
 
-export type AuthoredErasureCursor = Readonly<{ itemKind: string; itemId: string; revisionAfter?: string }>;
+export type AuthoredErasureCursor = Readonly<{
+  itemKind: string;
+  itemId: string;
+  revisionAfter?: string;
+  linkPage?: number;
+}>;
 type Item = { item_kind: 'thread' | 'post'; item_id: string; thread_id: string };
 type Disposition = {
   thread_id: string;
@@ -42,6 +48,11 @@ export async function eraseAccountAuthoredPage(
   if (cursor && cursor.itemKind !== 'post' && cursor.itemKind !== 'thread')
     throw new TypeError('Invalid authored erasure cursor');
   if (cursor) route(cursor.itemId);
+  if (
+    cursor?.linkPage !== undefined &&
+    (cursor.revisionAfter || !Number.isSafeInteger(cursor.linkPage) || cursor.linkPage <= 0)
+  )
+    throw new TypeError('Invalid discussion link purge cursor');
   const after: [string, string] = cursor?.revisionAfter
     ? (JSON.parse(cursor.revisionAfter) as [string, string])
     : ['-infinity', START_ID];
@@ -50,7 +61,13 @@ export async function eraseAccountAuthoredPage(
   if (cursor?.revisionAfter) route(after[1]);
   const key = createHash('sha256')
     .update(
-      JSON.stringify([accountId, cursor?.itemKind ?? null, cursor?.itemId ?? null, cursor?.revisionAfter ?? null]),
+      JSON.stringify([
+        accountId,
+        cursor?.itemKind ?? null,
+        cursor?.itemId ?? null,
+        cursor?.revisionAfter ?? null,
+        cursor?.linkPage ?? null,
+      ]),
     )
     .digest('hex');
   // A receipt namespace is not an initiator. Leaving basis absent attributes all
@@ -83,7 +100,7 @@ export async function eraseAccountAuthoredPage(
       account_id: accountId,
       after_kind: cursor?.itemKind ?? '',
       after_id: cursor?.itemId ?? START_ID,
-      resume: !!cursor?.revisionAfter,
+      resume: !!(cursor?.revisionAfter || cursor?.linkPage),
     };
     const result = await tx.query<Item>(
       readPage.sql,
@@ -106,13 +123,16 @@ export async function eraseAccountAuthoredPage(
       break;
     }
     const itemRoute = route(item.item_id);
-    const resume = cursor?.revisionAfter && cursor.itemId === item.item_id && cursor.itemKind === item.item_kind;
+    const sameItem = cursor?.itemId === item.item_id && cursor.itemKind === item.item_kind;
+    const resume = sameItem && cursor.revisionAfter;
+    const linkPage = sameItem ? (cursor.linkPage ?? 0) : 0;
     const parameters = {
       route: itemRoute,
       account_id: accountId,
       item_kind: item.item_kind,
       item_id: item.item_id,
-      after_at: resume ? after[0] : '-infinity',
+      // Recheck the terminal item but never rescan its finished revision range.
+      after_at: linkPage ? 'infinity' : resume ? after[0] : '-infinity',
       after_revision: resume ? after[1] : START_ID,
       revision_limit: remaining,
     };
@@ -159,7 +179,18 @@ export async function eraseAccountAuthoredPage(
       };
       break;
     }
-    if (value?.post_id) await disposeHostedAccountItem(deps.pool, value.post_id, accountId, () => Date.now() + 120_000);
+    if (value?.post_id) {
+      const more = await purgeDiscussionLinkPage(deps.pool, value.post_id, Date.now() + 120_000, {
+        accountId,
+        locator: item.item_kind,
+        page: linkPage,
+      });
+      if (more) {
+        next = { itemKind: item.item_kind, itemId: item.item_id, linkPage: linkPage + 1 };
+        break;
+      }
+      await disposeHostedAccountItem(deps.pool, value.post_id, accountId, () => Date.now() + 120_000);
+    }
     completed.push(item);
     next = { itemKind: item.item_kind, itemId: item.item_id };
     if (remaining === 0) break;
@@ -217,7 +248,7 @@ export async function eraseAccountAuthoredItem(
   const itemRoute = route(itemId);
   let afterAt = '-infinity';
   let afterRevision = START_ID;
-  let hostedCatalogueId: string | null = itemKind === 'post' ? itemId : null;
+  let disposedPostId: string | null = null;
   for (;;) {
     const key = createHash('sha256')
       .update(JSON.stringify([accountId, itemKind, itemId, afterAt, afterRevision]))
@@ -276,11 +307,14 @@ export async function eraseAccountAuthoredItem(
       },
     );
     const row = result.value;
-    if (row?.post_id) hostedCatalogueId = row.post_id;
+    if (row?.post_id) disposedPostId = row.post_id;
     if (!row?.after_at || !row.after_revision) break;
     afterAt = row.after_at;
     afterRevision = row.after_revision;
   }
+  // Only the disposition returned by the author-bound Post lookup can name a discussion.
+  if (disposedPostId) await purgeErasedDiscussionLinks(deps.pool, disposedPostId, () => Date.now() + 120_000);
+  const hostedCatalogueId = disposedPostId ?? (itemKind === 'post' ? itemId : null);
   if (hostedCatalogueId) {
     await disposeHostedAccountItem(deps.pool, hostedCatalogueId, accountId, () => Date.now() + 120_000);
   }

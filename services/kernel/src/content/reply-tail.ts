@@ -25,7 +25,7 @@ export async function locateReplyTail(dependencies: ContentReadDependencies, thr
     throw new ContentNotFoundError();
   const openingId = initial.value.firstPost.id;
   const selected = await snapshot(dependencies, threadId, context, async (client) => {
-    const parameters = { route, thread_id: threadId };
+    const parameters = { route, thread_id: threadId, limit: 21 };
     const rows = await nativeSourceQuery(client, tail, parameters);
     const boundary = rows.at(-1);
     if (!boundary) throw new ContentNotFoundError();

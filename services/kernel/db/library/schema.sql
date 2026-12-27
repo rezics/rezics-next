@@ -10583,6 +10583,13 @@ CREATE INDEX collection_member_application_order ON library.collection_member_ap
 
 
 --
+-- Name: collection_member_calendar; Type: INDEX; Schema: library; Owner: -
+--
+
+CREATE INDEX collection_member_calendar ON library.collection_member USING btree (route, collection_id, substr(note, 12, 10) COLLATE "C", ordinal_key, member_id) WHERE ((deletion_id IS NULL) AND (note ~ '^[[]readalong [0-9]{4}-[0-9]{2}-[0-9]{2}'::text));
+
+
+--
 -- Name: collection_member_deletion_id; Type: INDEX; Schema: library; Owner: -
 --
 

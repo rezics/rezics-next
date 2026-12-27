@@ -10,7 +10,16 @@ import { m } from '../paraglide/messages.js';
 import { branchIds } from './addresses';
 import { help, row } from './common';
 import { CheckField, TextField } from './fields';
+import { TranscriptReview } from './transcript-review';
 import { Transcript } from './transcript';
+
+// A directed reply does not choose a branch. Without a current turn, require
+// an explicit choice whenever the parent graph has more than one endpoint.
+export function initialMessageIds({ messages }: Conversation, currentId?: string) {
+  if (currentId) return branchIds(messages, currentId);
+  const parents = new Set(messages.flatMap((turn) => (turn.parentId ? [turn.parentId] : [])));
+  return messages.length - parents.size > 1 ? [] : messages.map((turn) => turn.id);
+}
 
 type Props = {
   conversation: Conversation;
@@ -19,12 +28,12 @@ type Props = {
   heading: ReactNode;
   description: ReactNode;
   titleLabel: string;
-  previewTitle: string;
+  previewTitle?: string | undefined;
   cancelLabel: string;
   imported?: { currentId: string | undefined };
   error: string;
   disabled: boolean;
-  prepare: () => void;
+  prepare?: (() => void) | undefined;
   cancel: () => void;
 };
 
@@ -80,31 +89,36 @@ export function SelectionForm({
     else selected.delete(messageId);
     change({ messageIds: messages.filter((message) => selected.has(message.id)).map((message) => message.id) });
   }
-  const pinPreview = imported && messages.length > 6;
-  const invalid = duplicate || !selection.title.trim() || replacements.some((p) => !p.find);
+  const pinPreview = messages.length > 6;
+  const invalidRule = duplicate || replacements.some((p) => !p.find);
+  const invalid = invalidRule || !selection.title.trim();
   const options = (
     <fieldset disabled={disabled} className="grid min-w-0 gap-3">
-      <TextField label={titleLabel} value={selection.title} change={(title) => change({ title })} />
-      <div className={row}>
-        <CheckField
-          label={m.conversation_anonymous()}
-          disabled={disabled}
-          value={selection.anonymous}
-          change={(anonymous) => change({ anonymous })}
-        />
-        <CheckField
-          label={m.conversation_edited()}
-          disabled={
-            disabled ||
-            !!conversation.edited ||
-            replacements.length > 0 ||
-            (!!imported && selection.title !== conversation.title)
-          }
-          value={selection.edited || (!!imported && selection.title !== conversation.title)}
-          change={(edited) => change({ edited })}
-        />
-      </div>
-      {selection.anonymous && <p className={help}>{m.conversation_alias_help()}</p>}
+      {prepare && (
+        <>
+          <TextField label={titleLabel} value={selection.title} change={(title) => change({ title })} />
+          <div className={row}>
+            <CheckField
+              label={m.conversation_anonymous()}
+              disabled={disabled}
+              value={selection.anonymous}
+              change={(anonymous) => change({ anonymous })}
+            />
+            <CheckField
+              label={m.conversation_edited()}
+              disabled={
+                disabled ||
+                !!conversation.edited ||
+                replacements.length > 0 ||
+                (!!imported && selection.title !== conversation.title)
+              }
+              value={selection.edited || (!!imported && selection.title !== conversation.title)}
+              change={(edited) => change({ edited })}
+            />
+          </div>
+          {selection.anonymous && <p className={help}>{m.conversation_alias_help()}</p>}
+        </>
+      )}
       {replacements.length > 0 && <p className={help}>{m.conversation_import_replacement_help()}</p>}
       <div ref={rules} className="grid gap-4 empty:hidden">
         {replacements.map((pair, i) => (
@@ -175,7 +189,7 @@ export function SelectionForm({
         )
       }
       description={description}
-      className={imported ? 'gap-3 sm:gap-4 [&_article]:scroll-mt-40' : undefined}
+      className="gap-3 sm:gap-4 [&_article]:scroll-mt-52 sm:[&_article]:scroll-mt-40"
     >
       {imported ? (
         <NativeDisclosure
@@ -235,14 +249,21 @@ export function SelectionForm({
             : undefined
         }
       >
-        <Button
-          type="button"
-          className="ui-control shrink"
-          disabled={disabled || invalid || !selected.size}
-          onClick={prepare}
-        >
-          {previewTitle}
-        </Button>
+        <TranscriptReview
+          conversation={conversation}
+          selection={selection}
+          disabled={disabled || invalidRule || !selected.size}
+        />
+        {prepare && (
+          <Button
+            type="button"
+            className="ui-control shrink"
+            disabled={disabled || invalid || !selected.size}
+            onClick={prepare}
+          >
+            {previewTitle}
+          </Button>
+        )}
         <span className={help} ref={summary} tabIndex={-1} role="status">
           {m.conversation_import_selected({ count: String(selected.size), total: String(messages.length) })}
           {selected.size > 0 && selected.size <= 3 && selected.size < messages.length && (

@@ -3,4 +3,4 @@ SELECT post_id AS id,
 FROM content.post
 WHERE route = :route::integer AND thread_id = :thread_id::uuid
 ORDER BY created_at DESC, post_id DESC
-LIMIT 21;
+LIMIT :limit::integer;

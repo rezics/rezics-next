@@ -37,7 +37,13 @@ test('a visitor can read a cited Character before two independent Realms adopt i
   const directoryPath = `${subjectPath}/community-realms`;
   const readDirectory = (query = '', actor: Account | null = null) =>
     characterRequest<{
-      realms: { id: string; title: string; official: boolean; includeInFeed: boolean }[];
+      realms: {
+        id: string;
+        title: string;
+        visibility: Realm['visibility'];
+        official: boolean;
+        includeInFeed: boolean;
+      }[];
       next: string | null;
     }>(driver, { method: 'GET', path: directoryPath + query, actor });
   await settleJourneyEffects();
@@ -106,6 +112,7 @@ test('a visitor can read a cited Character before two independent Realms adopt i
       .map(({ realmId, title }) => ({
         id: realmId,
         title,
+        visibility: 'public',
         official: false,
         includeInFeed: false,
       }));
@@ -218,7 +225,11 @@ test('a visitor can read a cited Character before two independent Realms adopt i
   const publicTitle = one.realm.title;
   await changeDuringAdmission(() => patch('protected', 'Members only'));
   expect((await readDirectory('', outsider)).realms.map(({ id }) => id)).toEqual([two.realm.realmId]);
-  expect((await readDirectory('', owner)).realms[0]).toMatchObject({ id: one.realm.realmId, title: 'Members only' });
+  expect((await readDirectory('', owner)).realms[0]).toMatchObject({
+    id: one.realm.realmId,
+    title: 'Members only',
+    visibility: 'protected',
+  });
   await patch('public', publicTitle);
   expect((await readDirectory()).realms[0]).toMatchObject({ id: one.realm.realmId, title: publicTitle });
   const { discussion, privateDiscussion } = await discussCharacter(driver, owner, characterId, one.realm);

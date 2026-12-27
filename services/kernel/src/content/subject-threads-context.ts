@@ -24,9 +24,28 @@ export type SubjectThreadContext = Readonly<{
   }>;
   place:
     | Readonly<{ kind: 'global'; id: string }>
-    | Readonly<{ kind: 'realm'; id: string; title: string; headRevisionId: string }>;
+    | Readonly<{
+        kind: 'realm';
+        id: string;
+        title: string;
+        headRevisionId: string;
+        visibility: 'public' | 'protected';
+      }>;
   kind: 'discussion' | 'review';
 }>;
+
+export function subjectThreadPlace(realm: RealmView | null): SubjectThreadContext['place'] {
+  if (!realm) return { kind: 'global', id: GLOBAL_CONTEXT };
+  if (realm.visibility !== 'public' && realm.visibility !== 'protected')
+    throw new ProblemError('dependency_unavailable');
+  return {
+    kind: 'realm',
+    id: realm.realmId,
+    title: realm.title,
+    headRevisionId: realm.headRevisionId,
+    visibility: realm.visibility,
+  };
+}
 
 type SubjectObservation = Readonly<{
   subject: SubjectThreadContext['subject'];
@@ -174,14 +193,7 @@ export async function prepareSubjectThreadContext(
   const originalPlace = await place();
   const initial: SubjectThreadContext = {
     subject: original.subject,
-    place: originalPlace
-      ? {
-          kind: 'realm',
-          id: originalPlace.realmId,
-          title: originalPlace.title,
-          headRevisionId: originalPlace.headRevisionId,
-        }
-      : { kind: 'global', id: GLOBAL_CONTEXT },
+    place: subjectThreadPlace(originalPlace),
     kind,
   };
   async function finish(empty?: EmptyDiscussionRange): Promise<ConfirmedContext> {
@@ -196,14 +208,7 @@ export async function prepareSubjectThreadContext(
     return {
       context: {
         subject: current.subject,
-        place: currentPlace
-          ? {
-              kind: 'realm',
-              id: currentPlace.realmId,
-              title: currentPlace.title,
-              headRevisionId: currentPlace.headRevisionId,
-            }
-          : { kind: 'global', id: GLOBAL_CONTEXT },
+        place: subjectThreadPlace(currentPlace),
         kind,
       },
       confirmed: current.confirmed,

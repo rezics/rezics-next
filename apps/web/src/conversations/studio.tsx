@@ -84,10 +84,11 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
     report(undefined);
     announce('');
   }
-  const canReview = !stale && !locked && ready && !(saved && dirty);
+  const canReview = !locked && !!conversation.messages.length;
+  const textOnly = stale || !ready || (!!saved && dirty);
   function review(ids?: string[]) {
     if (!canReview) return;
-    reset();
+    if (!stale) reset();
     setExcerpt(ids);
     setMode('publication');
   }
@@ -173,7 +174,7 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
       </div>
     );
   return (
-    <LocalConversation value={!saved}>
+    <LocalConversation value={!saved || (mode === 'publication' && !preview)}>
       <header className="grid min-w-0 gap-2">
         <PageHeading>{conversation.title.trim() || m.conversation_create()}</PageHeading>
         <div className={row + ' ' + help}>
@@ -216,8 +217,10 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
                 {m.studio_workspace_retry()}
               </Button>
             )}
-            {retry && 'conversation' in retry.action && <ExportConversation conversation={retry.action.conversation} />}
-            {saved && stale && (
+            {retry && 'conversation' in retry.action && (
+              <ExportConversation privateCopy conversation={retry.action.conversation} />
+            )}
+            {saved && stale && mode === 'edit' && (
               <>
                 {dirty && (
                   <>
@@ -225,7 +228,7 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
                     <Button type="button" disabled={!ready || locked} onClick={() => save(true)}>
                       {m.conversation_workspace_save_copy()}
                     </Button>
-                    <ExportConversation conversation={conversation} />
+                    <ExportConversation privateCopy conversation={conversation} />
                   </>
                 )}
                 <a className={textLink} href={studioHref(locale, saved.id)}>
@@ -247,20 +250,18 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
                       {m.conversation_save()}
                     </Button>
                   )}
-                  {!stale && (
-                    <Button
-                      type="button"
-                      disabled={!canReview}
-                      variant={saved && !dirty ? 'default' : 'outline'}
-                      onClick={() => review()}
-                    >
-                      {saved ? m.conversation_select() : m.conversation_prepare()}
-                    </Button>
-                  )}
+                  <Button
+                    type="button"
+                    disabled={!canReview}
+                    variant={saved && !dirty ? 'default' : 'outline'}
+                    onClick={() => review()}
+                  >
+                    {saved || textOnly ? m.conversation_txt_choose() : m.conversation_prepare()}
+                  </Button>
                   {!stale && !branch && (
                     <NativeDisclosure label={m.report_more()}>
                       <div className={row}>
-                        <ExportConversation conversation={conversation} />
+                        <ExportConversation privateCopy conversation={conversation} />
                         {saved && !published && (
                           <Button
                             type="button"
@@ -322,10 +323,14 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
         {mode === 'publication' && (
           <Publication
             initialSelection={excerpt ?? (branch ? branchIds(conversation.messages, branch) : undefined)}
-            source={saved ? { draft: saved, preview, clear: () => setPreview(undefined) } : { local: conversation }}
+            source={
+              saved && !textOnly
+                ? { draft: saved, preview, clear: () => setPreview(undefined) }
+                : { local: conversation, textOnly }
+            }
             disabled={locked}
             send={send}
-            cancel={reset}
+            cancel={stale ? resetPreview : reset}
           />
         )}
         {(mode === 'withdraw' || mode === 'discard') && saved && (

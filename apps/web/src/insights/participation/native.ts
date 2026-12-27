@@ -131,11 +131,8 @@ function project(page: PublicationThreadsResponse, selection: Selection, observe
   const replies = receivePublicReplies(page.publicReplies, ids);
   const publicReplies = discussions.map(({ id }): PublicReply => {
     const status = replies.get(id);
-    const question = questions?.find((item) => item.threadId === id);
-    // The question reader can observe a newer public reply than the activity projection.
-    const conflict =
-      question && status !== 'unavailable' && (question.status === 'no-public-replies') !== (status === 'none');
-    return { threadId: id, status: !status || restricted.has(id) || conflict ? 'unavailable' : status };
+    // Protected replies can count for this reader while the independent public count is zero.
+    return { threadId: id, status: !status || restricted.has(id) ? 'unavailable' : status };
   });
   const projected = new Set(discussions.map((row) => row.id));
   return {

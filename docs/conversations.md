@@ -27,7 +27,7 @@ right to republish a conversation.
 
 [Review import](products/personal/conversations.md#import-a-private-copy) accepts files and pasted text
 through the [archive reader](../packages/conversation-export/README.md). A signed-out visitor at
-`/studio/conversations` can review one selection and download its JSON. Aliases start enabled.
+`/studio/conversations` can review one selection and download its JSON or a [text transcript](#review-a-local-text-file). Aliases start enabled.
 Only the bare address offers this local review. Draft, fork and create links require sign-in.
 Connect targets the idle signed-in file input at `/studio/conversations?create=1`.
 
@@ -141,6 +141,32 @@ the new path. These observations come from documentation and source inspection u
 Dialogue adopts reversible inspection and side-by-side reading. Automatically following the
 latest descendant could cite a follow-up. Merging answers would blur their attribution. Keep the
 two source turns separate and require an explicit choice between a citation, an excerpt and a fork.
+
+## Review a local text file
+
+Use **Review TXT** in the selection for an import, a new working copy or a saved draft.
+[Choosing the right handoff](research/product-visits/excerpts.md) explains how the recipient's
+task affects the file. A comparison starts with the named turns. A branch starts with its
+parent chain. With multiple endpoints and no chosen path, select the turns explicitly.
+A stale draft and unsaved changes to a saved draft allow local text review only. Preserve
+the recovery state on return. A file describes this device's copy at review time.
+
+The [file projection](../apps/web/src/conversations/transcript-file.ts) runs in a dedicated
+archive worker. It applies the native anonymous projection and literal replacements to the
+message bodies. A nested walk keeps text, hard breaks, lists, table cells, code and
+renumbered footnotes. It flattens formatting, omits ruby annotations and marks concealed
+text as omitted even if the author revealed it. The output has speaker aliases and new
+message numbers. Keep a selected parent or reply by file number. Mark a missing target
+as omitted without inferring a connection to a nearby turn. The file leaves out the title,
+description, identities, model details, topics, activity logs, link destinations and media.
+Words in the body, including typed URLs and names, can still identify someone.
+
+Review covers every selected turn across the 40-message windows. The existing record and
+projection limits bound input and replacements. Index the selected turns once in source
+order and visit each projected node once. The preview shows the entire plain text beside
+the source numbers and byte count. Only the displayed text becomes the UTF-8 download.
+Closing the review cancels pending work. Each reopening uses the current selection and
+edits. No account command, publication permission or public address participates.
 
 ## Review before publishing
 

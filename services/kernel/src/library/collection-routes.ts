@@ -1475,6 +1475,15 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
             ...pageQuery(),
             filter: t.Optional(t.String()),
             sort: t.Optional(t.String()),
+            readingFrom: t.Optional(
+              t.String({
+                minLength: 10,
+                maxLength: 10,
+                pattern: '^[0-9]{4}-[0-9]{2}-[0-9]{2}$',
+                description:
+                  'Public curated readings on or after this Gregorian date, ordered by date then placement. Follow next even on an empty page. Excludes filter and sort.',
+              }),
+            ),
           },
           closed,
         ),
@@ -1518,6 +1527,23 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
       async ({ params, query, actor, admission, job, set, request }) => {
         set.headers['cache-control'] = 'private, no-store';
         const languages = languageRanges(request.headers.get('accept-language'));
+        if (query.readingFrom !== undefined) {
+          if (query.filter !== undefined || query.sort !== undefined) throw new ProblemError('unsupported_query');
+          const page = await admission.run('normal', job, () =>
+            read().listReadings(
+              actor,
+              params.collectionId,
+              query.readingFrom!,
+              {
+                ...(query.limit === undefined ? {} : { limit: query.limit }),
+                ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
+              },
+              job.deadline,
+              query.view === 'FULL' ? languages : undefined,
+            ),
+          );
+          return membersHttpResponse(page);
+        }
         const memberQuery = {
           ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
           ...(query.limit === undefined ? {} : { limit: query.limit }),

@@ -16,7 +16,7 @@ import {
   type BoardQuestion,
   type BoardThreadPage,
 } from './boards.ts';
-import type { BoardQuestionStatus } from './board-question-status.ts';
+import type { ReplyStatus } from './discussion-activity-schema.ts';
 import type { DocumentImagePresentation } from './media-presentation.ts';
 import { readDocumentMediaPresentations } from './media-presentation.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
@@ -36,13 +36,13 @@ import type { Actor } from '../request/access.ts';
 import type { RealmParticipationReadDecision } from '../community/participation.ts';
 import { createConversationActivityBatch, type ConversationActivitySelection } from './conversation-activity.ts';
 
-export type BoardOpeningSort = 'new' | 'active' | 'hot';
+export type BoardOpeningSort = 'new' | 'active' | 'recent' | 'hot';
 export type BoardOpeningInput = Readonly<{
   cursor?: string;
   sort?: BoardOpeningSort;
   query?: string;
   questionsOnly?: 'yes';
-  questionStatus?: BoardQuestionStatus;
+  replyStatus?: ReplyStatus;
 }>;
 export type BoardAdvice = 'allowed' | 'denied' | 'sign-in' | 'unavailable';
 export type BoardOpeningAuthor =
@@ -107,8 +107,8 @@ export class BoardOpeningChangedError extends Error {
   }
 }
 
-function nativeSort(sort: BoardOpeningSort | undefined): 'newest' | 'active' | 'hot' {
-  return sort === 'active' || sort === 'hot' ? sort : 'newest';
+function nativeSort(sort: BoardOpeningSort | undefined): 'newest' | 'active' | 'recent' | 'hot' {
+  return sort === 'active' || sort === 'recent' || sort === 'hot' ? sort : 'newest';
 }
 
 function availablePost(thread: ThreadView) {
@@ -369,7 +369,13 @@ export function createBoardPageReader(dependencies: BoardOpeningDependencies) {
     context: ReadContext,
     input: BoardOpeningInput = {},
   ): Promise<BoardOpeningPage> {
-    if (input.sort !== undefined && input.sort !== 'new' && input.sort !== 'active' && input.sort !== 'hot')
+    if (
+      input.sort !== undefined &&
+      input.sort !== 'new' &&
+      input.sort !== 'active' &&
+      input.sort !== 'recent' &&
+      input.sort !== 'hot'
+    )
       throw new TypeError('Invalid content cursor');
     if (input.cursor !== undefined && (input.cursor.length < 1 || input.cursor.length > 4096))
       throw new TypeError('Invalid content cursor');
@@ -383,7 +389,7 @@ export function createBoardPageReader(dependencies: BoardOpeningDependencies) {
       ...(input.cursor ? { cursor: input.cursor } : {}),
       ...(input.query === undefined ? {} : { query: input.query }),
       ...(input.questionsOnly === undefined ? {} : { questionsOnly: input.questionsOnly }),
-      ...(input.questionStatus === undefined ? {} : { questionStatus: input.questionStatus }),
+      ...(input.replyStatus === undefined ? {} : { replyStatus: input.replyStatus }),
       sort,
     };
     const selectedPage = await listBoardOpeningThreads(dependencies, boardId, context, listInput);
@@ -442,7 +448,10 @@ export function createBoardPageReader(dependencies: BoardOpeningDependencies) {
           counts: { state: 'unavailable' },
           viewer: { state: 'not-applicable' },
         },
-        comments: finalActivity.comments.get(thread.id) ?? unavailableComments,
+        comments:
+          thread.activity && context.actor.kind === 'account'
+            ? unavailableComments
+            : (finalActivity.comments.get(thread.id) ?? unavailableComments),
         actions: boardThreadActions(context.actor, participation.status, actionEvidence.threads.get(thread.id)),
       };
     };

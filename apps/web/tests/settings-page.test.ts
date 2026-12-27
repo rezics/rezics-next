@@ -1,6 +1,7 @@
 import { startDevServer } from './support/dev-server.ts';
+import { readingAdviceFor } from '../src/settings/reading-preferences';
 import { readSessionToken } from './session-token';
-import { settingsPreferencePage } from '../src/kernel/fake/settings-notifications';
+import { optionalDefaults as notifications, settingsPreferencePage } from '../src/kernel/fake/settings-notifications';
 import { afterAll, expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
 import { join } from 'node:path';
@@ -38,10 +39,14 @@ const profile = {
   subject: null,
 };
 
-const notifications = { reply: true, mention: true, thread_watch: true, publication_activity: true };
-
 function present(current: Stored) {
-  return { ...current, shelf: {}, notifications, page: settingsPreferencePage(notifications, current.version) };
+  return {
+    ...current,
+    ...readingAdviceFor(current),
+    shelf: {},
+    notifications,
+    page: settingsPreferencePage(notifications, current.version),
+  };
 }
 
 function reset() {

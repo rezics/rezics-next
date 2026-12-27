@@ -58,3 +58,5 @@ export function resourceKey({ family, id }: Resource): string {
 export function sameResource(a: Resource | null | undefined, b: Resource): boolean {
   return !!a && a.family === b.family && a.id === b.id;
 }
+
+export { readingDay, readingTarget, readingNote, type ReadingTarget } from './reading-schedule.ts';

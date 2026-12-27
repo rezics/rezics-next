@@ -36,6 +36,12 @@ export type {
   WatchManagementPage,
   WatchManagementViewer,
 } from './kernel/content/schemas';
+export type {
+  DiscussionView,
+  DiscussionViewChange,
+  DiscussionViewList,
+  DiscussionViewSelection,
+} from './kernel/content/discussion-view-schemas';
 export type { PreferencePage, PreferencePageAction, PreferencePageKind } from './kernel/access/preferences';
 export type {
   RealmBookLabelChange,

@@ -49,6 +49,8 @@ import {
 } from './knowledge-document-fixtures';
 
 const notebookId = '0192f3a0-6c1e-7b2a-9d4e-000000000010';
+const archiveId = '0192f3a0-6c1e-7b2a-9d4e-000000000011';
+const manualTitle = 'Harbour operations';
 const viewer = '0192f3a0-6c1e-7b2a-9d4e-000000000099';
 const csrfToken = 'illustrative-workspace-session';
 const credential = 'illustrative-workspace-credential';
@@ -83,6 +85,8 @@ const access: Extract<KnowledgePrivatePageAccess, { state: 'ready' }> = {
 };
 type Scenario =
   | TitleScenario
+  | 'manuals'
+  | 'handover'
   | 'shared'
   | 'notebook'
   | 'writing'
@@ -97,7 +101,9 @@ type Scenario =
   | 'publication';
 
 /** Contract-shaped examples for interface review; these callbacks are not a native publisher or proof. */
-function exampleSources(scenario: Scenario) {
+function exampleSources(scenario: Scenario, sourceId = notebookId) {
+  const manual = scenario === 'manuals' || scenario === 'handover';
+  const archived = sourceId === archiveId;
   const linked = scenario === 'linked' || scenario === 'backlinks';
   const signal = crypto.randomUUID();
   const sceneVersion = (text: string, signalLine: number) => {
@@ -106,7 +112,7 @@ function exampleSources(scenario: Scenario) {
   };
   const base: KnowledgePrivateHead = {
     accountId: viewer,
-    notebookId,
+    notebookId: sourceId,
     documentId: knowledgeDocumentId,
     revisionId: knowledgeOtherRevisionId,
     publicationId: scenario === 'reading' ? knowledgePublicationId : null,
@@ -159,6 +165,37 @@ function exampleSources(scenario: Scenario) {
     ],
     [longDocumentId, { ...base, documentId: longDocumentId, title: longTitle, body: knowledgeLongStudyBody }],
   ]);
+  if (manual) {
+    heads.clear();
+    for (const [index, station] of ['South pier', 'North pier'].entries()) {
+      const documentId = archived
+        ? '0192f3a0-6c1e-7b2a-9d4e-00000000005' + index
+        : index === 0
+          ? knowledgeDocumentId
+          : secondDocumentId;
+      heads.set(documentId, {
+        ...base,
+        documentId,
+        title: 'Shift manual',
+        placement: {
+          placementId: index === 0 ? currentPlacementId : siblingPlacementId,
+          notebookSubjectId: knowledgeSubjectId,
+          notebookTitle: manualTitle,
+          structureRevisionId,
+        },
+        body: knowledgeBody(
+          archived
+            ? station +
+                ' · Winter archive\nThe relief rota ended in March. Keep this copy for the end-of-season review.'
+            : station +
+                ' · Summer service\n' +
+                (index === 0
+                  ? 'Update the ferry board after each sailing. Leave the chalk in the ticket office.'
+                  : 'Post the next shift at the gate before the last ferry. Collect corrections in the duty log.'),
+        ),
+      });
+    }
+  }
   const scenes = [
     'Tide tables',
     'Arrival',
@@ -255,15 +292,25 @@ function exampleSources(scenario: Scenario) {
     listNotebooks: async () => ({
       state: 'ready',
       page: {
-        notebooks: [
-          {
-            notebookId,
-            subjectId: knowledgeSubjectId,
-            title: notebookTitle,
-            structureRevisionId,
-            createdAt: '2026-11-01T09:00:00Z',
-          },
-        ],
+        notebooks: manual
+          ? scenario === 'handover'
+            ? []
+            : [archiveId, notebookId].map((id) => ({
+                notebookId: id,
+                subjectId: knowledgeSubjectId,
+                title: manualTitle,
+                structureRevisionId,
+                createdAt: '2026-11-01T09:00:00Z',
+              }))
+          : [
+              {
+                notebookId,
+                subjectId: knowledgeSubjectId,
+                title: notebookTitle,
+                structureRevisionId,
+                createdAt: '2026-11-01T09:00:00Z',
+              },
+            ],
         next: null,
       },
     }),
@@ -292,7 +339,7 @@ function exampleSources(scenario: Scenario) {
       : {}),
     readOutline: async (request, binding) => {
       if (binding.viewer !== viewer || binding.csrfToken !== csrfToken) return { state: 'retired' };
-      if (request.notebookId !== notebookId) return { state: 'not-found', status: 404 };
+      if (request.notebookId !== sourceId) return { state: 'not-found', status: 404 };
       if (titles) return titles.outline(request.parentPlacementId);
       const currentBranch = (scenario === 'branches' || linked) && request.parentPlacementId === currentPlacementId;
       const siblingBranch = scenario === 'branches' && request.parentPlacementId === siblingPlacementId;
@@ -309,7 +356,7 @@ function exampleSources(scenario: Scenario) {
       return admitKnowledgeOutline(
         200,
         {
-          notebookId,
+          notebookId: sourceId,
           structureRevisionId,
           parentPlacementId: request.parentPlacementId,
           placements: request.parentPlacementId
@@ -490,25 +537,36 @@ function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario
   });
   const router = useMemo(() => {
     const sources = exampleSources(scenario);
-    const shared = scenario === 'shared' || !!sources.navigation.findTitles;
-    const collaborators = notebookAccessExample(credential, teamAccess);
+    const manuals = scenario === 'manuals';
+    const archive = manuals ? exampleSources(scenario, archiveId) : undefined;
+    const archiveAccess = manuals ? notebookAccessExample(credential, false) : undefined;
+    const shared = scenario === 'shared' || scenario === 'handover' || !!sources.navigation.findTitles;
+    const editing = scenario === 'handover';
+    const collaborators = notebookAccessExample(credential, teamAccess || manuals, manuals);
     function Notebook() {
+      const { notebookId } = useParams({ from: '/knowledge/notebooks/$notebookId' });
+      const archived = notebookId === archiveId;
       const returning = useKnowledgeNavigationReturn();
       return (
         <KnowledgeNavigationEntry
           address={{ kind: 'outline', notebookId, parentPlacementId: null }}
           access="available"
           returning={returning}
-          notebookTitle={sources.navigation.findTitles ? 'Harbour operations' : notebookTitle}
-          role={shared ? 'reader' : undefined}
+          notebookTitle={manuals || editing ? manualTitle : sources.navigation.findTitles ? 'Harbour operations' : notebookTitle}
+          role={editing ? 'editor' : shared ? 'reader' : undefined}
           primaryAction={
             shared ? undefined : (
-              <KnowledgeNotebookCollaborationPanel notebookId={notebookId} locale={locale} operations={collaborators} />
+              <KnowledgeNotebookCollaborationPanel
+                key={`collaborators-${notebookId}`}
+                notebookId={notebookId}
+                locale={locale}
+                operations={archived && archiveAccess ? archiveAccess : collaborators}
+              />
             )
           }
           locale={locale}
           binding="illustrative-workspace"
-          operations={sources.navigation}
+          operations={archived && archive ? archive.navigation : sources.navigation}
         />
       );
     }
@@ -521,11 +579,11 @@ function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario
             shared
               ? {
                   ...access,
-                  collaborationRole: 'reader',
+                  collaborationRole: editing ? 'editor' : 'reader',
                   createNotebook: 'denied',
                   listNotebooks: 'denied',
                   createDocument: 'denied',
-                  revise: 'denied',
+                  revise: editing ? 'available' : 'denied',
                   publication: 'denied',
                   publicationPreview: 'denied',
                   history: 'denied',
@@ -543,7 +601,7 @@ function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario
             <KnowledgeNavigationReturnLink address={params} locale={locale} binding="illustrative-workspace" embedded />
           }
           locale={locale}
-          operations={sources.operations}
+          operations={params.notebookId === archiveId && archive ? archive.operations : sources.operations}
         />
       );
     }
@@ -606,8 +664,9 @@ function WorkspaceExample({ scenario, teamAccess = false }: { scenario: Scenario
         />
       ),
     });
-    const initial =
-      scenario === 'notebook' || scenario === 'linked' || scenario === 'backlinks' || shared
+    const initial = manuals
+      ? '/knowledge'
+      : scenario === 'notebook' || scenario === 'linked' || scenario === 'backlinks' || shared
         ? `/knowledge/notebooks/${notebookId}`
         : scenario === 'reading'
           ? `/knowledge/documents/${knowledgeDocumentId}?revisionId=${knowledgeOtherRevisionId}`
@@ -895,6 +954,30 @@ export const TeamAccess: Story = {
       description: {
         story:
           'The first page has direct and Realm roles. More reaches a Realm-only page. Its removal loses the first reply. Retry the same change to recover, then inspect the remaining access. Changes are local to this example.',
+      },
+    },
+  },
+};
+
+export const ManualHandover: Story = {
+  args: { scenario: 'handover' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'A co-editor opens the second Shift manual for the north pier, adds their own instructions and saves. Reopen the note from the outline. Changes last for this story visit.',
+      },
+    },
+  },
+};
+
+export const ManualAccess: Story = {
+  args: { scenario: 'manuals' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'The owner has two Harbour operations notebooks. The second has summer shifts. Check @marin on the second page and retry a missed reply after changing their role. Review editors to find @lin. A change to @sam is denied. All roles and identities are local examples.',
       },
     },
   },

@@ -186,6 +186,37 @@ native Content authorization types retain their required author. A null attribut
 Home and Following use the same `feedItems.get` response. Content's declaration includes Library's
 Collection discovery card and optional viewer actions.
 
+## Find a reply about one edition
+
+Use the Subject ID of the edition. A work and its translations can have different
+discussions. With an admitted reader, look for a phrase in the replies to questions
+filed under one Realm option and linked to that edition.
+
+```ts
+import type { ManagedDiscussionSearchInput } from '@rezics/client';
+
+const realm = client.realms({ realmId });
+const request: ManagedDiscussionSearchInput = {
+  selection: { subjectId: editionId, filters: optionId, questionsOnly: 'yes' },
+  phrase: 'missing chapter',
+};
+const page = await realm.discussionSearch.post(request, { fetch: { cache: 'no-store', signal } });
+```
+
+Use `realm.publicDiscussionSearch` for a public directory visit. Keep the same reader,
+place and selection. A successful [search](../../services/kernel/src/content/managed-search.md)
+can return no hits and a `nextCursor`. To continue, send that value as `cursor` beside
+`phrase`. Only a final page with current coverage establishes that the search finished.
+An opening or reply identifies a Post revision. A title points to the live Thread.
+
+| Reader's intent | Mounted operation |
+| --- | --- |
+| Search across publication places for one edition | `client.subjects({ id: editionId })['community-search'].post` with `selection: { kind: 'question' }` |
+| Search a Global or Realm discussion list | `client['publication-places']({ placeId })['discussion-search'].post` with that list's filters |
+| Check where answers are allowed | `client['publication-places']({ placeId })['answer-policy'].get` |
+| Revisit a [private selection](../../services/kernel/src/content/discussion-views.md) | `client.accounts({ accountId })['discussion-views'].get`. Saving and subscribing are separate commands. Keep the private phrase and cursor out of both. |
+| Find [duplicates or related discussions](../../services/kernel/src/content/discussion-links.md) | `realm.discussionLinks({ threadId }).get` with the displayed `openingRevisionId` |
+
 ## Automated publisher setup
 
 A deployment needs a REZICS automated Actor with its own signing key. Its operator may be a person

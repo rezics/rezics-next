@@ -1,12 +1,15 @@
+import { SortOption, SortSelector } from '@rezics/ui/sort-selector';
 import type { ManagedPage } from './classification-labels';
 import { ContentItem } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useLocation } from '@tanstack/react-router';
-import { ArrowLeft, CircleCheck, X } from 'lucide-react';
+import { ArrowLeft, X } from 'lucide-react';
 import { useContext, useId } from 'react';
 import { FeedRows } from '../../features/feed/feed-results';
 import { useOperationAdmission } from '../../kernel/exposure';
+import { DiscussionActivity, replyLabel } from '../../threads/discussion-activity';
+import { DiscussionUnread } from '../../threads/discussion-unread';
 import { DiscussionToolbar } from '../../threads/discussion-sort';
 import { m } from '../../paraglide/messages.js';
 import { browserSessionOwner } from '../../reader/lifetime';
@@ -15,7 +18,8 @@ import { ReadingUpdateContext } from '../../shell/reading-continuity';
 import { Byline } from '../../threads/byline';
 import { ConversationKind } from '../../threads/conversation-presentation';
 import { useDiscussionReplyRecovery } from '../../threads/discussion-reply-recovery';
-import { DiscussionReplySearch } from '../../threads/discussion-reply-search';
+import { SelectionSearch } from '../../threads/selection-search';
+import { searchManagedDiscussions } from './managed-reply-search';
 import { ClassificationWatchEntry } from '../../threads/discussion-watch-entry';
 import { threadLocation } from '../../threads/thread-href';
 import type { CommunityVisitApplication } from '../contract/visit';
@@ -30,7 +34,8 @@ import {
   type ClassificationLabel,
 } from './classification-labels';
 import { ClassificationName } from './classification-name';
-import { useClassificationVisit } from './classification-visit';
+import { useClassificationVisit, type PrivateSelection } from './classification-visit';
+import { useDiscussionRowReturn } from './discussion-row-return';
 import { useDiscoveryNavigation } from './discovery-navigation';
 import { CopyRealmLink } from './discovery-reference';
 import type { DiscussionStarters } from './discussion-starters';
@@ -48,22 +53,32 @@ import {
   choiceIds,
   type ManagedFilters,
 } from './managed-address';
+import { DiscussionViews } from './discussion-views';
 import { ManagedSearch } from './managed-search';
 import { readPublicDiscussionClassifications } from './public-discussion-transport';
 import { readManagedClassifications } from './managed-transport';
 
-type Props = { realm: RealmHome; coverSrc: CommunityVisitApplication['coverSrc'] };
+type Props = PrivateSelection & { realm: RealmHome; coverSrc: CommunityVisitApplication['coverSrc'] };
 
 export function RealmClassification(props: Props) {
   const params = new URL(useLocation().publicHref, 'https://rezics.invalid').searchParams;
-  if (!params.has('source')) return <RealmDiscussionSubjects realm={props.realm} />;
+  if (!params.has('source')) return <RealmDiscussionSubjects realm={props.realm} onPrivateRead={props.onPrivateRead} />;
   return <ManagedDiscussions {...props} params={params} />;
 }
 
 const textLink =
   'inline-flex ui-control max-w-full items-center gap-2 rounded-sm text-sm font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
 
+function sortLabels() {
+  return {
+    newest: m.library_sort_newest(),
+    oldest: m.library_sort_oldest(),
+    active: m.discussion_sort_active(),
+  };
+}
+
 function Conditions({
+  summary,
   path,
   query,
   labels,
@@ -73,6 +88,7 @@ function Conditions({
   query: ManagedFilters;
   labels: Map<string, ClassificationLabel>;
   page: ManagedPage;
+  summary?: boolean;
 }) {
   const { cursor, filters, subjectId, emptyFieldId, ...rest } = query;
   const selected = choiceIds(filters);
@@ -80,7 +96,7 @@ function Conditions({
   const subject = openingFilterSubject({ page, labels, query });
   const empty = page.fields.find((field) => field.id === emptyFieldId);
   const list: { key: string; title: string; text?: string; href: string }[] = [];
-  function remove(operand: 'answerStatus' | 'questionsOnly' | 'query') {
+  function remove(operand: 'replyStatus' | 'answerStatus' | 'questionsOnly' | 'query') {
     const next = { ...query };
     delete next.cursor;
     delete next[operand];
@@ -89,6 +105,12 @@ function Conditions({
   if (query.query) list.push({ key: 'query', title: m.rcm_search_term({ text: query.query }), href: remove('query') });
   if (query.questionsOnly)
     list.push({ key: 'questions', title: m.board_discussion_questions_only(), href: remove('questionsOnly') });
+  if (query.replyStatus)
+    list.push({
+      key: 'reply-status',
+      title: replyLabel(query.replyStatus, page.supportsAnswerStatus),
+      href: remove('replyStatus'),
+    });
   if (query.answerStatus)
     list.push({
       key: 'status',
@@ -119,6 +141,20 @@ function Conditions({
       text: unique ? option.value : fullLabel(option),
       href: managedHref(path, next),
     });
+  }
+  if (summary) {
+    const options = [
+      ...list.map(({ title }) => title),
+      selected.length > 1 ? (query.match ? m.rcm_any() : m.rcm_all()) : '',
+      query.descendants ? m.rcm_descendants() : '',
+      sortLabels()[query.sort ?? 'newest'],
+    ];
+    return (
+      <details className="text-muted-foreground">
+        <summary className="ui-control-sm cursor-pointer py-1.5">{m.rcv_current()}</summary>
+        <p className="pb-2">{options.filter(Boolean).join(' · ')}</p>
+      </details>
+    );
   }
   if (!list.length) return null;
   return (
@@ -230,6 +266,7 @@ function Directory({
 }
 
 function Results({
+  accountId,
   canConfigure,
   listing,
   labels,
@@ -245,6 +282,7 @@ function Results({
   coverSrc,
 }: {
   coverSrc: CommunityVisitApplication['coverSrc'];
+  accountId: string | undefined;
   canConfigure: boolean;
   listing: DiscussionStarters & { page: ManagedPage };
   labels: Map<string, ClassificationLabel>;
@@ -253,7 +291,7 @@ function Results({
   query: ManagedFilters;
   previous: string | undefined;
   submit: (href: string, document: Document) => void;
-  replySearch: { key: string; viewerId: string | null; isCurrent(): boolean } | undefined;
+  replySearch: { key: string; publicRead: boolean; viewerId: string | null; isCurrent(): boolean } | undefined;
   replies: ReturnType<typeof useDiscussionReplyRecovery>;
   locale: string;
   reload: () => void;
@@ -262,7 +300,23 @@ function Results({
   const { page, authors, now } = listing;
   const { cursor, sort, ...selection } = query;
   const { realmId } = page;
+  const orders = sortLabels();
   const first = { ...selection, ...(sort ? { sort } : {}) };
+  const views =
+    accountId && 'policyRevision' in page ? (
+      <DiscussionViews
+        accountId={accountId}
+        current={current}
+        scope={{
+          realmId,
+          policyRevision: page.policyRevision,
+          path,
+          selection: first,
+          submit: (href, document) => (href === managedHref(path, query) ? reload() : submit(href, document)),
+          summary: <Conditions summary path={path} page={page} query={query} labels={labels} />,
+        }}
+      />
+    ) : null;
   const selected = choiceIds(query.filters);
   const only =
     selected.length === 1 &&
@@ -272,6 +326,7 @@ function Results({
     !query.emptyFieldId &&
     !query.subjectId &&
     !query.questionsOnly &&
+    !query.replyStatus &&
     !query.answerStatus
       ? labels.get(selected[0]!)
       : undefined;
@@ -294,6 +349,7 @@ function Results({
         >
           {m.rcm_managed()}
         </h2>
+        {views}
         <div className="flex min-w-0 flex-wrap items-center gap-x-4">
           <a
             data-history-return-key="linked"
@@ -307,12 +363,8 @@ function Results({
           <BrowseFieldsLink path={path} />
         </div>
       </div>
-      {page.fields.length ? (
-        <>
-          <ManagedSearch path={path} filters={query} submit={submit} />
-          <Conditions path={path} page={page} query={query} labels={labels} />
-        </>
-      ) : null}
+      <ManagedSearch path={path} filters={query} submit={submit} />
+      <Conditions path={path} page={page} query={query} labels={labels} />
       {page.coverage === 'incomplete' ? (
         <p role="status" className="max-w-prose text-sm text-muted-foreground">
           {m.rcm_incomplete()}{' '}
@@ -321,52 +373,55 @@ function Results({
           </button>
         </p>
       ) : null}
-      {page.fields.length ? (
-        <DiscussionToolbar
-          className="gap-2 border-b border-border pb-2"
-          filters={<ClassificationFilter page={page} labels={labels} path={path} query={query} coverSrc={coverSrc} />}
-          sort={
-            <nav aria-label={m.board_sort_label()} className="me-auto flex flex-wrap items-center gap-3">
-              {(['newest', 'oldest'] as const).map((value) => (
-                <a
-                  key={value}
-                  className={cn(
-                    textLink,
-                    (sort ?? 'newest') === value ? 'underline decoration-2' : 'text-muted-foreground',
-                  )}
-                  aria-current={(sort ?? 'newest') === value ? 'true' : undefined}
-                  data-history-return-key={value}
-                  data-discovery-focus="results"
-                  href={managedHref(path, value === 'oldest' ? { ...selection, sort: value } : selection)}
-                >
-                  {value === 'oldest' ? m.library_sort_oldest() : m.library_sort_newest()}
-                </a>
-              ))}
-            </nav>
-          }
-        >
-          {only?.field.source === 'assignment' && 'policyRevision' in page ? (
-            <ClassificationWatchEntry
-              realmId={realmId}
-              policyRevision={page.policyRevision}
-              choiceId={only.id}
-              displayName={fullLabel(only)}
-              returnTo={origin}
-            />
-          ) : null}
-          <CopyRealmLink
-            compact
-            current={current}
-            label={m.realm_linked_copy_label()}
-            href={sharedManagedHref(path, query)}
+      <DiscussionToolbar
+        className="gap-2 border-b border-border pb-2"
+        filters={<ClassificationFilter page={page} labels={labels} path={path} query={query} coverSrc={coverSrc} />}
+        sort={
+          <SortSelector label={m.board_sort_label()} current={orders[sort ?? 'newest']}>
+            {(['newest', 'oldest', 'active'] as const).map((value) => (
+              <SortOption
+                key={value}
+                selected={(sort ?? 'newest') === value}
+                link={
+                  <a
+                    data-history-return-key={value}
+                    data-discovery-focus="results"
+                    href={managedHref(path, value === 'newest' ? selection : { ...selection, sort: value })}
+                  />
+                }
+              >
+                {orders[value]}
+              </SortOption>
+            ))}
+          </SortSelector>
+        }
+      >
+        {only?.field.source === 'assignment' && 'policyRevision' in page ? (
+          <ClassificationWatchEntry
+            realmId={realmId}
+            policyRevision={page.policyRevision}
+            choiceId={only.id}
+            displayName={fullLabel(only)}
+            returnTo={origin}
           />
-        </DiscussionToolbar>
-      ) : null}
-      {replySearch && page.discussions.length > 0 ? (
-        <DiscussionReplySearch
+        ) : null}
+        <CopyRealmLink
+          compact
+          current={current}
+          label={m.realm_linked_copy_label()}
+          href={sharedManagedHref(path, query)}
+        />
+      </DiscussionToolbar>
+      {replySearch && query.replyStatus !== 'no-replies' ? (
+        <SelectionSearch
+          intent="replies"
           key={replySearch.key}
-          threads={page.discussions}
-          label={m.thread_search_replies()}
+          read={(request) =>
+            searchManagedDiscussions({
+              ...request,
+              data: { ...request.data, realmId, publicRead: replySearch.publicRead, selection: first },
+            })
+          }
           viewerId={replySearch.viewerId}
           locale={locale}
           placeReturn={origin}
@@ -374,17 +429,16 @@ function Results({
           initialText={replies.initialText}
         />
       ) : null}
-      {!page.fields.length ? (
-        <p role="status" className="text-sm text-muted-foreground">
-          {'canManage' in page ? m.rcm_no_fields() : m.rcfd_empty()}
-        </p>
-      ) : page.discussions.length ? (
+      {page.discussions.length ? (
         <FeedRows aria-label={m.board_threads_heading()}>
           {page.discussions.map((row) => {
             const values = row.choices.flatMap((key) => labels.get(key) ?? []);
             return (
               <ContentItem
                 key={row.id}
+                id={`discussion-${row.id}`}
+                className="scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] [overflow-wrap:anywhere]"
+                density="compact"
                 headingLevel={3}
                 primaryLinkDataSlot={row.id}
                 title={row.title ?? m.threads_untitled()}
@@ -402,12 +456,21 @@ function Results({
                       className="gap-1.5 text-[13px]"
                     />
                     {row.question ? <ConversationKind kind="discussion" question /> : null}
-                    {row.hasAcceptedAnswer ? (
-                      <span title={m.rcm_accepted()} className="inline-flex items-center gap-1 text-xs font-medium">
-                        <CircleCheck aria-hidden="true" className="size-3.5 shrink-0" />
-                        {m.board_question_answered()}
-                      </span>
-                    ) : null}
+                    <DiscussionActivity
+                      thread={row}
+                      activity={row.activity}
+                      answersEnabled={page.supportsAnswerStatus}
+                      acceptedAnswer={row.acceptedAnswer}
+                      placeReturn={origin}
+                    />
+                    {replySearch && (
+                      <DiscussionUnread
+                        thread={row}
+                        reader={replySearch.viewerId}
+                        origin={replySearch}
+                        placeReturn={origin}
+                      />
+                    )}
                     {values.map((value) => {
                       const next = selected.includes(value.id) ? undefined : chooseInField(query, value, labels);
                       const content = (
@@ -436,7 +499,7 @@ function Results({
             );
           })}
         </FeedRows>
-      ) : query.query ? (
+      ) : query.query && (page.nextCursor || page.coverage === 'current') ? (
         replies.empty(page.nextCursor ? m.board_discussion_search_sparse() : m.rcm_search_window_empty())
       ) : page.nextCursor || page.coverage === 'current' ? (
         <p role="status" className="max-w-prose py-4 text-sm text-muted-foreground">
@@ -444,7 +507,11 @@ function Results({
             ? m.board_threads_page_empty()
             : cursor
               ? m.board_discussion_search_end()
-              : m.realm_linked_no_discussions()}
+              : !page.fields.length
+                ? 'canManage' in page
+                  ? m.rcm_no_fields()
+                  : m.rcfd_empty()
+                : m.realm_linked_no_discussions()}
         </p>
       ) : null}
       {cursor || page.nextCursor ? (
@@ -494,7 +561,7 @@ function Results({
   );
 }
 
-function ManagedDiscussions({ realm, params, coverSrc }: Props & { params: URLSearchParams }) {
+function ManagedDiscussions({ realm, params, coverSrc, onPrivateRead }: Props & { params: URLSearchParams }) {
   const { id: realmId } = realm;
   const fields = params.get('source') === 'fields';
   const address = fields ? fieldsAddress(params) : undefined;
@@ -522,6 +589,8 @@ function ManagedDiscussions({ realm, params, coverSrc }: Props & { params: URLSe
     viewer,
     publicRead,
   } = useClassificationVisit(realmId, {
+    onPrivateRead,
+    publicRealm: realm.visibility === 'public',
     operation: 'realm.discussion_classifications',
     expired: !request,
     readPublic: ({ subject, locale, signal }) =>
@@ -535,10 +604,17 @@ function ManagedDiscussions({ realm, params, coverSrc }: Props & { params: URLSe
   const directory = address && ready ? fieldDirectory(ready.page, address.fieldId) : undefined;
   const stale = admitted && (!request || result?.kind === 'stale' || (!!address && !!ready && !directory));
   const updating = useContext(ReadingUpdateContext);
+  const searchAccess = useOperationAdmission('realm.discussion_search', undefined, true);
   const replySearch =
-    listing && !updating && sessionOwner.client === client && (!viewer || session.csrfToken) && resultCurrent()
+    listing &&
+    (publicRead || searchAccess === 'available') &&
+    !updating &&
+    sessionOwner.client === client &&
+    (!viewer || session.csrfToken) &&
+    resultCurrent()
       ? {
           key: JSON.stringify([owner, state.__TSR_key, sessionOwner.revision, loaded.dataUpdatedAt]),
+          publicRead,
           viewerId: viewer?.subject ?? null,
           isCurrent: () => browserSessionOwner.getSnapshot() === sessionOwner && resultCurrent(),
         }
@@ -550,10 +626,11 @@ function ManagedDiscussions({ realm, params, coverSrc }: Props & { params: URLSe
     href: () => managedHref(path, remaining),
     returnHref: managedHref(path, query),
     reader,
-    origin: replySearch,
+    origin: query?.replyStatus === 'no-replies' ? undefined : replySearch,
     loading: updating || !settled,
   });
   const navigation = useDiscoveryNavigation(owner, request ? resultCurrent : current, settled, 'classification');
+  useDiscussionRowReturn(navigation.root, !!listing);
   const trail = useSubjectTrail({
     client,
     router,
@@ -611,6 +688,7 @@ function ManagedDiscussions({ realm, params, coverSrc }: Props & { params: URLSe
           )}
         >
           <Results
+            accountId={publicRead || updating ? undefined : viewer?.subject}
             canConfigure={!publicRead && !!session.csrfToken && writeFields === 'available'}
             path={path}
             listing={listing}

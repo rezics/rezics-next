@@ -43,12 +43,36 @@ Explain beside the choice that the writer must press Save private draft to reque
 Only a confirmed response establishes that the draft was saved. Browser recovery stays on this browser.
 Polls and account draft saving remain mutually exclusive.
 
-An author can check for related discussions before publishing an ordinary discussion or question. This
-explicit request supplies only the publication place ID and reads one anonymous Active window of up to twenty
-openings and five pins. The browser compares the draft title and selected Subjects locally and shows up to four
-readable public matches. An empty sample cannot rule out duplicates. Opening a result in a new tab keeps the
-draft in place. The author can also open this place's full discussion search with no draft terms, even if
-the sample failed. Continue writing returns focus to the title. Changing the comparison inputs retires the result.
+You can [search for an earlier answer](new-thread-related.tsx) before writing. Enter a phrase or
+edit the suggestion from the title. Only submitting the search sends that phrase in a private
+request. It never sends the body or changes the opening. From a Realm selection such as **Bugs**
+and a linked model, the search covers openings and replies across that selection. It starts from
+the beginning and keeps the original filters. With **No visible replies**, it searches only
+titles and opening posts. It scans by publication and restores the selected sort on return.
+A linked Subject directory uses its explicit Subject. A standard Board visit keeps its discussion
+filters. Starting on a Subject page searches the chosen publication place. A result there can
+belong to another Subject.
+
+For a question opened from a Realm selection, the Subject thread read supplies the Realm's current
+visibility. Only a confirmed public Realm can use the public directory when the writer lacks private
+directory admission. A protected Realm requires its own directory admission. A search refusal keeps
+the draft and never widens the search.
+
+Continue through sparse windows. A failed or incomplete read cannot establish that the question
+is new. For a title match, **Open thread** shows the current discussion in a new tab with the
+original list return. The title may have changed since the search. Matches in an opening body
+or reply also offer **Open matched version** for the exact Post revision. When the title and
+opening body both match, the result shows the body excerpt.
+
+The editor keeps the unsent text and publication key. **Continue writing** returns focus to the title.
+Editing the title or selected Subjects retires the comparison. Finding a match never blocks Send.
+
+Global and confirmed public Realms also offer a local comparison on unfiltered Boards.
+The [sample read](new-thread-related-read.ts) verifies the signed-in author before requesting up
+to twenty public openings by most recent visible activity and five pins. It confirms the Realm is still public with the
+same reader before returning suggestions. Only the place ID enters the GET address. A changed
+or missing session stops the read. The browser ranks up to four suggestions without sending draft
+text or selected Subjects. The sample cannot rule out duplicates.
 
 A reader entering from Global or a Realm can also choose a Subject from the discussion list. The picker
 appears on demand. Selecting a Subject leads to its [Questions page](../../../../docs/catalogue/community.md#subject-discussion-and-questions)
@@ -69,7 +93,7 @@ Clear it there or in **Subjects** below the body. For example, a report about a 
 supplies no suggestion. A question filter stays on the return even when the author writes an
 ordinary discussion.
 
-Offer this only to the personal author of a new public Realm discussion. Read the directory
+Offer this only to the personal author of a new Realm discussion. Read the directory
 with the same viewer and filter, omitting all cursors. The linked view needs a readable opening
 for the exact ID and type. The managed view verifies the explicit Subject even if no opening
 matches every condition. Check again on selection. Discard a late result after a change of
@@ -81,7 +105,9 @@ It remains removable when the author changes the filing or saves a private draft
 fixes the primary Subject. Publication retains the optional link's original ID. Readers check
 current disclosure before showing it.
 
-The signed-in writer reads [discussionForm](discussion-form-transport.ts) for that public Realm.
+The signed-in writer reads [discussionForm](discussion-form-transport.ts) for a public or protected
+Realm. A protected Realm requires current read access. Only its private directory can confirm
+a suggested Subject. A writer without directory admission can still use the posting form.
 It supplies the current policy and permitted labels under posting authority, independently of access
 to the discussion directory. The [picker](../community/realm-community/discussion-choice-picker.tsx)
 shows at most eight fields and 64 options. Before the title, summarize direct selections and call
@@ -107,17 +133,17 @@ a combination containing all its restricted values. Managers can approve only a 
 current opening supplies. When new limits are lower, permit intermediate reductions and require
 every limit at submission.
 
-Submit the reviewed public policy revision and exact option IDs, including an empty list for a
-Realm with no fields. Omit classification for a protected Realm. The Kernel rechecks current grants
-and policy on direct publication and the first publication of a saved opening.
+Submit the reviewed policy revision and exact option IDs, including an empty list for a Realm
+with no fields. The Kernel rechecks current grants and policy on direct publication and the
+first publication of a saved opening. A section never changes who can read the discussion.
 
 On a fresh classified write, [decode the native problem](opening-classification.ts). A confirmed
 `not_applied` conflict, missing resource or denial can have several causes. Read the same
 [author’s form](discussion-form.tsx) once. When the revision changed or the assignments are no
 longer permitted, keep the title, body, references and other controls. Clear an inadmissible set
-as a whole. If a fresh member read confirms a protected Realm, clear every choice. Explain the
-change and require confirmation for the replacement before publishing. Apply the same review
-when **Refresh choices** or a fresh Realm Home reveals the change. A matching form leaves
+as a whole. Withdraw labels and choices on lost access. Explain the change and require confirmation
+for the replacement before publishing. Check the form again on focus and reconnect. Apply the
+same review when **Refresh choices** or a fresh Realm Home reveals the change. A matching form leaves
 the original refusal in place. A failed read blocks publication until the author refreshes.
 Keep a revision precondition failure and an idempotency conflict separate from a policy change.
 

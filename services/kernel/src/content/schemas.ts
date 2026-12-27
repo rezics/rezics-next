@@ -1,3 +1,4 @@
+import { DiscussionActivitySchema, ReplyStatus } from './discussion-activity-schema.ts';
 import { InitialClassification } from './discussion-classification.ts';
 import { ReportTriageSchema, TriageNotesSchema } from './report-triage-schemas.ts';
 import { memoizedValue } from '../memoized.ts';
@@ -589,6 +590,7 @@ export function ContributedPostResponseSchema() {
 
 function threadViewFields() {
   return {
+    activity: t.Optional(DiscussionActivitySchema),
     ...metadata,
     ...references,
     placeId: ContentIdSchema,
@@ -1267,11 +1269,10 @@ export function MediaImportPollSchema() {
     strictContentSchema(MediaImportStatusSchema, checkMediaImportStatus),
   );
 }
-const boardQuestionStatus = t.Union([t.Literal('no-public-replies'), t.Literal('unaccepted'), t.Literal('answered')]);
 const boardQuestion = t.Object(
   {
     threadId: ContentIdSchema,
-    status: boardQuestionStatus,
+    status: DiscussionActivitySchema.properties.replyStatus,
     answer: t.Optional(t.Object({ postId: ContentIdSchema, revisionId: ContentIdSchema }, closed)),
   },
   closed,
@@ -1280,10 +1281,12 @@ const boardQuestion = t.Object(
 export const BoardThreadsQuerySchema = t.Object(
   {
     ...ContentPageQuerySchema.properties,
-    sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active'), t.Literal('hot')])),
+    sort: t.Optional(
+      t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active'), t.Literal('recent'), t.Literal('hot')]),
+    ),
     query: t.Optional(t.String({ maxLength: 4096 })),
     questionsOnly: t.Optional(t.Literal('yes')),
-    questionStatus: t.Optional(boardQuestionStatus),
+    replyStatus: t.Optional(ReplyStatus),
   },
   closed,
 );
@@ -1406,10 +1409,10 @@ export function BoardOpeningCardSchema() {
 export const BoardPageQuerySchema = t.Object(
   {
     cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })),
-    sort: t.Optional(t.Union([t.Literal('new'), t.Literal('active'), t.Literal('hot')])),
+    sort: t.Optional(t.Union([t.Literal('new'), t.Literal('active'), t.Literal('recent'), t.Literal('hot')])),
     query: t.Optional(t.String({ maxLength: 4096 })),
     questionsOnly: t.Optional(t.Literal('yes')),
-    questionStatus: t.Optional(boardQuestionStatus),
+    replyStatus: t.Optional(ReplyStatus),
   },
   closed,
 );
@@ -1591,6 +1594,16 @@ function subjectThreadCardImage() {
     ),
   );
 }
+
+export const AcceptedAnswerPreviewSchema = t.Object(
+  {
+    postId: t.String({ format: 'uuid' }),
+    revisionId: t.String({ format: 'uuid' }),
+    excerpt: t.Union([t.String({ maxLength: 320 }), t.Null()]),
+  },
+  closed,
+);
+
 export function SubjectThreadCardSchema() {
   return memoizedValue(SubjectThreadCardSchema, () =>
     t.Unsafe<SubjectThreadCard>(
@@ -1663,6 +1676,7 @@ export function SubjectThreadCardSchema() {
             t.Object({ state: t.Literal('withheld') }, closed),
           ]),
           parentContext: t.Optional(FeedParentContextSchema),
+          acceptedAnswer: t.Optional(AcceptedAnswerPreviewSchema),
           currentness: t.Object(
             {
               source: t.Literal('current'),
@@ -1700,6 +1714,22 @@ function SubjectThreadEntrySchema() {
     ),
   );
 }
+function subjectThreadPlaceSchema() {
+  return t.Union([
+    t.Object({ kind: t.Literal('global'), id: ContentIdSchema }, closed),
+    t.Object(
+      {
+        kind: t.Literal('realm'),
+        id: ContentIdSchema,
+        title: t.String(),
+        headRevisionId: ContentIdSchema,
+        visibility: t.Union([t.Literal('public'), t.Literal('protected')]),
+      },
+      closed,
+    ),
+  ]);
+}
+
 function subjectThreadPublicationEntrySchema() {
   const request = {
     subjectId: ContentIdSchema,
@@ -1718,18 +1748,7 @@ function subjectThreadPublicationEntrySchema() {
   const observations = t.Object(
     {
       subject: source,
-      place: t.Union([
-        t.Object({ kind: t.Literal('global'), id: ContentIdSchema }, closed),
-        t.Object(
-          {
-            kind: t.Literal('realm'),
-            id: ContentIdSchema,
-            title: t.String(),
-            headRevisionId: ContentIdSchema,
-          },
-          closed,
-        ),
-      ]),
+      place: subjectThreadPlaceSchema(),
       policy: t.Object({ initial: source, final: source }, closed),
       access: t.Object({ initial: t.Array(source, { maxItems: 1 }), final: t.Array(source, { maxItems: 1 }) }, closed),
     },
@@ -1825,18 +1844,7 @@ export function SubjectThreadsResponseSchema() {
               },
               closed,
             ),
-            place: t.Union([
-              t.Object({ kind: t.Literal('global'), id: ContentIdSchema }, closed),
-              t.Object(
-                {
-                  kind: t.Literal('realm'),
-                  id: ContentIdSchema,
-                  title: t.String(),
-                  headRevisionId: ContentIdSchema,
-                },
-                closed,
-              ),
-            ]),
+            place: subjectThreadPlaceSchema(),
             kind: t.Union([t.Literal('discussion'), t.Literal('review')]),
           },
           closed,
@@ -1851,7 +1859,8 @@ const subjectCommunityThreadKind = t.Union([t.Literal('discussion'), t.Literal('
 
 export const SubjectCommunityQuerySchema = t.Object(
   {
-    sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
+    replyStatus: t.Optional(ReplyStatus),
+    sort: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest'), t.Literal('active')])),
     kind: t.Optional(t.Union([t.Literal('all'), subjectCommunityThreadKind, t.Literal('quotation')])),
     cursor: ContentPageQuerySchema.properties.cursor,
     limit: t.Optional(t.String({ pattern: '^(?:[1-9]|1[0-9]|20)$' })),
@@ -1868,6 +1877,8 @@ export function SubjectCommunityResponseSchema() {
             t.Object(
               {
                 kind: subjectCommunityThreadKind,
+                activity: t.Optional(DiscussionActivitySchema),
+                source: t.Union([t.Literal('direct'), t.Literal('realm'), t.Literal('both')]),
                 publishedAt: t.String({ format: 'date-time' }),
                 context: SubjectThreadsResponseSchema().properties.context,
                 thread: SubjectThreadEntrySchema(),

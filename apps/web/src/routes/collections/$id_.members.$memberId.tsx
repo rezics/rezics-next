@@ -31,7 +31,7 @@ export const Route = createFileRoute('/collections/$id_/members/$memberId')({
       { title: loaderData?.collection.title ?? m.not_found_heading(), robots: 'noindex, follow' },
       pageHeadContext(match.pathname),
     ),
-  notFoundComponent: CollectionNotFound,
+  notFoundComponent: MissingGuideEntry,
   component: SharedCollectionMemberRoute,
 });
 
@@ -39,4 +39,10 @@ function SharedCollectionMemberRoute() {
   const page = Route.useLoaderData();
   const { layout } = Route.useSearch();
   return <CollectionGuideStart page={page} {...(layout ? { layout } : {})} />;
+}
+
+// A missing occurrence discloses nothing about its parent. Reopen only the supplied address.
+function MissingGuideEntry() {
+  const { id } = Route.useParams();
+  return <CollectionNotFound guideId={id} />;
 }

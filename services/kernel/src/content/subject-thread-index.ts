@@ -27,6 +27,7 @@ type IndexEventData = Readonly<{
   kind: 'discussion' | 'review';
   subjectIds: readonly string[];
   previousSubjectIds?: readonly string[];
+  draftReply?: true;
   activityAt: string;
   threadPublishedAt?: string;
   question?: true;
@@ -183,7 +184,8 @@ export function createSubjectThreadEffect(pool: Pool): Effect {
     name: 'content_subject_thread',
     types: [...sourceTypes],
     async run(event) {
-      await applyChange(pool, event, parse(event));
+      const change = parse(event);
+      if (!change.data.draftReply) await applyChange(pool, event, change);
     },
   };
 }

@@ -22,7 +22,7 @@ The sign-in local URL policy admits navigation. The Board schema then recognizes
 and reuses its search validator. A return reopens that exact native request. Invalid frontiers use the Board
 reader's existing restart state. Restart preserves the original Board order, question status, text query,
 and Subject context while dropping the frontier. Changing the question filter also starts at the first
-page. The [native Content contract](../../../../../services/kernel/src/content/reviews-contract.md#accepted-answers-on-the-configured-board)
+page. The [native Content contract](../../../../../services/kernel/src/content/reviews-contract.md#accepted-answers)
 owns status eligibility and filter scope.
 
 The supplied opening row arrays retain duplicate occurrence metadata beside the compatibility identity

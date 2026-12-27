@@ -197,7 +197,13 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
           observer,
           locale,
           session.subject,
-          { window: windowPage, target, source, ...(source !== 'study' && pair && { comparison: pair }) },
+          {
+            window: windowPage,
+            target,
+            source,
+            ...(source !== 'study' && pair && { comparison: pair }),
+            ...(source === 'study' && practice && { practice }),
+          },
           response.address,
         ).catch(() => false);
         if (!moved && failed) return failed({ state: 'unavailable' });
@@ -214,11 +220,12 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
   }
 
   const page = result?.state === 'listed' ? result.page : undefined;
-  const { studyPanel, studyAction } = useStudyCards({
+  const { studyPanel, studyAction, practice } = useStudyCards({
     reader: session.subject,
     enabled: expanded && !!session.csrfToken && result?.state !== 'denied',
     admitted: !!page,
     locale,
+    resume: visit?.origin.practice,
     returning: visit?.origin.source === 'study' ? visit.origin.target : undefined,
     opening,
     dismissBookmark: () => setChoice(undefined),
@@ -257,7 +264,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
           ? m.library_continue_first_window({}, options)
           : target && failure.state === 'unavailable'
             ? m.library_progress_retry({}, options)
-            : m.library_hosted_refresh({}, options)}
+            : m.library_passage_refresh({}, options)}
       </Button>
     </div>
   );
@@ -310,7 +317,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
                   </p>
                 )}
                 <Button variant="ghost" size="sm" className="ms-auto" onClick={refresh}>
-                  {m.library_hosted_refresh({}, options)}
+                  {m.library_passage_refresh({}, options)}
                 </Button>
               </div>
               <div className="grid min-w-0 items-start gap-3 md:grid-cols-2">

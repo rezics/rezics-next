@@ -411,6 +411,24 @@ export function documentText(snapshot: DocumentSnapshot, mentionText?: (accountI
     .join('\n');
 }
 
+export function normalizeReplyText(text: string) {
+  return text.normalize('NFKC').replace(/\s+/gu, ' ').trim();
+}
+
+/** Match a single visible run against a normalized, lowercased phrase. */
+export function visibleTextExcerpt(run: string, query: string) {
+  const visible = normalizeReplyText(run);
+  const folded = visible.toLowerCase();
+  const start = folded.indexOf(query);
+  if (start < 0) return;
+  // Keep the visible case unless lowercasing expanded a character and moved the match.
+  const source = folded.length === visible.length ? visible : folded;
+  const left = Math.max(0, start - 28);
+  const right = Math.min(source.length, start + query.length + 72);
+  const text = source.slice(left, right).replace(/^[\uDC00-\uDFFF]|[\uD800-\uDBFF]$/gu, '');
+  return (left ? '…' : '') + text + (right < source.length ? '…' : '');
+}
+
 /** Authored text runs for matching. Spoilers, atomic inline nodes and block edges break a run. */
 export function documentTextOutsideSpoilers(snapshot: DocumentSnapshot): string[] {
   const runs: string[] = [];

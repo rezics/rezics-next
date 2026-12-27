@@ -31,6 +31,7 @@ import {
   type ShelfPreferences,
 } from './ports/library';
 import { getLocale } from '../paraglide/runtime.js';
+import { isNotificationKind } from './notification-target';
 import type { SessionEnv } from '../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../session/request';
 import { securityHrefFromIssuer } from './account-safety-links';
@@ -648,20 +649,12 @@ function present(preferences: unknown, values = decodePreferenceValues(preferenc
   return advice ? { ...reading, advice } : reading;
 }
 
-const notificationKinds = [
-  'reply',
-  'mention',
-  'thread_watch',
-  'publication_activity',
-  'geo_subscription',
-  'moderation_decision',
-] as const;
 function presentPageKind(value: unknown): PreferencePageKind | undefined {
   if (
     !isRecord(value) ||
     !onlyKeys(value, ['kind', 'optional', 'default', 'enabled']) ||
     typeof value.kind !== 'string' ||
-    !notificationKinds.includes(value.kind as (typeof notificationKinds)[number]) ||
+    !isNotificationKind(value.kind) ||
     typeof value.optional !== 'boolean' ||
     typeof value.default !== 'boolean' ||
     typeof value.enabled !== 'boolean' ||
@@ -669,7 +662,7 @@ function presentPageKind(value: unknown): PreferencePageKind | undefined {
   )
     return undefined;
   return {
-    kind: value.kind as PreferencePageKind['kind'],
+    kind: value.kind,
     optional: value.optional,
     default: value.default,
     enabled: value.enabled,
@@ -720,21 +713,6 @@ export function optionalNotifications(page: PreferencePage): NotificationPrefere
 
 export function preferencePageAllows(page: PreferencePage, name: PreferencePageAction['name']): boolean {
   return page.actions.some((action) => action.name === name);
-}
-
-function presentNotifications(value: unknown, page?: PreferencePage): NotificationPreferences | undefined {
-  if (page) {
-    const notifications = optionalNotifications(page);
-    return Object.keys(notifications).length > 0 ? notifications : undefined;
-  }
-  if (
-    !isRecord(value) ||
-    typeof value.reply !== 'boolean' ||
-    typeof value.mention !== 'boolean' ||
-    Object.values(value).some((enabled) => typeof enabled !== 'boolean')
-  )
-    return undefined;
-  return { ...value } as NotificationPreferences;
 }
 
 function currentPageFrom(value: unknown, version: number, expectedWritable?: boolean): PreferencePage | undefined {

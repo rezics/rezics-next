@@ -107,6 +107,7 @@ export async function loadSubjectPublicationPage(
     destination: {
       id: place.id,
       realmId,
+      ...(place.kind === 'realm' ? { visibility: place.visibility } : {}),
       title: presentation.title,
       purpose,
       community: place.kind === 'realm' && community?.state === 'available' ? community.value : null,

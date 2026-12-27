@@ -2,7 +2,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Popover, PopoverContent, PopoverDescription, PopoverTitle, PopoverTrigger } from '@rezics/ui/shadcn/popover';
 import { useRouter } from '@tanstack/react-router';
 import { BookOpenCheckIcon } from 'lucide-react';
-import { createContext, type ReactNode, useContext, useLayoutEffect, useRef, useState } from 'react';
+import { createContext, type ReactNode, useCallback, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { threadCommentsHref, threadLocation } from './thread-href';
@@ -17,6 +17,7 @@ type Visit = { key: string; reviewing?: string };
 type Destination = { postId?: string; cursor?: string };
 type Jump = { expected: Frontier; visit: Visit; navigate: (target: Destination) => void };
 type Controls = {
+  readOnly: boolean;
   opened: Visit | null;
   status: Status;
   current(): boolean;
@@ -52,10 +53,12 @@ function confirmedDestination(previous: Frontier, current: Frontier): Destinatio
 /** Share one explicit read and one unresolved write across all the post controls in this visit. */
 export function ThreadUnreadProvider({
   owner,
+  readOnly = false,
   isCurrent,
   children,
 }: {
   owner: Owner | null;
+  readOnly?: boolean;
   isCurrent: () => boolean;
   children: ReactNode;
 }) {
@@ -66,18 +69,29 @@ export function ThreadUnreadProvider({
   const triggers = useRef(new Map<string, HTMLElement>());
   const opened = panel && panel.owner === owner ? panel.visit : null;
   const status: Status = result && result.owner === owner ? result.status : { kind: 'loading' };
+  const reset = useCallback(() => {
+    visible.current = null;
+    active.current?.abort();
+    active.current = null;
+    setPanel(undefined);
+    setResult(undefined);
+  }, []);
+  useLayoutEffect(() => reset, [owner, reset]);
   useLayoutEffect(() => {
-    return () => {
-      visible.current = null;
-      active.current?.abort();
-      active.current = null;
-      setPanel(undefined);
-      setResult(undefined);
+    if (!readOnly || !opened) return;
+    const hide = () => {
+      if (document.visibilityState === 'hidden') reset();
     };
-  }, [owner]);
+    document.addEventListener('visibilitychange', hide);
+    window.addEventListener('pagehide', reset);
+    return () => {
+      document.removeEventListener('visibilitychange', hide);
+      window.removeEventListener('pagehide', reset);
+    };
+  }, [readOnly, opened, reset]);
 
   async function load(intent?: FrontierIntent, jump?: Jump) {
-    if (!owner || active.current || !isCurrent()) return;
+    if (!owner || (readOnly && intent) || active.current || !isCurrent()) return;
     const selected = owner;
     const { threadId, viewerId, csrfToken } = selected;
     const controller = new AbortController();
@@ -114,6 +128,7 @@ export function ThreadUnreadProvider({
         if (target && visible.current === jump.visit) {
           visible.current = null;
           setPanel(undefined);
+          if (readOnly) setResult(undefined);
           jump.navigate(target);
         }
       } else if (intent) {
@@ -127,6 +142,7 @@ export function ThreadUnreadProvider({
   }
 
   const controls: Controls | null = owner && {
+    readOnly,
     opened,
     status,
     current: isCurrent,
@@ -135,13 +151,14 @@ export function ThreadUnreadProvider({
       else triggers.current.delete(key);
     },
     toggle(key, open) {
-      if (!isCurrent()) return;
       if (open) {
+        if (!isCurrent()) return;
         const visit = { key };
         visible.current = visit;
         setPanel({ owner, visit });
         if (status.kind !== 'uncertain') void load();
       } else if (visible.current?.key === key) {
+        if (readOnly) return reset();
         visible.current = null;
         setPanel(undefined);
       }
@@ -181,7 +198,7 @@ export function ThreadUnreadProvider({
 }
 
 type ThreadTarget = {
-  thread: { id: string; title: string | null };
+  thread: { id: string; title?: string | null };
   placeReturn: string | undefined;
   pollReturn: string | undefined;
   subjectReturn: string | undefined;
@@ -193,7 +210,7 @@ export function ThreadUnread({ postId, target }: { postId?: string; target?: Thr
   const router = useRouter({ warn: false });
   if (!control) return null;
   const key = postId ?? 'header';
-  const { status } = control;
+  const { status, readOnly } = control;
   const open = control.opened?.key === key;
   const value = status.kind === 'ready' ? status.value : null;
   const notice = open && status.kind === 'ready' ? status.notice : undefined;
@@ -229,12 +246,18 @@ export function ThreadUnread({ postId, target }: { postId?: string; target?: Thr
               title={m.thread_unread_mark()}
             />
           ) : (
-            <Button type="button" variant="ghost" size="sm" className="ui-control-sm" />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={readOnly ? 'ui-touch-target gap-1 px-1 text-xs' : 'ui-control-sm'}
+            />
           )
         }
       >
         <BookOpenCheckIcon aria-hidden="true" className="size-4" />
         {!postId && m.thread_unread_title()}
+        {readOnly && <span className="sr-only"> · {target?.thread.title || m.threads_untitled()}</span>}
       </PopoverTrigger>
       <PopoverContent className="max-h-[var(--available-height)] max-w-[calc(100vw-2rem)] gap-2 overflow-y-auto wrap-anywhere">
         <PopoverTitle>{postId ? m.thread_unread_mark() : m.thread_unread_title()}</PopoverTitle>
@@ -263,8 +286,10 @@ export function ThreadUnread({ postId, target }: { postId?: string; target?: Thr
           {value?.state === 'none' && !postId && !notice && m.thread_unread_empty()}
           {value?.state === 'restart' && m.thread_unread_missing()}
           {target && next?.state === 'caught_up' && m.thread_unread_caught_up()}
+          {target && next?.state === 'more' && m.gaptracked_more()}
         </div>
-        {value &&
+        {!readOnly &&
+          value &&
           postId &&
           (['through', 'from'] as const).map((edge) => (
             <Button
@@ -287,7 +312,7 @@ export function ThreadUnread({ postId, target }: { postId?: string; target?: Thr
                 : m.thread_reading_position_restart()}
           </Button>
         )}
-        {target && value && value.state !== 'none' && (
+        {!readOnly && target && value && value.state !== 'none' && (
           <Button type="button" variant="ghost" className={action} onClick={() => control.set(null)}>
             {m.thread_unread_clear()}
           </Button>

@@ -189,6 +189,24 @@ book and software fixtures, including two releases with the same title.
   evidence attached to the release. REZICS cannot derive a supported system from a filename, or
   installation readiness from a listing.
 
+### Comparing edition contents
+
+When both anonymous Global readings identify released editions, [Chapters](subject-comparison/edition-panels.tsx)
+uses the [literary comparison](literary-reader/README.md#finding-and-comparing-editions) independently
+of the Details filter. Each edition must admit its own forward chapter relation at its release.
+Use the same anonymous client scope as the pair, even in a signed-in browser. The [read](../../books/reader/subject-contents-read.ts)
+restricts this mode to direct Global catalogue placements at spoiler level zero. No work membership,
+hosted publication, body or additional right follows from comparing these IDs.
+
+The first match beyond the eight-entry window needs one continuation on that side. Reuse the
+[bounded search](../../../../../services/kernel/src/semantic/chapter-discovery.md#bounded-continuation)
+and its preparation checkpoints. Each reveal regroups the displayed placements in linear time and
+space. Index the pair’s bounded statement previews by statement ID for **Show sources**. Offer a
+current explanation only for a matching holder, assertion and target. A missing preview cannot
+remove a placement or supply a citation. Back rechecks the pair and indexes before restoring the
+selected placement or source. Keep the cursor and display order local to the history entry.
+[Why a shorter edition can list more material](../../../../../docs/research/product-visits/toccompare.md)
+
 ### Taking away a comparison
 
 **Export** appears only for the admitted pair on the standalone page. The [table and text](subject-comparison/reading.ts)

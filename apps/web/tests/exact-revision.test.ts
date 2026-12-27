@@ -7,6 +7,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { m } from '../src/paraglide/messages.js';
 import { loadExactRevision, type ExactRevisionResponse, type ExactRevisionState } from '../src/threads/exact-revision';
+import { readReplyEvidence } from '../src/threads/reply-evidence';
 import { exactRevisionHref } from '../src/threads/exact-revision-href';
 import { ExactRevisionView } from '../src/threads/exact-revision-view';
 import { PostProseText } from '../src/threads/post-prose-text';
@@ -117,6 +118,36 @@ test('two exact revisions retain their original document/block identity, licence
   expect(
     requests.some((call) => /\/posts\/[^/]+$|\/posts$|\/vote$|\/subjects\//.test(new URL(call.url).pathname)),
   ).toBe(false);
+});
+
+test('a Wiki citation requires the exact public reply and the same reader’s current discussion links', async () => {
+  const reply = { ...selected, subjectIds: [id(19), id(20)] };
+  const opening = { ...later, id: id(12), subjectIds: [id(21), id(20)] };
+  const thread = { ...current.thread, kind: 'discussion', subjectIds: opening.subjectIds, firstPost: opening };
+  const calls: (string | null)[] = [];
+  let restricted: 'public' | 'reader' | 'replaced' | undefined;
+  const kernel = client((request) => {
+    const authorization = request.headers.get('authorization');
+    calls.push(authorization);
+    const path = new URL(request.url).pathname;
+    if (path === '/v1/threads/' + reply.threadId) {
+      if (restricted === 'reader' && authorization) return Response.json({}, { status: 403 });
+      return Response.json({ thread });
+    }
+    if (path !== '/v1/posts/' + reply.id + '/revisions/' + reply.revisionId) throw new Error(path);
+    if (restricted === 'public' && !authorization) return Response.json({}, { status: 404 });
+    return Response.json({ post: restricted === 'replaced' ? later : reply });
+  });
+  const read = () => readReplyEvidence(kernel, identity, new AbortController().signal, 'Bearer reader');
+  expect(await read()).toEqual({ state: 'ready', subjects: [id(20)] });
+  expect(calls).toEqual([null, null, 'Bearer reader', 'Bearer reader']);
+  restricted = 'public';
+  expect(await read()).toEqual({ state: 'lost' });
+  expect(calls.slice(4)).toEqual([null]);
+  restricted = 'reader';
+  expect(await read()).toEqual({ state: 'lost' });
+  restricted = 'replaced';
+  expect(await read()).toEqual({ state: 'failed' });
 });
 
 test('a visible Realm selects its rules independently of the thread head and the immutable reading', async () => {

@@ -62,11 +62,11 @@ function targets(nav: HTMLElement) {
 
 for (const path of [named, id]) {
   test(`social navigation keeps Classification and the home address without a reading menu at ${path}`, async () => {
-    const visit = { path, publicRealm: true, hasCatalogue: false, polls: false, current: () => true };
+    const visit = { path, classification: true, hasCatalogue: false, polls: false, current: () => true };
     await render({ ...visit, view: 'home' });
     expect(targets(host)).toEqual([`${path}?view=classification`]);
     expect(host.textContent).not.toContain('Selected works');
-    await render({ ...visit, view: 'home', publicRealm: false });
+    await render({ ...visit, view: 'home', classification: false });
     expect(host.querySelector('nav')).toBeNull();
     for (const view of ['classification', 'categories', 'catalogue', 'publications'] as const) {
       await render({ ...visit, view });
@@ -76,7 +76,7 @@ for (const path of [named, id]) {
   });
 
   test(`discussion and reading links keep the scoped public address ${path}`, async () => {
-    const visit = { path, publicRealm: true, hasCatalogue: true, polls: false, current: () => true };
+    const visit = { path, classification: true, hasCatalogue: true, polls: false, current: () => true };
     await render({ ...visit, view: 'home' });
     const [discussion, reading] = host.querySelectorAll('nav');
     expect(targets(discussion!)).toEqual([`${path}?view=categories`, `${path}?view=classification`]);
@@ -84,7 +84,7 @@ for (const path of [named, id]) {
     expect(reading!.textContent).toContain(m.realm_catalogue_browse());
     expect(reading!.textContent).toContain(m.rw_realm_public_selection());
     expect(host.querySelector('button, [role="tab"], a[aria-current], a[href*="manage"]')).toBeNull();
-    await render({ ...visit, view: 'home', publicRealm: false });
+    await render({ ...visit, view: 'home', classification: false });
     expect(targets(host)).toEqual([`${path}?view=categories`, `${path}?view=catalogue`, `${path}?view=publications`]);
 
     await render({ ...visit, view: 'classification' });
@@ -110,7 +110,7 @@ test('return addresses keep the selected public page and clear filters on Home',
   ] as const) {
     await render({
       ...realmVisit(named + suffix),
-      publicRealm: true,
+      classification: true,
       hasCatalogue: true,
       polls: true,
       current: () => true,
@@ -127,7 +127,7 @@ test('Polls requires the same live reader and all links recheck their visit befo
   const visit = {
     path: named,
     view: 'home' as const,
-    publicRealm: true,
+    classification: true,
     hasCatalogue: true,
     polls: true,
     current: () => current,

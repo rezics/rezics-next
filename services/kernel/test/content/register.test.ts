@@ -275,6 +275,7 @@ if (process.argv.includes('--content-registration')) {
       'content_reply_notice',
       'content_thread_watch_notice',
       'content_board_watch_notice',
+      'content_discussion_change_notice',
       'content_feed_activity',
     ]);
     expect(absenceLines(output)).toEqual([

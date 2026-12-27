@@ -8,6 +8,7 @@ import {
   watchedChoice,
   watchedThread,
 } from '../../../kernel/fake/settings-watches';
+import { prepareDiscussionViews } from '../../../kernel/fake/discussion-views';
 import { prepareManagedDiscussions } from '../../../kernel/fake/managed-classification';
 import { m } from '../../../paraglide/messages.js';
 import { localizeHref } from '../../../paraglide/runtime.js';
@@ -18,8 +19,10 @@ function loadWatches(loseRemovalResponse = false) {
   function prepare() {
     const releaseRequests = prepareStoryServerRequests();
     const releaseFixture = install();
+    const clearViews = prepareDiscussionViews(watchSettingsAccount);
     const releaseDirectory = prepareManagedDiscussions('current');
     return () => {
+      clearViews();
       releaseDirectory();
       releaseFixture();
       releaseRequests();
@@ -54,6 +57,8 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const SavedViews: Story = { parameters: { admitted: ['realm.discussion_classifications'] } };
+export const SavedViewsAfterAccessLoss: Story = { parameters: { admitted: [] } };
 export const Inventory: Story = {
   name: 'Switch between thread and discussion watches',
   parameters: { admitted: ['realm.discussion_classifications'] },

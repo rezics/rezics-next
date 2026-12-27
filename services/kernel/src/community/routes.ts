@@ -803,6 +803,7 @@ function subjectCommunityRealmList() {
             id,
             title: t.String(),
             address: t.Optional(t.String()),
+            visibility: t.Union([t.Literal('public'), t.Literal('protected')]),
             official: t.Boolean(),
             includeInFeed: t.Boolean(),
           },
@@ -1840,6 +1841,7 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
         params: communitySubjectParams,
         query: t.Object(
           {
+            realmId: t.Optional(id),
             cursor: t.Optional(t.String({ maxLength: 4096 })),
             limit: t.Optional(t.Numeric({ minimum: 1, maximum: SUBJECT_COMMUNITY_MAX_REALMS, multipleOf: 1 })),
           },
@@ -1865,6 +1867,7 @@ export function communityRoutes(app: ReturnType<typeof createApp>, dependencies:
             id,
             { actor, deadline: job.deadline },
             {
+              ...(query.realmId === undefined ? {} : { realmId: query.realmId }),
               ...(query.limit === undefined ? {} : { limit: query.limit }),
               ...(query.cursor === undefined ? {} : { cursor: query.cursor }),
             },

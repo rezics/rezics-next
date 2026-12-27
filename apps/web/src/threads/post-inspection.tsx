@@ -3,13 +3,13 @@ import { AccountActionDialog } from '../session/account-action-dialog';
 import { FavoriteMenu } from '../favorites/menu';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { ResourceDetailsDialog } from '../resource-details';
-import { Bookmark, InfoIcon, Settings2Icon } from 'lucide-react';
+import { Bookmark, BookOpenIcon, InfoIcon, Settings2Icon } from 'lucide-react';
 import { ConversationMenu } from './conversation-tool';
 import { useContext, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
 import { parseHistoryReturnIntent } from './revision-return/history-return';
 
-type Panel = 'details' | 'tools';
+type Panel = 'details' | 'tools' | 'correction';
 
 /** Keep visited panels mounted across menu closures, including pending history and watch operations. */
 export function PostInspection({
@@ -19,6 +19,7 @@ export function PostInspection({
   detailsLabel = m.conversation_post_details(),
   details,
   readerTools,
+  correction,
   placement,
   guestSave,
   extraEntries,
@@ -30,6 +31,7 @@ export function PostInspection({
   detailsLabel?: string;
   details: ReactNode;
   readerTools?: ReactNode;
+  correction?: ReactNode;
   placement?: { source: string; current: () => boolean; reply?: boolean } | undefined;
   guestSave?: { source: string; href: string } | undefined;
   extraEntries?: (MenuEntry | undefined)[] | undefined;
@@ -46,13 +48,15 @@ export function PostInspection({
     open: restore ? ('details' as Panel) : null,
     details: !!restore,
     tools: false,
+    correction: false,
   });
   if (visit.restore !== restore) {
-    setVisit({ restore, open: restore ? 'details' : null, details: !!restore, tools: false });
+    setVisit({ restore, open: restore ? 'details' : null, details: !!restore, tools: false, correction: false });
   }
 
   const panels = [
     { id: 'details', label: detailsLabel, icon: <InfoIcon />, content: details },
+    { id: 'correction', label: m.reply_evidence_action(), icon: <BookOpenIcon />, content: correction },
     { id: 'tools', label: m.conversation_reader_tools(), icon: <Settings2Icon />, content: readerTools },
   ] as const;
 
@@ -110,7 +114,7 @@ export function PostInspection({
             label={label}
             triggerRef={triggerRef}
           >
-            {content}
+            {id !== 'correction' || visit.open === id ? content : null}
           </ResourceDetailsDialog>
         ) : null,
       )}

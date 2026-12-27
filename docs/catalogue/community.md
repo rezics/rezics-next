@@ -163,6 +163,14 @@ A discussion about the book alone cannot put the club in the directory. On wide 
 the directory beside Discussion. On phones, link to the directory below the feed. The
 [Web reader](../../apps/web/src/features/pages/subject-discussion-read.ts) pages them independently.
 
+To keep track of unanswered questions about one edition, open its Discussion view and
+choose **No visible replies**. **Linked discussions** in a related Realm starts a list
+there with the same order, reply filter and original Subject. For questions alone, choose
+**Ask a question** for that Realm and follow **View questions in…**. The Subject page
+still shows questions from across REZICS. The new link goes to that Realm's direct opening
+references and starts on its first page. With private access, open [Saved views](../products/community/realms.md#find-a-phrase-and-return-to-a-list)
+there to save or subscribe. No question is posted by these steps.
+
 With Global `context:adopt`, open [Realm settings](../../apps/web/src/community/subject-community-realm-settings.tsx)
 in this directory. Choose up to four Realms dedicated to the Subject as sources. Reserve this choice
 for groups whose discussions and reviews belong here even without a direct reference. A club covering
@@ -173,6 +181,10 @@ the **Official Realm**. That designation adds no posts or publication rights.
 rechecks the adoption and the reader's access. [Remove a source while keeping it official](../../services/kernel/test/content/subject-community-feed.test.ts).
 In the book club example, the meeting notice drops out of the book's mixed feed. Directly referenced
 openings stay eligible and the club still hosts the notice.
+
+Each discussion or review shows its publication place and why it appears here. An author link and
+a dedicated Realm can both qualify the same opening. A review brought in by the Realm can be about
+a different work or edition. Read its own target beside the score.
 
 ### Ask and return
 
@@ -195,15 +207,22 @@ through paging and publication. A sparse page can still offer a continuation.
 [Reply search](../../apps/web/src/threads/navigation.md#search-replies-across-discussions) uses the
 current window, excludes quotations and keeps each question's anchor.
 
-A reply count opens the conversation at Replies, including for guests. The
-[Thread return](../../apps/web/src/features/pages/subject-community-navigation.ts) requires a direct
-Subject reference and a matching row, even when a dedicated Realm supplied the card. For a notice
-without that reference, use the browser's **Back** button. An admitted return retains both cursors,
-order and publication choice. Restore focus to the question or reply link, falling back to its region when
-the row disappears. A later focus choice wins.
+A reply count opens the conversation at Replies, including for guests. A
+[Thread return](../../apps/web/src/threads/thread-subject-return.ts) follows the current opening’s
+direct reference, even beyond the first four displayed Subjects. For a meeting notice or review
+without that reference, check the actual publication place against the Subject’s dedicated sources
+for the current reader. Show a separate return to Discussion without adding an author link.
+Questions always require a direct reference. Keep both cursors, order and publication choice.
+Restore focus to the matching title or reply link, falling back to the feed when the row disappears.
+A later focus choice wins.
 
-The [Thread reader](../../apps/web/src/threads/actions.md#accepted-answers) owns the gated answer
-preview and announces selection after confirming the exact reply revision. The general page finds
+In Questions, mixed Discussion and a place's discussion list, **Accepted answer** opens the exact
+revision the author selected. A later edit leaves the selection unchanged. Browser **Back** returns
+to the same list. Spoilers keep the link without the excerpt. A hidden answer leaves no link or
+status. The [Thread reader](../../apps/web/src/threads/actions.md#accepted-answers) announces
+selection after confirming the exact reply revision.
+
+The general page finds
 [quotations](../../services/kernel/src/semantic/docs/subject-reading.md#subject-community-quotation-candidates)
 through current direct work and speaker relations. A selected Context can expose quotations through
 its declared relations. Check source references, speaker and creator separately on the quotation reader.

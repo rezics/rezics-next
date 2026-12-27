@@ -112,7 +112,12 @@ export type HostedBookReaderProps = {
   /** A route can leave a refused selection without reopening it through ordinary Contents navigation. */
   renderRecovery?: (retrySelection: boolean) => ReactNode;
   /** Native Library checkpoint controls share the admitted page lifetime. */
-  renderCheckpoint?: (page: BookPage, isCurrent: () => boolean, position: ReaderPassagePosition) => ReactNode;
+  renderCheckpoint?: (
+    page: BookPage,
+    isCurrent: () => boolean,
+    position: ReaderPassagePosition,
+    ending: HTMLElement | null,
+  ) => ReactNode;
   /** Private named passages are independent of the single saved reading position. */
   renderBookmarks?: (page: BookChapterPage, isCurrent: () => boolean, position: ReaderPassagePosition) => ReactNode;
   /** The installed host can offer discussion navigation for the currently admitted chapter. */
@@ -363,6 +368,7 @@ function BookReaderView({
   );
   const display = useBookDisplay();
   const page = state.page;
+  const [ending, setEnding] = useState<HTMLDivElement | null>(null);
   const selectedRelease = page?.address.publication.releaseRevisionId;
   const earlierRelease =
     state.state === 'ready' &&
@@ -817,7 +823,13 @@ function BookReaderView({
   const checkpoint =
     page && renderCheckpoint ? (
       <ProgressRegion key={JSON.stringify(page.address)} unavailable={m.book_reader_progress_unavailable({}, options)}>
-        <CheckpointOwner render={renderCheckpoint} page={page} current={isPageCurrent} position={checkpointPosition} />
+        <CheckpointOwner
+          ending={ending}
+          render={renderCheckpoint}
+          page={page}
+          current={isPageCurrent}
+          position={checkpointPosition}
+        />
       </ProgressRegion>
     ) : null;
   const trail =
@@ -1071,6 +1083,13 @@ function BookReaderView({
                 {step(page.previous, false)}
                 {step(page.next, true)}
               </nav>
+            )}
+            {!offline && renderCheckpoint && state.state === 'ready' && page.next.state === 'end' && (
+              <div
+                ref={setEnding}
+                data-book-reader-tools
+                className="mx-auto w-full min-w-0 max-w-3xl border-t pt-3 empty:hidden"
+              />
             )}
             {!offline && (renderDiscussion || renderChapterActions) ? (
               <div
@@ -1371,13 +1390,20 @@ function CheckpointOwner<Page extends BookPage>({
   page,
   current,
   position,
+  ending = null,
 }: {
-  render: (page: Page, isCurrent: () => boolean, position: ReaderPassagePosition) => ReactNode;
+  ending?: HTMLElement | null;
+  render: (
+    page: Page,
+    isCurrent: () => boolean,
+    position: ReaderPassagePosition,
+    ending: HTMLElement | null,
+  ) => ReactNode;
   page: Page;
   current: () => boolean;
   position: ReaderPassagePosition;
 }) {
-  return render(page, current, position);
+  return render(page, current, position, ending);
 }
 
 function ProgressOwner({

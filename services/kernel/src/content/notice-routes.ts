@@ -43,7 +43,16 @@ const noticeParams = t.Object({ accountId: t.String(), noticeId: t.String() }, {
 const muteParams = t.Object({ accountId: t.String(), threadId: t.String() }, { additionalProperties: false });
 const muteState = t.Object({ muted: t.Boolean() }, { additionalProperties: false });
 const muteId = t.String({ format: 'uuid' });
-const inboxKind = t.Optional(t.Union([t.Literal('reply'), t.Literal('mention'), t.Literal('moderation_decision')]));
+const inboxKind = t.Optional(
+  t.Union([
+    t.Literal('reply'),
+    t.Literal('mention'),
+    t.Literal('answer_change'),
+    t.Literal('status_change'),
+    t.Literal('discussion_view'),
+    t.Literal('moderation_decision'),
+  ]),
+);
 function mutePage() {
   return memoizedValue(mutePage, () =>
     t.Object(
@@ -102,6 +111,9 @@ function item() {
         t.Literal('mention'),
         t.Literal('thread_watch'),
         t.Literal('publication_activity'),
+        t.Literal('answer_change'),
+        t.Literal('status_change'),
+        t.Literal('discussion_view'),
         t.Literal('geo_subscription'),
         t.Literal('moderation_decision'),
       ]),
@@ -169,6 +181,7 @@ function item() {
           threadTitle: t.Union([t.String(), t.Null()]),
           boardTitle: t.Union([t.String(), t.Null()]),
           subjectId: t.Optional(t.String()),
+          status: t.Optional(t.String({ minLength: 1, maxLength: 80 })),
         },
         { additionalProperties: false },
       ),

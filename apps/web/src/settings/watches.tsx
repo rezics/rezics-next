@@ -18,8 +18,10 @@ import { Pagination } from '@rezics/ui/shadcn/pagination';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { getLocale } from '../paraglide/runtime.js';
+import { DiscussionViews } from '../community';
 import { AccountConfirmationDialog } from '../accounts/confirmation-dialog';
 import { useWatchSelection } from './watch-selection';
+import { useClassificationRefresh } from '../community/realm-community/classification-refresh';
 import { useWatchChoiceAdmission } from '../threads/board-watch/choice-admission';
 import {
   ContentSection,
@@ -111,6 +113,7 @@ export function WatchesSection({
   return (
     <OwnedWatches
       accountId={owner.subject ?? ''}
+      current={owner.readCurrent}
       controller={entry.controller}
       initialReturn={initialReturn}
       onVisitTarget={onVisitTarget}
@@ -120,11 +123,13 @@ export function WatchesSection({
 
 function OwnedWatches({
   accountId,
+  current,
   controller,
   initialReturn,
   onVisitTarget,
 }: {
   accountId: string;
+  current: () => boolean;
   controller: WatchController;
   initialReturn: WatchReturnReceipt | null;
   onVisitTarget?: WatchesSectionProps['onVisitTarget'];
@@ -132,6 +137,7 @@ function OwnedWatches({
   useWatchChoiceAdmission(accountId, controller.observeChoices);
   const state = useSyncExternalStore(controller.subscribe, controller.snapshot, controller.snapshot);
 
+  useClassificationRefresh(state.rows.some((row) => !!row.target?.scope), controller.refresh);
   const rows = useRef<HTMLUListElement>(null);
   const selectPage = useRef<HTMLButtonElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
@@ -379,6 +385,7 @@ function OwnedWatches({
             >
               {m.settings_watches_board()}
             </Button>
+            <DiscussionViews accountId={accountId} current={current} />
           </div>
           {state.returnOutcome === 'restored' ? (
             <p role="status">{m.settings_watches_returned()}</p>

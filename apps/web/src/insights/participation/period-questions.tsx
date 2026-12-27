@@ -11,11 +11,11 @@ import {
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { useId, useLayoutEffect, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
-import { boardQuestionStatuses, type BoardQuestionStatus } from '../../threads/board-question-status';
+import { boardReplyStatuses, type BoardReplyStatus } from '../../threads/board-question-status';
 import type { Period } from '../activity';
 import type { Discussion, Observation, PublicReply } from './contract';
 
-type Status = BoardQuestionStatus | PublicReply['status'];
+type Status = BoardReplyStatus | PublicReply['status'];
 type Choice = { scope: string; status: Status };
 type Opener = Choice & { entry: string; threadId: string };
 const openers = new WeakMap<AnyRouter, Opener>();
@@ -24,7 +24,7 @@ const labels = {
   none: m.gapresponse_none,
   present: m.rwreplies_with,
   unavailable: m.rwreplies_unconfirmed,
-  'no-public-replies': m.board_question_no_public_replies,
+  'no-replies': m.board_question_no_public_replies,
   unaccepted: m.board_question_unaccepted,
   answered: m.board_question_answered,
 };
@@ -49,7 +49,7 @@ export function usePeriodQuestions(
       return hasReplyFilter && (replies.get(threadId) ?? 'unavailable') === status;
     return questions.get(threadId) === status;
   }
-  const questionOptions = boardQuestionStatuses.filter((status) =>
+  const questionOptions = boardReplyStatuses.filter((status) =>
     selected.rows.some((row) => questions.get(row.id) === status),
   );
   const replyOptions = (['none', 'present', 'unavailable'] as const).filter(
@@ -92,7 +92,13 @@ export function usePeriodQuestions(
     replyFor: (threadId: string) => {
       if (status || !hasReplyFilter) return undefined;
       const response = replies.get(threadId) ?? 'unavailable';
-      return questions.has(threadId) && response !== 'unavailable' ? undefined : response;
+      const question = questions.get(threadId);
+      const samePresence =
+        question &&
+        question !== 'unknown' &&
+        response !== 'unavailable' &&
+        (question === 'no-replies') === (response === 'none');
+      return samePresence ? undefined : response;
     },
     rows: status ? selected.rows.filter((row) => matches(row.id, status)) : selected.rows,
     control: available.length > 0 && (
