@@ -9,13 +9,15 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Command, Preview } from './actions';
-import { SelectionForm } from './selection-form';
+import { initialMessageIds, SelectionForm } from './selection-form';
 import { help, row } from './common';
 import { CheckField } from './fields';
 import { ExportConversation, Transcript } from './transcript';
 
 type Props = {
-  source: { draft: ConversationDraft; preview: Preview | undefined; clear: () => void } | { local: Conversation };
+  source:
+    | { draft: ConversationDraft; preview: Preview | undefined; clear: () => void }
+    | { local: Conversation; textOnly?: boolean };
   initialSelection?: string[] | undefined;
   disabled: boolean;
   send: (action: Command) => void;
@@ -27,12 +29,12 @@ export function Publication({ source, initialSelection, disabled, send, cancel }
   const conversation = 'local' in source ? source.local : source.draft.conversation;
   const preview = 'local' in source ? localPreview : source.preview?.conversation;
   const previewTitle = 'local' in source ? m.conversation_local_preview() : m.conversation_public_preview();
-  const { messages } = conversation;
+  const textOnly = 'local' in source && source.textOnly;
   const [selection, update] = useState<ConversationSelection>(() => ({
     title: conversation.title,
     anonymous: true,
     edited: !!conversation.edited,
-    messageIds: initialSelection ?? messages.map((message) => message.id),
+    messageIds: initialSelection ?? initialMessageIds(conversation),
   }));
   const [permission, confirm] = useState(false);
   const top = useRef<HTMLDivElement>(null);
@@ -113,14 +115,14 @@ export function Publication({ source, initialSelection, disabled, send, cancel }
             setInvalid(false);
             update(next);
           }}
-          heading={'local' in source ? m.conversation_prepare() : m.conversation_select()}
-          description={m.conversation_review_warning()}
+          heading={m.conversation_txt_choose()}
+          description={'draft' in source ? m.conversation_txt_choice() : m.conversation_txt_local()}
           titleLabel={'local' in source ? m.thread_title_label() : m.conversation_public_title()}
-          previewTitle={previewTitle}
+          previewTitle={textOnly ? undefined : previewTitle}
           cancelLabel={m.action_cancel()}
           error={invalid ? m.conversation_invalid() : ''}
           disabled={disabled}
-          prepare={prepare}
+          prepare={textOnly ? undefined : prepare}
           cancel={cancel}
         />
       )}

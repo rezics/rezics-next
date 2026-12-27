@@ -130,7 +130,7 @@ export function ImportForm({ start, visitor }: ImportProps) {
     reader.read(request, (result) => {
       wait(false);
       returning.current = 'top';
-      if (result.kind === 'failed' || result.kind === 'preview') {
+      if (result.kind !== 'list' && result.kind !== 'item') {
         reader.stop();
         show(undefined);
         report('failed');
