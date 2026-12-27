@@ -15,7 +15,7 @@ const selection = v.omit(v.strictObject(classificationSelection), ['fieldsOnly',
 const fields = { name: policyName, realmId: id, selection };
 const response = v.strictObject({
   views: v.pipe(
-    v.array(v.strictObject({ ...fields, viewId: id, revision, subscribed: v.boolean(), supportsAlerts: v.boolean() })),
+    v.array(v.strictObject({ ...fields, viewId: id, revision, subscribed: v.boolean() })),
     v.maxLength(20),
     v.check((rows) => new Set(rows.map((row) => row.viewId)).size === rows.length),
   ),

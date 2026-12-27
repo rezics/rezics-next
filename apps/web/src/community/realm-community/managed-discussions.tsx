@@ -69,6 +69,14 @@ export function RealmClassification(props: Props) {
 const textLink =
   'inline-flex ui-control max-w-full items-center gap-2 rounded-sm text-sm font-medium wrap-anywhere underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring';
 
+function sortLabels() {
+  return {
+    newest: m.library_sort_newest(),
+    oldest: m.library_sort_oldest(),
+    active: m.discussion_sort_active(),
+  };
+}
+
 function Conditions({
   summary,
   path,
@@ -131,16 +139,11 @@ function Conditions({
     });
   }
   if (summary) {
-    const order: string = query.sort ?? 'newest';
     const options = [
       ...list.map(({ title }) => title),
       selected.length > 1 ? (query.match ? m.rcm_any() : m.rcm_all()) : '',
       query.descendants ? m.rcm_descendants() : '',
-      order === 'oldest'
-        ? m.library_sort_oldest()
-        : order === 'active'
-          ? m.board_sort_active()
-          : m.library_sort_newest(),
+      sortLabels()[query.sort ?? 'newest'],
     ];
     return (
       <details className="text-muted-foreground">
@@ -293,11 +296,7 @@ function Results({
   const { page, authors, now } = listing;
   const { cursor, sort, ...selection } = query;
   const { realmId } = page;
-  const orders = {
-    newest: m.library_sort_newest(),
-    oldest: m.library_sort_oldest(),
-    active: m.discussion_sort_active(),
-  };
+  const orders = sortLabels();
   const first = { ...selection, ...(sort ? { sort } : {}) };
   const views =
     accountId && 'policyRevision' in page ? (

@@ -340,12 +340,12 @@ const reports = [
 ] as const;
 let bugReports: ReturnType<typeof createBugReports> | undefined;
 
-function createBugReports(modelId: string) {
+function createBugReports(subjectId: string) {
   const discussions = reports.map(([title, description], index) => {
     const item = fixtureThread(400 + index * 3, title, description, '2026-11-0' + (6 - index), 'd'.repeat(64), {
       question: true,
     });
-    const subjectIds = [modelId];
+    const subjectIds = [subjectId];
     return { ...item, subjectIds, firstPost: { ...item.firstPost, subjectIds } };
   });
   const footnotes = discussions.at(-1)!;
@@ -385,8 +385,8 @@ function createBugReports(modelId: string) {
   return { discussions, replies };
 }
 
-export function prepareBugReports(modelId: string) {
-  const visit = createBugReports(modelId);
+export function prepareBugReports(subjectId: string) {
+  const visit = createBugReports(subjectId);
   bugReports = visit;
   return {
     discussions: visit.discussions,

@@ -242,20 +242,26 @@ fresh directory read. The ordinary selection link carries no private name, view 
 
 To revise the view, apply the desired filters, choose **Update view** on its row and confirm the
 name and replacement. Each save leaves the view unsubscribed. **Subscribe** enrolls that view
-for new matching publications. **Unsubscribe** keeps the saved view. Neither changes your
+for the first match on each new Thread. **Unsubscribe** keeps the saved view. Neither changes your
 account's notification settings.
 
 If you subscribe while saved view notifications are off, the dialog confirms **Subscribed**.
-The view stays subscribed and matching publications do not reach your Inbox through that
+The view stays subscribed and matches do not reach your Inbox through that
 subscription. Choose **Notification settings** in the dialog to check the
 [account switch](../settings/notification-target.ts) for all subscribed views. Switching it on
 allows future matches. It does not replay earlier refusals.
 
-Include subcategories, require an empty assignment field, limit the view to
-questions or require a phrase in the title or opening. Filters for approvals, answer status or
-reply status are for reading only.
-The [native rules](../../../../services/kernel/src/content/discussion-views.md#new-publication-alerts)
-determine which selections support alerts. Keep all filters when a view is available only for reading.
+Every valid saved selection supports subscriptions. For example, choose **Bugs**, an edition
+linked in the opening post, **Questions only** and **No visible replies**. An opening has to
+meet all four conditions. Choose **No visible accepted answer** instead to include questions
+with visible replies that have no visible accepted answer. Sort order controls reading only.
+
+Only Threads published after the subscription starts can qualify. A Thread can first match at
+publication or later when someone replies, approves a link or accepts an answer. The
+[native matcher](../../../../services/kernel/src/content/discussion-views.md#new-publication-alerts)
+checks the complete selection under the recipient's current access. A Thread can generate at
+most one saved view notification across all the reader's subscriptions. The notice opens the
+Thread and leaves the reader's private view name and filters out of the Inbox.
 [Discussion notifications](../threads/board-watch.md) remains an independent place watch.
 
 The [account request](realm-community/discussion-view-transport.ts) reads up to 20 private views on

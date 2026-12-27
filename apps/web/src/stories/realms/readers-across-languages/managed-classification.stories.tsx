@@ -7,9 +7,10 @@ import {
   featured,
   prepareManagedDiscussions,
   readingSection,
+  verifiedModel,
 } from '../../../kernel/fake/managed-classification';
 import { prepareDiscussionViews } from '../../../kernel/fake/discussion-views';
-import { linkedModel } from '../../../kernel/fake/realm-discovery';
+import { japaneseEdition, linkedModel } from '../../../kernel/fake/realm-discovery';
 import {
   interfaceRealmId,
   interfaceRealmDiscussionThreads,
@@ -160,6 +161,50 @@ export const Section: Story = { render: render({ filters: comparingEditions }) }
 export const Combined: Story = {
   render: render({ filters: comparingEditions + ',' + featured, subjectId: linkedModel.id }),
 };
+const editionQuestions = {
+  filters: bugsSection,
+  subjectId: japaneseEdition.id,
+  questionsOnly: 'yes',
+  replyStatus: 'no-replies',
+  sort: 'active',
+} satisfies ManagedFilters;
+export const EditionQuestions: Story = {
+  render: render(editionQuestions, 'edition', participationAccountId, 'empty'),
+};
+export const SubscribeToEditionQuestions: Story = {
+  ...EditionQuestions,
+  tags: ['interaction', '!dev'],
+  play: async (context) => {
+    await pageReady(context);
+    const { canvas, canvasElement, userEvent } = context;
+    await userEvent.click(await canvas.findByRole('link', { name: m.threads_next_page() }));
+    await expect(await canvas.findByRole('link', { name: 'The glossary repeats the first entry' })).toBeVisible();
+    await expect(canvas.queryByRole('link', { name: 'Why do translated footnotes disappear?' })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', { name: m.rcv_title() }));
+    const body = within(canvasElement.ownerDocument.body);
+    const panel = within(await body.findByRole('dialog', { name: m.rcv_title() }));
+    const name = 'Japanese paperback questions';
+    await userEvent.type(await panel.findByLabelText(m.rcv_name()), name);
+    await userEvent.click(panel.getByRole('button', { name: m.rcv_save() }));
+    const row = () => within(panel.getByRole('group', { name }));
+    await waitFor(() => expect(row().getByRole('button', { name: m.rcv_start() })).toBeVisible());
+    await userEvent.click(row().getByRole('button', { name: m.rcv_start() }));
+    await waitFor(() => expect(row().getByRole('button', { name: m.rcv_stop() })).toBeVisible());
+    const saved = panel.getByRole('link', { name });
+    const address = new URL(saved.getAttribute('href')!, 'https://rezics.invalid');
+    await expect(Object.fromEntries(address.searchParams)).toEqual({
+      view: 'classification',
+      source: 'managed',
+      filters: bugsSection,
+      subject: japaneseEdition.id,
+      questionsOnly: 'yes',
+      replyStatus: 'no-replies',
+      sort: 'active',
+    });
+    await userEvent.click(saved);
+    await expect(await canvas.findByRole('link', { name: 'Long chapters lose their final paragraph' })).toBeVisible();
+  },
+};
 export const SaveFirstView: Story = { render: render(combined, 'current', realmSettingsOwnerId, 'empty') };
 export const LostViewChange: Story = { render: render(combined, 'current', realmSettingsOwnerId, 'lost') };
 const relatedQuestions = {
@@ -171,7 +216,12 @@ const relatedQuestions = {
 } satisfies ManagedFilters;
 export const RelatedQuestions: Story = { render: render(relatedQuestions) };
 export const RetrySavedView: Story = {
-  render: render(relatedQuestions, 'current', realmSettingsOwnerId, 'lost'),
+  render: render(
+    { ...relatedQuestions, filters: relatedQuestions.filters + ',' + verifiedModel, replyStatus: 'unaccepted' },
+    'current',
+    realmSettingsOwnerId,
+    'lost',
+  ),
   tags: ['interaction', '!dev'],
   play: async (context) => {
     await pageReady(context);
@@ -194,7 +244,8 @@ export const RetrySavedView: Story = {
     const saved = retry.getByRole('link', { name });
     const url = new URL(saved.getAttribute('href')!, 'https://rezics.invalid');
     await expect(url.searchParams.get('subject')).toBe(linkedModel.id);
-    await expect(url.searchParams.get('filters')).toBe(relatedQuestions.filters);
+    await expect(url.searchParams.get('filters')).toBe(relatedQuestions.filters + ',' + verifiedModel);
+    await expect(url.searchParams.get('replyStatus')).toBe('unaccepted');
     await expect(url.searchParams.get('query')).toBe(relatedQuestions.query);
     await expect(url.searchParams.get('questionsOnly')).toBe('yes');
     await expect(url.searchParams.get('descendants')).toBe('yes');

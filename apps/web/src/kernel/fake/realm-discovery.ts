@@ -61,7 +61,7 @@ function directoryRows(rows: typeof concepts) {
 
 export const japaneseConcept = { id: peopleReadingId(41), name: 'Japanese' };
 // The existing release-fidelity edition is a catalogue hit, but does not match the Concept type.
-const japaneseEdition = {
+export const japaneseEdition = {
   id: '00000000-0000-4000-8000-00000000a101',
   type: 'bf:Instance',
   labels: { en: 'Japanese paperback' },
