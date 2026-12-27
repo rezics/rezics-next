@@ -1,6 +1,6 @@
 ---
 title: "REZICS Desktop"
-description: "Open a workspace in its own window, choose where to start, pin a public work or keep a chapter offline."
+description: "Find a product, open it beside your draft, choose where to start or keep a chapter offline."
 ---
 
 Desktop is a development app for Linux, macOS and Windows. It opens the
@@ -9,27 +9,31 @@ and your local pins. Each window has its own Back and Forward history.
 
 ## Open a workspace
 
-While reading a chapter, choose **Workspace → Open in New Window → Studio**.
-Your chapter stays open. To review a conversation alongside your draft, repeat the
-command and choose **Conversations**. Choose **Knowledge** to start a note.
-You can close each workspace window independently.
+Choose **Workspace → All Products** to see [what each product does](web.md#choose-a-starting-point).
+All commands under **Open in This Window** replace the page in the focused window.
+Save your changes before leaving. Use **View → Back** to return.
 
-To replace the page in the focused window, choose **Workspace → Studio in This Window**
-or the corresponding command for Knowledge or Conversations. Use **View → Back** to return.
+To check two editions while writing, choose **Workspace → Open in New Window → Compare**.
+Your draft stays open in its original window. Switch back to it or close Compare when
+you finish. You can also close a new window at the sign-in prompt. If a product fails
+to load, choose **Try Again** or **Close Window**. When the window has a previous
+page, **Go Back** returns to it.
 
-On Windows, press **Alt+W**, then **K**, **S** or **C** for the current window.
-Press **Alt+W**, then **N**, then the same letter for a new window. **Escape** backs
-out of a menu. Desktop keeps the current website language when available. Otherwise
-the website chooses. If prompted, sign in to continue to the workspace. You can
-close a new window at the sign-in prompt and keep working in the original one.
+On Windows, press **Alt+W**, then **P** for All Products. For Compare, press **Alt+W**,
+then **N**, then **M** to open a new window, or **Alt+W**, then **M** to replace the
+current page. Use **K** for Notes (Knowledge), **S** for Studio or **C** for Dialogue
+(Conversations) in place of **M**. **Escape** backs out of a menu.
+
+Desktop opens each product on the configured website in the current page’s language
+when available. Otherwise the website chooses.
 
 ## Choose where to start
 
-Choose **Workspace → At Startup** and select a workspace. The menu marks your
-current choice. On Windows, press **Alt+W**, then **A**, then **K**, **S** or **C**.
-Open windows stay where they are. For this site, Desktop remembers the workspace
-and the page’s language when available. The choice contains no draft, item title
-or private address. Workspace addresses cannot be pasted as shared links or pinned.
+Choose **Workspace → At Startup** and select a product. For Compare on Windows,
+press **Alt+W**, then **A**, then **M**. The menu marks your choice. Open windows stay
+where they are. For this site, Desktop remembers only the product and, when available,
+the page’s language. Compare starts with empty fields. Workspace addresses cannot be
+pasted as shared links or pinned.
 
 When you launch Desktop with a shared Subject or chapter link, that link opens first.
 Otherwise a selected workspace opens even if you were reading a chapter. If you
