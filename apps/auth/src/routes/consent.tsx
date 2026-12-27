@@ -1,6 +1,6 @@
 import { AppMark } from '../connected-app-row';
 import { ClientIdentifier, PermissionAccount } from '../permission-identity';
-import { createFileRoute, useBlocker, useRouter } from '@tanstack/react-router';
+import { createFileRoute, Link, useBlocker, useRouter } from '@tanstack/react-router';
 import { AuthButton as Button } from '../button';
 import {
   useCallback,
@@ -69,9 +69,10 @@ function ConsentRequest({
   notices: ConsentNotices;
   outcomes: ReturnType<typeof createConsentRequestReturn>;
 }) {
+  const hasRequest = !invalid && !!clientId;
   const [{ state, consent, approved, pending, message, uncertain, unattributedUncertain, history }, setDecision] =
     useState<ConsentDecision>({
-      state: clientId && !invalid ? 'loading' : 'not-found',
+      state: hasRequest ? 'loading' : 'not-found',
       pending: false,
       uncertain: false,
       unattributedUncertain: false,
@@ -169,13 +170,16 @@ function ConsentRequest({
     };
   }, [clientId, scope, invalid, outcomes]);
 
+  const lookupUnavailable = hasRequest && (state === 'not-found' || state === 'failed');
   useLayoutEffect(() => {
     if (state === 'loading' || focusAfterRead.current) {
       if (state === 'failed' && focusAfterRead.current) readRetry.current?.focus();
       else focusSummary();
+      // Focusing the retry alone can leave the separate Connected apps link below the viewport.
+      if (lookupUnavailable) summary.current?.scrollIntoView?.({ block: 'nearest' });
       if (state !== 'loading') focusAfterRead.current = false;
     } else if (document.activeElement === document.body) focusSummary();
-  }, [state, consent, focusSummary]);
+  }, [state, consent, focusSummary, lookupUnavailable]);
 
   useEffect(() => {
     if (message && document.activeElement !== readRetry.current) alert.current?.focus();
@@ -195,17 +199,12 @@ function ConsentRequest({
     />
   );
   const reviewCurrent =
-    !invalid &&
+    hasRequest &&
     !pending &&
     state !== 'loading' &&
-    (history !== 'none' ||
-      uncertain ||
-      unattributedUncertain ||
-      state === 'failed' ||
-      state === 'not-found' ||
-      state === 'signed-out') ? (
+    (history !== 'none' || uncertain || unattributedUncertain || lookupUnavailable || state === 'signed-out') ? (
       <Button ref={readRetry} type="button" variant={state === 'approved' ? 'default' : 'outline'} onClick={retry}>
-        {m.auth_consent_review_current()}
+        {lookupUnavailable ? m.auth_consent_check_request() : m.auth_consent_review_current()}
       </Button>
     ) : null;
 
@@ -213,7 +212,7 @@ function ConsentRequest({
     <>
       {historyFirst ? notice : null}
       <div
-        className="auth-login-form scroll-mt-4 outline-offset-4"
+        className="auth-login-form scroll-my-4 outline-offset-4"
         ref={summary}
         tabIndex={-1}
         aria-label={m.auth_consent_heading()}
@@ -302,15 +301,25 @@ function ConsentRequest({
             ) : null}
           </>
         ) : null}
-        {state !== 'approved' ? reviewCurrent : null}
         {message ? (
           <ErrorAlert tabIndex={-1} ref={alert}>
             {message}
           </ErrorAlert>
         ) : null}
-        <a className="w-fit py-2 underline underline-offset-4" href="/security" onClick={navigate}>
-          {m.auth_security_heading()}
-        </a>
+        {lookupUnavailable ? <p className="text-sm text-muted-foreground">{m.auth_consent_lookup_limit()}</p> : null}
+        {state !== 'approved' ? reviewCurrent : null}
+        {lookupUnavailable ? (
+          <div className="grid gap-1 border-t pt-4">
+            <p className="text-sm">{m.auth_consent_check_grants()}</p>
+            <Link to="/security" hash="connections" preload={false} className="w-fit py-2 underline underline-offset-4">
+              {m.auth_security_connections()}
+            </Link>
+          </div>
+        ) : (
+          <a className="w-fit py-2 underline underline-offset-4" href="/security" onClick={navigate}>
+            {m.auth_security_heading()}
+          </a>
+        )}
       </div>
       {!historyFirst ? notice : null}
       <ConsentDepartureView

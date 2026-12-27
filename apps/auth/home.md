@@ -10,7 +10,8 @@ The Auth brand and `/` open REZICS Account. The identity panel sits beside task 
 above them on a narrow screen. One private `POST /account-identity` supplies the current account's email when
 present and its ID behind a disclosure. Neither establishes permissions, human kind or operator status. A signed-in
 visitor can switch accounts through the existing sign-in chooser. Signed-out, refused and unavailable reads stay
-distinct. The unavailable state offers Retry, sign-in and recovery without assuming sign-out.
+distinct. When sign-in status is unknown, the primary action checks the current account again.
+Sign-in, registration and recovery remain available. Sign-in becomes primary only after confirmed sign-out.
 
 The checkup, devices, connected apps and activity come first. Sign-in methods, apps, profile and account
 management stay available in every read state. Links open [Security](security.md#security) at the requested section,

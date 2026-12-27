@@ -8,7 +8,9 @@ Keep the executed query and its applied constraints visible. On a standalone pub
 Edition search, use the header for the title when it still shows the submitted text. Keep an
 accessible page heading and show it visibly if the header holds a different draft. Put the
 [filter opener](criteria.md#edit-a-book-search) and every removable constraint before the sort,
-including on an empty page. Elsewhere show the first two filters and one more if both a Subject
+including on an empty page. On phones, multiple length filters can place each quantity name
+above its exact bounds to fit side by side. Keep separate removal links and let long ranges wrap.
+Elsewhere show the first two filters and one more if both a Subject
 family and an exact kind would hide the next facet. Expand the rest in place.
 Number duplicate labels to match the operands in details. Name a [released filter](criteria.md#inspect-a-released-filter)
 by its current public label and stable reference. Keep the reference visible if the name disappears.
@@ -187,6 +189,10 @@ or oversized pages as 422 before projection or cursor advancement. Retry-After a
 outer and selected-leaf refusals, never to that admission error.
 
 ## Return focus to the right occurrence
+
+When keyboard removal moves focus from a filter to Results, keep the start of Results clear of
+the header and phone navigation as rows and labels load. Stop adjusting the view when the
+reader interacts, focus leaves Results or navigation resumes.
 
 [Activated navigation](search-window/focus.ts) can hand focus once to the surviving navigation
 or recovery action, otherwise to the named results region. Leave room for controls when focusing

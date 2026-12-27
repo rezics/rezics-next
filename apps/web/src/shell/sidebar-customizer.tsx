@@ -1,11 +1,11 @@
-import { useContext, useRef, useState } from 'react';
+import { useContext, useId, useRef, useState } from 'react';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Menu } from '@rezics/ui/menu';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { ArrowDown, ArrowUp, SlidersHorizontal, GripVertical, Plus, Settings2, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, SlidersHorizontal, GripVertical, Plus, Settings2, Star, StarOff, X } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { feedLimitReached, toggleFeedPin, type PinnableFeed } from '../feeds/model';
 import { arrangeSources, sidebarFeeds } from '../feeds/sidebar';
@@ -24,14 +24,26 @@ import {
 } from './sidebar-model';
 import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 
-function Reorder({ index, length, onMove }: { index: number; length: number; onMove: (to: number) => void }) {
+function Reorder({
+  index,
+  length,
+  name,
+  onMove,
+}: {
+  index: number;
+  length: number;
+  name: string;
+  onMove: (to: number) => void;
+}) {
   return (
     <>
       <Button
         type="button"
         variant="ghost"
         size="icon-sm"
-        aria-label={m.editor_preferences_move_up()}
+        aria-label={m.editor_preferences_move_up() + ' · ' + name}
+        title={m.editor_preferences_move_up()}
+        className="ui-touch-target"
         disabled={!index}
         onClick={() => onMove(index - 1)}
       >
@@ -41,7 +53,9 @@ function Reorder({ index, length, onMove }: { index: number; length: number; onM
         type="button"
         variant="ghost"
         size="icon-sm"
-        aria-label={m.editor_preferences_move_down()}
+        aria-label={m.editor_preferences_move_down() + ' · ' + name}
+        title={m.editor_preferences_move_down()}
+        className="ui-touch-target"
         disabled={index === length - 1}
         onClick={() => onMove(index + 1)}
       >
@@ -100,10 +114,11 @@ export function SidebarCustomizer({
   const [reset, setReset] = useState(false);
   const [error, setError] = useState(false);
   const [original, setOriginal] = useState('');
-  const focusAfterAdd = useRef<string | null>(null);
-  function focusAdded(key: string, node: HTMLElement | null) {
-    if (!node || focusAfterAdd.current !== key) return;
-    focusAfterAdd.current = null;
+  const starHelp = useId();
+  const focusAfterChange = useRef<string | null>(null);
+  function restoreFocus(key: string, node: HTMLElement | null) {
+    if (!node || focusAfterChange.current !== key) return;
+    focusAfterChange.current = null;
     node.focus();
   }
   const changed = open && original !== JSON.stringify(settings);
@@ -128,7 +143,6 @@ export function SidebarCustomizer({
     }
   }
   const zones = items.filter((item) => item.kind === 'zone');
-  const label = (key: string) => (choices.get(key) ?? personalLink(key))?.title ?? m.library_subject_unavailable();
   return (
     <Dialog
       open={open}
@@ -152,7 +166,7 @@ export function SidebarCustomizer({
         <Settings2 aria-hidden className="size-4" />
         {m.sidebar_customize()}
       </DialogTrigger>
-      <DialogContent className="max-h-[94dvh] grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-2 p-4 sm:p-6 sm:max-w-xl">
+      <DialogContent className="max-h-[94dvh] data-nested:ring-[100vmax] data-nested:ring-black/80 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] gap-2 p-4 sm:p-6 sm:max-w-xl">
         <DialogTitle className="pe-9">{m.sidebar_customize()}</DialogTitle>
         <fieldset disabled={busy} className="min-w-0 overflow-y-auto overscroll-contain px-1">
           <p className="py-2 text-muted-foreground">{m.sidebar_hint()}</p>
@@ -171,7 +185,7 @@ export function SidebarCustomizer({
                 disabled: busy || atCapacity(feed),
                 onSelect: () => {
                   if (busy || feed.pinned || atCapacity(feed)) return;
-                  if (unplaced.length === 1) focusAfterAdd.current = id;
+                  if (unplaced.length === 1) focusAfterChange.current = id;
                   changePin(feed);
                 },
               }))}
@@ -186,12 +200,78 @@ export function SidebarCustomizer({
               const custom = section.id.startsWith('custom:');
               const favorite = section.id === 'favorites';
               const keys = favorite ? draft.favorites : section.items;
+              const manageStars = favorite && keys.length > 0;
               const available =
                 expanded === section.id && (kind || custom)
                   ? items.filter((item) => (custom || item.kind === kind) && !keys.includes(itemKey(item)))
                   : [];
               const setKeys = (items: string[]) =>
                 favorite ? setDraft({ ...draft, favorites: items }) : patch(section, { items });
+              const optionsButton = (!feed || 'sources' in feed) && (
+                <Button
+                  type="button"
+                  variant={manageStars ? 'outline' : 'ghost'}
+                  size={manageStars ? 'sm' : 'icon-sm'}
+                  className={
+                    manageStars ? 'ui-touch-target mb-3 h-auto w-full gap-2 whitespace-normal py-2' : 'ui-touch-target'
+                  }
+                  aria-expanded={expanded === section.id}
+                  aria-label={manageStars ? undefined : m.sidebar_options() + ' · ' + title}
+                  title={m.sidebar_options()}
+                  onClick={() => setExpanded(expanded === section.id ? undefined : section.id)}
+                >
+                  <SlidersHorizontal aria-hidden className="shrink-0" />
+                  {manageStars && m.sidebar_star_manage()}
+                </Button>
+              );
+              const rows = keys.map((key, i) => {
+                const link = personalLink(key);
+                const name = (choices.get(key) ?? link)?.title ?? m.library_subject_unavailable();
+                const remove = favorite ? m.sidebar_unstar() : m.library_remove();
+                return (
+                  <div
+                    role="group"
+                    aria-label={name}
+                    className="flex min-w-0 items-center"
+                    key={key}
+                    tabIndex={-1}
+                    ref={(node) => restoreFocus(`${section.id}/${key}`, node)}
+                  >
+                    <span className="min-w-0 flex-1 wrap-anywhere">
+                      {name}
+                      {link && (
+                        <span dir="ltr" className="block text-xs text-muted-foreground">
+                          {link.path}
+                        </span>
+                      )}
+                    </span>
+                    <Reorder
+                      name={name}
+                      index={i}
+                      length={keys.length}
+                      onMove={(to) => {
+                        if (to === 0 || to === keys.length - 1) focusAfterChange.current = `${section.id}/${key}`;
+                        setKeys(move(keys, i, to));
+                      }}
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      className="ui-touch-target"
+                      aria-label={remove + ' · ' + name}
+                      title={remove}
+                      onClick={() => {
+                        const next = keys[i + 1] ?? keys[i - 1];
+                        focusAfterChange.current = next ? `${section.id}/${next}` : section.id;
+                        setKeys(keys.filter((k) => k !== key));
+                      }}
+                    >
+                      {favorite ? <StarOff aria-hidden /> : <X aria-hidden />}
+                    </Button>
+                  </div>
+                );
+              });
               return (
                 <div
                   key={section.id}
@@ -222,7 +302,8 @@ export function SidebarCustomizer({
                     </span>
                     <label className="flex min-w-0 flex-1 items-center gap-3 py-2 font-medium wrap-anywhere">
                       <Checkbox
-                        ref={(node) => focusAdded(section.id, node)}
+                        ref={(node) => restoreFocus(section.id, node)}
+                        aria-describedby={favorite ? starHelp : undefined}
                         checked={section.visible}
                         disabled={feed && atCapacity(feed)}
                         title={feed && atCapacity(feed) ? m.feeds_limit() : undefined}
@@ -230,26 +311,26 @@ export function SidebarCustomizer({
                       />
                       {title}
                     </label>
-                    <Reorder index={index} length={draft.sections.length} onMove={(to) => reorder(index, to)} />
-                    {(!feed || 'sources' in feed) && (
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon-sm"
-                        className="aria-expanded:bg-muted"
-                        aria-expanded={expanded === section.id}
-                        aria-label={m.sidebar_options() + ' · ' + title}
-                        title={m.sidebar_options()}
-                        onClick={() => setExpanded(expanded === section.id ? undefined : section.id)}
-                      >
-                        <SlidersHorizontal aria-hidden />
-                      </Button>
-                    )}
+                    <Reorder
+                      name={title}
+                      index={index}
+                      length={draft.sections.length}
+                      onMove={(to) => reorder(index, to)}
+                    />
+                    {!manageStars && optionsButton}
                   </div>
+                  {favorite && (
+                    <p id={starHelp} className="flex items-start gap-2 pb-2 text-sm text-muted-foreground">
+                      <Star className="mt-0.5 size-4 shrink-0" aria-hidden />
+                      {m.sidebar_star_help()}
+                    </p>
+                  )}
+                  {manageStars && optionsButton}
                   <div
                     hidden={expanded !== section.id}
                     className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 bg-muted/40 p-3 [&[hidden]]:hidden"
                   >
+                    {favorite && rows}
                     {custom && (
                       <Input
                         aria-label={m.sidebar_section_name()}
@@ -300,35 +381,7 @@ export function SidebarCustomizer({
                       />
                     )}
                     {section.id === 'recent' && <p className="text-muted-foreground">{m.sidebar_recent_hint()}</p>}
-                    {keys.map((key, i) => (
-                      <div
-                        role="group"
-                        aria-label={label(key)}
-                        className="flex min-w-0 items-center"
-                        key={key}
-                        tabIndex={-1}
-                        ref={(node) => focusAdded(`${section.id}/${key}`, node)}
-                      >
-                        <span className="min-w-0 flex-1 wrap-anywhere">
-                          {label(key)}
-                          {personalLink(key) && (
-                            <span dir="ltr" className="block text-xs text-muted-foreground">
-                              {personalLink(key)?.path}
-                            </span>
-                          )}
-                        </span>
-                        <Reorder index={i} length={keys.length} onMove={(to) => setKeys(move(keys, i, to))} />
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          aria-label={m.library_remove()}
-                          onClick={() => setKeys(keys.filter((k) => k !== key))}
-                        >
-                          <X aria-hidden />
-                        </Button>
-                      </div>
-                    ))}
+                    {!favorite && rows}
                     {(kind || custom) && (
                       <Menu
                         title={m.sidebar_add()}
@@ -343,7 +396,7 @@ export function SidebarCustomizer({
                           label: item.title,
                           onSelect: () => {
                             const key = itemKey(item);
-                            if (available.length === 1) focusAfterAdd.current = `${section.id}/${key}`;
+                            if (available.length === 1) focusAfterChange.current = `${section.id}/${key}`;
                             setDraft({
                               ...draft,
                               hidden: draft.hidden.filter((k) => k !== key),

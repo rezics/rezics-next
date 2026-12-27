@@ -1,3 +1,4 @@
+import { bookProjectionRepair, type BookProjectionRepair } from '../request/book-projection-repair.ts';
 import { publishedCatalogueProperties } from './catalogue-properties.ts';
 import { prepareScopedSuggestionWindow, prepareTerminalSuggestionWindow } from './terminal-suggestion-window.ts';
 import { prepareTerminalSubjectWindow } from './terminal-subject-window.ts';
@@ -187,7 +188,11 @@ export type DefaultPublicFilterRuntime = Readonly<{
     job: PublicFilterConsumerJob,
     context: PublicFilterConsumerContext,
     bookFacet?: BookFacetProperty,
-  ): Promise<Awaited<ReturnType<PublicFilterConsumerOperations['repairStep']>> | { status: 'retired' }>;
+  ): Promise<
+    | Awaited<ReturnType<PublicFilterConsumerOperations['repairStep']>>
+    | { status: 'retired' }
+    | { status: 'replaced'; job: PublicFilterConsumerJob }
+  >;
   readTerminalDiscovery?(
     plan: DiscoveryConsumerCaptureInput,
     registry: DiscoveryRegistry,
@@ -758,7 +763,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     return discoveryCandidateRegistration(target, resolved.definition);
   }
 
-  return {
+  const runtime: DefaultPublicFilterRuntime = {
     openDiscovery(registry, scope, digest, context, queried, mode = 'shared', bookSelection) {
       return track(async () => {
         checkDeadline(context);
@@ -1291,8 +1296,8 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
         checkDeadline(context);
         const digest = job.consumer.meaningDigest;
         if (digest === null) notReady();
+        const locator = /^0:bootstrap:0%3A([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(job.job);
         if (bookFacet !== undefined) {
-          const locator = /^0:bootstrap:0%3A([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(job.job);
           if (!locator) return { status: 'retired' as const };
           const bootstrap = `0:${locator[1]}`;
           const current = await openSubjectPublication(context);
@@ -1350,11 +1355,29 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
             scope,
             'repair',
           );
-          try {
-            return await operations.repairStep(job, context);
-          } finally {
-            await operations.close();
-          }
+          const step = async () => {
+            try {
+              return await operations.repairStep(job, context);
+            } finally {
+              await operations.close();
+            }
+          };
+          if (!locator || scope.state !== 'active') return step();
+          const repair: BookProjectionRepair = {
+            pool: config.pool,
+            consumer: job.consumer,
+            bootstrap: '0:' + locator[1],
+          };
+          return bookProjectionRepair.run(repair, async () => {
+            const result = await step();
+            if (!repair.displaced || !('reason' in result) || result.reason !== 'source_pending') return result;
+            // Recover through the regular population owner. It must independently
+            // bind the failed original before opening a fresh generation.
+            const next = await runtime.prepareDefaultHome(scope, context, 'book-filters');
+            if (repair.superseded) return { status: 'retired' as const };
+            if (!next || next.job === job.job || !isDeepStrictEqual(next.consumer, job.consumer)) return result;
+            return { status: 'replaced' as const, job: next };
+          });
         }
         const release = (await requestMeaning(context, digest))?.release;
         if (!release) notReady();
@@ -1409,6 +1432,7 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
       return closing;
     },
   };
+  return runtime;
 }
 
 function readiness(): ProblemError {
