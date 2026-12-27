@@ -3674,6 +3674,7 @@
   "curation_loading_editor": "Loading editor…",
   "curation_new_intent": "Publish revised draft",
   "curation_no_active_profile": "No active presentation profile is available.",
+  "curation_opening_unavailable": "The presentation editor is temporarily unavailable. Try again.",
   "curation_page_settings": "Page settings",
   "curation_partial": "The profile was published, but activation is unconfirmed.",
   "curation_placeholder": "Page data appears when this page is shown.",

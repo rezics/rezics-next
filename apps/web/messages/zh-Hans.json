@@ -3674,6 +3674,7 @@
   "curation_loading_editor": "正在加载编辑器…",
   "curation_new_intent": "发布修订草稿",
   "curation_no_active_profile": "当前没有可用的已启用展示配置。",
+  "curation_opening_unavailable": "展示编辑器暂时无法打开。请重试。",
   "curation_page_settings": "页面设置",
   "curation_partial": "配置已发布，但尚未确认启用结果。",
   "curation_placeholder": "显示此页面时，才会出现页面数据。",

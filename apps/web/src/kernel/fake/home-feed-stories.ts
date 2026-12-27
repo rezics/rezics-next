@@ -45,6 +45,7 @@ import sessions from '../recorded/library-continue-progress-sessions.json';
 export type HomeFeedStory =
   | 'mixed'
   | 'reservations'
+  | 'first-interruption'
   | 'continuous'
   | 'arrivals'
   | 'reading'
@@ -1026,6 +1027,9 @@ export const routes: FakeRoute[] = [
       if (held) {
         held.requests.push(url);
         await held.wait;
+      }
+      if (story === 'first-interruption' && !url.searchParams.has('cursor')) {
+        return { status: 503, code: 'dependency_unavailable' };
       }
       if (story === 'continuous' && url.searchParams.get('cursor') === 'further-39' && !interrupted) {
         interrupted = true;

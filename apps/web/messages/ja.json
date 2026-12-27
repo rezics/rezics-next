@@ -3674,6 +3674,7 @@
   "curation_loading_editor": "エディターを読み込み中…",
   "curation_new_intent": "修正した下書きを公開",
   "curation_no_active_profile": "有効な表示プロファイルはありません。",
+  "curation_opening_unavailable": "現在、表示設定エディターを開けません。もう一度お試しください。",
   "curation_page_settings": "ページ設定",
   "curation_partial": "プロファイルは公開されましたが、有効化は未確認です。",
   "curation_placeholder": "このページが表示されると、ページのデータが表示されます。",

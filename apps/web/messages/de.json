@@ -3674,6 +3674,7 @@
   "curation_loading_editor": "Editor wird geladen…",
   "curation_new_intent": "Überarbeiteten Entwurf veröffentlichen",
   "curation_no_active_profile": "Es ist kein aktives Darstellungsprofil verfügbar.",
+  "curation_opening_unavailable": "Der Präsentationseditor ist vorübergehend nicht verfügbar. Versuche es erneut.",
   "curation_page_settings": "Seiteneinstellungen",
   "curation_partial": "Das Profil wurde veröffentlicht, die Aktivierung ist jedoch unbestätigt.",
   "curation_placeholder": "Seitendaten erscheinen, wenn diese Seite angezeigt wird.",

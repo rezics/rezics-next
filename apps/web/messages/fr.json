@@ -3674,6 +3674,7 @@
   "curation_loading_editor": "Chargement de l’éditeur…",
   "curation_new_intent": "Publier le brouillon révisé",
   "curation_no_active_profile": "Aucun profil de présentation actif n’est disponible.",
+  "curation_opening_unavailable": "L’éditeur de présentation est temporairement indisponible. Réessayez.",
   "curation_page_settings": "Paramètres de la page",
   "curation_partial": "Le profil a été publié, mais son activation n’est pas confirmée.",
   "curation_placeholder": "Les données de la page apparaissent lorsque cette page est affichée.",

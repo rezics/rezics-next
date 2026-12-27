@@ -3674,6 +3674,7 @@
   "curation_loading_editor": "正在載入編輯器…",
   "curation_new_intent": "發布修訂草稿",
   "curation_no_active_profile": "目前沒有可用的已啟用呈現設定。",
+  "curation_opening_unavailable": "目前無法開啟展示編輯器。請再試一次。",
   "curation_page_settings": "頁面設定",
   "curation_partial": "設定已發佈，但尚未確認啟用結果。",
   "curation_placeholder": "顯示此頁面時，才會出現頁面資料。",
