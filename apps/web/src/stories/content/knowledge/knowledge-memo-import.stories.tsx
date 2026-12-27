@@ -206,3 +206,29 @@ export const RepeatMemosImport: Story = {
     await press(m.notes_import_compare());
   },
 };
+
+function flomo() {
+  const sighting = '<p>At the <strong>north pier</strong> #Coast/Birds</p><p>Two terns &amp; a gull.<br>High tide.</p>';
+  const entries = [
+    sighting,
+    '<p>Last ferry #Coast/Boats</p><p>Ask about the <a href="https://example.invalid/">winter route</a>.</p>',
+    sighting,
+    '',
+    '<p>Withdrawn draft</p>',
+    '<p>Rain before dawn. #Weather</p>',
+    ...['Mudflats', 'Beach', 'Marsh', 'Lagoon', 'River mouth', 'Headland'].map(
+      (place) => '<p>' + place + ' #Coast</p>',
+    ),
+  ].map((content, index) => {
+    const media = [0, 3].includes(index) ? '<img src="file/2025-10-26/101/shore.png">' : '';
+    return `<div class="memo${index === 4 ? ' withdrawn' : ''}">
+      <div class="time">2025-10-26 01:${30 + index}:00</div>
+      <div class="content">${content}</div>
+      <div class="files">${media}</div>
+    </div>`;
+  });
+  const html = '<!doctype html><html><body><div class="memos">' + entries.join('') + '</div></body></html>';
+  return [new File([html], 'Harbour.html', { type: 'text/html' })];
+}
+
+export const ReviewFlomo = review(flomo, 12);

@@ -14,6 +14,12 @@ import { knowledgeControl } from './workspace';
 
 export function issueText(issue: ImportIssue) {
   switch (issue) {
+    case 'flomo':
+      return m.notes_import_flomo_invalid();
+    case 'flomoLimit':
+      return m.notes_import_flomo_limit();
+    case 'withdrawn':
+      return m.notes_import_flomo_withdrawn();
     case 'invalid':
       return m.notes_import_invalid();
     case 'limit':
@@ -102,6 +108,7 @@ export function ReviewedRow({
       )}
       <span className="block text-xs font-normal text-muted-foreground">
         {row.number}. <bdi>{row.name}</bdi>
+        {row.wallClock && (!saved || copy.source) && <bdi> · {row.wallClock}</bdi>}
         {date && (
           <>
             {' '}

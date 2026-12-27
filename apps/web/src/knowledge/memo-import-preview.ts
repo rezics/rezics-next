@@ -11,16 +11,18 @@ import {
 import { HostedImportError, hostedImportLimits as limits, openMemoArchive } from '../studio/hosted-import-archive';
 import { admitWriting } from '../threads/portable-writing';
 import { memoTag, validMemoTag, type MemoOrganization } from './memo';
+import { flomoEntries, flomoEntry } from './memo-flomo';
 import { admitMemoBody, inert, readMemoText } from './memo-import-text';
 import { memoPortableBytes, memoPortableLimit, memoPortableVersion } from './memo-portable-format';
 import { readMemoDocument, type MemoLinks } from './memo-text-file';
 import { isKnowledgeId } from './private-knowledge';
 
 export const looseFileLimit = 128;
-export type ImportIssue = 'invalid' | 'limit' | 'pair' | 'empty';
+export type ImportIssue = 'invalid' | 'limit' | 'pair' | 'empty' | 'flomo' | 'flomoLimit' | 'withdrawn';
 type Source = {
   name: string;
   created?: string;
+  wallClock?: string;
   recorded?: string;
   updated?: string;
   invalidDate?: boolean;
@@ -43,6 +45,7 @@ export type ImportRow = Source & {
 export type ImportReview = {
   rows: ImportRow[];
   incomplete: boolean;
+  flomo?: boolean;
   archive?: { username: string; exported: string };
 };
 type Progress = (read: number, total: number) => void;
@@ -82,11 +85,16 @@ function metadata(source: Source, item: Record<string, unknown>, format: 'notes'
   if (usable(updated)) source.updated = updated;
   else source.invalidDate = true;
 
+  const labels: unknown[] = Array.isArray(item.tags) ? item.tags : [];
+  if (item.tags !== undefined && !Array.isArray(item.tags)) source.omittedTags = { count: 1, examples: [] };
+  source.invalidPin = typeof item.pinned !== 'boolean';
+  filing(source, labels, item.pinned === true);
+}
+
+function filing(source: Source, labels: unknown[], pinned: boolean, count = labels.length) {
   const tags: string[] = [];
   const seen = new Set<string>();
   const examples: string[] = [];
-  const labels: unknown[] = Array.isArray(item.tags) ? item.tags : [];
-  if (item.tags !== undefined && !Array.isArray(item.tags)) source.omittedTags = { count: 1, examples: [] };
   // Even a file full of junk gets bounded local work and a visible count of everything left out.
   for (const raw of labels.slice(0, 128)) {
     const tag = typeof raw === 'string' && raw.length <= 96 ? memoTag(raw) : '';
@@ -98,12 +106,14 @@ function metadata(source: Source, item: Record<string, unknown>, format: 'notes'
       examples.push(raw.length > 96 ? raw.slice(0, 96) + '…' : raw);
     }
   }
-  if (labels.length > tags.length) source.omittedTags = { count: labels.length - tags.length, examples };
-  source.invalidPin = typeof item.pinned !== 'boolean';
-  source.organization = { pinned: item.pinned === true, tags };
+  if (count > tags.length) source.omittedTags = { count: count - tags.length, examples };
+  source.organization = { pinned, tags };
 }
 
+class FlomoError extends HostedImportError {}
+
 export function importFailure(error: unknown): ImportIssue {
+  if (error instanceof FlomoError) return error.code === 'limit' ? 'flomoLimit' : 'flomo';
   return error instanceof HostedImportError && error.code === 'limit' ? 'limit' : 'invalid';
 }
 
@@ -139,7 +149,7 @@ function localBody(source: Source, bytes: Uint8Array<ArrayBuffer>) {
 }
 
 export function sourceLine(row: ImportRow) {
-  return [row.name, row.created].filter(Boolean).join(' · ');
+  return [row.name, row.created ?? row.wallClock].filter(Boolean).join(' · ');
 }
 
 export function importBody(row: ImportRow, keepSource: boolean, keepLinks = false) {
@@ -284,6 +294,33 @@ async function archiveReview(file: File, review: Review, signal: AbortSignal, pr
   }
 }
 
+async function flomoReview(file: File, review: Review, signal: AbortSignal, progress?: Progress) {
+  const entries = await flomoEntries(file, signal);
+  for (const [index, entry] of entries.entries()) {
+    if (index % 32 === 0) progress?.(index, entries.length);
+    await yieldToReader(index, signal);
+    const source: Source = { name: file.name };
+    try {
+      const memo = flomoEntry(entry);
+      if (!memo) {
+        review.add(source, null, 'withdrawn');
+        continue;
+      }
+      if (memo.time) source.wallClock = memo.time;
+      else source.invalidDate = true;
+      source.attachment = memo.attachment;
+      filing(source, memo.tags, false, memo.count);
+      review.add(source, readMemoText(new TextEncoder().encode(memo.text)));
+    } catch (error) {
+      review.add(source, null, importFailure(error) === 'limit' ? 'limit' : 'flomo');
+    }
+  }
+}
+
+function validName(name: string) {
+  return name.length <= 512 && !/[\\/\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(name);
+}
+
 async function looseReview(files: readonly File[], review: Review, signal: AbortSignal) {
   if (files.reduce((sum, file) => sum + file.size, 0) > limits.expandedBytes) tooLarge();
   const byName = new Map(files.map((file) => [file.name, file]));
@@ -305,7 +342,7 @@ async function looseReview(files: readonly File[], review: Review, signal: Abort
     const name = file.name;
     const source: Source = { name };
     try {
-      if (name.length > 512 || /[\\/\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/u.test(name)) invalid();
+      if (!validName(name)) invalid();
       if (name.endsWith('.json') && paired.has(name.slice(0, -5))) continue;
       if (name.endsWith('.md') && paired.has(name.slice(0, -3))) {
         await review.pair(name.slice(0, -3), (key) => readFile(byName.get(key)!, limits.sourceBytes), signal);
@@ -337,7 +374,17 @@ export async function previewMemoImport(
   if (files.length > looseFileLimit) tooLarge();
   const review = new Review();
   if (files.length === 1 && /\.zip$/i.test(files[0]!.name)) await archiveReview(files[0]!, review, signal, progress);
-  else await looseReview(Array.from(files), review, signal);
+  else if (Array.from(files).some((file) => /\.html$/i.test(file.name))) {
+    try {
+      if (files.length !== 1 || !validName(files[0]!.name)) invalid();
+      await flomoReview(files[0]!, review, signal, progress);
+    } catch (error) {
+      signal.throwIfAborted();
+      throw new FlomoError(importFailure(error) === 'limit' ? 'limit' : 'invalid');
+    }
+    signal.throwIfAborted();
+    return { rows: review.rows, incomplete: false, flomo: true };
+  } else await looseReview(Array.from(files), review, signal);
   signal.throwIfAborted();
   if (!review.rows.length) invalid();
   return { rows: review.rows, incomplete: review.incomplete, ...(review.archive && { archive: review.archive }) };
