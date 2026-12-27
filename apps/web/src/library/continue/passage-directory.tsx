@@ -293,16 +293,18 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
           {page ? (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm text-muted-foreground">
-                  {page.items.length ? (
-                    m.library_passage_guide({}, options)
-                  ) : (
-                    <>
-                      {m.book_reader_bookmarks_empty({}, options)} {m.library_passage_parallel_empty({}, options)}
-                    </>
-                  )}
-                </p>
-                <Button variant="ghost" size="sm" onClick={refresh}>
+                {(!pair || !page.items.length) && (
+                  <p className="text-sm text-muted-foreground">
+                    {page.items.length ? (
+                      m.library_passage_guide({}, options)
+                    ) : (
+                      <>
+                        {m.book_reader_bookmarks_empty({}, options)} {m.library_passage_parallel_empty({}, options)}
+                      </>
+                    )}
+                  </p>
+                )}
+                <Button variant="ghost" size="sm" className="ms-auto" onClick={refresh}>
                   {m.library_hosted_refresh({}, options)}
                 </Button>
               </div>
