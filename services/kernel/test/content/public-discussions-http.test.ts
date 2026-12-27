@@ -1,6 +1,7 @@
 import { expect, test } from 'bun:test';
 import { fromMarkdown } from '@rezics/document';
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
+import type { SelectionSearchPage } from '../../src/content/selection-search-schema.ts';
 import { routeOf } from '../../src/route/route.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
 import { seedResourceDenial } from './support/disclosure-fixtures.ts';
@@ -252,6 +253,149 @@ test('public browsing requires an opening, keeps actual denials and reveals only
     await guest(filtered, 403);
     await w.checked('GET', directory, undefined, 403);
     expect((await w.checked('GET', privateDirectory + '?fieldsOnly=yes', undefined, 200)).canManage).toBe(true);
+  } finally {
+    await w.close();
+  }
+}, 120_000);
+
+test('a reader finds a late nested reply in the fifth discussion selected by section and model', async () => {
+  const w = await realmBoardWorld();
+  try {
+    const reader = await w.person();
+    const viewer = { bearer: reader.bearer };
+    const realmId = w.realm.realmId as string;
+    const realm = '/v1/realms/' + realmId;
+    const search = realm + '/publicDiscussionSearch';
+    await w.checked('POST', '/v1/grants', {
+      resource: PLATFORM_RESOURCE,
+      subject: { kind: 'account', id: w.owner.accountId },
+      actions: ['gate:realm_discussion_classification'],
+      valid: '(,)',
+    });
+    const section = {
+      id: crypto.randomUUID(),
+      name: 'Section',
+      source: 'assignment',
+      required: true,
+      maximum: 1,
+      options: ['Bugs', 'Help'].map((label) => ({ id: crypto.randomUUID(), label, managerOnly: false })),
+    };
+    await w.checked('PUT', realm + '/discussionFields', { policyRevision: 0, fields: [section] }, 200);
+    const { fields } = await w.checked('GET', realm + '/discussionClassifications?fieldsOnly=yes', undefined, 200);
+    const [bugs, help] = fields[0].options;
+    const model = await w.subject('rezics:AIModel');
+    const other = await w.subject('rezics:AIModel');
+    const selection = { filters: bugs.id, subjectId: model, sort: 'oldest' };
+    const request = { selection, phrase: '42%_fix   甲' };
+    const publish = async (title: string, choice = bugs.id, subjectId = model) =>
+      (
+        await w.checked('POST', '/v1/threads', {
+          placeId: realmId,
+          title,
+          visibility: 'published',
+          licence: 'MIT',
+          body: fromMarkdown('Reproducible on a clean install.'),
+          subjectIds: [subjectId],
+          classification: { policyRevision: 1, choices: [choice] },
+        })
+      ).thread;
+    const reply = async (id: string, text: string, extra: { subjectIds?: string[]; parentId?: string } = {}) =>
+      (
+        await w.checked('POST', '/v1/threads/' + id + '/posts', {
+          body: fromMarkdown(text),
+          licence: 'MIT',
+          ...extra,
+        })
+      ).post;
+
+    // A model reference in the reply cannot qualify its opening. A matching model alone cannot qualify Help.
+    await reply((await publish('Other model', bugs.id, other)).id, request.phrase, { subjectIds: [model] });
+    await reply((await publish('Setup', help.id)).id, request.phrase);
+    const first = await publish('Cache recovery');
+    await reply(first.id, 'Try 42AXfix 甲 instead. >!42%_fix 甲!<');
+    for (let index = 2; index <= 4; index++) await publish('Failure ' + index);
+    const fifth = await publish('Resume after a crash');
+    const parent = await reply(fifth.id, 'Has anyone recovered a partial run?');
+    for (let index = 1; index <= 23; index++) await reply(fifth.id, 'Attempt ' + index);
+    const child = await reply(fifth.id, 'Still investigating.', { parentId: parent.id });
+    const { post } = await w.checked(
+      'POST',
+      '/v1/posts/' + child.id + '/revisions',
+      { body: fromMarkdown('Apply 42%_Fix 甲 before restarting. >!concealed detail!<') },
+      200,
+      { headers: { 'if-match': JSON.stringify(child.revisionId) } },
+    );
+
+    await w.checked('POST', search, request, 403, viewer);
+    await w.checked('POST', '/v1/platform/exposure/realm_discussion_directory:open', undefined, 200);
+    await w.checked('POST', realm + '/discussionSearch', request, 403, viewer);
+    const guest = async (cursor?: string) => {
+      const response = await w.kernel.handle(
+        new Request('http://kernel.test' + search, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ ...request, cursor }),
+        }),
+      );
+      expect(response.status).toBe(200);
+      expect(response.headers.get('cache-control')).toBe('private, no-store');
+      return (await response.json()) as SelectionSearchPage;
+    };
+    const page = await guest();
+    expect(page.matches).toEqual([]);
+    expect(page.nextCursor).toBeString();
+    const next = { ...request, cursor: page.nextCursor };
+    expect((await w.checked('POST', search, next, 400, viewer)).code).toBe('invalid_cursor');
+    const found = await guest(page.nextCursor!);
+    expect(found).toEqual({
+      coverage: 'current',
+      nextCursor: null,
+      matches: [
+        {
+          kind: 'reply',
+          threadId: fifth.id,
+          title: fifth.title,
+          postId: child.id,
+          revisionId: post.revisionId,
+          excerpt: expect.stringContaining('42%_Fix 甲'),
+        },
+      ],
+    });
+    const match = found.matches[0]!;
+    expect(match.excerpt).not.toContain('concealed detail');
+    const thread = '/v1/threads/' + match.threadId;
+    const location = await w.checked('GET', thread + '/posts/' + match.postId + '/location', undefined, 200, viewer);
+    const exact = await w.checked(
+      'GET',
+      thread + '/reading-page?cursor=' + encodeURIComponent(location.cursor),
+      undefined,
+      200,
+      viewer,
+    );
+    expect(exact.replies.items[0]).toMatchObject({ id: child.id, parentId: parent.id, revisionId: post.revisionId });
+
+    // An old position is tied to the phrase and opening selection, and grants no access to a newly withheld reply.
+    const signed = await w.checked('POST', search, request, 200, viewer);
+    expect(signed.nextCursor).toBeString();
+    const resume = { ...request, cursor: signed.nextCursor };
+    for (const change of [{ phrase: 'another phrase' }, { selection: { ...selection, subjectId: other } }])
+      expect((await w.checked('POST', search, { ...resume, ...change }, 400, viewer)).code).toBe('invalid_cursor');
+    expect((await w.checked('POST', search, resume, 200, viewer)).matches).toEqual(found.matches);
+    await seedResourceDenial(w.db.admin, routeOf(child.id)!, child.id, reader.accountId, ['post:read']);
+    expect(await w.checked('POST', search, resume, 200, viewer)).toEqual({
+      coverage: 'current',
+      matches: [],
+      nextCursor: null,
+    });
+    const suggestions = await w.checked(
+      'POST',
+      realm + '/discussionSearch',
+      { selection, phrase: 'cache recovery', includeOpenings: true },
+      200,
+    );
+    expect(suggestions.matches).toMatchObject([
+      { kind: 'opening', threadId: first.id, postId: first.firstPost.id, revisionId: first.firstPost.revisionId },
+    ]);
   } finally {
     await w.close();
   }
