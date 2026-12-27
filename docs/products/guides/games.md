@@ -30,6 +30,21 @@ A language pack numbered 3.1 might require game version 1.0. Check the required 
 version and follow the pack’s title for its other prerequisites. A newer release may
 already list your language. Confirm compatibility with the cited sources.
 
+## What can I play tonight?
+
+In **Library → Tracked entries**, choose the game release type. In **Play log**, filter
+by state or title first. Use **Shortlist** on one or two releases, even on different
+pages. Open **Next session** above the list.
+
+Enter the platform you have with you and your free minutes. Check each release and
+your copies before confirming you can play. Enter the time you want to spend on each
+option. A 25-minute plan can fit a half hour even if you played for hours last week.
+Changing platforms clears your access answers.
+
+Open the session with the right start date and recorded time, or use the release's
+play log to find an earlier session or start a new one. Your shortlist and estimates
+are temporary. They leave your recorded minutes and shelf status alone.
+
 ## Which copy do I have?
 
 - Record a store purchase in [Library](../personal/library.md), even on a device where
