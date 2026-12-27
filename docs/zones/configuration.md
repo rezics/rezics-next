@@ -212,8 +212,8 @@ another to primary. Saving updates matching local Section and LinkGrid reference
 namespace manager for external names.
 
 Open **Guide links** beside the page controls when local links exist. The count covers
-other pages linking to the selection, including repeated occurrences. Review problems
-first, then incoming links, pending rewrites and the remaining references in windows
+other pages linking to the selection, including repeated occurrences. Keep the last
+repair in view, then review problems, incoming links and pending rewrites in windows
 of five. Before removing a page, inspect the warning and cancel to repair its incoming
 links first. The review beside Save also returns to unresolved references. These are
 advisories. They never prevent narrowing the audience of the saved site.
@@ -221,9 +221,18 @@ advisories. They never prevent narrowing the audience of the saved site.
 Match a Section’s continuation or a LinkGrid address under this exact Zone ID.
 A Section needs another page’s non-Home main path. Use the source path, label, block
 ID and grid position to distinguish occurrences. **Change link** selects a primary
-page and, for a grid link, optionally a heading from the reader index. Replacing one
-link replaces its entire destination in the draft. Cancel keeps the original. Save
-separately. A rename alone preserves the original query and fragment.
+page and, for a grid link, optionally a heading from the reader index.
+
+Compare **Link text** with **Destination**. Keep meaningful custom wording,
+type a new label or choose **Use destination name** for a one-time copy. Grid
+labels accept 1–60 plain-text characters. A plain label serves all languages.
+For translated labels, only the displayed language changes. A Section’s title
+belongs to its content. Repeated text helps locate other occurrences and is
+never a reason to replace them together. [Why keep a different label?](../research/product-visits/guidewords.md)
+
+**Replace link in draft** applies one edit. A text-only change keeps the exact
+address including alias, query and fragment. Cancel keeps the original. Save
+separately and check again. Each new target leaves authored wording alone.
 
 The [draft review](../../apps/web/src/features/zones/editor/guide-links.ts) indexes
 the admitted paths, aliases and reader headings once per edit across at most 16 documents.
@@ -313,11 +322,13 @@ uses the reader’s visible headings in this locale. Confirm the source block,
 grid position and local destination on the guest page too. A link absent there
 cannot earn a successful result. A plain destination needs an open path. A simple
 `?focus=node`, `#section-node` or `#zone-heading-node` also needs that exact
-locator. Other suffixes stay unconfirmed. A missing heading
+locator. A trailing `#` means the page top. Other suffixes stay unconfirmed. A missing heading
 can coexist with a heading visible to the editor. Follow a confirmed address
 to open it in a separate tab with your current access. **Change link**
-repairs one occurrence in the draft. Save and check again. See [the bus stop
-example](../research/product-visits/zoneanchors.md).
+repairs one occurrence in the draft. Choose the underlined source path
+(**View source page**) for a checked grid link. Compare its words with the
+destination in context. The check can confirm reachability while guest wording
+remains uncertain. Save and check again. See [the bus stop example](../research/product-visits/zoneanchors.md).
 
 The [editor session](../../apps/web/src/features/zones/editor/model.ts) processes
 up to 16 paths per action, first saved pages and then distinct retained aliases used
@@ -330,7 +341,9 @@ window. Start again to retry, including after an unavailable read.
 
 The pass keeps outcomes and locators for this visit. A guide can have 16 pages,
 each with a main path and up to 16 aliases. Only primary pages supply
-source occurrences. Alias reads contribute heading IDs only. Editing or previewing
+source occurrences. Alias reads contribute destination locators. Compare the
+localized text of each locator across both reads on the server. Return only
+the locator and whether its wording agrees. Editing or previewing
 one page retires the link results. Writing, reloading or encountering a different
 version, audience, navigation or page identity clears the pass. Refresh the saved
 version before retrying a changed guide. Making the site private clears guest
