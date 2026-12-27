@@ -75,6 +75,7 @@ async function targetOf(
   if (change.action !== 'subscribe' && change.action !== 'save') return null;
   const { actor } = owner;
   await classificationGate(deps, actor, deadline, READ_CLASSIFICATIONS_ACTION);
+  if (change.action === 'subscribe') await requireWatchOwner(deps, actor, deadline, owner.id);
   const saved =
     change.action === 'subscribe'
       ? (await snapshot(deps, owner.id, { deadline }, (client) => storedViews(client, owner))).value.find(
@@ -105,7 +106,7 @@ async function targetOf(
   }
   const supportsAlerts = publicationSelection(policy.fields, query);
   if (saved && (!supportsAlerts || !saved.supportsAlerts)) invalid();
-  return { realm, policy, ids, supportsAlerts };
+  return { realm, policy, ids, supportsAlerts, observedRevision: saved?.revision };
 }
 
 export async function changeDiscussionView(
@@ -122,8 +123,9 @@ export async function changeDiscussionView(
   if (change.viewId && routeOf(change.viewId) !== owner.route) throw new ProblemError('not_found');
   if (change.action === 'save') {
     const { name, expectedRevision, viewId } = change;
+    const creating = expectedRevision === 0;
     if (
-      !!viewId !== expectedRevision > 0 ||
+      creating === !!viewId ||
       name !== name.trim() ||
       !name.isWellFormed() ||
       name.normalize('NFC') !== name ||
@@ -177,11 +179,14 @@ export async function changeDiscussionView(
       const key = { route: owner.route, owner: owner.id, view_id: viewId, expected: change.expectedRevision };
       if (
         change.action === 'save' &&
-        ((!previous && rows.length >= DISCUSSION_VIEW_LIMIT) ||
+        ((previous && previous.realmId !== change.realmId) ||
+          (!previous && rows.length >= DISCUSSION_VIEW_LIMIT) ||
           rows.some((row) => row.viewId !== viewId && row.name === change.name))
       )
         conflict();
       const subscribing = change.action === 'subscribe';
+      // A concurrent edit cannot substitute different operands between preparation and the command snapshot.
+      if (subscribing && target?.observedRevision !== change.expectedRevision) conflict();
       const changed = change.action === 'save' || change.action === 'remove' || previous?.subscribed !== subscribing;
       await declareWatchHistory(tx, kind, owner, changed);
       if (!changed) return noEffect({ viewId, revision: change.expectedRevision });

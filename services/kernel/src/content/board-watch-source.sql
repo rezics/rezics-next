@@ -1,7 +1,7 @@
 -- One exact original publication and its current opening, independent of asynchronous directory rows.
 SELECT t.board_id, o.recorded_at::text AS published_at, t.publication_place_id AS realm_id,
-       t.question, t.publication_choices, t.visibility = 'published' AS publicly_filed,
-       (t.kind = 'discussion' AND NOT p.author_erased AND p.deleted_at IS NULL
+       t.question, t.publication_choices,
+       (t.kind = 'discussion' AND t.visibility = 'published' AND NOT p.author_erased AND p.deleted_at IS NULL
         AND NOT EXISTS (
           SELECT 1 FROM content.post_revision_restriction rr WHERE rr.route = t.route
             AND rr.revision_id IN (p.head_revision_id, r.revision_id) AND rr.lifted_at IS NULL

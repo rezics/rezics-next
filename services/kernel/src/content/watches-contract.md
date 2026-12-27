@@ -1,7 +1,7 @@
 # Watch publications and return to a discussion
 
 Separate a [watch](watch-management.ts) from a [saved reading position](thread-reading-position.ts), unread
-state and a private Favorite. Reopening an item must still pass current access.
+state, a [private Realm view](discussion-views.md) and a private Favorite. Reopening an item must still pass current access.
 
 ## Publication watches and private management
 

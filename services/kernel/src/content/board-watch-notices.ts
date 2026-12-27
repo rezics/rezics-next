@@ -115,10 +115,7 @@ async function readOpening(pool: Pool, input: Input, deadline: number, forViews 
         board_id: row.board_id,
         realm_id: row.realm_id,
         published_at: row.published_at,
-        choices:
-          row.classified && (forViews || row.publicly_filed)
-            ? row.publication_choices.filter((id): id is string => id !== null)
-            : [],
+        choices: row.classified ? row.publication_choices.filter((id): id is string => id !== null) : [],
         active: row.active === true,
       };
     },

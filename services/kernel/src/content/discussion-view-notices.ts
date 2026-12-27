@@ -18,7 +18,7 @@ import advance from './discussion-view-advance.sql';
 export const VIEW_ENROLLMENT_BUDGET = 8;
 type Input = {
   route: number;
-  source: { threadId: string; itemId: string; revisionId: string; actorId: string };
+  source: { threadId: string; itemId: string; actorId: string };
   time: Date;
   eventId: string;
   epoch: number;

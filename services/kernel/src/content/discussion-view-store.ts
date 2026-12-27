@@ -30,7 +30,7 @@ export async function storedViews(client: AccessClient, owner: { route: number; 
   }));
 }
 
-/** Cascading alert keys contain no account payload and cannot outlive a view. */
+/** Delete the account's private inputs and every dependent enrollment key in the same transaction. */
 export async function deleteDiscussionViews(client: AccessClient, route: number, accountId: string, limit: number) {
   if (limit <= 0) return 0;
   return (
