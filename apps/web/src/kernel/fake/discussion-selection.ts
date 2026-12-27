@@ -17,6 +17,7 @@ type Visit = {
     query?: string;
     questionsOnly?: 'yes';
     questionStatus?: string;
+    replyStatus?: string;
   };
 };
 
@@ -27,24 +28,34 @@ function match(post: Post, phrase: string) {
   }
 }
 
+function subjectWindow<T>({ entries, prefix }: { entries: { thread: T }[]; prefix: string }) {
+  return { threads: entries.map(({ thread }) => thread), prefix: 'search:' + prefix };
+}
+
 /** The opening and replies come from the same admitted fixtures as their destinations. */
 export async function searchExampleDiscussions<T extends Opening>(
   request: Request,
-  discussions: readonly T[],
+  discussions: readonly T[] | ((params: URLSearchParams, kind: string) => { entries: { thread: T }[]; prefix: string }),
   replies: (thread: T, selection: Visit['selection']) => readonly Post[] | undefined,
 ) {
   const input = (await request.json()) as Visit;
   const phrase = normalizeReplyText(input.phrase).toLowerCase();
   const { selection } = input;
   const openingQuery = normalizeReplyText(selection.query ?? '').toLowerCase();
-  const candidates = discussions.flatMap((thread) => {
+  const params = new URLSearchParams({ sort: selection.sort ?? 'newest' });
+  if (selection.replyStatus) params.set('replyStatus', selection.replyStatus);
+  const { threads, prefix } =
+    typeof discussions === 'function'
+      ? subjectWindow(discussions(params, selection.kind ?? 'all'))
+      : { threads: discussions, prefix: '' };
+  const candidates = threads.flatMap((thread) => {
     if (openingQuery && !visibleTextExcerpt(thread.title ?? '', openingQuery) && !match(thread.firstPost, openingQuery))
       return [];
     const selected = replies(thread, selection);
     if (!selected) return [];
     return [thread.firstPost, ...selected].map((post) => ({ thread, post }));
   });
-  const start = input.cursor ? Number(input.cursor) : 0;
+  const start = input.cursor ? (input.cursor.startsWith(prefix) ? Number(input.cursor.slice(prefix.length)) : NaN) : 0;
   if (!Number.isInteger(start) || start < 0 || start > candidates.length)
     return { status: 400, code: 'invalid_cursor' };
   // Exercise a short window before a later reply, even when the first window contains no match.
@@ -65,5 +76,5 @@ export async function searchExampleDiscussions<T extends Opening>(
       },
     ];
   });
-  return { status: 200, matches, coverage: 'current', nextCursor: end < candidates.length ? String(end) : null };
+  return { status: 200, matches, coverage: 'current', nextCursor: end < candidates.length ? prefix + end : null };
 }

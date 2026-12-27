@@ -523,12 +523,9 @@ async function chamberQuotationDocument() {
   return { ...(await synopsisDocument(chamberQuoteSource)), subjectId: chamberQuoteId };
 }
 
-function classicCommunityVisit(id: string, request: Request) {
-  const params = new URL(request.url).searchParams;
-  const filter = params.get('kind') ?? 'all';
-  const limit = Math.max(1, Math.min(20, Number(params.get('limit')) || 20));
-  const subject = { id, label: classicSummary(id, language(request)).label.value };
-  const threadRows = communityThreads.flatMap((thread) => {
+function classicCommunityThreads(subject: { id: string; label: string }, filter: string) {
+  const { id } = subject;
+  return communityThreads.flatMap((thread) => {
     if (!thread.subjectIds.includes(id)) return [];
     const kind = 'question' in thread && thread.question ? 'question' : thread.kind;
     if (filter !== 'all' && filter !== kind) return [];
@@ -554,6 +551,14 @@ function classicCommunityVisit(id: string, request: Request) {
       },
     ];
   });
+}
+
+function classicCommunityVisit(id: string, request: Request) {
+  const params = new URL(request.url).searchParams;
+  const filter = params.get('kind') ?? 'all';
+  const limit = Math.max(1, Math.min(20, Number(params.get('limit')) || 20));
+  const subject = { id, label: classicSummary(id, language(request)).label.value };
+  const threadRows = classicCommunityThreads(subject, filter);
   const quotes = id === chamber.id && (filter === 'all' || filter === 'quotation') ? [chamberQuotation] : [];
   const { entries, prefix } = communityWindow(params, id, filter, limit, [...threadRows, ...quotes]);
   const cursor = params.get('cursor');
@@ -853,14 +858,17 @@ export const routes: FakeRoute[] = [
     story: ({ request, match }) => {
       const id = match?.[1];
       if (!isClassicBookSubject(id)) return;
-      const threads = communityThreads
-        .filter((thread) => thread.subjectIds.includes(id))
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
-      return searchExampleDiscussions(request, threads, (thread, { kind }) => {
-        const content = 'question' in thread && thread.question ? 'question' : thread.kind;
-        if (kind !== 'all' && kind !== content) return;
-        return thread.id === featuredReview.id ? selectedVisit.replies : [];
-      });
+      const subject = { id, label: classicSummary(id, language(request)).label.value };
+      return searchExampleDiscussions(
+        request,
+        (params, kind) => communityWindow(params, id, kind, 20, classicCommunityThreads(subject, kind)),
+        (thread) =>
+          thread.id === featuredReview.id
+            ? selectedVisit.replies
+            : thread.id === poetryQuestion.id
+              ? [revisedPoetryReply]
+              : [],
+      );
     },
   },
   ownReviewRoute((id) => (isClassicBookSubject(id) ? openingThreads : undefined)),
