@@ -3,6 +3,7 @@ import { useVisitedTabs } from '@rezics/ui/hooks/use-visited-tabs';
 import type { SubjectPageData } from '../../pages/page-model';
 import { chapterMembership } from '../../../books/reader/catalogue-chapters';
 import { EditionChapters, type EditionVisit } from './edition-chapters';
+import { EditionRatings } from './edition-ratings';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { useRouter } from '@tanstack/react-router';
 import { restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
@@ -24,6 +25,7 @@ import { CandidateValue } from '../../pages/scalar-value';
 import { fieldLabel, pageText } from '../../pages/shared';
 import { subjectPageQuery } from '../../pages/subject-queries';
 import { subjectBody } from '../../pages/subject-read';
+import { subjectPageRealm } from '../../pages/subject-page-summary';
 import {
   EditionTranslatorCredit,
   editionTranslatorProperty,
@@ -118,7 +120,7 @@ function editionColumn(
 
   const heading = (
     <div className="min-w-0">
-      <h4 lang={row.label.lang} className="break-words font-medium">
+      <h3 lang={row.label.lang} className="break-words font-medium">
         {current ? (
           <ExactEditionLink href={href} className={literaryStyle.link}>
             {editionTitle(row, locale)}
@@ -126,7 +128,7 @@ function editionColumn(
         ) : (
           editionTitle(row, locale)
         )}
-      </h4>
+      </h3>
       {ordinal && <p className="text-xs text-muted-foreground">#{ordinal}</p>}
       {current && <RecordedBookLength subject={body.subject} reader={reader} locale={locale} />}
     </div>
@@ -220,11 +222,23 @@ function editionColumn(
       })}
     </dl>
   ) : null;
-  return { id: row.id, heading, status, book, details };
+  const rateable =
+    current &&
+    !!page &&
+    !page.account &&
+    !body.account &&
+    row.type === 'bf:Instance' &&
+    catalogue.type === row.type &&
+    body.summary?.id === row.id &&
+    body.summary.type === row.type &&
+    subjectPageRealm(page) === realm &&
+    (page.context?.population.kind !== 'realm' || page.context.population.id === realm);
+  return { id: row.id, heading, status, book, details, rateable };
 }
 
 function EditionComparison({
   rows,
+  notes,
   scope,
   instance,
   owner,
@@ -233,6 +247,7 @@ function EditionComparison({
   href,
 }: {
   rows: LiteraryRow[];
+  notes: EditionChoiceProps['notes'];
   scope: EditionScope;
   instance: string;
   owner: string;
@@ -276,18 +291,34 @@ function EditionComparison({
         <TabsTrigger value="details">{m.subject_details({}, o)}</TabsTrigger>
         <TabsTrigger value="chapters">{m.book_contents_chapters({}, o)}</TabsTrigger>
       </TabsList>
-      <TabsContent
-        value="details"
-        tabIndex={rows.length === 3 ? 0 : -1}
-        className="grid min-w-0 snap-x auto-cols-[minmax(min(12rem,46%),1fr)] grid-flow-col gap-x-4 gap-y-3 overflow-x-auto p-1 pb-4"
-        style={{ gridTemplateRows: `repeat(${fields.length + 1}, auto)` }}
-      >
-        {columns.map(({ id, heading, status, details }) => (
-          <article key={id} className="row-span-full grid min-w-0 snap-start grid-rows-subgrid wrap-anywhere">
-            {heading}
-            {status ?? details}
-          </article>
-        ))}
+      <TabsContent value="details" className="min-w-0">
+        {view === 'details' && columns.length === 2 && columns.every((column) => column.rateable) && (
+          <EditionRatings
+            key={JSON.stringify([owner, columns.map(({ id }) => id)])}
+            pageReader={viewer}
+            realm={realm}
+            locale={locale}
+            editions={rows.map((row, index) => {
+              const other = notes(rows[1 - index]!);
+              const differences = notes(row).filter((note) => !other.includes(note));
+              const order = ordinal(row);
+              const title = editionTitle(row, locale) + (order ? ' #' + order : '');
+              return { id: row.id, title, label: differences.join(' · ') || title };
+            })}
+          />
+        )}
+        <div
+          tabIndex={rows.length === 3 ? 0 : -1}
+          className="grid min-w-0 snap-x auto-cols-[minmax(min(12rem,46%),1fr)] grid-flow-col gap-x-4 gap-y-3 overflow-x-auto p-1 pb-4"
+          style={{ gridTemplateRows: `repeat(${fields.length + 1}, auto)` }}
+        >
+          {columns.map(({ id, heading, status, details }) => (
+            <article key={id} className="row-span-full grid min-w-0 snap-start grid-rows-subgrid wrap-anywhere">
+              {heading}
+              {status ?? details}
+            </article>
+          ))}
+        </div>
       </TabsContent>
       <TabsContent value="chapters" keepMounted={visited.includes('chapters')} className="min-w-0">
         <EditionChapters
@@ -471,6 +502,7 @@ export function EditionChoice({ rows, notes, returnToFor, node, ...scope }: Edit
         >
           <EditionComparison
             rows={comparedRows}
+            notes={notes}
             scope={scope}
             instance={id}
             owner={owner}

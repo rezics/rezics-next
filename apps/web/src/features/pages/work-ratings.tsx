@@ -9,6 +9,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs
 import { cn } from '@rezics/ui/utils';
 import { websiteSignInHref } from '../../session/return-target';
 import { m } from '../../paraglide/messages.js';
+import { ratingCounts } from './rating-counts';
 import { WorkRatingSummary } from './work-rating-summary';
 import { WorkQuestionAnswer } from './work-question-answer';
 import { workQuestionTarget } from './work-question-vote';
@@ -105,7 +106,7 @@ export function WorkRatings({
   const data = preview === undefined ? native : preview;
   const sources = data && ('figures' in data ? suppliedRatingSources(data) : data);
   const options = { locale: locale as never };
-  const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 2 });
+  const counts = ratingCounts(locale);
   const question = sources?.question.kind === 'ready' ? sources.question.value : undefined;
   const headline = sources?.figure.kind === 'ready' ? sources.figure.value : undefined;
   const publicAggregate = sources?.global.kind === 'ready' ? sources.global.value : undefined;
@@ -273,11 +274,7 @@ export function WorkRatings({
                 <span className="text-xl font-semibold tabular-nums">
                   {choiceMean === undefined ? '—' : formatBookRating(choiceMean, locale) + '/10'}
                 </span>
-                {votes !== undefined && (
-                  <span className="text-xs font-normal tabular-nums">
-                    {m.work_rating_count({ count: number.format(votes) }, options)}
-                  </span>
-                )}
+                {votes !== undefined && <span className="text-xs font-normal tabular-nums">{counts.total(votes)}</span>}
               </TabsTrigger>
             ))}
           </TabsList>
@@ -337,9 +334,7 @@ export function WorkRatings({
               </p>
             ) : mean === undefined && (chosen || headline) && (count ?? 0) > 0 ? (
               <p className="text-sm text-muted-foreground">
-                {figure?.remaining
-                  ? m.subject_ratings_remaining({ count: number.format(figure.remaining) }, options)
-                  : m.rating_public_insufficient({}, options)}
+                {figure?.remaining ? counts.remaining(figure.remaining) : m.rating_public_insufficient({}, options)}
               </p>
             ) : null}
             {activeQuestion && members.length > 0 && (
@@ -492,7 +487,8 @@ export function RealmQuestionFigure({
   const value = aggregateMean(source.question, source.figure);
   const { min, max } = source.question.scale;
   const empty = source.figure.count === 0 && !source.figure.freshness?.updating;
-  const count = m.work_rating_count({ count: number.format(source.figure.count) }, options);
+  const counts = ratingCounts(locale, number);
+  const count = counts.total(source.figure.count);
   return (
     <>
       <p className="text-sm text-muted-foreground">
@@ -523,7 +519,7 @@ export function RealmQuestionFigure({
           {source.figure.freshness?.updating
             ? m.rating_public_updating({}, options)
             : source.figure.remaining
-              ? m.subject_ratings_remaining({ count: number.format(source.figure.remaining) }, options)
+              ? counts.remaining(source.figure.remaining)
               : value === undefined
                 ? m.rating_public_insufficient({}, options)
                 : m.subject_ratings_figure_unavailable({}, options)}

@@ -245794,6 +245794,11 @@
                             "format": "uuid",
                             "type": "string"
                           },
+                          "realmTitle": {
+                            "maxLength": 1024,
+                            "minLength": 1,
+                            "type": "string"
+                          },
                           "subject": {
                             "additionalProperties": false,
                             "properties": {

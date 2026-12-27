@@ -6,7 +6,7 @@ import { QuestionWindow, questionManagementWindows } from '../src/ratings/questi
 import { sessionQueryKey } from '../src/session/browser-state';
 import { m } from '../src/paraglide/messages.js';
 import { actionsMock, sessionMock, stubs, type QuestionStubs } from './question-management-stubs';
-import type { BrowserObservationSnapshot } from '../src/reader/lifetime/index';
+import { browserObservation, type BrowserObservationSnapshot } from '../src/reader/lifetime/index';
 import type {
   QuestionManagementHistoryRead,
   QuestionManagementRead,
@@ -267,8 +267,10 @@ test('bounded acceptance, exact failed targets, branching, direct/equal/ABA sour
   expect(questionManagementWindows(new QueryClient(), second, observation, 'en').directory.previous).toBeUndefined();
 });
 
-test('an acknowledged definition selects its exact question through the draft guard and retries only the failed opening', async () => {
+test.each(['ready', 'failed opening', 'Tab during read'])('focus after saving a definition (%s)', async (outcome) => {
   const ui = await mount(directoryCursors[1], null);
+  // The shell observes the same signed-in session across the route remount.
+  const stop = browserObservation(ui.client).subscribe(() => {});
   try {
     await ui.admit();
     const prepare = stubs.prepare!;
@@ -280,13 +282,14 @@ test('an acknowledged definition selects its exact question through the draft gu
         posts++;
         acknowledge = () => resolve({ kind: 'acknowledged', questionId: created });
       });
-    stubs.prepare = async (input) => ({
-      ...(await prepare(input)),
-      state: 'unavailable',
-      viewer: null,
-      credentialEpisode: null,
-      csrfEpisode: null,
-    });
+    if (outcome === 'failed opening')
+      stubs.prepare = async (input) => ({
+        ...(await prepare(input)),
+        state: 'unavailable',
+        viewer: null,
+        credentialEpisode: null,
+        csrfEpisode: null,
+      });
     await ui.click(ui.host, m.realm_question_create());
     await act(async () => {
       const label = ui.host.querySelector('input:not([type="number"])')!;
@@ -308,17 +311,23 @@ test('an acknowledged definition selects its exact question through the draft gu
     await ui.click(ui.host, m.realm_question_confirm_create());
     await until(() => posts === 1);
     await act(async () => acknowledge());
-    await until(() => ui.host.textContent?.includes(m.home_questions_retry()) === true);
-    expect(ui.router.history.location.search).toBe(`?selectedQuestionId=${created}`);
-    expect(reads).toHaveLength(1);
-    stubs.prepare = prepare;
-    await ui.click(ui.host, m.home_questions_retry());
+    if (outcome === 'failed opening') {
+      await until(() => ui.host.textContent?.includes(m.home_questions_retry()) === true);
+      expect(ui.router.history.location.search).toBe(`?selectedQuestionId=${created}`);
+      expect(window.document.activeElement?.textContent).toBe(m.home_questions_retry());
+      expect(reads).toHaveLength(1);
+      stubs.prepare = prepare;
+      await ui.click(ui.host, m.home_questions_retry());
+    }
     await until(() => reads.length === 2);
     expect(reads[1]!.address).toEqual({ realmId, selectedQuestionId: created, cursor: null });
+    if (outcome === 'Tab during read') window.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Tab' }));
     await ui.admit();
     expect(histories.at(-1)?.questionId).toBe(created);
+    expect(window.document.activeElement?.id === 'realm-question-selected-heading').toBe(outcome === 'ready');
     expect(posts).toBe(1);
   } finally {
+    stop();
     await ui.close();
   }
 });

@@ -28,6 +28,13 @@ The next page is always a fresh native request. A dependency failure exposes an 
 opaque cursor, even when no successful read remains. Signed-out/revoked access, unavailable dependencies, empty
 terminal pages and concealed empty pages with continuation have separate outcomes.
 
+Opening **My ratings** from a review keeps the editor in its original tab. On the ratings page, retry
+an unavailable sign-in check through the browser session query. If the signed-in reader's access check
+failed, retry that observation's exposure query. A refusal ends recovery. Once admitted, retry a failed
+page preparation or inventory read at the same audience and cursor. A completed preparation failure
+can explain a failed page move without supplying an account, answers, action advice or a return target.
+Only a matching current read can commit that move. None of these retries sends a rating command.
+
 An admitted editable question uses its integer minimum, maximum and step. Retired questions allow only the delivered
 Clear action. Merged-source, identity-pending and read-only rows explain the current limitation without command or readback
 controls. Read-only answers retain their original pair, scale, zero or nonzero units, change time and admitted Subject
@@ -69,14 +76,22 @@ Decision: during an eligible My ratings visit, retain up to eight admitted prede
 Lead each row with its supplied Subject identity and exact original question, show the question’s display score including
 zero, and keep saved visibility and time together. Show **Manage answer** for editable pairs and **View answer**
 for other records. Mark a retired answer **Clear only** when both Clear and readback address its original pair.
-If different Subjects or questions share the same visible title and caption, show a short copyable reference
-for the differing part of the pair. Public records use the public Subject. A private vote retains its original
-target even when two Subject links now reach the same page. For a private question collision, also show the
-disclosed [meaning excerpt](../question-presentation.ts), rated object and scale in both the row and clear
-confirmation. Expand a shortened meaning on inspection. Return focus to the current row action.
-Keep unsaved edits separate from the saved score. Repeat the work, question, distinguishing reference,
-saved value and audience in clear confirmation. Show the scale beside the score input. Outside editing,
-include the scale in the original answer details with labelled copies of the Subject and question references.
+A release answer must be recognizable even when it is alone on a filtered or later page. Keep the
+original target and question references, grain and scale with the score. Use the admitted description
+only for an exact Subject match. The language of a description or title says nothing about the edition's
+language. Mark a merged link as the destination and identify the original target separately. Never
+describe the original with details of the destination.
+
+Show a Realm question's fixed [meaning](../question-presentation.ts) and the current source title from
+the [private row](../../../../../services/kernel/src/rating/docs/my-ratings.md). Fall back to the supplied
+Realm ID when the title is missing, and show the ID alongside shortened or matching titles. Compare
+only entries in this observation. Expand shortened text in the inline editor and include the exact
+Realm ID with the original Subject and question details. No point reads or membership guesses are needed.
+
+Keep the existing short references for coincident titles and captions. Reuse the row's visible identity
+for action descriptions and repeat it with the saved score and audience in Clear. Return focus to the
+current row action. Keep unsaved edits separate from the saved score. Show the scale beside the score
+input and include it in the original answer details outside editing.
 Selection mounts a fresh editor, so confirmation never moves to another pair. Show order guidance below
 populated pages with a frontier. Reviewing the selected answer again
 focuses its first available control and retains any unsaved value. Ordinary review entries

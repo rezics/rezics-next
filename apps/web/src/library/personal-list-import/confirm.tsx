@@ -39,8 +39,8 @@ export function VndbConfirmPage({
     <VndbStage
       stage="confirm"
       actions={
-        <div className="min-w-0 space-y-3">
-          <p className="text-sm text-muted-foreground">{m.library_vndb_no_rollback()}</p>
+        <div className="flex min-w-0 flex-wrap items-start gap-3">
+          <p className="basis-full text-sm text-muted-foreground">{m.library_vndb_no_rollback()}</p>
           <ImportAction type="button" variant="outline" disabled={busy} onClick={onBack}>
             {m.library_bangumi_return_review()}
           </ImportAction>

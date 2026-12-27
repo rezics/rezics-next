@@ -495,7 +495,7 @@ describe('Curated Collection creation preserves exact uncertain intent and isola
         await page.settle(2, { ok: false, reason: 'invalid' });
         expect(page.locked()).toBe(false);
         expect(page.key()).not.toBe(captured.idempotencyKey);
-        expect(page.host.querySelector('[role="alert"]')!.textContent).toBe(page.m.error_message());
+        expect(page.host.querySelector('[role="alert"]')!.textContent).toBe(page.m.library_collection_create_refused());
         await page.fill('Deliberate correction', 'public', 'book');
         await page.submit(true);
         expect(page.calls).toHaveLength(4);

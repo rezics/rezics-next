@@ -76,7 +76,7 @@ export function CurrentViewerOwnVotesPage({
         !pending ||
         pending.authorityKey !== origin.coordinateAuthority ||
         pending.cursor !== origin.cursor ||
-        !origin.isAdmittedRead(candidate)
+        !origin.isPageResult(candidate)
       )
         return;
       if (candidate.state === 'ready') coordinates.admit(origin.cursor);
@@ -205,7 +205,9 @@ export function CurrentViewerOwnVotesPage({
       cursor={origin.cursor}
       locale={origin.locale}
       isCurrent={origin.isCurrent}
-      onRefresh={returnVisit.refresh}
+      failedCheck={origin.failedCheck}
+      retrying={origin.retrying}
+      onRefresh={origin.failedCheck ? origin.retryCheck : returnVisit.refresh}
       onUpdatePage={origin.updatePage}
       headingRef={heading}
       execute={executeOwnVoteIntent}
@@ -236,6 +238,8 @@ export function OwnVotesWorkspace({
   locale,
   isCurrent,
   onRefresh,
+  failedCheck,
+  retrying = false,
   onUpdatePage,
   headingRef,
   execute,
@@ -258,6 +262,8 @@ export function OwnVotesWorkspace({
   locale: string;
   isCurrent: () => boolean;
   onRefresh: () => Promise<unknown>;
+  failedCheck?: 'session' | 'access' | null;
+  retrying?: boolean;
   onUpdatePage: (update: (page: OwnVotesPage) => OwnVotesPage) => void;
   headingRef: Ref<HTMLHeadingElement>;
   execute: Execute;
@@ -615,6 +621,8 @@ export function OwnVotesWorkspace({
       case 'preparing':
         return returnPending ? m.library_my_ratings_return_refreshing() : m.library_my_ratings_preparing();
       case 'unavailable':
+        if (failedCheck === 'session') return m.session_check_unavailable();
+        if (failedCheck === 'access') return m.library_my_ratings_access_unavailable();
         return m.library_my_ratings_unavailable();
       case 'invalid-cursor':
         return m.library_my_ratings_invalid_cursor();
@@ -673,8 +681,8 @@ export function OwnVotesWorkspace({
         >
           <p>{message}</p>
           {visibleState === 'unavailable' ? (
-            <Button className="ui-control" onClick={() => void onRefresh()}>
-              {m.library_my_ratings_retry_page()}
+            <Button className="ui-control" disabled={retrying} aria-busy={retrying} onClick={() => void onRefresh()}>
+              {failedCheck ? m.subject_view_retry() : m.library_my_ratings_retry_page()}
             </Button>
           ) : null}
           {visibleState === 'invalid-cursor' && firstAvailable ? (
@@ -713,12 +721,13 @@ export function OwnVotesWorkspace({
               disabled={locked}
               onSelect={select}
               onVisit={(entry) => onDeparturePair?.(entry)}
-              selectedEditor={(references) =>
+              selectedEditor={(references, describedBy) =>
                 activeEntry && selectedCurrent() ? (
                   <OwnVoteEditor
                     key={votePairKey(activeEntry)}
                     entry={activeEntry}
                     references={references}
+                    describedBy={describedBy}
                     locale={locale}
                     editing={editing}
                     dirty={dirty}

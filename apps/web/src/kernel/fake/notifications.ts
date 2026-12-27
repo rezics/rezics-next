@@ -10,10 +10,23 @@ import recordedPosts from '../recorded/thread-posts.json';
 import recordedThread from '../recorded/thread.json';
 
 export const inboxStoryRecipient = '01a17a3b-0884-721b-91ef-d7ffd7bb58f6';
-let inboxVisit: { fixture: string; reportTargetAvailable: boolean; replyWithdrawn: boolean } | null = null;
+export type ReplyOpening = 'discussion-lost' | 'interrupted' | 'expired-position';
+let inboxVisit: {
+  fixture: string;
+  reportTargetAvailable: boolean;
+  replyWithdrawn: boolean;
+  opening: ReplyOpening | undefined;
+  attempted: boolean;
+} | null = null;
 
-export function prepareInboxVisit(fixture: string) {
-  const visit = { fixture, reportTargetAvailable: fixture !== 'report-unavailable', replyWithdrawn: false };
+export function prepareInboxVisit(fixture: string, opening?: ReplyOpening) {
+  const visit = {
+    fixture,
+    reportTargetAvailable: fixture !== 'report-unavailable',
+    replyWithdrawn: false,
+    opening,
+    attempted: false,
+  };
   inboxVisit = visit;
   resetInboxTriageStory();
   return () => {
@@ -388,12 +401,18 @@ export const inboxNoticeStoryIds = {
   reportOutcome: fixtureRows.mixed[1]!.id,
 };
 
+function mixedRows() {
+  return inboxVisit?.opening === 'discussion-lost' && inboxVisit.attempted
+    ? fixtureRows.mixed.filter((row) => row.threadId !== recordedReply.threadId)
+    : fixtureRows.mixed;
+}
+
 const noticeDetail: FakeRoute = {
   method: 'GET',
   path: /^\/v1\/accounts\/([^/]+)\/notifications\/([^/]+)$/,
   story: ({ request, match }) => {
     const accountId = match?.[1];
-    const item = [...fixtureRows.mixed, ...fixtureRows['thread-watch'], ...largeInboxRows].find(
+    const item = [...mixedRows(), ...fixtureRows['thread-watch'], ...largeInboxRows].find(
       ({ id }) => id === match?.[2],
     );
     if (accountId && item) {
@@ -456,6 +475,7 @@ function fixtureUnreadCount(fixture: string | null) {
   if (fixture === 'many') return 100;
   if (fixture === 'withheld-watch') return 2;
   const unread = (rows: readonly { unread: boolean }[]) => rows.filter((row) => row.unread).length;
+  if (fixture === 'mixed') return unread(mixedRows());
   if (fixture === 'seen-access-recovery') return unread(seenAccessRows());
   if (fixture.startsWith('seen-') || fixture === 'sparse-unread') return unread(fixtureRows.mixed);
   if (fixture === 'observation-recovery' || fixture === 'watch-recovery') return unread(fixtureRows['thread-watch']);
@@ -497,6 +517,7 @@ const list: FakeRoute = {
           });
     }
     const fixture = url.searchParams.get('fixture') ?? storyFixture(request);
+    if (fixture === 'mixed') return listPage(request, mixedRows(), null);
     if (fixture === 'large-inbox') {
       const { selection, kind } = inboxPageSearch(Object.fromEntries(url.searchParams));
       const scope = kind ? `${selection}/${kind}` : selection;
@@ -632,6 +653,29 @@ const list: FakeRoute = {
 };
 
 const storyTargets: FakeRoute[] = [
+  {
+    method: 'GET',
+    path: `/v1/threads/${recordedReply.threadId}/posts/${recordedReply.id}/location`,
+    story: () => {
+      if (inboxVisit?.opening === 'discussion-lost') return { status: 404, code: 'not_found' };
+      if (inboxVisit?.opening === 'expired-position' && !inboxVisit.attempted)
+        return { status: 200, cursor: 'previous-reply-window' };
+    },
+  },
+  {
+    method: 'GET',
+    path: `/v1/threads/${recordedReply.threadId}/reading-page`,
+    story: ({ request }) => {
+      if (!inboxVisit?.opening) return;
+      const first = !inboxVisit.attempted;
+      inboxVisit.attempted = true;
+      if (inboxVisit.opening === 'discussion-lost') return { status: 404, code: 'not_found' };
+      if (inboxVisit.opening === 'interrupted' && first)
+        return { status: 503, code: 'deadline_exceeded', retryable: true, request_id: 'story-reply-opening' };
+      if (new URL(request.url).searchParams.get('cursor') === 'previous-reply-window')
+        return { status: 400, code: 'invalid_cursor' };
+    },
+  },
   {
     method: 'GET',
     path: `/v1/threads/${recordedReply.threadId}/posts/${withdrawnReplyId}/location`,

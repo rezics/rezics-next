@@ -28,8 +28,40 @@ export const LockProfile: Story = {
   },
 };
 export const PausedProfile: Story = {
-  name: 'Another account signed in',
+  name: 'Check the paired account while sync is paused',
   args: { page: 'logins', scenario: 'pausedProfile' },
+};
+
+export const PausedProfileSettings: Story = {
+  name: 'Find sync settings without locking Vault',
+  args: PausedProfile.args,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('button', { name: 'Vault profile · Personal' }));
+    const sheet = await within(canvasElement.ownerDocument.body).findByRole('dialog');
+    const profile = within(sheet);
+    const settings = profile.getByRole('button', { name: 'Open sync settings' });
+    await expect(profile.getByText('Paired account').parentElement).toHaveTextContent(
+      'sample-personal@example.invalid',
+    );
+    await expect(profile.getByText(/clears unsaved edits in all Vault tabs/)).toBeInTheDocument();
+    settings.focus();
+    await userEvent.keyboard('{Enter}');
+    const sync = await canvas.findByRole('region', { name: 'Sync and devices' });
+    await expect(sync).toHaveTextContent('sample-personal@example.invalid');
+    await expect(sync).toHaveTextContent('Account changed · sync paused');
+    await expect(canvas.getByRole('button', { name: 'Vault profile · Personal' })).toBeVisible();
+  },
+};
+
+export const MissingPairing: Story = {
+  name: 'Sync paused without a paired account identifier',
+  args: { page: 'logins', scenario: 'missingPairing' },
+};
+
+export const OfflineProfile: Story = {
+  name: 'Paired profile while offline',
+  args: { page: 'logins', scenario: 'offlineProfile' },
 };
 
 export const PausedSave: Story = {
@@ -199,7 +231,14 @@ export const SignUp: Story = {
     const { canvas, userEvent } = context;
     const { body, editor } = await generate(context);
     await userEvent.click(editor.getByRole('button', { name: 'Save' }));
-    await userEvent.click(await canvas.findByRole('button', { name: 'Review sign-up' }));
+    const signup = await canvas.findByRole('button', { name: 'Review sign-up' });
+    await expect(signup).toHaveAccessibleDescription(
+      /https:\/\/mail\.example\.invalid.*saved locally.*reader@example\.invalid.*submit.*yourself/i,
+    );
+    await expect(canvas.getByRole('button', { name: 'Choose a login (3)' })).toBeVisible();
+    await expect(canvas.getByRole('button', { name: 'Add another login' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: 'Fill sign-up form' })).toBeNull();
+    await userEvent.click(signup);
     const review = within(await body.findByRole('dialog', { name: 'Review sign-up' }));
     await expect(review.getByText('reader@example.invalid')).toBeVisible();
     await expect(review.getByRole('button', { name: 'Fill sign-up form' })).toBeEnabled();

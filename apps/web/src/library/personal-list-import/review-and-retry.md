@@ -233,7 +233,14 @@ keeps unresolved rows reviewable without uploading again. Previously reviewed ta
 native page independently discloses them; source titles never bind identities. Counts distinguish loaded entries
 needing review from source rows not yet loaded. Ordinary departure retires local callbacks and preserves the native
 upload; explicit Cancel still stops its native admission. An applying state decision can only resume its original
-review ID, rather than offer replacement operands. Progress and vote adoption retain their native admission policy.
+review ID. Progress and vote adoption retain their native admission policy.
+
+On an unchanged upload, show saved Library state and vote choices beside their source title. Unsaved
+edits expire on departure. Read the saved decisions by upload and ordinal and keep their separate review
+IDs. Check the vote against the current target, question identity, revision, meaning, grain, numeric scale
+and vote observation. Compare values independently of JSON key order. A changed question or vote
+requires another score review and leaves the independent Library choice intact. A saved choice grants
+no write until the reader confirms it.
 
 - Touches: the existing upload, one addressed page and its current target/decision observations; no browser storage.
 - Bound: one native page request per reopen or page navigation, at most eight rows; URL input admits a native UUID
@@ -280,7 +287,9 @@ Bangumi reviews can be inspected without returning the native controller to an a
 Stories use the existing routed hosts and actual provider pages with illustrative contract-shaped responses and
 sample exports. ImportDeadline opens a retained review and uses the production confirmation controls to pause
 at the resume decision. ResumeRemaining continues through that choice and checks the requests. DifferentMember
-opens the same address under a second account. Locale and viewport follow the toolbar.
+opens the same address under a second account. UnchangedReopen saves two Library states and two votes,
+leaves through the Library link, then uses Back to read the same upload without submitting any effects.
+Locale and viewport follow the toolbar.
 Focused acceptance adds AniList mounted label-search retention, MAL explicit assignment readback and Bangumi retained
 cancelled inspection; existing target retirement, zero/clear and exact-retry assertions remain unchanged. The necessary
 additional source path is `personal-bangumi-import/controller.ts`; acceptance files are the existing provider tests.

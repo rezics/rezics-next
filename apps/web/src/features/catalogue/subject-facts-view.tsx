@@ -14,6 +14,8 @@ import {
   sendCountDrafts,
   type CountReceipt,
 } from './book-counts';
+import { EditionChapterCheck, SerialBasis, verifyEditionSerial } from './edition-chapter-check';
+import { isLocale } from '../../paraglide/runtime.js';
 import { editorRequest } from './editor-request';
 import { csrfHeaders } from '../../threads/composer';
 import { EditionCorrectionIdentity } from './edition-correction-identity';
@@ -459,6 +461,7 @@ function FactDiscard({
 }
 
 function FactField({
+  serialOutcome,
   readReports,
   guestTarget,
   fieldId,
@@ -481,6 +484,7 @@ function FactField({
   focusReference,
   inspectionAvailability,
 }: {
+  serialOutcome: RefObject<HTMLDivElement | null> | undefined;
   readReports?: FactsTransport['readReports'];
   guestTarget?: ((property: string, source: string | null) => string) | undefined;
   fieldId?: string | undefined;
@@ -537,6 +541,7 @@ function FactField({
   const sourceIndex = draft?.source ? selected.findIndex((item) => item.id === draft.source) : -1;
   const locked = !!draft && factLocked(draft);
   const conflict = draft && !locked && countConflict(read, draft);
+  const canCheckSerial = !!serialOutcome && !conflict && canSaveCounts(read);
   const offerKeep =
     draft?.countChange &&
     maintainedCount(read, property, draft.source) &&
@@ -848,6 +853,27 @@ function FactField({
                   <p>{m.book_count_removal({}, o)}</p>
                 ) : (
                   <StatementFields
+                    countCheck={
+                      serialOutcome &&
+                      draft.countChange === 'set' &&
+                      !locked &&
+                      isLocale(locale) &&
+                      (draft.serial || canCheckSerial) && (
+                        <EditionChapterCheck
+                          key={factHolder(draft)}
+                          outcome={serialOutcome}
+                          edition={read.public.subject.id}
+                          allowed={canCheckSerial}
+                          locale={locale}
+                          draft={draft}
+                          change={(next) => {
+                            onChange(next, draft);
+                            // After access loss, restoring the typed value removes the comparison controls.
+                            if (!canCheckSerial) document.getElementById(privateHeadingId)?.focus();
+                          }}
+                        />
+                      )
+                    }
                     directCount={!!draft.countChange}
                     localDraft={!!draft.countChange}
                     heading={newField ? 'parent' : 'h4'}
@@ -1326,11 +1352,15 @@ function SubjectFactsLive({
     );
   }
   const changed = includedChanges(drafts);
+  const serialDraft = changed.find((draft) => draft.serial && draft.countChange === 'set');
+  const serial = serialDraft?.serial;
+  const staleSerial = serial?.stale && !serialDraft?.command;
   const fingerprint = changedSetFingerprint(drafts);
   const proposalAvailability = correctionProposalAvailability(current?.actions);
   const inspectionAvailability = correctionInspectionAvailability(current?.actions);
   const countBlocked =
     (!!comparison && sourceChanged) ||
+    staleSerial ||
     changed.some(
       (draft) =>
         draft.countChange &&
@@ -1347,7 +1377,7 @@ function SubjectFactsLive({
     changedReading && changed.some((draft) => !draft.command && factHolder(draft) !== repaired.current?.holder);
   // Keep a prefilled estimate with its source until the reader opens the comparison.
   const nextReview =
-    comparison && changedReview.status === 'closed' && !needsReview
+    (comparison || serial) && changedReview.status === 'closed' && !needsReview
       ? changedReview
       : advanceChangedSetReview(changedReview, fingerprint, needsReview);
   if (
@@ -1392,7 +1422,10 @@ function SubjectFactsLive({
   );
   function change(next: FactDraft, original: FactDraft) {
     if (!editable()) return;
-    if (
+    // Using or dropping a serial changes the basis of the edit. Require a new review.
+    if (next.serial !== original.serial || (next.serial && next.included !== original.included))
+      setChangedReview({ status: 'closed' });
+    else if (
       next.countChange &&
       (next.source !== original.source ||
         (next.countChange !== original.countChange && changedReview.status !== 'closed'))
@@ -1434,7 +1467,7 @@ function SubjectFactsLive({
     if (!lifetime.active()) return;
     const review = form.current?.querySelector<HTMLElement>('[data-fact-review]');
     review?.focus();
-    if (comparison) review?.scrollIntoView({ block: 'start' });
+    if (comparison || serial) review?.scrollIntoView({ block: 'start' });
   }
   function returnToReview(draft: FactDraft) {
     if (!editable() || !form.current || discardState.current.drafts !== drafts) return;
@@ -1450,7 +1483,7 @@ function SubjectFactsLive({
   }
   function reviewPath(draft: FactDraft) {
     if (!current || (!changed.length && !factChanged(draft) && !draft.result)) return null;
-    if (comparison && changedReview.status !== 'current') return null;
+    if ((comparison || serial) && changedReview.status !== 'current') return null;
     return (
       <FactReviewPath
         draft={draft}
@@ -1607,6 +1640,27 @@ function SubjectFactsLive({
           : undefined;
       const basis = repairedDraft ? await refreshRepairBeforeSubmit(current, repairedDraft) : current;
       if (!basis || !lifetime.active()) return;
+      if (serial && serialDraft && (canSubmit || serialDraft.command)) {
+        const valid =
+          basis.public.subject.type === 'bf:Instance' &&
+          basis.public.subject.id === serial.source.edition &&
+          (await verifyEditionSerial(serial.source, lifetime.reader, locale).catch(() => false));
+        if (
+          !lifetime.active() ||
+          !lifetime.live() ||
+          !running.current ||
+          discardState.current.current !== current ||
+          discardState.current.drafts !== drafts
+        )
+          return;
+        if (!valid) {
+          if (!serialDraft.command) setChangedReview({ status: 'closed' });
+          setDrafts((previous) =>
+            previous.map((draft) => (draft === serialDraft ? { ...draft, serial: { ...serial, stale: true } } : draft)),
+          );
+          return;
+        }
+      }
       const sealed =
         unsealed && !canSubmit ? preparedRetries : sealFacts(basis.public.subject.id, basis.release, drafts);
       if (canSubmit) setDrafts(sealed);
@@ -1923,6 +1977,14 @@ function SubjectFactsLive({
                   </ContentItemHeading>
                   {members.map(({ property, index }) => (
                     <FactField
+                      serialOutcome={
+                        !comparison &&
+                        !guestTarget &&
+                        subject?.type === 'bf:Instance' &&
+                        property === 'rezics:chapterCount'
+                          ? feedback.outcome
+                          : undefined
+                      }
                       readReports={transport.readReports}
                       guestTarget={guestTarget}
                       key={
@@ -2005,18 +2067,25 @@ function SubjectFactsLive({
                     items={projectChangedSet(drafts)}
                     read={current}
                     locale={locale}
-                    countSource={comparison && !sourceChanged && comparison.note}
+                    countSource={
+                      serial && !serial.stale && direct && isLocale(locale) ? (
+                        <SerialBasis source={serial.source} locale={locale} />
+                      ) : (
+                        comparison && !sourceChanged && comparison.note
+                      )
+                    }
                     stale={changedReview.status === 'stale' && !(comparison && sourceChanged)}
                     onJump={jumpTo}
                     returnTargets={indexed}
                   />
                 )}
                 <div
-                  ref={feedback.outcome}
+                  ref={staleSerial ? undefined : feedback.outcome}
                   tabIndex={-1}
                   className="empty:hidden scroll-my-24 focus-visible:outline-2 focus-visible:outline-ring"
                 >
                   {comparison && sourceChanged && comparison.stale}
+                  {serial?.stale && serialDraft?.command && <p role="alert">{m.book_count_serial_stale({}, o)}</p>}
                   {receipts.map((receipt) => (
                     <p key={receipt.property} role="status">
                       {pageText(current.release.properties[receipt.property]?.labels, locale).text}
@@ -2052,7 +2121,7 @@ function SubjectFactsLive({
                         {m.facts_selection({ count: changed.length, limit: factLimit }, o)}
                       </ContentItemHeading>
                     )}
-                    {!comparison && changed.length > 0 && changedReview.status === 'closed' && (
+                    {!comparison && !serial && changed.length > 0 && changedReview.status === 'closed' && (
                       <p className="text-sm text-muted-foreground">{m.facts_separate_results({}, o)}</p>
                     )}
                     {!!success && (
@@ -2064,10 +2133,10 @@ function SubjectFactsLive({
                     {busy && <p role="status">{m.correction_saving({}, o)}</p>}
                     {showSubmission && (
                       <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:flex-wrap">
-                        {(!comparison || changedReview.status !== 'current') && (
+                        {!staleSerial && ((!comparison && !serial) || changedReview.status !== 'current') && (
                           <Button
                             type="button"
-                            variant={comparison || changedReview.status === 'stale' ? 'default' : 'outline'}
+                            variant={comparison || serial || changedReview.status === 'stale' ? 'default' : 'outline'}
                             className={factActionClassName}
                             disabled={busy || !changed.length || (!!comparison && sourceChanged)}
                             onClick={reviewIncluded}

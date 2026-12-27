@@ -7,7 +7,7 @@ import type { MenuEntry } from '@rezics/ui/menu';
 import { ArrowLeftIcon, CalendarCheckIcon, ChevronRightIcon } from 'lucide-react';
 import { m } from '../paraglide/messages.js';
 import { RealmDiscussionReturn } from './realm-discussion-return';
-import { RealmMembership } from './realm-membership';
+import { RealmMembership, useRealmMembershipCheck, type RealmMembershipCheck } from './realm-membership';
 import { RealmHomeActions, type RealmFollowSession } from './realm-home-actions';
 import { RealmCategories } from './realm-community/categories';
 import { RealmDiscussionFeed } from './realm-community/feed';
@@ -450,6 +450,7 @@ export function RealmPage(props: {
   page: RealmPageData;
   realmTabs?: boolean;
   realmClaimAdapter?: RealmClaimAdapter;
+  membershipCheck?: RealmMembershipCheck | null;
   onCheckMembership?: () => Promise<unknown>;
   onDiscussionPinsChanged?: () => void;
 }) {
@@ -524,6 +525,19 @@ export function RealmPage(props: {
       source.current.operations !== application.operationsIdentity)
   )
     retired.current.add(props.page);
+  const pageRoot = useRef<HTMLElement | null>(null);
+  const currentReader = useSyncExternalStore(
+    lifetime?.subscribe ?? subscribeWithoutLifetime,
+    lifetime?.current ?? currentWithoutLifetime,
+    lifetime?.current ?? currentWithoutLifetime,
+  );
+  const membershipStatus = useRealmMembershipCheck({
+    check: props.membershipCheck,
+    scope: JSON.stringify([props.page.realm.id, source.current.revision, lifetime?.admission.sessionRevision]),
+    currentReader,
+    pageRoot,
+  });
+
   if (
     (native || source.current.binding) &&
     (retired.current.has(props.page) || (lifetime && !lifetime.matchesPage(props.page)))
@@ -554,6 +568,9 @@ export function RealmPage(props: {
       <RealmHome
         key={`${props.page.realm.id}:${viewer ?? state}:${shellRevision}`}
         {...props}
+        pageRoot={pageRoot}
+        currentReader={currentReader}
+        membershipStatus={membershipStatus}
         viewer={viewer}
         followSession={state === 'signed-in' && !viewer ? 'unavailable' : state}
         shelfGeneration={source.current.shelfGeneration}
@@ -567,6 +584,9 @@ const subscribeWithoutLifetime = () => () => {};
 const currentWithoutLifetime = () => true;
 
 function RealmHome({
+  pageRoot,
+  currentReader,
+  membershipStatus,
   application,
   page,
   realmClaimAdapter,
@@ -577,6 +597,9 @@ function RealmHome({
   shelfGeneration,
   visit,
 }: Parameters<typeof RealmPage>[0] & {
+  pageRoot: React.RefObject<HTMLElement | null>;
+  currentReader: boolean;
+  membershipStatus: React.ReactNode;
   viewer: string | null;
   followSession: RealmFollowSession;
   shelfGeneration: number;
@@ -588,7 +611,6 @@ function RealmHome({
     application.locale,
   );
   const readingHeading = useRef<HTMLHeadingElement>(null);
-  const pageRoot = useRef<HTMLElement | null>(null);
   const lifetime = useRealmPageLifetime();
   const catalogueRevision = useRef(0);
   const catalogueVersion = catalogueRevision.current;
@@ -616,11 +638,6 @@ function RealmHome({
       ? claimRead.kind !== 'ready' || claimRead.snapshot.governanceReadOnly
       : page.realm?.continuity?.governanceReadOnly === true);
   const catalogueId = useId();
-  const currentReader = useSyncExternalStore(
-    lifetime?.subscribe ?? subscribeWithoutLifetime,
-    lifetime?.current ?? currentWithoutLifetime,
-    lifetime?.current ?? currentWithoutLifetime,
-  );
   const managementReader =
     viewer !== null && currentReader && (!lifetime || lifetime.admission.credentialMode === 'session');
   const nativeReader =
@@ -793,7 +810,8 @@ function RealmHome({
         ) : null
       }
       membership={
-        page.realm && (nativeObservation ? true : readable && !frozen) ? (
+        membershipStatus ??
+        (page.realm && (nativeObservation ? true : readable && !frozen) ? (
           <RealmMembership
             realm={page.realm}
             returnTo={participationReturn}
@@ -813,7 +831,7 @@ function RealmHome({
             compact
             {...(nativeObservation ? { nativeObservation } : {})}
           />
-        ) : null
+        ) : null)
       }
     />
   ) : null;
@@ -892,6 +910,7 @@ function RealmHome({
             {...(realmClaimAdapter ? { adapter: realmClaimAdapter } : {})}
           />
         ) : null}
+        {!showCommunity && membershipStatus}
         {showCommunity && !showViews ? <RealmHomeDetails realm={page.realm} /> : null}
         {orphaned && !(claimRead?.kind === 'ready' && claimRead.snapshot.ownershipState === 'orphaned') ? (
           <p role="status" className="text-sm text-muted-foreground">
