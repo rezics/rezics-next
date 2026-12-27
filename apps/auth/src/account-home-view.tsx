@@ -61,7 +61,7 @@ export function AccountHomeView({
             {identityMessage}
           </p>
           {state.kind === 'unavailable' ? (
-            <AuthButton type="button" variant="outline" onClick={retry}>
+            <AuthButton type="button" className="min-h-11 w-full" onClick={retry}>
               {m.auth_home_identity_retry()}
             </AuthButton>
           ) : null}
@@ -94,7 +94,7 @@ export function AccountHomeView({
           ) : null}
           {state.kind === 'signed-out' || state.kind === 'unavailable' ? (
             <nav className="auth-home-entries" aria-label={m.auth_home_signed_out_heading()}>
-              <a className={authLinkClass('default')} href="/login">
+              <a className={authLinkClass(state.kind === 'signed-out' ? 'default' : 'outline')} href="/login">
                 {m.auth_home_sign_in()}
               </a>
               <a className={authLinkClass('outline')} href="/signup">

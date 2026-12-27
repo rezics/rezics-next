@@ -1,3 +1,4 @@
+import { createFilterConstruction } from '@rezics/filter';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
@@ -6,6 +7,8 @@ import { dividedSheet, sheetUnits } from '../features/catalogue/asset-grid';
 import { m } from '../paraglide/messages.js';
 import type { locales } from '../paraglide/runtime.js';
 import type { ConditionMetadata } from './contracts/condition-metadata';
+import { isCatalogueHit, type DiscoveryPage } from './discovery';
+import { resultPreview } from './work-context/facts';
 import type { RefinementData } from './refinement/model';
 import { quantityRange, type RangeDraft } from './refinement/range-draft';
 import type { SearchLoaderDeps } from './search-params';
@@ -15,6 +18,7 @@ export const triangles = 'rezics:triangleCount';
 export const assetFormat = 'schema:encodingFormat';
 export const assetLicence = 'rezics:licenseName';
 export type GridDraft = { edge: string; columns: string; rows: string };
+type PublicResults = { page: DiscoveryPage; locale: string; yearProperties: readonly string[] };
 
 export function assetScope(state: SearchLoaderDeps) {
   const types = state.facets.type;
@@ -32,7 +36,12 @@ export function assetScope(state: SearchLoaderDeps) {
 }
 
 /** Restrict shortcuts to the released fields of every selected type. Leave other ranges editable as authored. */
-export function assetCriteria(state: SearchLoaderDeps, metadata?: ConditionMetadata, refinement?: RefinementData) {
+export function assetCriteria(
+  state: SearchLoaderDeps,
+  metadata?: ConditionMetadata,
+  refinement?: RefinementData,
+  results?: PublicResults,
+) {
   const types = assetScope(state);
   const kinds = state.facets['rezics:assetKind'];
   if (!types || !metadata || !refinement?.initial || kinds?.length !== 1) return;
@@ -47,7 +56,14 @@ export function assetCriteria(state: SearchLoaderDeps, metadata?: ConditionMetad
         entry.property === key &&
         (unit ? entry.mode === 'range' && entry.units.includes(unit) : entry.mode === 'values'),
     );
-  const choices = status === 'ready' && supports(assetFormat) && supports(assetLicence);
+  const fields = [assetFormat, assetLicence].filter(
+    (key) => supports(key) && metadata.properties[key]?.datatype === 'string',
+  );
+  const choices = status === 'ready' && fields.length === 2;
+  const pageValues =
+    status !== 'ready' && results && metadata.digest && fields.length
+      ? assetPageValues(results, metadata, types, fields)
+      : undefined;
   const keys = choices ? [assetFormat, assetLicence] : [];
   const range = state.ranges?.[triangles];
   const triangleRange =
@@ -67,8 +83,35 @@ export function assetCriteria(state: SearchLoaderDeps, metadata?: ConditionMetad
   const packed = layout && layout.cellWidth === layout.cellHeight ? layout : undefined;
   const grid = sheet && (!!packed || !Object.keys(sheetUnits).some((key) => state.ranges?.[key]));
 
-  if (!choices && !triangleRange && !grid) return;
-  return { kind, keys, choices, triangleRange, grid, packed };
+  if (!choices && !triangleRange && !grid && !pageValues) return;
+  return { kind, keys, pageValues, choices, triangleRange, grid, packed };
+}
+
+// Keep the row's display bounds and validate the original code before offering it.
+function assetPageValues(
+  { page, locale, yearProperties }: PublicResults,
+  metadata: ConditionMetadata,
+  types: readonly string[],
+  fields: readonly string[],
+) {
+  const choices = new Map<string, string[]>();
+  const construction = createFilterConstruction(metadata);
+  for (const hit of page.hits) {
+    if (!isCatalogueHit(hit) || !types.includes(hit.key.kind)) continue;
+    const { id, kind: type } = hit.key;
+    const summary = hit.summary.value;
+    if (summary.id !== id || summary.type !== type) continue;
+    const row = { ...hit, id, type, labels: hit.labels ?? {}, summary };
+    for (const { property, code } of resultPreview(row, '', { locale, yearProperties }).facts) {
+      if (!code || !fields.includes(property)) continue;
+      const values = choices.get(property) ?? [];
+      if (values.includes(code) || construction.validateFilter({ statement: { property, in: [code] } }).length)
+        continue;
+      values.push(code);
+      choices.set(property, values);
+    }
+  }
+  return choices.size ? choices : undefined;
 }
 
 function positiveInteger(value: string) {

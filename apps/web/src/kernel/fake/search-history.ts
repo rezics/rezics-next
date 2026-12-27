@@ -42,7 +42,9 @@ function resource(
   };
 }
 
-export function prepareSearchHistory(mode: 'queries' | 'empty' | 'scopes' | 'languages' = 'queries') {
+export function prepareSearchHistory(
+  mode: 'queries' | 'empty' | 'scopes' | 'languages' | { collection: { id: string; title: string } } = 'queries',
+) {
   return () => {
     const key = recentHistoryKey(`account:${searchHistoryAccount}`);
     window.localStorage.removeItem(key);
@@ -75,7 +77,9 @@ export function prepareSearchHistory(mode: 'queries' | 'empty' | 'scopes' | 'lan
                   item(historyId, otherHistoryQuery, first, ['en', 'ja']),
                   item(secondHistoryId, otherHistoryQuery, second, ['ja', 'en']),
                 ]
-              : [item(historyId, historyQuery, first), item(secondHistoryId, otherHistoryQuery, second)],
+              : typeof mode === 'object'
+                ? [resource(historyId, mode.collection.title, first, { kind: 'collection', id: mode.collection.id })]
+                : [item(historyId, historyQuery, first), item(secondHistoryId, otherHistoryQuery, second)],
       revision: 1,
       reads: 0,
       receipts: new Map(),

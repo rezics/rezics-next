@@ -33,6 +33,21 @@ continuations retain the execution/consumed locator confidentially. Sparse work-
 transitions to actual finite native preparation, never an advancing empty success or a locally
 fabricated job. Exact-execution final `readStatus` remains mandatory after response work.
 
+### Books preview in title order
+
+On the first PIT window of an anonymous [Books preview](../request.ts), including a
+continuation, Search charges and checks disclosure for all returned hits. If every hit
+survives and all IDs are distinct, [identity resolution](../canonical-keyset.ts) can
+stop at the first `s + 1` originals when they all map to themselves. That covers the
+visible page and its lookahead. For 20 slots in a 41-hit window, the reader consumes
+20 hits and leaves the other 21 available to the next request.
+
+The [native lookup](../../semantic/identity-epoch-mapping-prefix.sql) includes the rest
+of the window on the same snapshot if a prefix entry is missing or redirects. Its
+terminal might occur later. Both observations must agree on the span and the mapping
+evidence. Repeated IDs or a disclosure gap take the full lookup. Subsequent refills,
+scoped reads, text searches and prepared results keep their usual admission rules.
+
 ## Start, final observation and narrowed Source joining
 
 Start occurs before native engine execution; final revalidation is `readStatus({queried, execution}, context)`

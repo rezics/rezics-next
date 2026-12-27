@@ -17,27 +17,32 @@ The website deployment takes its scopes from the action catalogue. Client consen
 action. The owner role covers `manuscript:read`, `manuscript:revise`, `manuscript:erase` and
 `manuscript:manage_editors`. Full document editing and inspection require both read and revise, a live
 opening, and the original author. Viewer actions use the same private checks across at most 100 catalogue
-IDs on the author's route. Generic grant management omits
-these resources, including after publication. Media reservation also requires the media creation scope.
+IDs on the author's route. Generic grant management omits these resources, including after publication.
+Media reservation also requires the media creation scope.
 
-Only the original author can assign or remove one [title editor](./manuscript-editor-access.ts) per Book.
-The native `content.manuscript.title_editor` role grants only `manuscript:edit_title` on that catalogue.
-It permits reading and revising the private opening title. It conveys no body, chapter, publishing or
-delegation rights. A credit supplies no authority. A recipient is an active individual or the exact
+Only the original author can [assign or remove an editor](./manuscript-editor-access.ts). Each Book
+can have one recipient per role. An author can choose the same recipient for both roles and revoke
+either independently. A credit supplies no authority. A recipient is an active individual or the exact
 `owner` or `member` role of an existing organization. Both author and editor act for themselves.
 Operated accounts are excluded until the handoff can bind operator continuity.
 
-For management Access reads the exact installed owner and optional editor intervals together with the
-synchronously updated resource frontier. A missing frontier cannot stand for an empty assignment.
-The writer locks that frontier and checks the reviewed version. Removal needs no active recipient.
+| Catalogue role | Sole action | Private access |
+| --- | --- | --- |
+| `content.manuscript.title_editor` | `manuscript:edit_title` | Read and revise the opening title |
+| `content.manuscript.order_editor` | `manuscript:reorder_chapters` | Inspect eligible outline labels and swap adjacent chapters under the same parent |
+
+Neither role grants body access, publication or delegation. Access reads the original author and both
+optional editor intervals with the resource frontier. Missing authority, unknown roles or duplicates
+block the read. The writer locks the shared frontier and checks the reviewed version. An assignment
+change requires a fresh management view for either role. Removal needs no active recipient.
 For editing the native action check still decides access. The validator also binds the current revision,
 actor, grant interval and, for an organization, the exact membership row. Leaving and rejoining or
 removing and restoring a grant invalidates an old edit even on the same revision. Before receipt lookup
 the writer holds the current accounts and membership on active homes on the same node.
 
-Terminal Book cleanup removes the editor interval. Native account erasure also covers the grant subject.
-The [non-Context trigger](../../db/access/migrations/20261226212558_manuscript_title_editor.sql) skips
-only this role on manuscripts. Otherwise a direct assignment or removal would permanently copy the
+Terminal Book cleanup removes both editor intervals. Native account erasure also covers the grant subject.
+The [non-Context trigger](../../db/access/migrations/20261227023629_manuscript_order_editor.sql) skips
+only these two roles on manuscripts. Otherwise a direct assignment or removal would permanently copy the
 private account association into an inapplicable Context delivery record. Native command history remains
 in force. Other roles and Context delivery are unchanged.
 

@@ -6,24 +6,38 @@ import { isRecord, languageList } from './languages';
 
 // Use the same fictional works as the Zone. An exact intersection can be empty.
 const works = catalogue.filter((entry) => entry.type === 'schema:Book');
-type Hold = { facets?: Promise<void>; books?: Promise<void>; reads?: string[]; sample?: true; genre?: Promise<void> };
+type Hold = {
+  facets?: Promise<void>;
+  books?: Promise<void>;
+  reads?: string[];
+  sample?: true;
+  genre?: Promise<void>;
+  firstTopic?: Promise<void>;
+  otherTopics?: Promise<void>;
+};
 let visit: { plain: boolean; pending: Set<string>; hold: Hold; works: typeof works; started?: Set<string> } | undefined;
 export function prepareBookTopics(
-  mode: 'catalogue' | 'plain' | 'cold' | 'limited' | 'partial' | 'shuffle' | 'recover' = 'catalogue',
+  mode: 'catalogue' | 'plain' | 'cold' | 'limited' | 'partial' | 'shuffle' | 'recover' | 'usable' = 'catalogue',
   hold: Hold = {},
 ) {
   const pending = new Set<string>();
   if (mode === 'cold' || mode === 'partial' || mode === 'recover') pending.add('facets');
   if (mode === 'recover') pending.add('schema:keywords');
-  if (mode === 'cold') pending.add('all');
+  if (mode === 'cold' || mode === 'usable') pending.add('all');
+  if (mode === 'usable') pending.add('first-topic');
   if (mode === 'limited') pending.add('crossing');
   if (hold.sample) pending.add('sample-search');
   const owner = (visit = {
     plain: mode === 'plain' || mode === 'cold' || mode === 'limited',
     pending,
     hold,
-    works: mode === 'partial' || mode === 'shuffle' || mode === 'recover' ? works.slice(0, 4) : works,
-    ...(mode === 'shuffle' ? { started: new Set<string>() } : {}),
+    works:
+      mode === 'usable'
+        ? works.slice(0, 3)
+        : mode === 'partial' || mode === 'shuffle' || mode === 'recover'
+          ? works.slice(0, 4)
+          : works,
+    ...(mode === 'shuffle' || mode === 'usable' ? { started: new Set<string>() } : {}),
   });
   return () => {
     if (visit === owner) visit = undefined;
@@ -92,8 +106,10 @@ export const routes: FakeRoute[] = [
           .filter(({ label, description }) =>
             [label.value, description?.value].some((value) => value?.toLowerCase().includes(query)),
           )
-          .sort((a, b) =>
-            input.sort === 'id' ? a.id.localeCompare(b.id) : a.label.value.localeCompare(b.label.value, locale),
+          .sort(
+            (a, b) =>
+              a.label.value.localeCompare(b.label.value, locale) ||
+              (input.sort === 'name' ? a.id.localeCompare(b.id) : 0),
           );
         return {
           status: 200,
@@ -118,7 +134,13 @@ export const routes: FakeRoute[] = [
       const locale = languageList(input.languages)[0] ?? 'en';
       const results = owner.works
         .filter((entry) => matches(entry, filter))
-        .sort((a, b) => pickText(a.labels, locale).text.localeCompare(pickText(b.labels, locale).text, locale));
+        .sort(
+          (a, b) =>
+            pickText(a.labels, locale).text.localeCompare(pickText(b.labels, locale).text, locale) ||
+            (input.sort === 'name' ? a.id.localeCompare(b.id) : 0),
+        );
+      if (!input.representation && owner.pending.delete('all'))
+        return { status: 503, code: 'index_not_ready', headers: { 'retry-after': '2' } };
       if (!input.representation)
         return {
           status: 200,
@@ -127,7 +149,7 @@ export const routes: FakeRoute[] = [
             // Two sample works share a tag. One has a genre with exactly the same name.
             if (
               !owner.hold.sample ||
-              input.sort !== 'id' ||
+              input.sort !== 'name' ||
               input.cursor ||
               (entry !== owner.works[0] && !entry.items?.['schema:genre'])
             )
@@ -154,7 +176,11 @@ export const routes: FakeRoute[] = [
         const key = JSON.stringify(input.filter);
         if (!owner.started.has(key)) {
           owner.started.add(key);
-          return { status: 503, code: 'index_not_ready', headers: { 'retry-after': '1' } };
+          const ready = owner.pending.delete('first-topic');
+          const hold = ready ? owner.hold.firstTopic : owner.hold.otherTopics;
+          if (hold) await hold;
+          if (visit !== owner) return;
+          if (!ready) return { status: 503, code: 'index_not_ready', headers: { 'retry-after': '1' } };
         }
       }
       const start = input.cursor === 'later' ? 2 : 0;

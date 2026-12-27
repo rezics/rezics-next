@@ -63,8 +63,10 @@ targets lose their label and destination. A stored key conveys no access.
 
 Choose **Customize sidebar** to show sections, drag them on desktop or use the move buttons.
 Open a section’s options to set an initial
-fold state, select a list length, or show only explicit selections. Stars precede manually selected
-shortcuts, then the native order applies. Starred combines the selected stars. The optional Recent
+fold state, select a list length, or show only explicit selections. Use the star beside a shortcut
+in the rail or phone menu to save it immediately. In a subscription list, stars precede manually
+selected shortcuts, then the native order applies. Check **Starred** to show stars together.
+Its options let you reorder or remove stars even while the section is hidden. The optional Recent
 section keeps at most twelve shortcut references in memory for this viewer and locale. Recently
 updated, My Zones and Your Realms each read one independent Following feed, owner or membership
 window when enabled. Ownership and membership never imply that a link is currently followed.

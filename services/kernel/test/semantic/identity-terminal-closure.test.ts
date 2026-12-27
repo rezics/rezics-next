@@ -5,7 +5,10 @@ import { createPool } from '../../src/database/pool.ts';
 import { newId, routeOf } from '../../src/route/route.ts';
 import { IDENTITY_EPOCH_PROGRESS } from '../../src/semantic/events.ts';
 import { stepIdentityEpochBootstrap } from '../../src/semantic/identity-epoch-bootstrap.ts';
-import { readIdentityMappings } from '../../src/semantic/identity-adapters/identity-epoch-read.ts';
+import {
+  readIdentityMappings,
+  readIdentityMappingWindow,
+} from '../../src/semantic/identity-adapters/identity-epoch-read.ts';
 import {
   admitIdentityTerminalCapture,
   runIdentityTerminalCommand,
@@ -140,6 +143,22 @@ test('terminal directory preserves caller order, duplicate originals and positiv
       [a, terminal],
     ]);
     for (const row of result) if (row.state === 'mapped') expect(row.epoch).toBeGreaterThan(0n);
+    // The lookahead is checked. A redirect can need a terminal beyond it,
+    // and an absent row cannot silently shorten a window.
+    const all = await readIdentityMappings(db.pool, [self, terminal, a, b], { coLocatedHomes: true });
+    expect(await readIdentityMappingWindow(db.pool, [self, terminal, a, b], 2)).toEqual(all.slice(0, 2));
+    expect(await readIdentityMappingWindow(db.pool, [self, a, b, terminal], 2)).toEqual([
+      all[0],
+      all[2],
+      all[3],
+      all[1],
+    ]);
+    const absent = newId(0x7250);
+    expect(await readIdentityMappingWindow(db.pool, [self, absent, terminal], 2)).toEqual([
+      all[0],
+      { state: 'absent' },
+      all[1],
+    ]);
     await expect(readIdentityMappings(db.pool, Array(101).fill(a))).rejects.toThrow(RangeError);
   } finally {
     await db.close();

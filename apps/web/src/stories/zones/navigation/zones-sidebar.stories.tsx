@@ -14,6 +14,7 @@ import {
 import { prepareZoneDirectoryStory } from '../../../kernel/fake/zone-directory';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
+import { linkKey } from '../../../shell/sidebar-model';
 import { zoneImageSrc, type ZonePageResponse, type ZonePublic } from '../../../zones/appearance';
 import { PageStory } from '../../page';
 import { prepareDirectoryZoneBindings } from '../directory/directory-bindings';
@@ -245,15 +246,19 @@ export const FollowedDirectory: Story = {
   },
 };
 
-function preparePersonalSidebar() {
+const shortcuts = [linkKey('Evening reading', '/books')!, linkKey('Weekend projects', '/zones')!];
+
+function preparePersonalSidebar(firstStar = false) {
   const releaseSidebar = prepareSidebarFixture();
   const releasePreferences = prepareRoutedReadingFixture(
     sidebarAccount,
     readingFixture('default', {
       sidebar: {
-        sections: [{ id: 'subjects', visible: true, collapsed: false, limit: 6, items: [] }],
-        favorites: [`zone:${catalogue.id}`],
-        hidden: [],
+        sections: firstStar
+          ? [{ id: 'custom:weekend', title: 'Weekend', visible: true, collapsed: false, limit: 6, items: shortcuts }]
+          : [{ id: 'subjects', visible: true, collapsed: false, limit: 6, items: [] }],
+        favorites: firstStar ? [] : [`zone:${catalogue.id}`],
+        hidden: firstStar ? [`zone:${realms.id}`] : [],
         directories: {},
         feeds: [{ id: 'books', title: 'Book releases', sources: ['books'], events: ['releases'], pinned: true }],
       },
@@ -264,6 +269,55 @@ function preparePersonalSidebar() {
     releaseSidebar();
   };
 }
+
+const prepareFirstStar = () => preparePersonalSidebar(true);
+
+export const FirstStar: Story = {
+  name: 'Find the first star from Customize sidebar',
+  render: () => (
+    <PageStory visitor="Signed In" accountId={sidebarAccount} path={zonePath} prepareFixture={prepareFirstStar} />
+  ),
+  play: async ({ canvasElement }) => {
+    const rail = within(await openSidebar(canvasElement));
+    await userEvent.click(await rail.findByRole('button', { name: m.sidebar_customize() }));
+    const dialog = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.sidebar_customize() });
+    await expect(within(dialog).getByRole('checkbox', { name: m.sidebar_starred() })).toHaveAccessibleDescription(
+      m.sidebar_star_help(),
+    );
+  },
+};
+
+export const OrderStars: Story = {
+  name: 'Order stars without showing a hidden section',
+  render: FirstStar.render,
+  play: async ({ canvasElement }) => {
+    const sidebar = await openSidebar(canvasElement);
+    const rail = within(sidebar);
+    for (const name of ['Evening reading', 'Weekend projects']) {
+      const star = await rail.findByRole('button', { name: m.sidebar_star() + ' · ' + name });
+      star.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => expect(star).toHaveAttribute('aria-pressed', 'true'));
+      await expect(star).toHaveFocus();
+    }
+    await expect(sidebar.querySelector('[data-shell-navigation-group="favorites"]')).toBeNull();
+    await userEvent.click(rail.getByRole('button', { name: m.sidebar_customize() }));
+    const panel = await within(canvasElement.ownerDocument.body).findByRole('dialog', { name: m.sidebar_customize() });
+    const stars = within(within(panel).getByRole('group', { name: m.sidebar_starred() }));
+    await userEvent.click(stars.getByRole('button', { name: m.sidebar_star_manage() }));
+    const second = stars.getByRole('group', { name: 'Weekend projects' });
+    within(second)
+      .getByRole('button', { name: m.editor_preferences_move_up() + ' · Weekend projects' })
+      .focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(stars.getAllByRole('group')[0]).toBe(second);
+    await expect(second).toHaveFocus();
+    await expect(readingPageFixture()!.current().sidebar).toMatchObject({
+      favorites: shortcuts,
+      hidden: [`zone:${realms.id}`],
+    });
+  },
+};
 
 export const PersonalSections: Story = {
   name: 'Reset sections, keep a pinned feed and add a direct shortcut',
@@ -281,10 +335,10 @@ export const PersonalSections: Story = {
     };
     const panel = await customize();
     const stars = within(panel.getByRole('group', { name: m.sidebar_starred() }));
-    await userEvent.click(stars.getByRole('button', { name: new RegExp(m.sidebar_options()) }));
+    await userEvent.click(stars.getByRole('button', { name: m.sidebar_star_manage() }));
     await userEvent.click(
       within(stars.getByRole('group', { name: m.library_subject_unavailable() })).getByRole('button', {
-        name: m.library_remove(),
+        name: m.sidebar_unstar() + ' · ' + m.library_subject_unavailable(),
       }),
     );
     await userEvent.click(panel.getByRole('button', { name: m.editor_preferences_reset() }));

@@ -27,7 +27,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Same-title editions on the actual Subject and Library routes. The preview substitutes a recorded account for the external sign-in page and follows the emitted return address.',
+          'Same-title editions on the actual Subject and Library routes. The preview substitutes a recorded account for the external sign-in page and follows the emitted return address. A simulated catalogue merge sends the English paperback to a Japanese digital edition with the same title.',
       },
     },
   },
@@ -38,7 +38,7 @@ type Story = StoryObj<typeof meta>;
 const translation = bookEditions[3]!;
 const digital = bookEditions[12]!;
 const overview = () => subjectHref({ id: translation.id, label: book.label }, getLocale()).href;
-type Scenario = 'first' | 'readable' | 'existing' | 'lost' | 'unavailable' | 'withdrawn' | 'merged';
+type Scenario = 'first' | 'readable' | 'existing' | 'lost' | 'unavailable' | 'withdrawn' | 'merged' | 'merged-read';
 
 function prepareEditionVisit(scenario: Scenario, signedIn: boolean) {
   const readable = scenario === 'readable';
@@ -79,10 +79,10 @@ function prepareEditionVisit(scenario: Scenario, signedIn: boolean) {
   let unavailable = signedIn && scenario === 'unavailable';
   const visit = (async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
-    if (url.origin !== storyKernelOrigin || !signedIn) return previous(input, init);
+    if (url.origin !== storyKernelOrigin) return previous(input, init);
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
     const id = url.pathname.split('/').at(-1);
-    if (scenario === 'withdrawn' || scenario === 'merged') {
+    if (scenario === 'merged-read' || (signedIn && (scenario === 'withdrawn' || scenario === 'merged'))) {
       const page =
         url.pathname === '/v1/pages:read' && method === 'POST'
           ? ((await new Request(input instanceof Request ? input.clone() : url, init).json()) as {
@@ -100,7 +100,7 @@ function prepareEditionVisit(scenario: Scenario, signedIn: boolean) {
         );
       }
     }
-    if (id && url.pathname === '/v1/libraryEntries/' + id && (id === digital.id || id === selected.id)) {
+    if (signedIn && id && url.pathname === '/v1/libraryEntries/' + id && (id === digital.id || id === selected.id)) {
       if (method === 'GET') {
         if (id === translation.id && unavailable) {
           unavailable = false;
@@ -197,3 +197,29 @@ export const RecoverAfterSignIn: Story = {
 export const Unavailable: Story = { render: () => <SharedEdition scenario="unavailable" review /> };
 export const Withdrawn: Story = { render: () => <SharedEdition scenario="withdrawn" /> };
 export const Merged: Story = { render: () => <SharedEdition scenario="merged" /> };
+
+export const MergedReading: Story = {
+  name: 'Open the old paperback link after a merge',
+  render: () => <SharedEdition scenario="merged-read" />,
+  play: async ({ canvasElement }) => {
+    const add = await within(canvasElement).findByRole('button', { name: m.library_subject_add() });
+    await expect(add).toBeVisible();
+    const link = canvasElement.querySelector('a[data-view="details"]');
+    await expect(link).toHaveAttribute('href', expect.stringContaining('/subjects/' + digital.id + '/'));
+  },
+};
+
+export const MergedReview: Story = {
+  name: 'Return from sign-in after the selected paperback changed',
+  render: () => <SharedEdition scenario="merged" review />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const current = await canvas.findByRole('link', { name: m.library_review_view_current() });
+    await expect(await canvas.findByRole('link', { name: m.library_history_open_library() })).toBeVisible();
+    await expect(current).toHaveAttribute('href', `/${getLocale()}/subjects/${translation.id}`);
+    await expect(canvas.queryByRole('combobox', { name: m.library_subject_entry() })).toBeNull();
+    // The digital edition's pre-existing Read state lives in the visit. Only a PUT populates bookStoryEntry here.
+    await expect(bookStoryEntry(translation.id)).toBeUndefined();
+    await expect(bookStoryEntry(digital.id)).toBeUndefined();
+  },
+};
