@@ -36,6 +36,8 @@ import { PageHeading } from '../shell/page-heading';
 import { TurnActions, type Source } from './turn-actions';
 import { readingHref } from './addresses';
 import { CompareAnswers, type ComparisonSelection } from './compare';
+import type { ArchiveFocus } from './archive-occurrence';
+import { focusArchivePassage } from './archive-passage';
 import { citationRange } from './citation';
 import { field, help, Loading, row, SubjectLink, textLink, useSubjectLabels } from './common';
 
@@ -128,7 +130,7 @@ export function Transcript({
   source?: Source;
   actions?: Actions;
   heading?: boolean;
-  archiveMatch?: string | undefined;
+  archiveMatch?: ArchiveFocus | undefined;
   author?: { branch?: string | undefined; focus?: string | undefined; showInDraft: (id: string) => void };
   selection?: ComparisonSelection | undefined;
 }) {
@@ -152,7 +154,7 @@ export function Transcript({
   const [query, setQuery] = useState('');
   const [hit, setHit] = useState(0);
   const [start, setStart] = useState(() => {
-    const initial = archiveMatch ?? author?.focus;
+    const initial = author?.focus ?? archiveMatch?.id;
     const i = initial ? messages.findIndex((message) => message.id === initial) : 0;
     return Math.floor(Math.max(0, i) / windowSize) * windowSize;
   });
@@ -221,12 +223,19 @@ export function Transcript({
       else if (!linked) setTarget('');
     },
   });
+  function focusTurn(id: string) {
+    focusMessage(id);
+    if (archiveMatch?.id !== id || !archiveMatch.passage) return;
+    const body = document.getElementById('body-' + id);
+    const index = indices.get(id);
+    if (body && index !== undefined) focusArchivePassage(body, outline[index]!.body, archiveMatch.passage);
+  }
   function go(id: string) {
     const index = indices.get(id);
     if (index === undefined) return;
     if (reference === 'missing') setReference(undefined);
     if (id === target) {
-      focusMessage(id);
+      focusTurn(id);
       return;
     }
     setStart(Math.floor(index / windowSize) * windowSize);
@@ -252,7 +261,7 @@ export function Transcript({
     return () => window.removeEventListener('hashchange', locate);
   }, [source?.id, source?.revisionId]);
   useLayoutEffect(() => {
-    if (target) focusMessage(target);
+    if (target) focusTurn(target);
     else if (reference === 'missing') {
       unavailable.current?.focus({ preventScroll: true });
       unavailable.current?.scrollIntoView({ block: 'center' });
@@ -363,96 +372,100 @@ export function Transcript({
           </div>
         </header>
       )}
-      {messages.length > 1 && (
+      {(messages.length > 1 || archiveMatch) && (
         <div className="flex min-w-0 flex-wrap items-start gap-2">
-          {archiveMatch && jump(archiveMatch, m.conversation_jump())}
-          <Menu
-            title={m.conversation_jump()}
-            closeOnNavigation
-            trigger={
-              <Button type="button" variant="outline">
-                {m.conversation_jump()}
-                <ChevronDown aria-hidden />
-              </Button>
-            }
-            entries={outline.map(({ id, speaker, model, excerpt }, index) => ({
-              type: 'item',
-              label: '#' + (position(index) + 1) + ' · ' + (model || speaker) + ' · ' + excerpt,
-              onSelect: () => go(id),
-            }))}
-          />
-          {prompts.length > 0 && (
-            <Menu
-              title={m.conversation_compare_prompts()}
-              closeOnNavigation
-              trigger={
-                <Button type="button" variant="outline">
-                  <GitCompare aria-hidden />
-                  {m.conversation_compare_prompts()}
-                  <ChevronDown aria-hidden />
-                </Button>
-              }
-              entries={prompts.map(({ id, speaker, excerpt }) => ({
-                type: 'item',
-                label: '#' + (positions.get(id)! + 1) + ' · ' + speaker + ' · ' + excerpt,
-                onSelect: () => go(id),
-              }))}
-            />
-          )}
-          <div className={field + ' grow basis-48 empty:hidden'}>
-            {!inHeader && (
-              <label className="relative">
-                <Search
-                  aria-hidden="true"
-                  className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          {archiveMatch && jump(archiveMatch.id, m.conversation_jump())}
+          {messages.length > 1 && (
+            <>
+              <Menu
+                title={m.conversation_jump()}
+                closeOnNavigation
+                trigger={
+                  <Button type="button" variant="outline">
+                    {m.conversation_jump()}
+                    <ChevronDown aria-hidden />
+                  </Button>
+                }
+                entries={outline.map(({ id, speaker, model, excerpt }, index) => ({
+                  type: 'item',
+                  label: '#' + (position(index) + 1) + ' · ' + (model || speaker) + ' · ' + excerpt,
+                  onSelect: () => go(id),
+                }))}
+              />
+              {prompts.length > 0 && (
+                <Menu
+                  title={m.conversation_compare_prompts()}
+                  closeOnNavigation
+                  trigger={
+                    <Button type="button" variant="outline">
+                      <GitCompare aria-hidden />
+                      {m.conversation_compare_prompts()}
+                      <ChevronDown aria-hidden />
+                    </Button>
+                  }
+                  entries={prompts.map(({ id, speaker, excerpt }) => ({
+                    type: 'item',
+                    label: '#' + (positions.get(id)! + 1) + ' · ' + speaker + ' · ' + excerpt,
+                    onSelect: () => go(id),
+                  }))}
                 />
-                <Input
-                  className="ps-9"
-                  aria-label={m.conversation_find()}
-                  placeholder={m.conversation_find()}
-                  type="search"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.currentTarget.value);
-                    setHit(-1);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && matches.length) {
-                      e.preventDefault();
-                      changeHit(hit + 1);
-                    }
-                  }}
-                />
-              </label>
-            )}
-            {query.trim() && (
-              <div className={row}>
-                <span role="status" className="wrap-anywhere">
-                  {inHeader && <bdi>{query} · </bdi>}
-                  {hit < 0 ? '' : hit + 1 + ' / '}
-                  {matches.length}
-                </span>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={!matches.length}
-                  aria-label={m.conversation_previous()}
-                  onClick={() => changeHit(hit <= 0 ? matches.length - 1 : hit - 1)}
-                >
-                  <ArrowUp />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  disabled={!matches.length}
-                  aria-label={m.conversation_next()}
-                  onClick={() => changeHit(hit + 1)}
-                >
-                  <ArrowDown />
-                </Button>
+              )}
+              <div className={field + ' grow basis-48 empty:hidden'}>
+                {!inHeader && (
+                  <label className="relative">
+                    <Search
+                      aria-hidden="true"
+                      className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+                    />
+                    <Input
+                      className="ps-9"
+                      aria-label={m.conversation_find()}
+                      placeholder={m.conversation_find()}
+                      type="search"
+                      value={query}
+                      onChange={(e) => {
+                        setQuery(e.currentTarget.value);
+                        setHit(-1);
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && matches.length) {
+                          e.preventDefault();
+                          changeHit(hit + 1);
+                        }
+                      }}
+                    />
+                  </label>
+                )}
+                {query.trim() && (
+                  <div className={row}>
+                    <span role="status" className="wrap-anywhere">
+                      {inHeader && <bdi>{query} · </bdi>}
+                      {hit < 0 ? '' : hit + 1 + ' / '}
+                      {matches.length}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={!matches.length}
+                      aria-label={m.conversation_previous()}
+                      onClick={() => changeHit(hit <= 0 ? matches.length - 1 : hit - 1)}
+                    >
+                      <ArrowUp />
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      disabled={!matches.length}
+                      aria-label={m.conversation_next()}
+                      onClick={() => changeHit(hit + 1)}
+                    >
+                      <ArrowDown />
+                    </Button>
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            </>
+          )}
         </div>
       )}
       {previous &&

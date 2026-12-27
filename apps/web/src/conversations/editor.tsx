@@ -17,6 +17,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { draftDepartureMessages, help, row } from './common';
 import { CheckField, SelectField, Subjects, TextField } from './fields';
+import type { ArchiveFocus } from './archive-occurrence';
 import { Transcript } from './transcript';
 
 function Participant({
@@ -290,7 +291,9 @@ export function DraftEditor({
   disabled,
   review,
   initialFocus,
+  imported,
 }: {
+  imported: ArchiveFocus | undefined;
   initialFocus: string | undefined;
   review: ((ids: string[]) => void) | undefined;
   conversation: Conversation;
@@ -302,7 +305,7 @@ export function DraftEditor({
   disabled: boolean;
 }) {
   const [speakerId, chooseSpeaker] = useState('');
-  const [resume, setResume] = useState(branch ?? initialFocus);
+  const [resume, setResume] = useState(branch ?? initialFocus ?? imported?.id);
   const { messages, participants } = conversation;
   const speaker = participants.find((p) => p.id === speakerId) ?? participants[0];
   const canAdd = !disabled && messages.length < 2000;
@@ -410,6 +413,7 @@ export function DraftEditor({
           key={branch ?? ''}
           conversation={conversation}
           heading={false}
+          archiveMatch={branch ? undefined : imported}
           author={{
             branch,
             focus: resume,

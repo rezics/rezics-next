@@ -10,6 +10,7 @@ import { m } from '../paraglide/messages.js';
 import { branchIds } from './addresses';
 import { help, row } from './common';
 import { CheckField, TextField } from './fields';
+import type { ArchiveFocus } from './archive-occurrence';
 import { TranscriptReview } from './transcript-review';
 import { Transcript } from './transcript';
 
@@ -30,7 +31,12 @@ type Props = {
   titleLabel: string;
   previewTitle?: string | undefined;
   cancelLabel: string;
-  imported?: { currentId: string | undefined; match: number | undefined; compare?: (index: number) => ReactNode };
+  imported?: {
+    currentId: string | undefined;
+    match: number | undefined;
+    passage?: ArchiveFocus['passage'];
+    compare?: (index: number) => ReactNode;
+  };
   error: string;
   disabled: boolean;
   prepare?: (() => void) | undefined;
@@ -208,6 +214,19 @@ export function SelectionForm({
         options
       )}
       <div className={row}>
+        {matchId && match !== undefined && matchedBranch.length > 1 && (
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control shrink"
+            disabled={disabled}
+            aria-pressed={isSelected([matchId])}
+            onClick={() => change({ messageIds: [matchId] })}
+          >
+            {isSelected([matchId]) && <Check aria-hidden />}
+            {m.conversation_compare_select({ turns: '#' + (match + 1) })}
+          </Button>
+        )}
         {matchId && match !== undefined && (
           <Button
             type="button"
@@ -296,7 +315,7 @@ export function SelectionForm({
       <Transcript
         conversation={conversation}
         heading={false}
-        archiveMatch={matchId}
+        archiveMatch={matchId ? { id: matchId, ...(imported?.passage && { passage: imported.passage }) } : undefined}
         selection={
           disabled
             ? undefined

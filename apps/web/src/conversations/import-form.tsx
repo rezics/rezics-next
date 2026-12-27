@@ -11,6 +11,7 @@ import { m } from '../paraglide/messages.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { ArchiveComparison } from './archive-comparison';
 import { ArchivePicks, type PickControl } from './archive-picks';
+import type { ArchiveFocus } from './archive-occurrence';
 import type { ArchivePick } from './archive-answer';
 import { ArchiveList } from './archive-list';
 import type { ArchivePage, ArchiveRequest, ArchiveResult } from './archive.worker';
@@ -21,7 +22,7 @@ import { ImportReview, ImportWarnings, importDeparture } from './import-review';
 
 type Item = Extract<ArchiveResult, { kind: 'item' }>;
 type ImportProps =
-  | { start: (conversation: Conversation, warning: boolean) => void; visitor?: never }
+  | { start: (conversation: Conversation, warning: boolean, focus?: ArchiveFocus) => void; visitor?: never }
   | { visitor: { onActive: (active: boolean) => void; resume: ReactNode }; start?: never };
 const pasteLimit = 8 * 1024 * 1024;
 
@@ -134,7 +135,7 @@ export function ImportForm({ start, visitor }: ImportProps) {
     choose(undefined);
   }
   function returnTo(pick: ArchivePick) {
-    run({ kind: 'page', query: pick.query, phrase: pick.phrase, page: pick.page }, pick.position);
+    run({ kind: 'page', query: pick.query, phrase: pick.phrase, day: pick.day, page: pick.page }, pick.position);
   }
   const control: PickControl = {
     picks,
@@ -146,10 +147,10 @@ export function ImportForm({ start, visitor }: ImportProps) {
         setPicks(picks.filter((pick) => pick.index !== index));
         return;
       }
-      const { query, phrase, page: number } = page;
+      const { query, phrase, day, page: number } = page;
       const position =
         chosen?.position ?? page.rows.find((entry) => entry.index === index && entry.turn === turn)!.position;
-      const next = { query, phrase, page: number, position, index, turn };
+      const next = { query, phrase, day, page: number, position, index, turn };
       setPicks([...picks, next]);
       if (picks[0]) run({ kind: 'compare', first: picks[0], second: next });
       else returning.current = 'top';
@@ -223,16 +224,17 @@ export function ImportForm({ start, visitor }: ImportProps) {
           review={chosen.review && { ...chosen.review, side: picks[0]!.index === chosen.review.index ? 'A' : 'B' }}
           control={page && !comparison ? control : undefined}
           entry={comparison ? undefined : page?.rows.find((entry) => entry.position === chosen.position)}
-          matched={!!page?.phrase}
+          matched={!!(page?.phrase || page?.day)}
           warnings={warnings}
           back={back}
           action={
             start
               ? {
-                  start(copy, warning) {
+                  start(copy, warning, focus) {
                     release();
                     reader.stop();
-                    start(copy, warning);
+                    if (focus) start(copy, warning, focus);
+                    else start(copy, warning);
                   },
                 }
               : { clear: () => requestDiscard(reset), resume: visitor.resume }
@@ -263,7 +265,7 @@ export function ImportForm({ start, visitor }: ImportProps) {
               compare={() => run({ kind: 'compare', first: picks[0]!, second: picks[1]! })}
             />
           }
-          key={JSON.stringify([page.query, page.phrase])}
+          key={JSON.stringify([page.query, page.phrase, page.day])}
           page={page}
           warnings={warnings}
           disabled={busy}

@@ -1,14 +1,16 @@
+import { archiveOccurrences, archiveText } from '@rezics/conversation-export';
 import type { DocumentNode } from '@rezics/document';
 import type { Conversation, ConversationMessage, ConversationSelection } from '@rezics/document/conversation';
 import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
-import { AlertTriangle, Download, Pencil } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { AlertTriangle, ChevronLeft, ChevronRight, Download, Pencil } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { IdentifierDetail } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
+import { archiveExcerpt, type ArchiveFocus } from './archive-occurrence';
 import type { ArchiveRow, Imported } from './archive.worker';
 import { PickButton, type PickControl } from './archive-picks';
 import { help, row } from './common';
@@ -69,6 +71,7 @@ export function ArchiveTurn({ entry }: { entry: ArchiveRow }) {
           {before}
           {match && <strong>{match}</strong>}
           {after}
+          {entry.repeated && <span className={help}> · {m.conversation_archive_repeated()}</span>}
         </bdi>
       )}
       <span className={help + ' font-normal'}>
@@ -105,7 +108,9 @@ type Props = {
   review: { index: number; turns: number[]; side: 'A' | 'B' } | undefined;
   warnings: string[];
   back: () => void;
-  action: { start: (copy: Conversation, warning: boolean) => void } | { clear: () => void; resume: ReactNode };
+  action:
+    | { start: (copy: Conversation, warning: boolean, focus?: ArchiveFocus) => void }
+    | { clear: () => void; resume: ReactNode };
 };
 
 function initialSelection(
@@ -136,6 +141,21 @@ export function ImportReview({ item, entry, matched, warnings, back, action, con
   }
   const [selection, update] = useState(initial);
   const [preview, show] = useState<Conversation>();
+  const hit = matched && entry ? conversation.messages[entry.turn] : undefined;
+  const phrase = entry?.excerpt.match;
+  const matches = useMemo(() => (hit && phrase ? archiveOccurrences(hit, phrase) : undefined), [hit, phrase]);
+  const [occurrence, step] = useState(0);
+  const passage = matches && { start: matches.offsets[occurrence]!, length: matches.length };
+  // Source IDs may have been replaced with aliases. Projection keeps source order.
+  const landing = useMemo<ArchiveFocus | undefined>(() => {
+    if (!preview || !hit) return;
+    const projected = preview.messages[selection.messageIds.indexOf(hit.id)];
+    if (!projected) return;
+    if (matches && archiveText(projected) === matches.text) {
+      return { id: projected.id, passage: { start: matches.offsets[occurrence]!, length: matches.length } };
+    }
+    return { id: projected.id };
+  }, [preview, hit, selection.messageIds, matches, occurrence]);
   const [working, wait] = useState(false);
   const [exportError, failExport] = useState(false);
   const [error, report] = useState('');
@@ -256,7 +276,16 @@ export function ImportReview({ item, entry, matched, warnings, back, action, con
                 : m.conversation_alias_help()
               : m.conversation_import_identifiers()}
           </p>
-          <Transcript conversation={preview} actions={(message) => <TurnDetails message={message} />} />
+          {landing && matches && !landing.passage && (
+            <p role="status" className={help}>
+              {m.conversation_archive_changed()}
+            </p>
+          )}
+          <Transcript
+            conversation={preview}
+            archiveMatch={landing}
+            actions={(message) => <TurnDetails message={message} />}
+          />
           <FormActions>
             {visitor ? (
               action.resume
@@ -266,7 +295,7 @@ export function ImportReview({ item, entry, matched, warnings, back, action, con
                 className="ui-control shrink"
                 onClick={() => {
                   release();
-                  action.start(preview, warning);
+                  action.start(preview, warning, landing);
                 }}
               >
                 <Pencil aria-hidden />
@@ -296,7 +325,47 @@ export function ImportReview({ item, entry, matched, warnings, back, action, con
                 <p>{m.conversation_pair_visible()}</p>
               ) : matched && entry ? (
                 <div className="grid gap-1">
-                  <ArchiveTurn entry={entry} />
+                  <div aria-live="polite" className="grid gap-1">
+                    <ArchiveTurn
+                      entry={
+                        matches && passage
+                          ? {
+                              ...entry,
+                              repeated: false,
+                              excerpt: archiveExcerpt(matches.text, passage.start, passage.length),
+                            }
+                          : entry
+                      }
+                    />
+                  </div>
+                  {matches && matches.offsets.length > 1 && (
+                    <div className={row}>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={m.editor_workbench_previous_match()}
+                        onClick={() => step((occurrence + matches.offsets.length - 1) % matches.offsets.length)}
+                      >
+                        <ChevronLeft aria-hidden />
+                      </Button>
+                      <span role="status">
+                        {m.editor_workbench_match_count({
+                          current: String(occurrence + 1),
+                          total: String(matches.offsets.length),
+                        })}
+                      </span>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        aria-label={m.editor_workbench_next_match()}
+                        onClick={() => step((occurrence + 1) % matches.offsets.length)}
+                      >
+                        <ChevronRight aria-hidden />
+                      </Button>
+                    </div>
+                  )}
                   <p>{m.conversation_archive_review()}</p>
                 </div>
               ) : (
@@ -319,6 +388,7 @@ export function ImportReview({ item, entry, matched, warnings, back, action, con
           cancelLabel={entry && !matched ? m.conversation_all() : m.contribute_back()}
           imported={{
             currentId,
+            passage,
             match: review?.turns.at(-1) ?? (matched ? entry?.turn : undefined),
             ...(entry &&
               control && {

@@ -1,5 +1,12 @@
-import { documentTextWithoutSpoilers } from '@rezics/document';
-import { readConversations, type ReadOptions } from '@rezics/conversation-export';
+import {
+  archivePattern,
+  archiveText,
+  findArchiveTurns,
+  readConversations,
+  type ArchiveHit,
+  type ArchiveFilter,
+  type ReadOptions,
+} from '@rezics/conversation-export';
 import {
   branchIds,
   parseConversation,
@@ -9,6 +16,7 @@ import {
 } from '@rezics/document/conversation';
 import { archiveAnswer, withoutConcealed, type ArchiveAnswer, type PickedTurn } from './archive-answer';
 import { transcriptFile, type TranscriptLabels } from './transcript-file';
+import { archiveExcerpt } from './archive-occurrence';
 import { passageLabel } from '../passage-label';
 
 export type Imported = {
@@ -26,13 +34,12 @@ export type ArchiveRow = {
   title: string;
   source?: string;
   count: number;
+  repeated: boolean;
   excerpt: { before: string; match?: string; after?: string };
   date?: string;
 };
 
-export type ArchivePage = {
-  query: string;
-  phrase: string;
+export type ArchivePage = ArchiveFilter & {
   page: number;
   total: number;
   pages: number;
@@ -41,7 +48,7 @@ export type ArchivePage = {
 
 export type ArchiveRequest =
   | { kind: 'read'; files: File[]; options: ReadOptions }
-  | { kind: 'page'; query: string; phrase: string; page: number }
+  | ({ kind: 'page'; page: number } & ArchiveFilter)
   | { kind: 'open'; position: number }
   | { kind: 'compare'; first: PickedTurn; second: PickedTurn }
   | { kind: 'review'; index: number; turns: number[] }
@@ -60,46 +67,14 @@ export type ArchiveResult =
 // summaries, two visible exchanges or one chosen native record crosses the boundary.
 let items: Imported[] = [];
 let warnings: string[] = [];
-type Hit = { index: number; turn?: number };
-let filter: { term: string; phrase: string; hits: Hit[] } | undefined;
+let filter: (ArchiveFilter & { hits: ArchiveHit[] }) | undefined;
 
-function visibleText(turn: Conversation['messages'][number]) {
-  return documentTextWithoutSpoilers(turn.body).trim().replace(/\s+/g, ' ');
-}
-
-// Keep the matched words in context even when both ends of a long message are identical.
-function excerpt(text: string, pattern: RegExp | undefined) {
-  const match = pattern?.exec(text);
-  if (!match) return { before: passageLabel(text) };
-  const start = Math.max(0, match.index - 32);
-  const end = match.index + match[0].length;
-  return {
-    before: (start ? '…' : '') + text.slice(start, match.index).replace(/^[\uDC00-\uDFFF]/u, ''),
-    match: match[0],
-    after: text.slice(end, end + 48).replace(/[\uD800-\uDBFF]$/u, '') + (end + 48 < text.length ? '…' : ''),
-  };
-}
-
-function page(query: string, phrase: string, page: number): ArchivePage {
+function page({ query, phrase, day }: ArchiveFilter, page: number): ArchivePage {
   const size = 12;
-  const term = query.trim().toLowerCase();
   const words = phrase.trim().replace(/\s+/g, ' ');
-  const pattern = words ? new RegExp(RegExp.escape(words), 'iu') : undefined;
-  // Cache positions, never a second copy of the archive's text. A repeated
-  // phrase in one message is one result. Siblings are separate decisions.
-  if (filter?.term !== term || filter.phrase !== words) {
-    const hits: Hit[] = [];
-    items.forEach(({ conversation: { title, source, messages } }, index) => {
-      if (term && !title.toLowerCase().includes(term) && !source?.toLowerCase().includes(term)) return;
-      if (!pattern) {
-        hits.push({ index });
-        return;
-      }
-      messages.forEach((message, turn) => {
-        if (pattern.test(visibleText(message))) hits.push({ index, turn });
-      });
-    });
-    filter = { term, phrase: words, hits };
+  const pattern = archivePattern(words);
+  if (filter?.query !== query || filter.phrase !== words || filter.day !== day) {
+    filter = { query, phrase: words, day, hits: findArchiveTurns(items, { query, phrase: words, day }) };
   }
   const total = filter.hits.length;
   const start = (page - 1) * size;
@@ -112,19 +87,22 @@ function page(query: string, phrase: string, page: number): ArchivePage {
     const target = matched ?? messages.findIndex((message) => message.id === currentId);
     const turn = Math.max(0, target);
     const message = messages[turn]!;
+    const text = archiveText(message);
+    const match = pattern?.exec(text);
     return {
       position: start + offset,
       index,
       turn,
       title,
       count: messages.length,
-      excerpt: excerpt(visibleText(message), pattern),
-      ...(currentId && { current: !pattern || branchIds(messages, currentId).includes(message.id) }),
+      excerpt: match ? archiveExcerpt(text, match.index, match[0].length) : { before: passageLabel(text) },
+      repeated: !!(match && pattern?.test(text.slice(match.index + match[0].length))),
+      ...(currentId && { current: matched === undefined || branchIds(messages, currentId).includes(message.id) }),
       ...(source && { source }),
       ...(message.createdAt && { date: message.createdAt }),
     };
   });
-  return { query, phrase: words, page, total, pages: Math.ceil(total / size), rows };
+  return { query, phrase: words, day, page, total, pages: Math.ceil(total / size), rows };
 }
 
 async function respond(request: ArchiveRequest): Promise<ArchiveResult> {
@@ -135,10 +113,10 @@ async function respond(request: ArchiveRequest): Promise<ArchiveResult> {
       warnings = result.warnings;
       items = result.items.map(({ media, ...item }) => ({ ...item, media: media?.length ?? 0 }));
       if (items.length === 1) return { kind: 'item', item: items[0]!, position: 0, warnings };
-      return { kind: 'list', page: page('', '', 1), warnings };
+      return { kind: 'list', page: page({ query: '', phrase: '', day: '' }, 1), warnings };
     }
     case 'page':
-      return { kind: 'list', page: page(request.query, request.phrase, request.page), warnings };
+      return { kind: 'list', page: page(request, request.page), warnings };
     case 'open': {
       const hit = filter?.hits[request.position];
       const item = hit && items[hit.index];
