@@ -137,11 +137,11 @@ export function ManuscriptOutline({
 
   return (
     <nav
-      className="flex min-h-0 flex-col gap-2 border-e border-sidebar-border bg-sidebar p-3 text-sidebar-foreground"
+      className="@container flex min-h-0 flex-col gap-2 border-e border-sidebar-border bg-sidebar p-3 text-sidebar-foreground"
       aria-label="Manuscript outline"
       onKeyDown={navigate}
     >
-      <div className="flex items-center justify-between">
+      <div className="grid grid-cols-[1fr_auto] items-center gap-2 @md:grid-cols-[auto_1fr_auto]">
         <h2 className="font-semibold">Outline</h2>
         <Button
           variant="ghost"
@@ -153,34 +153,34 @@ export function ManuscriptOutline({
         >
           <X aria-hidden />
         </Button>
-      </div>
-      <div className="flex items-center gap-2">
-        <span className="sr-only" id={help}>
-          Use the arrow keys to browse headings, Enter to jump and Escape to close.
-        </span>
-        <Input
-          className="flex-1"
-          ref={search}
-          type="search"
-          aria-label="Find a heading"
-          aria-describedby={help}
-          placeholder="Find a heading"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setChosen(0);
-          }}
-        />
-        <ChoiceField
-          aria-label="Show heading levels"
-          className="w-auto shrink-0"
-          value={String(depth)}
-          items={levels}
-          onValueChange={(value) => {
-            setDepth(Number(value));
-            setChosen(0);
-          }}
-        />
+        <div className="col-span-full flex items-center gap-2 @md:col-span-1 @md:col-start-2 @md:row-start-1">
+          <span className="sr-only" id={help}>
+            Use the arrow keys to browse headings, Enter to jump and Escape to close.
+          </span>
+          <Input
+            className="flex-1"
+            ref={search}
+            type="search"
+            aria-label="Find a heading"
+            aria-describedby={help}
+            placeholder="Find a heading"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setChosen(0);
+            }}
+          />
+          <ChoiceField
+            aria-label="Show heading levels"
+            className="w-auto shrink-0"
+            value={String(depth)}
+            items={levels}
+            onValueChange={(value) => {
+              setDepth(Number(value));
+              setChosen(0);
+            }}
+          />
+        </div>
       </div>
       {matches.length ? (
         <>

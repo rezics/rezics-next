@@ -129,7 +129,7 @@ export function FindDialog({
       }}
     >
       <DialogContent
-        className="flex max-h-[min(36rem,calc(100dvh-1rem))] max-w-[calc(100%-1rem)] flex-col gap-3 p-4 sm:max-w-[min(48rem,calc(100%-2rem))] sm:p-6"
+        className="top-[max(0.5rem,calc(50dvh-18rem))] flex translate-y-0 max-h-[min(36rem,calc(100dvh-1rem))] max-w-[calc(100%-1rem)] flex-col gap-3 p-4 sm:max-w-[min(48rem,calc(100%-2rem))] sm:p-6"
         showCloseButton={false}
         initialFocus={search}
         finalFocus={() => !jumping.current}

@@ -4,13 +4,13 @@ import { ActionBar, ToolbarButton } from '@rezics/ui/toolbar';
 import {
   ArrowLeft,
   ArrowRight,
-  Search,
   Eye,
   FilePlus2,
   FolderOpen,
   ListTree,
   Pencil,
   SavePen,
+  Search,
   TriangleAlert,
 } from 'lucide-react';
 import { isTauri } from '@tauri-apps/api/core';
@@ -88,7 +88,14 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
     const settled = action();
     if (lockSource) flushSync(render);
     else render();
-    void settled.then(render);
+    void settled.then(() => {
+      render();
+      // A disabled or removed file command can leave keyboard focus on the page.
+      if (!state.current.dialog && document.activeElement === document.body) {
+        if (manuscript.current?.covered()) manuscript.current.focusOutline();
+        else manuscript.current?.focusView();
+      }
+    });
   }
 
   function replaceManuscript(action: 'new' | 'open', discardConfirmed = false) {
@@ -182,10 +189,10 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
   const busy = session.pending !== null;
   return (
     <main className="flex h-dvh flex-col text-sm antialiased">
-      <header className="shrink-0 border-b px-3 py-2 sm:px-4">
+      <header className="shrink-0 border-b px-3 py-2 max-[23rem]:px-1 sm:px-4">
         <ActionBar
           label="Manuscript"
-          className="gap-x-1 lg:flex-nowrap lg:[&>div:first-child]:flex-nowrap max-lg:justify-between max-lg:[&>div:first-child]:basis-full"
+          className="gap-x-1 max-[23rem]:gap-x-0 max-lg:justify-between lg:flex-nowrap [&>div:first-child]:flex-nowrap max-lg:[&>div:first-child]:basis-full"
           context={
             <>
               <div role="group" aria-label="Manuscript navigation" className="flex shrink-0">
@@ -234,7 +241,7 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
           primary={
             <Button
               disabled={busy}
-              className="ui-control ms-1"
+              className="ui-control max-[23rem]:px-1 min-[23rem]:ms-1"
               title={isMac ? 'Save (⌘S)' : 'Save (Ctrl+S)'}
               aria-keyshortcuts={isMac ? 'Meta+S' : 'Control+S'}
               onClick={() => run(() => session.save())}
@@ -243,7 +250,7 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
             </Button>
           }
         >
-          <div className="flex shrink-0 items-center gap-0.5" role="group" aria-label="Editor view">
+          <div className="flex shrink-0 items-center min-[23rem]:gap-0.5" role="group" aria-label="Editor view">
             <ToolbarButton
               label="Find"
               icon={<Search />}
@@ -269,7 +276,11 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
               onClick={() => show(session.mode === 'source' ? 'preview' : 'source')}
             />
           </div>
-          <div className="flex shrink-0 items-center gap-0.5 border-s ps-1" role="group" aria-label="File actions">
+          <div
+            className="flex shrink-0 items-center min-[23rem]:gap-0.5 min-[23rem]:border-s min-[23rem]:ps-1"
+            role="group"
+            aria-label="File actions"
+          >
             <ToolbarButton
               label="New"
               icon={<FilePlus2 />}
