@@ -147,6 +147,17 @@ export const SidePanel: Story = {
     await canvas.findByText('Field journal.md');
   },
 };
+export const FirstReadingPage: Story = {
+  args: { panel: true, restarted: true },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Start a question with no open pages. Open Reading list under Tabs & links, then return to Ask REZICS and choose the loaded page. The window simulates opening the link and declines site access.',
+      },
+    },
+  },
+};
 export const HundredTabs: Story = {
   args: { desk: true, busy: true },
 };

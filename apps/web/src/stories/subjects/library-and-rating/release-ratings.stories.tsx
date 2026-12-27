@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { ratingCounts } from '../../../features/pages/rating-counts';
+import { RealmQuestionFigure } from '../../../features/pages/work-ratings';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { bookRealm } from '../../../kernel/fixtures/book-showcase';
 import { m } from '../../../paraglide/messages.js';
@@ -80,7 +82,7 @@ function journey(pair: typeof editions, interrupt = false): Story {
         }
         await waitFor(() => expect(trigger).toHaveTextContent(m.work_rating_saved({ score: score + ' / 4' })));
         await expect(slot).toHaveTextContent(
-          m.work_rating_members({ name: realmName }) + ' · ' + m.work_rating_count({ count: '0' }),
+          m.work_rating_members({ name: realmName }) + ' · ' + ratingCounts(getLocale()).total(0),
         );
         await waitFor(() => expect(dialog).not.toBeInTheDocument());
       };
@@ -92,6 +94,25 @@ function journey(pair: typeof editions, interrupt = false): Story {
     },
   };
 }
+
+export const FirstTranslationRating: Story = {
+  render: () => (
+    <main className="mx-auto max-w-xl space-y-2 p-4">
+      <h2 className="text-lg font-medium">{editions.question.label}</h2>
+      <p className="text-sm">{editions.question.meaning}</p>
+      <RealmQuestionFigure
+        locale={getLocale()}
+        population={realmName}
+        source={{
+          id: bookRealm,
+          name: realmName,
+          question: editions.question,
+          figure: { population: bookRealm, count: 1, remaining: 4 },
+        }}
+      />
+    </main>
+  ),
+};
 
 export const TranslationByEdition = journey(editions, true);
 export const ReliabilityByRelease = journey(releases);

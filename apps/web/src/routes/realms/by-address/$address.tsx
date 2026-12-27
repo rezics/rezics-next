@@ -8,7 +8,7 @@ import { Compass } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { RouteState, routeStateControl } from '../../../shell/route-state';
-import { CommunityReaderStatus, useCurrentCommunityRoutePage } from '../../../community/current-route-page';
+import { useCurrentCommunityRoutePage } from '../../../community/current-route-page';
 import { personalRead } from '../../../session/reading-policy';
 import { useSession } from '../../../session/index';
 import { addressedRealmQuery } from '../../../community/realm-queries';
@@ -83,22 +83,20 @@ function AddressedRealmRoute() {
   });
 
   return (
-    <>
-      <CommunityReaderStatus status={current.status} refetch={sessionPage.refetch} />
-      <RealmPageLifetimeHost
+    <RealmPageLifetimeHost
+      page={current.page}
+      admission={current.admission}
+      target={current.request.target}
+      locale={locale}
+      credentialMode={current.request.credentialMode}
+    >
+      <RealmPage
         page={current.page}
-        admission={current.admission}
-        target={current.request.target}
-        locale={locale}
-        credentialMode={current.request.credentialMode}
-      >
-        <RealmPage
-          page={current.page}
-          realmTabs
-          onCheckMembership={() => (personal ? sessionPage.refetch({ throwOnError: true }) : router.invalidate())}
-          onDiscussionPinsChanged={() => void (personal ? sessionPage.refetch() : router.invalidate())}
-        />
-      </RealmPageLifetimeHost>
-    </>
+        realmTabs
+        membershipCheck={current.membershipCheck}
+        onCheckMembership={() => (personal ? sessionPage.refetch({ throwOnError: true }) : router.invalidate())}
+        onDiscussionPinsChanged={() => void (personal ? sessionPage.refetch() : router.invalidate())}
+      />
+    </RealmPageLifetimeHost>
   );
 }

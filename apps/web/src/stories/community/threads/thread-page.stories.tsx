@@ -402,6 +402,20 @@ export const MissingDiscussion: Story = {
     path: threadHref({ id: missingDiscussionId, title: null }),
   },
 };
+const expiredOffset = Math.ceil(largeThreadReplyCount / conversationPageSize) * conversationPageSize;
+export const ExpiredContinuation: Story = {
+  name: 'Restart an expired page of newest replies',
+  args: {
+    visitor: 'Signed Out',
+    credentialMode: 'anonymous',
+    path: `${threadHref(largeConversationThread)}?sort=new&cursor=${encodeURIComponent(`replies/${expiredOffset}+=`)}`,
+  },
+  play: async ({ canvas }) => {
+    const restart = await canvas.findByRole('link', { name: m.thread_page_restart() });
+    await expect(restart).toHaveAttribute('href', `/${getLocale()}/threads/${largeConversationThread.id}?sort=new`);
+    await expect(canvas.queryByRole('link', { name: m.thread_write_retry() })).toBeNull();
+  },
+};
 export const LockedDiscussion: Story = {
   args: { visitor: 'Signed Out', credentialMode: 'anonymous' },
   beforeEach: concludeDiscussion,

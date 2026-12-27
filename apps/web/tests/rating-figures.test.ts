@@ -13,7 +13,7 @@ import type { SubjectPersonalLease, SubjectRatingWriteOperation } from '../src/f
 
 const { RatingControlView, applyOptimisticRatingChange } = await import('../src/features/pages/rating-control');
 const { RatingsView, RatingsPreviewContext } = await import('../src/features/pages/subject-ratings-view');
-const { WorkRatings } = await import('../src/features/pages/work-ratings');
+const { RealmQuestionFigure, WorkRatings } = await import('../src/features/pages/work-ratings');
 const { subjectHead } = await import('../src/features/pages/subject-head');
 const { subjectOwnRatingQuery, subjectRatingQuery } = await import('../src/features/pages/subject-queries');
 const { GLOBAL, QUESTION, preparedRatingReader, readRatings, readOwnRating, writeOwnRating } =
@@ -390,6 +390,26 @@ test('unpublished, ineligible, stale, threshold and absent distributions render 
     const html = renderToStaticMarkup(createElement(RatingDistribution, { ...item, question, locale: 'en' }));
     expect(html).toBe('');
   }
+});
+
+test('a sparse Realm summary inflects the disclosed count and the threshold gap independently', () => {
+  const render = (locale: string, count: number) =>
+    renderToStaticMarkup(
+      createElement(RealmQuestionFigure, {
+        locale,
+        population: 'Tide Archive',
+        source: {
+          id: 'archive',
+          name: 'Tide Archive',
+          question,
+          figure: { population: 'archive', count, remaining: 5 - count },
+        },
+      }),
+    );
+  expect(render('en', 1)).toContain('1 rating · 4 more ratings to show a score');
+  expect(render('en', 4)).toContain('4 ratings · 1 more rating to show a score');
+  expect(render('en', 0)).toContain('0 ratings ·');
+  expect(render('fr', 0)).toContain('0 note ·');
 });
 
 test('the work overview preserves absent, unavailable and unpublished public ratings instead of inventing a score', async () => {

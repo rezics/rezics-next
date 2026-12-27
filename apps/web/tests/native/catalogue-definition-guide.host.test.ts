@@ -62,6 +62,10 @@ async function openHelp(page: Page, name: string): Promise<Page> {
   return guide;
 }
 
+function editorLinks(guide: Page) {
+  return guide.getByRole('link', { name: 'Open editor in this tab', exact: true });
+}
+
 async function chooseFood(page: Page): Promise<void> {
   await page.locator('#create-type-search-mode').click();
   await page.getByRole('option', { name: 'Exact Type ID' }).click();
@@ -99,12 +103,12 @@ nativeTest(
     expect(await createGuide.getByText(fixture.digest).count()).toBeGreaterThan(0);
     expect(await createGuide.getByText(fixture.historicalDigest).count()).toBe(0);
     await ui(createGuide.getByRole('link', { name: 'URL', exact: false }).first()).toBeVisible();
-    const createReturn = createGuide.getByRole('link', { name: 'Return to contribution', exact: true });
-    expect(await createReturn.getAttribute('href')).toBe('/en/catalogue/new');
     const createReads = definitionReads(beforeCreate);
     expect(createReads.some((request) => definitionPath(request) === '/v1/definitionTypes/wd:Q2095')).toBe(true);
     expect(createReads.every((request) => !definitionPath(request).includes(fixture.historicalDigest))).toBe(true);
     expect(writes(beforeCreate)).toHaveLength(0);
+    await editorLinks(createGuide).first().click();
+    await ui(createGuide).toHaveURL(new URL('/en/catalogue/new', fixture.stack.web).href);
     expect(await create.locator('#create-label-0').inputValue()).toBe(draft);
     await createGuide.close();
 
@@ -135,9 +139,7 @@ nativeTest(
     expect(await pinGuide.getByText(published.rezics.release).count()).toBeGreaterThan(0);
     await ui(pinGuide.getByText('Date with a precision and calendar', { exact: true })).toBeVisible();
     await ui(pinGuide.getByText('This field allows one selected value.', { exact: true })).toBeVisible();
-    const pinReturn = await pinGuide
-      .getByRole('link', { name: 'Return to contribution', exact: true })
-      .getAttribute('href');
+    const pinReturn = await editorLinks(pinGuide).last().getAttribute('href');
     expect(pinReturn).toContain('/edit');
     expect(pinReturn).toContain('property=schema%3AdatePublished');
     expect(pinReturn).toContain(`statement=${published.id}`);
@@ -175,9 +177,7 @@ nativeTest(
     expect(await page.getByText(fixture.historicalDigest).count()).toBeGreaterThan(0);
     expect(await page.getByText(fixture.digest, { exact: true }).count()).toBe(0);
     await ui(page.getByText('Quantity with a unit', { exact: true })).toBeVisible();
-    expect(await page.getByRole('link', { name: 'Return to contribution', exact: true }).getAttribute('href')).toBe(
-      '/en/catalogue/new',
-    );
+    expect(await editorLinks(page).first().getAttribute('href')).toBe('/en/catalogue/new');
     const historicalReads = definitionReads(beforeHistorical);
     expect(
       historicalReads.some(
@@ -193,7 +193,7 @@ nativeTest(
     expect(missing?.status()).toBe(404);
     await fixture.stack.syncKernelRequests();
     await fixture.stack.refreshKernelRequests();
-    await ui(page.getByText('No released Types are available', { exact: true })).toHaveCount(0);
+    await ui(page.getByText('No released Types are available.', { exact: true })).toHaveCount(0);
     await ui(page.getByText('Active release', { exact: true })).toHaveCount(0);
     await ui(page.getByText(fixture.digest, { exact: true })).toHaveCount(0);
     const missingReads = definitionReads(beforeMissing);
@@ -218,7 +218,7 @@ nativeTest(
     expect(failed?.status()).toBe(200);
     await hydrate(page);
     await ui(page.getByRole('alert')).toContainText('Definitions could not be read');
-    await ui(page.getByText('No released Types are available', { exact: true })).toHaveCount(0);
+    await ui(page.getByText('No released Types are available.', { exact: true })).toHaveCount(0);
     await ui(page.getByText('Active release', { exact: true })).toHaveCount(0);
     await ui(page.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
     await page.close();
