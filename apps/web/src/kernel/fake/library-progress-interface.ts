@@ -108,9 +108,13 @@ export function setProgressInterfaceScenario(scenario?: ProgressInterfaceScenari
 }
 
 /** Mirror this exact Progress detail in Continue, with its native primary and secondary measures. */
-export function prepareMeasuredProgressPreview() {
+export function prepareMeasuredProgressPreview(work?: { id: string; label: string }) {
   setProgressInterfaceScenario('units');
   const visit = state!;
+  if (work) {
+    visit.session.subjectId = work.id;
+    visit.session.subject = { ...work, type: 'schema:Book' };
+  }
   return {
     read(request: Request) {
       const {
@@ -213,7 +217,7 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1/progressSessions',
     story: ({ request }) => {
-      if (!state || new URL(request.url).searchParams.get('subjectId') !== progressInterfaceSubjectId) return;
+      if (!state || new URL(request.url).searchParams.get('subjectId') !== state.session.subjectId) return;
       const cursor = new URL(request.url).searchParams.get('cursor');
       return {
         status: 200,
