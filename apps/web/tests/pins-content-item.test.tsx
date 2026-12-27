@@ -40,7 +40,8 @@ test('Pinned Collection items distinguish a namesake while preserving unavailabl
   const previousLocale = getLocale;
   overwriteGetLocale(() => 'zh-Hant');
   const collectionId = 'reading /?#%';
-  const unavailableId = 'unavailable /?#%';
+  const unavailableId = '01a17a3b-70ea-712a-9ff7-81fc6a9381b5';
+  const otherId = '01a17a3b-70ea-712a-9ff7-82fc6a9381b5';
   const pins: LibraryPinsRead = {
     origin: { sessionSubject: 'owner', credentialAgrees: true, requestedLimit: 100 },
     state: 'loaded',
@@ -54,6 +55,7 @@ test('Pinned Collection items distinguish a namesake while preserving unavailabl
         target: { id: 'state-collection', builtinKind: 'state', builtinLabels: { 'zh-Hant': '想讀' } },
       },
       { collectionId: unavailableId, target: null },
+      { collectionId: otherId, target: null },
     ],
   };
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -117,6 +119,7 @@ test('Pinned Collection items distinguish a namesake while preserving unavailabl
       'Pinned stories',
       '想讀',
       m.library_pin_unavailable(),
+      m.library_pin_unavailable(),
     ]);
     const heading = rows[0]!.querySelector('h3')!;
     expect(heading.closest('[hidden], [aria-hidden="true"], .sr-only')).toBeNull();
@@ -129,8 +132,17 @@ test('Pinned Collection items distinguish a namesake while preserving unavailabl
     const label = '想讀 · state-collection';
     expect(rows[1]!.querySelector('a')?.getAttribute('aria-label')).toBe(label);
     expect(rows[1]!.querySelector('button')?.getAttribute('aria-label')).toBe(m.library_pin_actions() + ' · ' + label);
-    expect(rows[2]!.querySelector('a')).toBeNull();
-    expect(rows[2]!.querySelector('button')?.getAttribute('aria-label')).toBe(m.library_pin_actions());
+    // Neither the common ending nor the directory's separate title identifies the pin.
+    for (const [index, digit] of ['1', '2'].entries()) {
+      const row = rows[index + 2]!;
+      const detail = '01a1…' + digit + '…9381b5';
+      expect(row.querySelector('a')).toBeNull();
+      expect(row.textContent).toContain(detail);
+      expect(row.textContent).not.toContain('想讀');
+      expect(row.querySelector('button')?.getAttribute('aria-label')).toBe(
+        [m.library_pin_actions(), m.library_pin_unavailable(), detail].join(' · '),
+      );
+    }
 
     const trigger = rows[0]!.querySelector('button')!;
     expect(trigger.closest('[data-slot="list-row-control"]')).not.toBeNull();

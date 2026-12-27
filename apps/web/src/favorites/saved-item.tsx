@@ -1,6 +1,6 @@
 import { BylinePortrait } from '../threads/byline';
 import { postAuthorName, savedPostByline } from './post';
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Folder, Globe, MapPin, MessageCircle, MessagesSquare, Notebook, Unlink } from 'lucide-react';
 import type { MouseEvent, ReactNode } from 'react';
 import { SubjectCover } from '../library/subject-row';
@@ -11,7 +11,7 @@ import { resourceHref } from '../shell/resource-href';
 
 type Target = FavoriteTarget;
 type Entry = { target: Target | null; id?: string | undefined; addedAt?: string; savedAt?: string | undefined };
-type Identity = {
+export type SavedIdentity = {
   title: string;
   label: string;
   saved?: string;
@@ -65,15 +65,42 @@ function postIdentity(target: Target | null) {
   return { title, label: [title, thread, time].join(' · '), post: { thread, time, createdAt: target.post.createdAt } };
 }
 
-export function savedIdentity(entry: Entry, rows: readonly Entry[], lastSavedId?: string): Identity {
-  const identity = sourceIdentity(entry, rows, lastSavedId);
-  if (!lastSavedId || entry.id !== lastSavedId) return identity;
-  const lastSave = m.favorites_last_save();
-  return { ...identity, lastSave, label: identity.label + ' · ' + lastSave };
+// Group once across loaded saves, before a local filter can hide a namesake.
+// Only the owner receives a save ID and time. Never recover a withdrawn source.
+export function savedIdentities(rows: readonly Entry[], lastSavedId?: string) {
+  const unavailable = rows.flatMap((entry) =>
+    !entry.target && entry.id ? [{ id: entry.id, time: savedTime(entry) }] : [],
+  );
+  const details = new Map<string, string>();
+  if (unavailable.length > 1) {
+    const peers = identityPeers(
+      unavailable,
+      (row) => row.id,
+      (row) => [row.time],
+    );
+    for (const { id, time } of unavailable) {
+      const matches = peers.get(id);
+      const reference = matches || !time ? shortenIdentifier(id, matches) : null;
+      details.set(id, [time, reference].filter(Boolean).join(' · '));
+    }
+  }
+  return (entry: Entry): SavedIdentity => {
+    const identity = sourceIdentity(entry, rows, lastSavedId);
+    const detail = !entry.target && entry.id ? details.get(entry.id) : undefined;
+    if (detail) {
+      identity.saved = detail;
+      identity.label += ' · ' + detail;
+    }
+    if (lastSavedId && entry.id === lastSavedId) {
+      identity.lastSave = m.favorites_last_save();
+      identity.label += ' · ' + identity.lastSave;
+    }
+    return identity;
+  };
 }
 
 // Add a suffix only when two visible sources would otherwise be indistinguishable.
-function sourceIdentity(entry: Entry, rows: readonly Entry[], lastSavedId?: string): Identity {
+function sourceIdentity(entry: Entry, rows: readonly Entry[], lastSavedId?: string): SavedIdentity {
   const title = name(entry.target);
   const key = (value: string) => value.normalize().trim().replace(/\s+/gu, ' ').toLowerCase();
   const id = source(entry);
@@ -131,7 +158,7 @@ export function SavedItem({
   children,
 }: {
   target: Target | null;
-  identity: Identity;
+  identity: SavedIdentity;
   onVisit?: ((event: MouseEvent<HTMLAnchorElement>) => void) | undefined;
   detail?: ReactNode;
   children?: ReactNode;

@@ -30,7 +30,7 @@ import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { PageHeading } from '../shell/page-heading';
 import { AddToCollection } from './save-dialog';
 import { LinkVisibility } from './link-visibility';
-import { SavedItem, savedIdentity } from './saved-item';
+import { SavedItem, savedIdentities, type SavedIdentity } from './saved-item';
 import { favoriteNoteLimit, type FavoriteCommand, type FavoriteEntry, type FavoriteSort } from './contract';
 import type { FavoriteMoveBatch } from './current';
 import { SelectedFavoriteLinks } from './selected-links';
@@ -142,6 +142,7 @@ export function FavoritesList({
       [label, scopeLabel, placeholder, filters.text, disabled, linkVisit],
     ),
   );
+  const identityFor = useMemo(() => savedIdentities(entries, lastSavedId), [entries, lastSavedId]);
   const visible = entries.filter(({ id, target, note }) => {
     if (editing && editor === id) return true;
     const kind = !target
@@ -441,7 +442,7 @@ export function FavoritesList({
               <FavoriteRow
                 key={entry.id}
                 entry={entry}
-                identity={savedIdentity(entry, entries, lastSavedId)}
+                identity={identityFor(entry)}
                 placement={canAdd ? linkVisit : undefined}
                 expanded={actions === entry.id}
                 toggleActions={
@@ -622,7 +623,7 @@ function FavoriteRow({
   reloadNote: (() => void) | undefined;
   onEdit: (text: string | null) => void;
   entry: FavoriteEntry;
-  identity: ReturnType<typeof savedIdentity>;
+  identity: SavedIdentity;
   day: string | null;
   manual: boolean;
   busy: boolean;
@@ -641,6 +642,7 @@ function FavoriteRow({
   const open = canUpdate && draft !== null;
   const showing = open || (expanded && !!toggleActions);
   const actionsId = useId();
+  const removalId = useId();
   const controls = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
@@ -845,7 +847,10 @@ function FavoriteRow({
           </div>
           {removing && canRemove && (
             <div className="flex flex-wrap items-center gap-2 ps-2 text-sm">
-              <p role="status">{m.rw_personal_remove_note()}</p>
+              <p role="status" id={removalId}>
+                {!target && identity.saved && <bdi className="block font-medium">{identity.saved}</bdi>}
+                {m.rw_personal_remove_note()}
+              </p>
               <Button
                 type="button"
                 size="sm"
@@ -863,6 +868,7 @@ function FavoriteRow({
                 type="button"
                 size="sm"
                 variant="destructive"
+                aria-describedby={removalId}
                 className="ui-control-sm"
                 disabled={busy}
                 onClick={() => onCommand({ kind: 'remove', id: entry.id, removeNote: true })}

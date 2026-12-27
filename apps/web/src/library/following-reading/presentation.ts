@@ -60,7 +60,7 @@ export function prepareFollowing(page: MineFollowingPage, locale: string, filter
             ? { text: m.library_subject_unavailable({}, { locale: language }), lang: undefined }
             : label;
           // FULL names the Realm. Several independently removable categories can share that name.
-          const actionTitle =
+          const name =
             destination?.kind === 'realm_category'
               ? m.rwcatfollow_name({ realm: title.text, category: targetKind }, { locale: language })
               : handle && title.text !== handle
@@ -70,7 +70,7 @@ export function prepareFollowing(page: MineFollowingPage, locale: string, filter
             follow: concealed ? { ...follow, target: null } : follow,
             title,
             handle: title.text === handle ? undefined : handle,
-            actionTitle,
+            name,
             targetKind,
             kind: followingKind(follow, targetKind, filter),
             reason: followingReason(follow),
@@ -79,11 +79,12 @@ export function prepareFollowing(page: MineFollowingPage, locale: string, filter
         })
     : [];
   const references = followReferences(
-    rows.map((row) => ({ id: row.follow.targetId, name: row.actionTitle, unavailable: !row.follow.target })),
+    rows.map((row) => ({ id: row.follow.targetId, name: row.name, unavailable: !row.follow.target })),
   );
   const named = rows.map((row, index) => {
     const reference = references[index];
-    return { ...row, reference, actionTitle: reference ? row.actionTitle + ' · ' + reference : row.actionTitle };
+    const actionTitle = reference ? [row.kind, row.name, reference].join(' · ') : row.name;
+    return { ...row, reference, actionTitle };
   });
   return { rows: named, byId: new Map(named.map((row) => [row.follow.targetId, row])) };
 }
@@ -103,14 +104,14 @@ export function displayedFollows(rows: FollowingRow[], view: FollowingPageView, 
     : query
       ? rows.filter(
           (row) =>
-            (row.follow.target && fold(row.actionTitle).includes(query)) ||
+            (row.follow.target && fold(row.name).includes(query)) ||
             (reference.length === 36 && row.follow.targetId === reference) ||
             (row.reference && fold(row.reference).replace(/^\.{3}/u, '') === reference),
         )
       : rows;
   if (view.order === 'original') return matches;
   const positions = pagePositions(
-    matches.map((row) => (row.follow.target ? row.actionTitle : undefined)),
+    matches.map((row) => (row.follow.target ? row.name : undefined)),
     view.order,
     locale,
   );

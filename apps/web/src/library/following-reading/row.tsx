@@ -32,7 +32,6 @@ export function FollowingReadingRow({
 }) {
   const { follow, title, actionTitle, kind, destination } = row;
   const kindId = useId();
-  const inspectTitle = row.reference ? kind + ' · ' + actionTitle : actionTitle;
   const collectionWithdrawn = destination?.kind === 'collection' && !canReadCollection;
   const href = suspended || collectionWithdrawn ? undefined : destination?.href;
   const followed = !follow.target && follow.updatedAt ? Date.parse(follow.updatedAt) : NaN;
@@ -79,7 +78,7 @@ export function FollowingReadingRow({
               aria-expanded={selected}
               aria-describedby={row.handle || row.reference ? undefined : kindId}
               aria-controls={selected ? 'following-inspection' : undefined}
-              aria-label={m.following_reading_inspect_target({ title: inspectTitle })}
+              aria-label={m.following_reading_inspect_target({ title: actionTitle })}
               onClick={(event) => inspect(event.currentTarget)}
             >
               <Info className="size-4" aria-hidden />

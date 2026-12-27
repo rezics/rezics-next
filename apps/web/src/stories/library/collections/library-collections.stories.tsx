@@ -573,7 +573,7 @@ export const CollectionsUnavailablePin: Story = {
     const row = title.closest('li');
     if (!row) throw new globalThis.Error('The unavailable pin has no list row.');
     expect(within(row).queryByRole('link')).toBeNull();
-    await choosePinAction(row, m.library_pin_unpin());
+    await choosePinAction(row, m.library_pin_unpin(), m.library_pin_unavailable());
     await waitFor(() => expect(main.querySelector('[data-library-pin-manager] details')).toBeNull());
   },
 };
