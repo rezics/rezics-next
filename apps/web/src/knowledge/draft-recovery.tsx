@@ -1,3 +1,4 @@
+import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
@@ -14,7 +15,7 @@ import { knowledgeControl } from './workspace';
 type Writing = Pick<KnowledgePrivateHead, 'title' | 'body'>;
 type Props = {
   head: KnowledgePrivateHead;
-  draft: Writing;
+  draft: Parameters<typeof captureWriting>[1];
   locale: string;
   clean: boolean;
   check: (file: WritingFile, current: () => boolean) => Promise<Writing | 'invalid' | 'changed' | 'unavailable'>;
@@ -144,6 +145,7 @@ function WritingReview({ head, draft, clean, locale, check, apply, finish }: Pro
 
   const file = review?.file ?? capture?.file;
   const edits = file?.edits ?? [];
+  const peers = file ? [file.revisionId, head.revisionId] : [];
   return (
     <div className="min-w-0 space-y-3 text-sm [overflow-wrap:anywhere]">
       <div>
@@ -151,11 +153,11 @@ function WritingReview({ head, draft, clean, locale, check, apply, finish }: Pro
           {head.title}
         </h3>
         <p className="text-muted-foreground">
-          {m.revisiondesk_current({}, options)} · {shortenIdentifier(head.revisionId)}
+          {m.revisiondesk_current({}, options)} · {shortenIdentifier(head.revisionId, peers)}
           {file && file.revisionId !== head.revisionId && (
             <>
               {' '}
-              / {m.noterescue_base({}, options)} · {shortenIdentifier(file.revisionId)}
+              / {m.noterescue_base({}, options)} · {shortenIdentifier(file.revisionId, peers)}
             </>
           )}
         </p>
@@ -251,7 +253,7 @@ function WritingReview({ head, draft, clean, locale, check, apply, finish }: Pro
           {message}
         </p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="sticky bottom-0 flex flex-wrap items-center justify-between gap-2 bg-popover py-1">
         {clean && (
           <>
             <input
@@ -297,7 +299,9 @@ function WritingReview({ head, draft, clean, locale, check, apply, finish }: Pro
       </div>
       {capture?.file && (
         <details>
-          <summary className="cursor-pointer py-2 underline">{m.noterescue_manual({}, options)}</summary>
+          <NativeDisclosureSummary className="cursor-pointer py-2 underline">
+            {m.noterescue_manual({}, options)}
+          </NativeDisclosureSummary>
           <Textarea
             readOnly
             aria-label={m.noterescue_file({}, options)}
