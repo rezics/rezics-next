@@ -19,10 +19,12 @@ import { defaultCoverRatio, parseListPresentation } from '@rezics/ui/cover';
 import { CollectionReadMembers } from '../../../library/collection-reading';
 import { subjectOf, type CollectionMember } from '../../../library/reads';
 import { getLocale } from '../../../paraglide/runtime.js';
+import collectionRecording from '../../../kernel/recorded/library-collection.json';
 import memberRecording from '../../../kernel/recorded/library-collection-members.json';
 import subjectRecording from '../../../kernel/recorded/subject.json';
 import definitionsRecording from '../../../kernel/recorded/definitions-release.json';
-import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareStoryServerRequests, setStoryRequestContext } from '../../../../.storybook/react-start';
+import { sessionQuery } from '../../../session/query';
 import { resetCollectionStatus } from '../../../kernel/fake/collection-status';
 import {
   collectionStoryMembers,
@@ -755,10 +757,12 @@ function CollectionPageFixture({
   mode,
   visitor,
   path,
+  onReady,
 }: {
   mode: CollectionStoryMode;
   visitor: 'Signed In' | 'Signed Out';
   path: string;
+  onReady?: (context: PageStoryContext) => void;
 }) {
   const prepareFixture = useCallback(() => {
     setCollectionStoryMode(mode);
@@ -769,7 +773,15 @@ function CollectionPageFixture({
     };
   }, [mode, visitor]);
   const credentialMode = visitor === 'Signed In' ? 'session' : 'anonymous';
-  return <PageStory visitor={visitor} path={path} credentialMode={credentialMode} prepareFixture={prepareFixture} />;
+  return (
+    <PageStory
+      visitor={visitor}
+      path={path}
+      credentialMode={credentialMode}
+      prepareFixture={prepareFixture}
+      {...(onReady && { onReady })}
+    />
+  );
 }
 
 function render(
@@ -808,6 +820,49 @@ export const PrivateCurator: Story = {
   play: async (context) => {
     const view = await detailReady(context);
     await expect(view.getByText(m.library_visibility_private(), { exact: true })).toBeVisible();
+  },
+};
+
+export const PrivateSessionExpires: Story = {
+  name: 'Private collection closes while the owner menu is open',
+  tags: ['!dev', 'interaction'],
+  render: () => render('private'),
+  play: async ({ canvasElement, mount }) => {
+    const ready = Promise.withResolvers<PageStoryContext>();
+    await mount(
+      <CollectionPageFixture
+        mode="private"
+        visitor="Signed In"
+        path={pagePaths['library-collection']}
+        onReady={ready.resolve}
+      />,
+    );
+    const { queryClient, router } = await ready.promise;
+    const view = await detailReady({ canvasElement });
+    const { title, description } = collectionRecording.collection;
+    const book = collectionStoryMembers[0]!.subject.label.value;
+    await expect(view.getByText(m.library_visibility_private(), { exact: true })).toBeVisible();
+    await expect(view.getByText(description)).toBeVisible();
+    await expect(await view.findByRole('link', { name: book })).toBeVisible();
+    await expect(view.getByRole('button', { name: m.library_collection_edit() })).toBeEnabled();
+    const trigger = view.getByRole('button', { name: m.library_collection_actions() });
+    await userEvent.click(trigger);
+    const actions = await menuForTrigger(trigger);
+    await expect(actions.getByText(m.rwcountshelf_followers())).toBeVisible();
+
+    // Keep the route and its open portal mounted until the session read settles.
+    const url = router.state.location.publicHref;
+    setStoryRequestContext({ visitor: 'Signed Out', url });
+    const session = await queryClient.fetchQuery({ ...sessionQuery, staleTime: 0 });
+    await expect(session).toMatchObject({ state: 'signed-out', subject: null });
+    const body = within(canvasElement.ownerDocument.body);
+    await expect(await body.findByRole('heading', { name: m.not_found_heading() })).toBeVisible();
+    await expect(router.state.location.publicHref).toBe(url);
+    await expect(trigger).not.toBeInTheDocument();
+    await expect(body.queryByText(m.rwcountshelf_followers())).toBeNull();
+    for (const text of [title, description, book]) await expect(body.queryByText(text, { exact: false })).toBeNull();
+    for (const name of [m.library_collection_edit(), m.library_follow(), m.library_following()])
+      await expect(body.queryByRole('button', { name })).toBeNull();
   },
 };
 

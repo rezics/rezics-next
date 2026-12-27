@@ -140,7 +140,6 @@ test('Header search stays centered and forms one coherent surface across desktop
       const compactTrigger = owner.locator('button[aria-keyshortcuts][aria-controls]');
       const compactName = (await compactTrigger.innerText()).replace(/\s+/gu, ' ').trim();
       expect(await compactTrigger.isVisible()).toBe(true);
-      expect(await compactTrigger.getAttribute('aria-label')).toBe(compactName);
       expect(await page.getByRole('button', { name: compactName, exact: true }).count()).toBe(1);
       expect(await compactTrigger.getAttribute('aria-keyshortcuts')).toBe('Control+k Meta+k');
       const helpId = await compactTrigger.getAttribute('aria-describedby');
@@ -281,8 +280,7 @@ test('the signed-in Subject shell trigger has its exact visible accessible name 
     const help = owner.locator('[id$="-keyboard-help"]');
     await trigger.waitFor({ state: 'visible' });
 
-    const visibleName = (await trigger.locator('span').first().innerText()).trim();
-    expect(await trigger.getAttribute('aria-label')).toBe(visibleName);
+    const visibleName = (await trigger.innerText()).trim();
     expect(await page.getByRole('button', { name: visibleName, exact: true }).count()).toBe(1);
     expect(await trigger.getAttribute('aria-keyshortcuts')).toBe('Control+k Meta+k');
     const helpId = await help.getAttribute('id');
@@ -301,9 +299,8 @@ test('the signed-in Subject shell trigger has its exact visible accessible name 
     await expandedInput.fill('Visible draft');
     await page.keyboard.press('Escape');
     await owner.locator('button[aria-keyshortcuts][aria-controls]:focus').waitFor();
-    const queryName = (await trigger.locator('span').first().innerText()).trim();
+    const queryName = (await trigger.innerText()).trim();
     expect(queryName).toBe('Visible draft');
-    expect(await trigger.getAttribute('aria-label')).toBe(queryName);
     expect(await page.getByRole('button', { name: queryName, exact: true }).count()).toBe(1);
     expect(await trigger.getAttribute('aria-describedby')).toBe(helpId);
   } finally {
@@ -385,8 +382,7 @@ async function keyboardJourney(page: Page, locale: string) {
     if (width === 390) {
       const trigger = owner.getByRole('button', { name: 'Keyboard draft', exact: true });
       expect(await trigger.isVisible()).toBe(true);
-      expect(await trigger.getAttribute('aria-label')).toBe('Keyboard draft');
-      const hint = trigger.locator('kbd');
+      const hint = owner.locator('.header-search-trigger + kbd');
       expect(await hint.textContent()).toBe('Ctrl/⌘ K');
       expect(await hint.isVisible()).toBe(false);
       expect(await trigger.innerText()).toBe('Keyboard draft');
@@ -401,6 +397,7 @@ async function keyboardJourney(page: Page, locale: string) {
       ).toBeGreaterThan(40);
       await page.setViewportSize({ width: 700, height: 900 });
       expect(await hint.isVisible()).toBe(true);
+      expect(await trigger.innerText()).toBe('Keyboard draft');
       await page.setViewportSize({ width, height: 900 });
       expect(await trigger.getAttribute('aria-keyshortcuts')).toBe('Control+k Meta+k');
       expect(await trigger.getAttribute('aria-describedby')).toBe(await input.getAttribute('aria-describedby'));
@@ -411,7 +408,6 @@ async function keyboardJourney(page: Page, locale: string) {
       await page.keyboard.press('Escape');
       await owner.locator('button[aria-keyshortcuts][aria-controls]:focus').waitFor();
       const quotedTrigger = owner.getByRole('button', { name: quotedDraft, exact: true });
-      expect(await quotedTrigger.getAttribute('aria-label')).toBe(quotedDraft);
       expect(await quotedTrigger.innerText()).toBe(quotedDraft);
     }
   }

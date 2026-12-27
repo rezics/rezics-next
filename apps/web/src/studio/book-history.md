@@ -62,10 +62,17 @@ retry, one-page bounds, withdrawal and session retirement keep the existing read
 ## Author Book withdrawal
 
 Studio offers a separate withdrawal review only for an admitted currently published Book with a nonempty
-current release. Ordinary publication still requires selected saved chapters. The review names the exact current
-release and requires explicit confirmation: withdrawal removes the Book from current discovery, preserves drafts
-and the editable outline, and leaves historical exact releases and chapters under their existing access rules.
-Columns and article publication keep their existing flow.
+current release. Ordinary publication still requires selected saved chapters. The author confirms the exact
+current release. Withdrawal removes it from current discovery and preserves drafts and the editable outline.
+Historical releases and chapters keep their existing access rules. Columns and articles keep their own flow.
+
+For an original Book, the fresh owner row supplies only the **saved draft** title. Both review paths ask for
+the current anonymous publication with its title. Compare the catalogue, publication and published opening
+revision before naming the Book in the review and checkbox. A different private name appears separately.
+The complete workspace uses that same anonymous observation for the reader link. A mismatched release or
+opening ends the review. Missing public metadata or a five-second timeout leaves the Book and release
+references visible and the normal confirmation available. A new review discards the previous check.
+Titles never enter the withdrawal command.
 
 If a chapter is no longer available, the complete outline can no longer be opened for editing.
 Studio can still establish that the current release contains entries from one bounded window,

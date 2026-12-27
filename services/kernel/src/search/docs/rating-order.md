@@ -10,6 +10,13 @@ ordering, including public Realms, stays native. Private Realm figures never ent
 [Rating](../../rating/README.md) owns the score formula, disclosure thresholds and privacy rules.
 Search uses the published score and does not recompute or reinterpret that policy.
 
+For a [required Collection](../../../../../docs/search/sources.md#search-within-one-collection),
+[the direct reader](../collection-search.ts) obtains exact figure evidence for all admitted
+matches before slicing a page. Global uses the rated Subject snapshot and current public
+view. A selected Realm uses its keyed native proof and Semantic canonical name ties. Both
+include zero before unscored Subjects. Recheck the complete order after projection, including
+empty input. The catalogue-wide traversals below apply outside this bounded source.
+
 The public figure's `asOf` adapter keeps its RFC3339 grammar and exact original string, capped at 64 characters:
 four-digit years, `T`/`t`, `Z`/`z` or numeric offsets, and optional fractional seconds. Time, offset and UTC-minute
 leap-second checks belong to [rating-source.ts](../rating-source.ts). Gregorian component validity, including year zero,
