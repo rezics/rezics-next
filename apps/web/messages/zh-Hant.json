@@ -17809,6 +17809,7 @@
   "thread_mute_uncertain": "無法確認變更是否生效。請先檢查目前狀態，再進行變更。",
   "thread_new_body_label": "討論串內文",
   "thread_new_heading": "建立新討論串",
+  "thread_new_private_classification": "草稿不會儲存這些分類，發佈時請重新選擇。",
   "thread_new_private_denied": "你沒有儲存此草稿的權限。",
   "thread_new_private_help": "勾選後，按下「儲存私人草稿」才會存到帳號。寫作復原僅限此瀏覽器。",
   "thread_new_private_option": "存為帳號私人草稿",

@@ -17809,6 +17809,7 @@
   "thread_mute_uncertain": "No pudimos confirmar el cambio. Comprueba el estado actual antes de hacer otro cambio.",
   "thread_new_body_label": "Texto del hilo",
   "thread_new_heading": "Crear un hilo",
+  "thread_new_private_classification": "El borrador no guarda estas clasificaciones. Vuelve a elegirlas al publicar.",
   "thread_new_private_denied": "No tienes permiso para guardar este borrador.",
   "thread_new_private_help": "Marca la opción y luego guarda el borrador en tu cuenta. La recuperación del texto solo funciona en este navegador.",
   "thread_new_private_option": "Borrador privado en mi cuenta",

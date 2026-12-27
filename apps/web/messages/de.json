@@ -17809,6 +17809,7 @@
   "thread_mute_uncertain": "Die Änderung konnte nicht bestätigt werden. Prüfe vor einer weiteren Änderung den aktuellen Status.",
   "thread_new_body_label": "Threadtext",
   "thread_new_heading": "Neuen Thread starten",
+  "thread_new_private_classification": "Diese Einordnung wird im Entwurf nicht gespeichert. Wähle sie beim Veröffentlichen erneut aus.",
   "thread_new_private_denied": "Du hast keine Berechtigung, diesen Entwurf zu speichern.",
   "thread_new_private_help": "Aktiviere die Option und speichere dann den Entwurf in deinem Konto. Die Wiederherstellung bleibt auf diesen Browser beschränkt.",
   "thread_new_private_option": "Privater Entwurf im Konto",

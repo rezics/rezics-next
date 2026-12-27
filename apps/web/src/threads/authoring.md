@@ -87,7 +87,10 @@ shows at most eight fields and 64 options. Before the title, summarize direct se
 out each unmet requirement. Expand the summary to inspect or change choices. A Subject choice
 retains its original type and identity even when its localized type name is unavailable.
 A local choice retains its option ID. Neither creates an opening reference. Classification does not
-apply to Global, reviews, replies or private draft saves.
+apply to Global, reviews, replies or private draft saves. If the writer has choices when
+switching to a private draft, explain beside the switch that saving the draft omits them.
+Switching back before saving restores those choices. Publishing a saved draft requires
+a fresh decision under the current policy.
 
 A direct managed intersection can propose an editable set of assignments. Treat a union, descendant
 match, unassigned filter, unreadable option, incomplete observation or prohibited combination as

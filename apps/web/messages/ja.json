@@ -17809,6 +17809,7 @@
   "thread_mute_uncertain": "変更を確認できませんでした。再度変更する前に現在の状態を確認してください。",
   "thread_new_body_label": "スレッド本文",
   "thread_new_heading": "新しいスレッドを作成",
+  "thread_new_private_classification": "下書きに分類は保存されません。公開時にもう一度選んでください。",
   "thread_new_private_denied": "この下書きを保存する権限がありません。",
   "thread_new_private_help": "チェックを入れてから「非公開の下書きを保存」を押すと、アカウントに保存されます。文章の復元はこのブラウザーでのみ利用できます。",
   "thread_new_private_option": "アカウントの非公開下書き",

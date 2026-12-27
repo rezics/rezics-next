@@ -17809,6 +17809,7 @@
   "thread_mute_uncertain": "We couldn’t confirm the change. Check the current status before making another change.",
   "thread_new_body_label": "Thread body",
   "thread_new_heading": "Start a new thread",
+  "thread_new_private_classification": "The draft won’t save these classifications. Choose them again when you publish.",
   "thread_new_private_denied": "You do not have permission to save this draft.",
   "thread_new_private_help": "Check the box, then save the draft to your account. Writing recovery stays in this browser.",
   "thread_new_private_option": "Private account draft",

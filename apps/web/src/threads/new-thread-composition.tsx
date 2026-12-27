@@ -401,6 +401,9 @@ function NewThreadEditor({
       <>
         <p id={`${draftOptionId}-help`} className="min-w-0 basis-full text-xs text-muted-foreground">
           {m.thread_new_private_help()}
+          {accountDraft && form.observation?.choices.length ? (
+            <span className="mt-1 block text-foreground">{m.thread_new_private_classification()}</span>
+          ) : null}
         </p>
         <Field orientation="horizontal" className="min-h-10 min-w-0 grow basis-40 gap-2" inert={!editable}>
           <Checkbox

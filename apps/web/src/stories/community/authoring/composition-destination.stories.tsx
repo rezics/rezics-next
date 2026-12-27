@@ -281,6 +281,9 @@ export const EditFilteredRealm = {
     await userEvent.click(writer.getByRole('checkbox', { name: m.thread_new_private_option() }));
     await expect(summary).not.toBeInTheDocument();
     await expect(writer.queryByRole('checkbox', { name: /Comparing editions/ })).toBeNull();
+    await expect(writer.getByRole('checkbox', { name: m.thread_new_private_option() })).toHaveAccessibleDescription(
+      m.thread_new_private_help() + ' ' + m.thread_new_private_classification(),
+    );
     await userEvent.click(writer.getByRole('checkbox', { name: m.thread_new_private_option() }));
     await expect(await writer.findByText('Book club', { selector: 'summary bdi' })).toBeVisible();
   },

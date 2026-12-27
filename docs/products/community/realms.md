@@ -134,6 +134,7 @@ opening ends that approval. A direct selection survives.
 ### Change a discussion's classification
 
 You can choose a section when posting even if you have no private directory access.
+Saving a private draft keeps the linked Subjects. Choose the classifications when you publish.
 After publication, editing requires private access and permission to classify.
 Open the discussion and choose **Edit classification** or **Classify discussion**.
 Authors who can still participate may change ordinary choices. If the change is

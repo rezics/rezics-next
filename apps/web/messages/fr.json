@@ -17809,6 +17809,7 @@
   "thread_mute_uncertain": "La modification n’a pas pu être confirmée. Vérifiez l’état actuel avant toute autre modification.",
   "thread_new_body_label": "Texte de la discussion",
   "thread_new_heading": "Créer une discussion",
+  "thread_new_private_classification": "Le brouillon ne conserve pas ces choix de classement. Sélectionnez-les à nouveau à la publication.",
   "thread_new_private_denied": "Vous ne pouvez pas enregistrer ce brouillon.",
   "thread_new_private_help": "Cochez cette option, puis enregistrez le brouillon dans votre compte. La récupération du texte reste limitée à ce navigateur.",
   "thread_new_private_option": "Brouillon privé du compte",
