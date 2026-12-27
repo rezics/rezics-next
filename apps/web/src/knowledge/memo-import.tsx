@@ -9,6 +9,7 @@ import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { issueText, ReviewedRow } from './memo-import-row';
 import { memoArchiveEntries } from '../studio/hosted-import-archive';
+import { MemoFileLinks } from './memo-file-links';
 import { memoDate } from './memo-list';
 import { memoPortableLimit } from './memo-portable-format';
 import type { MemoOperations } from './memo-workspace';
@@ -54,6 +55,7 @@ function ImportOption({
 export function MemoImport({ back, operations, locale, onImported, onBusyChange }: Props) {
   const [visit] = useState(() => new MemoImportVisit(operations));
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
+  const [revealed, setRevealed] = useState(false);
   const [opened, setOpened] = useState<number>();
   const { review, working, comparison, group } = state;
   const input = useRef<HTMLInputElement>(null);
@@ -79,6 +81,7 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
   const protectedNow = locked || changed || remaining;
   const clear = () => {
     visit.clear();
+    setRevealed(false);
     setOpened(undefined);
   };
   const { requestDiscard } = useAuthoringDeparture(
@@ -164,6 +167,7 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
   }
 
   const rows = visit.visible();
+  const links = rows[0]?.links;
   const skipped = state.skipped.size;
   const unresolved = review.rows.length - saved - skipped;
   const next =
@@ -232,6 +236,19 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
       )}
       {review.incomplete && <p role="alert">{m.notes_import_incomplete()}</p>}
       {showOptions && <p className="text-sm">{m.notes_import_private()}</p>}
+      {links &&
+        (links.concealed && !revealed ? (
+          <Button type="button" variant="outline" className={knowledgeControl} onClick={() => setRevealed(true)}>
+            {m.notes_visitor_reveal_links()}
+          </Button>
+        ) : (
+          <MemoFileLinks
+            destinations={links.destinations}
+            checked={state.options.links}
+            disabled={locked || !remaining}
+            change={(value) => visit.option('links', value)}
+          />
+        ))}
       {metadata && <p className="text-xs leading-relaxed text-muted-foreground">{m.notes_import_metadata()}</p>}
       {showOptions && (
         <div className="flex flex-wrap items-center gap-x-4">
