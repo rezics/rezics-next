@@ -3,42 +3,21 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { useMemo, useState } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
-import { boundedHistoryText } from '../threads/revision-history-summary';
+import { ComparedText, comparePassages } from './manuscript-text-diff';
+import { returnCopy } from './manuscript-return-copy';
 import { writingDeskCopy } from './writing-desk-copy';
 import type { ManuscriptInput, ManuscriptView } from './manuscript-contract';
 
-export function changeRange(before: string, after: string) {
-  let offset = 0;
-  const limit = Math.min(before.length, after.length);
-  while (offset < limit && before[offset] === after[offset]) offset++;
-  if (/^[\uDC00-\uDFFF]/.test(before.slice(offset, offset + 1))) offset--;
-  let suffix = 0;
-  while (suffix < limit - offset && before.at(-suffix - 1) === after.at(-suffix - 1)) suffix++;
-  if (suffix && /^[\uDC00-\uDFFF]/.test(before.slice(-suffix))) suffix--;
-
-  return { offset, suffix };
-}
-
-function firstTextChange(source: ManuscriptInput, head: ManuscriptView) {
+function firstTextChange(source: ManuscriptInput, head: ManuscriptView, locale: Locale) {
   const before = documentTextOutsideSpoilers(source.body).join('\n');
   const after = documentTextOutsideSpoilers(head.body).join('\n');
   if (before === after) return null;
 
-  // Keep the actual edit in view even when it falls near the end of a long chapter.
-  const { offset, suffix } = changeRange(before, after);
-  const start = Math.max(0, offset - 48);
-  const context = before.slice(start, offset).replace(/^[\uDC00-\uDFFF]/, '');
-  const tail = suffix ? boundedHistoryText(before.slice(-suffix), 48) : '';
-  function passage(text: string) {
-    const change = text.slice(offset, text.length - suffix);
-    const highlight = boundedHistoryText(change, 160);
-    return { highlight, tail: highlight === change ? tail : '' };
-  }
-  return { context: (start ? '…' : '') + context, before: passage(before), after: passage(after) };
+  return comparePassages(before, after, locale, true);
 }
 
 /** Match stable top-level identities as in Studio's revision summary. Insertions alone do not move retained blocks. */
-function changes(source: ManuscriptInput, head: ManuscriptView) {
+function changes(source: ManuscriptInput, head: ManuscriptView, locale: Locale) {
   const schema = schemaForProfile('blocks');
   const previous = new Map((source.body.doc.content ?? []).map((node, index) => [node.attrs!.id, { node, index }]));
   let last = -1;
@@ -57,7 +36,7 @@ function changes(source: ManuscriptInput, head: ManuscriptView) {
     last = old.index;
     if (node !== old.node && !schema.nodeFromJSON(node).eq(schema.nodeFromJSON(old.node))) edited++;
   }
-  return { added, edited, removed: previous.size, reordered, excerpt: firstTextChange(source, head) };
+  return { added, edited, removed: previous.size, reordered, excerpt: firstTextChange(source, head, locale) };
 }
 
 export function ManuscriptComparison({
@@ -76,8 +55,9 @@ export function ManuscriptComparison({
   const options = { locale };
   const active = current();
   const diff = useMemo(
-    () => (active && open && (!('sha256' in source) || source.sha256 !== head.sha256) ? changes(source, head) : null),
-    [active, open, source, head],
+    () =>
+      active && open && (!('sha256' in source) || source.sha256 !== head.sha256) ? changes(source, head, locale) : null,
+    [active, open, source, head, locale],
   );
   if (!active) return null;
   const previous = new Set(source.subjectIds);
@@ -135,6 +115,7 @@ export function ManuscriptComparison({
               <li>{m.arc_author_compare_subject_order({}, options)}</li>
             ) : null}
           </ul>
+          {excerpt?.limited && <p className="studio-help">{returnCopy[locale].unmarked}</p>}
           <div className="studio-comparison">
             {versions.map(({ view, label, passage }) => (
               <div key={label} className="grid min-w-0 content-start gap-2">
@@ -148,11 +129,7 @@ export function ManuscriptComparison({
                 {excerpt && passage ? (
                   <div>
                     <p className="studio-help">{m.arc_author_compare_excerpt({}, options)}</p>
-                    <p className="whitespace-pre-wrap">
-                      {excerpt.context}
-                      {passage.highlight ? <mark>{passage.highlight}</mark> : null}
-                      {passage.tail}
-                    </p>
+                    <ComparedText runs={passage} />
                   </div>
                 ) : null}
               </div>
