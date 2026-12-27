@@ -14,7 +14,13 @@ import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { m } from '../paraglide/messages.js';
-import { profileChanges, profileHasLocalPreview, profilePatchAdmitted, profileFieldAdmitted } from './profile-model';
+import {
+  profileChanges,
+  profileHasLocalPreview,
+  profilePatchAdmitted,
+  profileFieldAdmitted,
+  type ProfilePatch,
+} from './profile-model';
 import {
   ProfileEditor,
   profileForScope,
@@ -283,7 +289,7 @@ export function ProfileCard({
   const avatar = useProfileAvatarUpload(editor, unreadable || delegated, content.avatar);
   useProfileNavigationUpload(avatar.controller);
   const uploading = avatar.blocked;
-  const profilePatch =
+  const profilePatch: ProfilePatch =
     profile && state.known ? profileChanges(state.known, profileForScope(state.known, profile, 'profile')) : {};
   const changed = Object.keys(profilePatch).length > 0;
   const admitted = (field: 'displayName' | 'biography' | 'avatar' | 'links') =>
