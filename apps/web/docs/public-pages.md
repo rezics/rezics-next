@@ -79,6 +79,10 @@ publication links in order. A thread can name an exact reply. The browser accept
 Post fragment or query. The Worker reconstructs the fragment from the query since fragments
 never reach it. Duplicate query selectors and conflicting Post IDs fail the address check.
 History tokens, visit returns and cursors stay with the original discussion.
+A [Wiki correction](../../../docs/products/knowledge/wiki.md#follow-up-on-a-helpful-reply)
+from Discussions can carry one `reply` on the Subject edit address. Preserve the exact
+Post and revision IDs together. Main checks the public reply and its link to that Subject
+before offering the citation. The exit carries no reply text or draft.
 A return to a configured Zone must match its ID and language. The destination checks
 current access again.
 Private drafts, comments, revealed spoilers, session data and unrecognized parameters stay behind.

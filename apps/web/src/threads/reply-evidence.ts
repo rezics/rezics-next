@@ -8,12 +8,6 @@ import type { ExactRevisionIdentity } from './exact-revision';
 export type ReplyEvidence = ExactRevisionIdentity;
 export type ReplyDisclosure = { state: 'ready'; subjects: string[] } | { state: 'lost' | 'failed' };
 
-export function replyReference(value: unknown): ReplyEvidence | undefined {
-  if (typeof value !== 'string' || value.length !== 73) return;
-  const [postId, revisionId] = value.split('.');
-  if (isPublicationScopeId(postId) && isPublicationScopeId(revisionId)) return { postId, revisionId };
-}
-
 function unavailable(status: number): ReplyDisclosure {
   return { state: [401, 403, 404, 410].includes(status) ? 'lost' : 'failed' };
 }

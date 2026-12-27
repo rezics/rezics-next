@@ -9,6 +9,7 @@ import { readerSessionSource } from '../reader/lifetime/index';
 import { ResourceDetailsDialog } from '../resource-details';
 import { readOriginalSubjectWindow, type SubjectPreviewRecord } from '../subject/preview-lookup';
 import { subjectHref } from '../subject/subject-href';
+import { replySelector } from './exact-revision-href';
 import { checkReplyEvidence, type ReplyEvidence } from './reply-evidence';
 
 type Entry = { reply: ReplyEvidence; current: () => boolean; originSubject?: string | undefined };
@@ -134,7 +135,7 @@ export function ReplySubjects({ reply, current, originSubject }: Entry) {
                     <a
                       ref={index === 0 ? firstChoice : undefined}
                       className="group flex min-h-11 items-center justify-between gap-3 py-3 wrap-anywhere focus-visible:outline-ring"
-                      href={path + '/edit?reply=' + postId + '.' + revisionId}
+                      href={path + '/edit?reply=' + replySelector(reply)}
                       onClick={(event) => {
                         if (!active()) event.preventDefault();
                       }}

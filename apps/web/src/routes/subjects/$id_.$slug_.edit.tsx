@@ -1,4 +1,4 @@
-import { replyReference } from '../../threads/reply-evidence';
+import { replyReference, replySelector } from '../../threads/exact-revision-href';
 import { loadSourceUpdates } from '../../features/catalogue/source-updates-actions';
 import { galleryItemHref } from '../../features/catalogue/subject-gallery/return';
 import { CorrectionEntry } from '../../features/catalogue/correction-entry';
@@ -401,7 +401,7 @@ function CorrectionRoute(): ReactElement {
     const href = subjectHref({ id, label }, locale).href;
     // Keep only admitted operands on the sign-in round trip.
     const resumeQuery = new URLSearchParams();
-    if (reply) resumeQuery.set('reply', reply.postId + '.' + reply.revisionId);
+    if (reply) resumeQuery.set('reply', replySelector(reply));
     if (property) resumeQuery.set('property', property);
     if (statement) resumeQuery.set('statement', statement);
     if (reviewProperty && candidate && context) {

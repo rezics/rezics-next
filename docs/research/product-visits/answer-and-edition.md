@@ -1,6 +1,6 @@
 # Which edition does an accepted answer establish?
 
-[Current contract](../../products/knowledge/wiki.md#correct-a-fact)
+[Start a correction from the reply](../../products/knowledge/wiki.md#follow-up-on-a-helpful-reply)
 
 **Keep the reply, the edition and the proposed fact independently reviewable.**
 A reader can settle a question about a copy in hand while a public claim still
@@ -47,8 +47,10 @@ and a second for the edition.
    with the volume. On [Sources](../../products/knowledge/sources.md), check
    the statement and the displayed Context. A valid 2004 printing does not
    contradict the novel's original publication year.
-3. If the edition itself is wrong, propose a correction on that edition and
-   supply the source and available precision. Reopen the receipt, then check
+3. If the edition itself is wrong, choose **Propose a Wiki correction** on
+   the exact public reply and select that edition. The [entry from Discussions](../../../apps/web/docs/public-pages.md#product-addresses)
+   preserves the Post and revision IDs. Check the text again before citing it.
+   Supply the source and available precision. Reopen the receipt, then check
    which value is actually selected for the reader. A proposal, editorial
    acceptance and display can happen at different times.
 
