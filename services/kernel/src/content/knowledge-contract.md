@@ -67,8 +67,8 @@ lowercase the key for comparison. A pin or label change advances the same versio
 lifecycle changes. It leaves the writing revision, save time and capture time intact. Active and trash summaries
 and all detail reads carry the current organization. The history list describes writing revisions only.
 
-`knowledge_memo.search` is a read-only POST under ordinary account read authority. Each request uses one
-search rate unit and the existing job deadline. It carries no command key. The [agent](../../../../packages/client/src/agent/knowledge-memos.ts)
+`knowledge_memo.search` is a read-only POST under ordinary account read authority. It uses the
+shared search admission queue and the original job deadline. It carries no write budget or command key. The [agent](../../../../packages/client/src/agent/knowledge-memos.ts)
 uses the same private operation. Select any combination of the following fields.
 
 | Field | Meaning |

@@ -67,6 +67,7 @@ const searchOperations = new Set([
   'subject.suggest',
   'trending_searches.list',
   'knowledge_document.discover',
+  'knowledge_memo.search',
   'search.profile_contributions',
 ]);
 
