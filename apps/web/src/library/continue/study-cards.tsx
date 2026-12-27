@@ -12,10 +12,10 @@ import {
   type Practice,
   type PracticeReturn,
 } from './study-practice';
-import { StudySelection } from './study-selection';
+import { StudySelection, StudyHint } from './study-selection';
 import { StudyTransfer } from './study-transfer';
 import { StudyNavigation } from './study-navigation';
-import { StudyQuestion, StudySource, StudyRatings } from './study-content';
+import { StudyQuestion, StudySource, StudyRatings, studyReference } from './study-content';
 import type { PassageKey, PassageRead, PassageResult } from './passage-directory-read';
 import { cardLimit, newCard, passageId, promptLimit, studyDeck, type Deck, type StudyCard } from './study-deck';
 
@@ -212,20 +212,14 @@ export function useStudyCards({
       // A replacement follows its new bookmark. Removal advances. Undo restores the prior round.
       const remaining = practice.remaining.slice(1);
       if (target) remaining.unshift(passageId(target));
-      const selection = practice.selection;
-      const keys = selection?.keys.flatMap((key) =>
-        restore && key === passageId(restore) && target ? [passageId(target)] : [key],
-      );
-      const present = new Set(next.map(idOf));
-      setPractice(
-        restore
-          ? {
-              ...practice,
-              remaining,
-              selection: selection && keys ? { ...selection, keys: keys.filter((key) => present.has(key)) } : undefined,
-            }
-          : undo?.practice,
-      );
+      let selection = practice.selection;
+      if (selection && restore) {
+        const original = passageId(restore);
+        const present = new Set(next.map(idOf));
+        const keys = selection.keys.map((key) => (key === original && target ? passageId(target) : key));
+        selection = { ...selection, keys: keys.filter((key) => present.has(key)) };
+      }
+      setPractice(restore ? { ...practice, remaining, selection } : undo?.practice);
     }
     setDeck({ ...result.deck, cards: result.deck.cards.sort(byDue) });
     review(target);
@@ -453,6 +447,15 @@ export function useStudyCards({
                         />
                       )}
                       {practice && <PracticeChoices practice={practice} revealed={!!answer} busy={busy} move={move} />}
+                      {practice?.selection && !source && !loading && (
+                        <StudyHint
+                          key={idOf(current)}
+                          card={current}
+                          locale={locale}
+                          request={request}
+                          denied={denied}
+                        />
+                      )}
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {answer && (
@@ -515,7 +518,9 @@ export function useStudyCards({
                 {undo.imported && <span>{m.study_transfer_saved({ count: undo.imported })}</span>}
                 {previous && previous !== current && (
                   <span className="text-muted-foreground">
-                    <bdi>{previous.prompt}</bdi> · {m.study_next({ date: date(previous.due) })}
+                    <bdi>{previous.prompt}</bdi>
+                    {practice?.selection && <> · {studyReference(previous.target, cards)}</>} ·{' '}
+                    {m.study_next({ date: date(previous.due) })}
                   </span>
                 )}
                 <Button

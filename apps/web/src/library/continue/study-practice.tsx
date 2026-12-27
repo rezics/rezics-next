@@ -63,13 +63,17 @@ export function PracticeHeading({
           {m.study_practice_exit()}
         </Button>
       </div>
-      <p className="text-muted-foreground">
-        {practice.selection?.kind === 'due'
-          ? m.study_set_graded()
-          : practice.selection
-            ? m.study_set_ungraded()
-            : m.study_practice_scope()}
-      </p>
+      {practice.selection && !remaining.length && !revisit.length ? (
+        <p className="font-medium">{m.study_practice_end()}</p>
+      ) : (
+        <p className="text-muted-foreground">
+          {practice.selection?.kind === 'due'
+            ? m.study_set_graded()
+            : practice.selection
+              ? m.study_set_ungraded()
+              : m.study_practice_scope()}
+        </p>
+      )}
       {practice.selection && (
         <Button size="sm" className="me-2" variant="outline" disabled={busy} onClick={choose}>
           {m.study_set_choose()} · {practice.selection.keys.length}

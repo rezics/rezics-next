@@ -7,7 +7,7 @@ import type { Locale } from '../../paraglide/runtime.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import { languageName } from '../../subject/language';
 import type { PassageRead, PassageResult } from './passage-directory-read';
-import { passageId, type StudyCard } from './study-deck';
+import { passageId, promptLimit, type StudyCard } from './study-deck';
 import { studyReference } from './study-content';
 import { round, type Practice } from './study-practice';
 
@@ -40,16 +40,21 @@ function choices(cards: StudyCard[]) {
   });
 }
 
-export function StudySelection({ cards, initial, now, locale, busy, request, denied, cancel, start }: Props) {
-  const rows = useMemo(() => choices(cards), [cards]);
-  const [selected, setSelected] = useState(() => new Set(initial));
-  const [search, setSearch] = useState('');
-  const [only, setOnly] = useState(false);
-  const [page, setPage] = useState(1);
+type CheckProps = Pick<Props, 'locale' | 'request' | 'denied'>;
+
+function useStudyChecks({ locale, request, denied }: CheckProps) {
   const [checking, setChecking] = useState<string>();
   const [sources, setSources] = useState(new Map<string, string>());
+  const focused = useRef<HTMLButtonElement | null>(null);
   const pending = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => pending.current?.abort(), []);
+
+  useLayoutEffect(() => {
+    const button = focused.current;
+    if (button && document.activeElement === button) {
+      button.closest('li')?.scrollIntoView({ block: 'nearest' });
+    }
+  }, [sources]);
 
   // A source label is evidence for one bookmark only. It never supplies a practice answer.
   async function inspect(card: StudyCard, key: string) {
@@ -74,6 +79,52 @@ export function StudySelection({ cards, initial, now, locale, busy, request, den
     setSources((previous) => new Map(previous).set(key, label));
   }
 
+  return {
+    check(card: StudyCard, key: string) {
+      return (
+        <Button
+          size="sm"
+          className={control}
+          variant="outline"
+          aria-disabled={!!checking}
+          onClick={(event) => {
+            if (checking) return;
+            focused.current = event.currentTarget;
+            void inspect(card, key);
+          }}
+        >
+          {m.study_transfer_check()}
+        </Button>
+      );
+    },
+    status(key: string) {
+      return (
+        <div role="status" className="basis-full empty:hidden">
+          {checking === key ? m.library_passage_loading() : sources.has(key) && <bdi>{sources.get(key)}</bdi>}
+        </div>
+      );
+    },
+  };
+}
+
+export function StudyHint({ card, ...props }: CheckProps & { card: StudyCard }) {
+  const { check, status } = useStudyChecks(props);
+  const key = passageId(card.target);
+  return (
+    <>
+      {check(card, key)}
+      {status(key)}
+    </>
+  );
+}
+
+export function StudySelection({ cards, initial, now, locale, busy, request, denied, cancel, start }: Props) {
+  const rows = useMemo(() => choices(cards), [cards]);
+  const [selected, setSelected] = useState(() => new Set(initial));
+  const [search, setSearch] = useState('');
+  const [only, setOnly] = useState(false);
+  const [page, setPage] = useState(1);
+  const { check, status } = useStudyChecks({ locale, request, denied });
   const query = normalize(search.trim());
   const chosen = rows.filter(({ key }) => selected.has(key));
   const matches = only ? chosen : rows.filter((row) => row.search.includes(query));
@@ -104,6 +155,8 @@ export function StudySelection({ cards, initial, now, locale, busy, request, den
         <Input
           type="search"
           className="min-w-0 flex-[1_1_12rem] bg-background"
+          maxLength={promptLimit}
+          autoComplete="off"
           placeholder={m.study_set_search()}
           aria-label={m.study_set_search()}
           value={search}
@@ -154,10 +207,10 @@ export function StudySelection({ cards, initial, now, locale, busy, request, den
       {matches.length ? (
         <ul
           key={JSON.stringify([query, only, current])}
-          className="max-h-[36dvh] divide-y overflow-y-auto rounded-lg border bg-background px-3"
+          className="max-h-[32dvh] sm:max-h-[40dvh] divide-y overflow-y-auto rounded-lg border bg-background px-3"
         >
           {matches.slice((current - 1) * pageSize, current * pageSize).map(({ card, key, reference, group }) => (
-            <li key={key} className="flex flex-wrap items-center gap-x-2 py-2">
+            <li key={key} className="flex scroll-my-2 flex-wrap items-center gap-x-2 py-2">
               <label className="flex min-h-11 min-w-0 flex-[1_1_14rem] items-start gap-2 py-1">
                 <Checkbox
                   className="mt-1"
@@ -180,15 +233,7 @@ export function StudySelection({ cards, initial, now, locale, busy, request, den
                 </span>
               </label>
               <div className="flex flex-wrap gap-1">
-                <Button
-                  size="sm"
-                  className={control}
-                  variant="outline"
-                  disabled={!!checking}
-                  onClick={() => void inspect(card, key)}
-                >
-                  {m.study_transfer_check()}
-                </Button>
+                {check(card, key)}
                 {group.length > 1 && (
                   <Button
                     size="sm"
@@ -201,9 +246,7 @@ export function StudySelection({ cards, initial, now, locale, busy, request, den
                   </Button>
                 )}
               </div>
-              <div role="status" className="basis-full">
-                {checking === key ? m.library_passage_loading() : <bdi>{sources.get(key)}</bdi>}
-              </div>
+              {status(key)}
             </li>
           ))}
         </ul>
