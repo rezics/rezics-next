@@ -73,7 +73,11 @@ available, **Show discussions missing a field** finds reports that still need a 
 **Questions only** is independent of **Accepted answer**. A report with no visible accepted
 answer may have replies. A selected answer also doesn't tell you whether a fix shipped.
 To find an error message, enter a phrase in the title and opening search. This keeps your
-other filters. Choose a discussion to read the replies. **Back** returns to the list.
+other filters. Follow a label under a result to change just that field. An approval beside
+a label means a manager confirmed that link on this version of the opening.
+**Search replies** lets you choose up to four discussions on the page. If the phrase
+matched no opening here, **Choose discussions** offers the phrase for a separate reply
+search. **Back** from a discussion returns to the list.
 **Copy link** shares the selection, including a submitted search. Recipients start at the
 first page they can read.
 
@@ -91,11 +95,26 @@ managers only. Create an optional **Topics** field with several choices for tags
 existing Subject for a shared book, person or model, or use a local label for a workflow
 such as **Needs review**.
 
+A required field can depend entirely on shared entries. If all eligible entries disappear,
+writers must wait for a manager to repair the field. To keep filing open, add an unrestricted
+local choice such as **Other**, with no shared entry or restriction above it.
+
 Use **Manager approval** when you need to check what a writer actually linked. Editing the
 opening ends that approval. A direct selection survives. To move a report, open the
 discussion and choose **Edit classification** or **Classify discussion**. Review the
 whole selection before saving. The conversation and its replies stay together. Restricting
 who may choose a label leaves the discussion's readership unchanged.
+
+### Endorse a book label for the group
+
+If available, open **Categories → Realm labels** on the book. Select a Realm and choose
+**Genre** or **Topic**. Open a label to see other books the group has given that label.
+Two groups can read the same catalogue and make different choices.
+
+As a manager, find the Concept by name or ID. Check the book, group, label type and
+Concept before choosing **Endorse for this Realm**. You can withdraw that endorsement
+later. The group's decision leaves the book's catalogue tags, discussion sections and
+members' individual votes alone. **Assess tags** records your own view of a catalogue tag.
 
 ## Start a Realm
 

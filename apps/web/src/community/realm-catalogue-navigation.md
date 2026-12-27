@@ -172,7 +172,10 @@ directory when the managed read disclosed its type. Hide that switch on a denied
 On a Thread, public labels require the same opening revision. They link back to a single
 filter without granting editorial access. The private view can additionally offer
 **Edit classification**. Replace a complete set only after a current authorized read. Reload
-on a revision conflict. The [field editor](realm-management/discussion-fields/README.md)
+on a revision conflict. A definitive refusal discards the command and requires a new
+read. A former manager who can still edit as the author can start a new decision. An
+uncertain response retains the exact original command, including its acting capacity.
+The [field editor](realm-management/discussion-fields/README.md)
 manages the policy separately. Posting uses the destination's own form even when the private
 directory is unavailable.
 

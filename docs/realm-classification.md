@@ -57,6 +57,12 @@ add a second selection or consume another slot. Restrictions on a parent apply b
 A rule on a combination can protect **Bugs + Confirmed** even if either is otherwise available.
 Both entering and leaving the combination require management, whichever field changed.
 
+A required field needs an unrestricted path at configuration time. A shared Subject can
+later become ineligible. The path then disappears for writers, including any local child.
+A group that needs uninterrupted filing can keep an unrestricted local branch such as
+**Other**. A group that accepts reports only for named products can omit it. If every
+ordinary path disappears, a manager must repair the policy. A draft cannot waive the rule.
+
 ## Change a classification
 
 Community owns the Realm, its visibility and who governs it. Access supplies current grants.

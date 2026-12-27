@@ -15,7 +15,9 @@ several books still leads to the same conversation and the same community rules.
    from several communities.
 2. Check the Subject shown if you started from a book. It stays attached to the thread.
    Use **Subjects (optional)** for additional books, characters or Concepts. If you started
-   from a discussion list, you can leave this field empty.
+   from a discussion list, you can leave this field empty. From a filtered Realm page,
+   **Link subject** offers the selected book, person or model when available. Check it
+   to include that entry in your opening. A filter alone leaves your writing unchanged.
 3. Add a title and write the opening Post. In the [Blocks editor](../applications/editor.md),
    type `[[` to link a Subject in the text or `@` to mention an account. Check any spoilers
    and publish. For unfinished writing, check **Drafts**. If both a browser copy and a
@@ -25,7 +27,8 @@ The starting Subject and the additional Subjects selected on the opening can pla
 [Linked subjects](realms.md#find-a-discussion-by-subject). A link in the text or a reply cannot
 do that. If the Realm asks you to choose a section or topic, check the suggestions and complete
 any required fields. The group can let you discuss a model while reserving the **Confirmed**
-label for managers.
+label for managers. Linking a model cannot confirm it on the group's behalf. If a required
+field has no choice available to you, keep the draft and ask a manager to update the field.
 
 A draft can outlive a group's settings. Check the destination and choices again when publishing
 it. If the group changes a rule, review the updated form before trying again. If you lost the
