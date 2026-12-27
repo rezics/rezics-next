@@ -43,7 +43,7 @@ import {
   readCollectionRelevance,
   readPreparedCollectionRelevance,
 } from './collection-relevance.ts';
-import { openVisitorOrder } from './collection-visit-store.ts';
+import { openVisitorOrder, visitorReader } from './collection-visit-store.ts';
 import { createCurrentTextMatcher } from './disclosure/current-text.ts';
 import type { CurrentRelationRelease } from './disclosure/check.ts';
 import { analyzeInstalledMany } from './engine-analysis.ts';
@@ -507,6 +507,7 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
               ids,
               deadline,
               reader: retained,
+              ...(attempt.visitor && { visit: visitorReader(turn, options.client) }),
             });
             successor = observed.reader;
             if ((retained || ids.length) && !successor) restart();
@@ -525,7 +526,8 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
       turn,
       requireLive,
       batch: { rows, next: slice.next, watermark, reader: sealed ? null : successor },
-      releaseReader: sealed ? successor : null,
+      // Visitor custody moves to the indexed close queue in the seal CAS.
+      releaseReader: sealed && !attempt.visitor ? successor : null,
     };
   }
 

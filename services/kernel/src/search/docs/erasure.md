@@ -68,6 +68,34 @@ A partition counter tracks visible excluded originals for count reads. Statement
 the native item IDs in its admitted window, in batches of at most 256. The physical cleanup and receipt
 contract below still applies to every affected generation.
 
+### Visitor PIT disposition
+
+A visitor relevance build owns an independent `collection_visit_pit` row by episode.
+The [claim](../collection-visit-pit.ts) records the opening lease, prefix, cluster UUID,
+physical index and UUID, shard count, then the exact native locator, due time and eventual
+close ticket. Keep this inventory private. It survives result reclamation. The
+[shared debit](cost-filters.md#visitor-relevance-readers) precedes any possible open.
+A dispatched request with no reliable locator stays charged. Its late response can still
+attach to that original after the request or header has expired. Unknown custody requires
+reconciliation even after the engine's nominal five minutes.
+
+Attach before validating the opened shards and scoring. Without adoption the locator is
+due at the opening lease deadline. A failed attachment can release an unretained claim
+only after exact deletion. [Apply](../collection-visit-apply.sql) moves the due time together
+with the results, watermark and reader. Each renewal must use the same cluster, physical
+generation and locator. Refuse a different returned locator without adopting or deleting it.
+This relies on stable engine routing and same-context renewal. An engine that creates
+independent successors would need separate proof and funding.
+
+Seal or withdrawal makes the original due immediately. Abandoned readers expire with
+the build. A [worker ticket](../collection-visit-pit-due.sql) fences further use while
+cleanup retries independently of result pages. Require the original cluster and HTTP 200
+with [the exact deletion receipt](../erasure-pit.ts) even for an expired PIT. The
+[refund](../collection-visit-pit-settle.sql) matches episode, ticket and locator, then
+removes custody and releases the debit atomically. Keep unresolved openings and closes
+in place across restarts. Account disposition still needs role discovery, late-effect
+fences and full participant proof.
+
 ### Native account participant
 
 Search must register a durable effect through the actual default `searchWorkModule` on

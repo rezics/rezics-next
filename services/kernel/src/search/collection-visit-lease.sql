@@ -18,5 +18,9 @@ WITH observed AS MATERIALIZED (
   RETURNING h.lease
 )
 SELECT o.episode, o.version::text AS version, o.complete, o.checkpoint, o.reader, o.watermark,
-       o.count, o.bytes, o.expired, (SELECT lease FROM acquired) AS acquired
+       o.count, o.bytes, o.expired, (SELECT lease FROM acquired) AS acquired,
+       CASE WHEN o.reader IS NOT NULL THEN (
+         SELECT p.cluster_id FROM search.collection_visit_pit p
+         WHERE p.partition_no=0 AND p.episode=o.episode AND p.ticket IS NULL AND p.due>clock_timestamp()
+       ) END AS cluster
 FROM observed o;

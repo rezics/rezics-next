@@ -4672,7 +4672,12 @@ async function drainExpiredDiscoveryWindows(
 }
 
 /** The worker owns one bounded scan. Quiet prefixes sleep; remaining work schedules the next scan promptly. */
-export function startServingPitRetirement(pool: Pool, search: OpenSearch, prefix: string) {
+export function startServingPitRetirement(
+  pool: Pool,
+  search: OpenSearch,
+  prefix: string,
+  retireVisitor: (deadline: number) => Promise<boolean>,
+) {
   let stopped = false;
   let running: Promise<void> | undefined;
   let timer: ReturnType<typeof setTimeout>;
@@ -4681,17 +4686,20 @@ export function startServingPitRetirement(pool: Pool, search: OpenSearch, prefix
     if (stopped) return;
     timer = setTimeout(() => {
       let nextDelay = 10_000;
-      running = drainExpiredServingPits(pool, search, prefix, { deadline: Date.now() + 2_000 })
-        .then(
-          (pending) => {
-            nextDelay = pending ? 250 : 10_000;
-            failureDelay = 250;
-          },
-          () => {
+      const deadline = Date.now() + 2_000;
+      // One failing queue must not prevent a paid retirement on the other.
+      running = Promise.allSettled([
+        drainExpiredServingPits(pool, search, prefix, { deadline }),
+        retireVisitor(deadline),
+      ])
+        .then((results) => {
+          if (results.some((result) => result.status === 'fulfilled' && result.value)) {
+            nextDelay = failureDelay = 250;
+          } else if (results.some((result) => result.status === 'rejected')) {
             nextDelay = failureDelay;
             failureDelay = Math.min(10_000, failureDelay * 2);
-          },
-        )
+          } else failureDelay = 250;
+        })
         .finally(() => {
           running = undefined;
           schedule(nextDelay);

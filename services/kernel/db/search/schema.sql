@@ -4354,6 +4354,45 @@ CREATE TABLE search.collection_visit (
 
 
 --
+-- Name: collection_visit_pit; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.collection_visit_pit (
+    partition_no integer DEFAULT 0 NOT NULL,
+    episode uuid NOT NULL,
+    opener uuid NOT NULL,
+    prefix text NOT NULL,
+    cluster_id text NOT NULL,
+    target text NOT NULL,
+    index_uuid text NOT NULL,
+    shards integer NOT NULL,
+    locator text,
+    due timestamp with time zone,
+    ticket uuid,
+    CONSTRAINT collection_visit_pit_cluster_id_check CHECK ((octet_length(cluster_id) <= 256)),
+    CONSTRAINT collection_visit_pit_due_check CHECK (((locator IS NULL) = (due IS NULL))),
+    CONSTRAINT collection_visit_pit_index_uuid_check CHECK ((octet_length(index_uuid) <= 256)),
+    CONSTRAINT collection_visit_pit_locator_check CHECK ((octet_length(locator) <= 81920)),
+    CONSTRAINT collection_visit_pit_partition_no_check CHECK ((partition_no = 0)),
+    CONSTRAINT collection_visit_pit_prefix_check CHECK ((octet_length(prefix) <= 48)),
+    CONSTRAINT collection_visit_pit_shards_check CHECK (((shards > 0) AND (shards <= 256))),
+    CONSTRAINT collection_visit_pit_target_check CHECK ((octet_length(target) <= 96))
+);
+
+
+--
+-- Name: collection_visit_pit_budget; Type: TABLE; Schema: search; Owner: -
+--
+
+CREATE TABLE search.collection_visit_pit_budget (
+    partition_no integer DEFAULT 0 NOT NULL,
+    used integer NOT NULL,
+    CONSTRAINT collection_visit_pit_budget_partition_no_check CHECK ((partition_no = 0)),
+    CONSTRAINT collection_visit_pit_budget_used_check CHECK (((used >= 0) AND (used <= 256)))
+);
+
+
+--
 -- Name: collection_visit_result; Type: TABLE; Schema: search; Owner: -
 --
 
@@ -6329,6 +6368,22 @@ ALTER TABLE ONLY search.collection_visit
 
 
 --
+-- Name: collection_visit_pit collection_visit_pit_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.collection_visit_pit
+    ADD CONSTRAINT collection_visit_pit_pkey PRIMARY KEY (partition_no, episode);
+
+
+--
+-- Name: collection_visit_pit_budget collection_visit_pit_budget_pkey; Type: CONSTRAINT; Schema: search; Owner: -
+--
+
+ALTER TABLE ONLY search.collection_visit_pit_budget
+    ADD CONSTRAINT collection_visit_pit_budget_pkey PRIMARY KEY (partition_no);
+
+
+--
 -- Name: collection_visit_result collection_visit_result_pkey; Type: CONSTRAINT; Schema: search; Owner: -
 --
 
@@ -7128,6 +7183,13 @@ CREATE INDEX collection_visit_expiry ON search.collection_visit USING btree (par
 --
 
 CREATE INDEX collection_visit_page ON search.collection_visit_result USING btree (partition_no, episode, order_key, terminal);
+
+
+--
+-- Name: collection_visit_pit_due; Type: INDEX; Schema: search; Owner: -
+--
+
+CREATE INDEX collection_visit_pit_due ON search.collection_visit_pit USING btree (partition_no, prefix, due, episode) WHERE (due IS NOT NULL);
 
 
 --
