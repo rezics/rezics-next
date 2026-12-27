@@ -3,7 +3,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
 import { ApprovalIdentityDeniedError, verifiedBearerExpiry } from '../access/adapters/collection-reader.ts';
-import { collectionBatchProfile } from '../access/collection-reader-cut.ts';
+import { collectionBatchProfile, collectionViewerPoint } from '../access/collection-reader-cut.ts';
+import { systemClock } from '../clock.ts';
 import { authoritativeTimeValue, commandTime, type AuthoritativeTime } from '../command/command.ts';
 import { currentOperationalResources, type OperationalTransaction } from '../command/operational.ts';
 import { jsonParameter } from '../database/json.ts';
@@ -14,7 +15,7 @@ import { identityScopeAddress } from '../semantic/identity-scoped-observations.t
 import { observePrivateSubjectDisclosure } from '../semantic/private-subject-disclosure.ts';
 import { accessRoot } from './access-port.ts';
 import { nativeSourceIdentity, observedBasis } from './canonical-source-store.ts';
-import { unbuiltCollectionSource, type UnbuiltCollectionSource } from './canonical-source-wake.ts';
+import { unbuiltCollectionSource } from './canonical-source-wake.ts';
 import { type CollectionSourceLedger, NativeCollectionWork } from './collection-native-work.ts';
 import { withCollectionReadConnection } from './collection-read-connection.ts';
 import { authorizeNativeCollectionMetadata, type NativeCollectionMetadata } from './collection-source-native.ts';
@@ -36,22 +37,6 @@ import { type CollectionInput, visitCollection } from './direct-collection-read.
 import { nativeSourceFence } from './native-source-fence.ts';
 
 type Owner = CollectionInput & { actor: LibraryAccountActor };
-type Guard = (tx: OperationalTransaction, actor: LibraryAccountActor, collectionId: string) => Promise<void>;
-const guards = new WeakMap<OrderedCollectionSource, Guard>();
-
-/** The request transaction already holds command authorization and fences the owner.
- * Its caller accounts for the one locked cut statement in the same write budget. */
-export async function guardOrderedCollectionSource(
-  source: OrderedCollectionSource,
-  tx: OperationalTransaction,
-  actor: LibraryAccountActor,
-  collectionId: string,
-): Promise<void> {
-  const guard = guards.get(source);
-  if (!guard) unavailable();
-  await guard(tx, actor, collectionId);
-}
-
 function requireReader({ pool, actor, access, deadline }: Owner) {
   if (Date.now() >= deadline) unavailable();
   try {
@@ -104,6 +89,10 @@ async function readHead(
   });
   if (!isDeepStrictEqual(row.basis, basis)) return null;
   return {
+    values,
+    basis,
+    captureId: row.captureId,
+    committedRevision: row.committedRevision,
     generation: row.generation,
     digest: digest([
       metadata.collectionId,
@@ -151,13 +140,14 @@ export async function openOrderedSource(
   input: Owner,
   metadata: NativeCollectionMetadata,
   opening: CollectionSourceLedger,
-): Promise<OrderedCollectionSource | UnbuiltCollectionSource> {
+) {
   const { pool, actor, collectionId, deadline } = input;
   const route = metadata.route;
   if (
     metadata.authority !== 'curated' ||
     actor.accountId !== metadata.curatorAccountId ||
     metadata.collectionId !== collectionId ||
+    routeOf(collectionId) !== route ||
     routeOf(actor.accountId) !== route
   )
     unavailable();
@@ -318,11 +308,10 @@ export async function openOrderedSource(
       return { affected: result, work };
     },
   };
-  guards.set(source, async (tx, reader, id) => {
+  const collection = { incarnation: metadata.incarnation, generation: metadata.sourceGeneration };
+  async function lock(tx: OperationalTransaction, missing: () => Promise<void>) {
     const live = currentOperationalResources(tx);
     if (
-      reader !== actor ||
-      id !== collectionId ||
       live.pool !== pool ||
       live.mode !== 'request' ||
       live.partition !== partitionOf(route) ||
@@ -331,7 +320,19 @@ export async function openOrderedSource(
     )
       unavailable();
     requireReader(input);
-    current(await readHead(tx, metadata, actor, true));
-  });
-  return Object.freeze(source);
+    const locked = await readHead(tx, metadata, actor, true);
+    if (!locked) await missing();
+    current(locked);
+    return collection;
+  }
+
+  // This is an operand for a new native observation. Never lend the opening snapshot.
+  function cursorReader(cut?: OrderedCollectionReader) {
+    requireReader(input);
+    const now = (input.clock ?? systemClock)().getTime();
+    return collectionViewerPoint(accessRoot(input.access), actor, pool, source, now, cut) ?? unavailable();
+  }
+  return { source: Object.freeze(source), lock, cursorReader, pinned, collection };
 }
+
+export type OrderedOpening = Exclude<Awaited<ReturnType<typeof openOrderedSource>>, { kind: 'unbuilt' }>;

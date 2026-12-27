@@ -50,6 +50,7 @@ export type OrderedCollectionRequest = Readonly<{
   actor: import('./actors.ts').LibraryAccountActor;
   collectionId: string;
   source: OrderedCollectionSource;
+  reservationId: string;
   deadline: number;
   charge(work: WorkDimensions): void;
   /** Canonical reader, predicate, order and release identity. Never raw query text or authority. */
@@ -58,6 +59,7 @@ export type OrderedCollectionRequest = Readonly<{
   observation: string;
   /** A continuation can only seek its original sealed episode. */
   episode?: string;
+  after?: string;
 }>;
 
 export type OrderedCollectionRead = Readonly<{
@@ -69,7 +71,7 @@ export type OrderedCollectionRead = Readonly<{
   validateThrough(watermark: string): Promise<void>;
   retire(): Promise<void>;
   /** Seek strictly after the identified row, or the first row when after is null. */
-  seek(after: string | null, limit: number): Promise<readonly OrderedCollectionRow[]>;
+  seek(after: string | null, limit: number, reader: OrderedCollectionReader): Promise<readonly OrderedCollectionRow[]>;
   /** Recheck the exact committed seal and touch it only for a successful read. */
   finish(watermark: string): Promise<void>;
 }>;

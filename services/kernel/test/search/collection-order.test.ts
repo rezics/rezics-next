@@ -276,12 +276,14 @@ test('sealed order preserves zero, missing names and equal scores across an exac
   const identity = orderedCollectionIdentity(first, reader, id(10), admission, 'cut', 1);
   expect(identity.basis).not.toContain('Harbor');
   expect(identity.basis).not.toContain('subject:read');
+  const cut = { basis: 'verified', validUntil: options.now + 5000 };
   const turn: OrderedCollectionRead = {
     kind: 'ready',
     episode: id(14),
     count: 4,
     watermark: 'verified',
-    async seek(after, limit) {
+    async seek(after, limit, proof) {
+      expect(proof).toBe(cut);
       const offset = after === null ? 0 : sealed.findIndex((row) => row.terminal === after) + 1;
       return sealed.slice(offset, offset + limit);
     },
@@ -295,18 +297,18 @@ test('sealed order preserves zero, missing names and equal scores across an exac
       throw Error('unexpected finish');
     },
   };
-  const start = await seekCollectionPage(first, identity, turn);
+  const start = await seekCollectionPage(first, identity, turn, cut);
   const last = await openCollectionPage({ ...options, binding, cursor: start.next! });
   const same = orderedCollectionIdentity(last, reader, id(10), admission, 'cut', 1);
-  const end = await seekCollectionPage(last, same, turn);
+  const end = await seekCollectionPage(last, same, turn, cut);
   expect([...start.rows, ...end.rows]).toEqual(sealed);
   expect(end.next).toBeNull();
   expect(() => orderedCollectionIdentity(last, { ...reader, authnEpoch: 3 }, id(10), admission, 'cut', 1)).toThrow();
   expect(() => orderedCollectionIdentity(last, reader, id(10), admission, 'changed', 1)).toThrow();
-  await expect(seekCollectionPage(last, same, { ...turn, episode: id(15) })).rejects.toMatchObject({
+  await expect(seekCollectionPage(last, same, { ...turn, episode: id(15) }, cut)).rejects.toMatchObject({
     code: 'search_restart_required',
   });
-  await expect(seekCollectionPage(last, same, { ...turn, seek: async () => [] })).rejects.toMatchObject({
+  await expect(seekCollectionPage(last, same, { ...turn, seek: async () => [] }, cut)).rejects.toMatchObject({
     code: 'search_restart_required',
   });
 });
