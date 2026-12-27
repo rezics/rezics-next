@@ -41,6 +41,7 @@ export function publishingTools(context: AgentContext, selected: PublishingAs) {
         {
           authorId: id,
           placeId: id,
+          permissionConfirmed: t.Literal(true),
           destination: t.Union([
             t.Object({ kind: t.Literal('thread'), title: t.String({ minLength: 1, maxLength: 1024 }) }, closed),
             t.Object({ kind: t.Literal('reply'), threadId: id, parentId: id }, closed),

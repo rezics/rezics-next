@@ -14,8 +14,13 @@ function failure(id: unknown, code: number, message: string) {
   return { jsonrpc: '2.0', id, error: { code, message } };
 }
 
-export function errorText(error: unknown) {
-  return error instanceof AgentError ? error.message : 'Invalid input or agent configuration.';
+export function errorData(error: unknown) {
+  return {
+    error:
+      error instanceof AgentError
+        ? error.toJSON()
+        : { code: 'invalid_request', next: 'review_request', message: 'Invalid input or agent configuration.' },
+  };
 }
 
 /** A session never accepts a path, account credential, origin or access grant in tool arguments. */
@@ -30,6 +35,7 @@ export function session(agent: Agent, host: Host) {
     },
   }));
   let phase: 'new' | 'initializing' | 'ready' = 'new';
+  let structured = false;
   return async (line: Buffer) => {
     let request;
     try {
@@ -59,6 +65,7 @@ export function session(agent: Agent, host: Host) {
       )
         return failure(id, -32602, 'Invalid initialization parameters');
       phase = 'initializing';
+      structured = version !== '2025-03-26' && version !== '2024-11-05';
       return reply({
         protocolVersion: ['2025-06-18', '2025-03-26', '2024-11-05'].includes(version) ? version : '2025-11-25',
         serverInfo: { name: host.name, version: '1.0.0' },
@@ -86,11 +93,18 @@ export function session(agent: Agent, host: Host) {
     const name = params?.name;
     if (typeof name !== 'string' || !agent.tools.some((tool) => tool.name === name))
       return failure(id, -32602, 'Unknown tool');
+    function result(data: unknown, isError: boolean) {
+      const value = row(data) ?? { value: data };
+      return reply({
+        content: [{ type: 'text', text: JSON.stringify(value) }],
+        ...(structured && { structuredContent: value }),
+        isError,
+      });
+    }
     try {
-      const data = await agent.call(name, params?.arguments ?? {});
-      return reply({ content: [{ type: 'text', text: JSON.stringify(data) }], isError: false });
+      return result(await agent.call(name, params?.arguments === undefined ? {} : params.arguments), false);
     } catch (error) {
-      return reply({ content: [{ type: 'text', text: errorText(error) }], isError: true });
+      return result(errorData(error), true);
     }
   };
 }

@@ -49,21 +49,33 @@ const contextInput = t.Object(
   },
   closed,
 );
-const findInput = t.Object({ ...exact, text: t.String({ minLength: 1, maxLength: 256 }) }, closed);
-function findMatches(conversation: Conversation, text: string) {
-  const matches = [];
-  for (const message of conversation.messages) {
+const findInput = t.Object(
+  { ...exact, text: t.String({ minLength: 1, maxLength: 256 }), afterMessageId: t.Optional(local) },
+  closed,
+);
+function findMatches(conversation: Conversation, text: string, afterMessageId?: string) {
+  const { messages } = conversation;
+  const start = afterMessageId ? messages.findIndex(({ id }) => id === afterMessageId) + 1 : 0;
+  if (afterMessageId && !start)
+    throw new ConversationAgentError('Unknown message in this revision. Restart the search.', {
+      code: 'invalid_cursor',
+      next: 'restart_selection',
+    });
+  const literal = new RegExp(RegExp.escape(text), 'iu');
+  const matches: { messageId: string; participantId: string; excerpt: string }[] = [];
+  for (let i = start; i < messages.length; i++) {
+    const message = messages[i]!;
     const body = documentText(message.body);
-    const index = body.toLowerCase().indexOf(text.toLowerCase());
+    const index = body.search(literal);
     if (index < 0) continue;
+    if (matches.length === 50) return { matches, nextAfterMessageId: matches.at(-1)!.messageId };
     matches.push({
       messageId: message.id,
       participantId: message.participantId,
       excerpt: body.slice(Math.max(0, index - 64), index + text.length + 64),
     });
-    if (matches.length === 50) break;
   }
-  return matches;
+  return { matches, nextAfterMessageId: null };
 }
 
 export function conversationAgent(options: ConversationAgentOptions = {}) {
@@ -75,16 +87,25 @@ export function conversationTools({ kernel, account }: AgentContext) {
     return kernel().accounts({ accountId: account() }).conversations;
   }
   async function published(id: string, revisionId?: string) {
-    return result(
+    const publication = result(
       await kernel()
         .conversations({ id })
         .get({ query: revisionId ? { revisionId } : {} }),
     );
+    if (publication.id !== id || (revisionId && publication.revisionId !== revisionId))
+      throw new ConversationAgentError('Unexpected Conversation or publication revision.', {
+        code: 'unexpected_revision',
+        next: 'check_target',
+      });
+    return publication;
   }
   async function privateRevision(id: string, revisionId: string) {
     const draft = result(await author()({ id }).get());
     if (draft.id !== id || draft.revisionId !== revisionId)
-      throw new ConversationAgentError('Stale private draft. Reload its revision before selecting context.');
+      throw new ConversationAgentError('Stale private draft. Reload its revision before selecting context.', {
+        code: 'stale_revision',
+        next: 'review_state',
+      });
     return draft.conversation;
   }
   return [
@@ -216,11 +237,11 @@ export function conversationTools({ kernel, account }: AgentContext) {
     ),
     tool(
       'conversation_find',
-      'Locate matching message IDs inside an exact publication, with short text excerpts.',
+      'Find matching turns in an exact publication. Pass nextAfterMessageId as afterMessageId with the same text and revision.',
       findInput,
-      async ({ id, revisionId, text }) => {
+      async ({ id, revisionId, text, afterMessageId }) => {
         const { conversation } = await published(id, revisionId);
-        return { id, revisionId, matches: findMatches(conversation, text) };
+        return { id, revisionId, ...findMatches(conversation, text, afterMessageId) };
       },
     ),
     tool(
@@ -253,12 +274,12 @@ export function conversationTools({ kernel, account }: AgentContext) {
     ),
     tool(
       'conversation_draft_find',
-      'Find a message in an exact private draft. Use the private id and revisionId from conversation_list.',
+      'Find matching turns in an exact private draft from conversation_list. Pass nextAfterMessageId as afterMessageId with the same text and revision.',
       findInput,
-      async ({ id, revisionId, text }) => ({
+      async ({ id, revisionId, text, afterMessageId }) => ({
         id,
         revisionId,
-        matches: findMatches(await privateRevision(id, revisionId), text),
+        ...findMatches(await privateRevision(id, revisionId), text, afterMessageId),
       }),
       'private',
     ),
@@ -287,7 +308,7 @@ export function conversationTools({ kernel, account }: AgentContext) {
     tool(
       'conversation_update',
       'Replace a private snapshot after editing or appending. Use the saved revision as the precondition.',
-      t.Object({ id, key: id, expectedRevisionId: id, conversation }, closed),
+      t.Object({ id, key: id, expectedRevisionId: id, conversation, replaceConfirmed: t.Literal(true) }, closed),
       async ({ id, key, conversation, expectedRevisionId }) =>
         result(
           await author()({ id }).put(
@@ -296,6 +317,7 @@ export function conversationTools({ kernel, account }: AgentContext) {
           ),
         ),
       'draft',
+      'replace',
     ),
     tool(
       'conversation_append',
@@ -336,7 +358,7 @@ export function conversationTools({ kernel, account }: AgentContext) {
     tool(
       'conversation_withdraw',
       'Withdraw the exact public revision and keep the private draft.',
-      t.Object({ id, key: id, expectedPublicationId: id }, closed),
+      t.Object({ id, key: id, expectedPublicationId: id, withdrawConfirmed: t.Literal(true) }, closed),
       async ({ id, key, expectedPublicationId }) =>
         result(await author()({ id }).withdraw.post({ expectedPublicationId }, command(key))),
       'publish',

@@ -127,6 +127,7 @@ export function knowledgeTools(context: AgentContext) {
           ),
         ),
       'draft',
+      'replace',
     ),
     tool(
       'knowledge_preview',
