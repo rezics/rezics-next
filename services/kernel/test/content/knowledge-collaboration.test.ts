@@ -194,10 +194,14 @@ test('notebook roles permit two accounts to compare and retry a stale save, then
   const located = await pageKnowledgeCollaboratorLocators(pool, collaboratorId, partitionOf(route), null);
   expect(located.locators).toContainEqual(locator);
 
+  const titles = `${collaboration}/outline?titlePrefix=collaborator`;
+  expect((await request('GET', titles, collaborator.bearer, 200)).body.placements).toMatchObject([
+    { documentId: note.documentId, title: 'Collaborator private draft', ancestors: [] },
+  ]);
   const revoked = await request('DELETE', grant, owner.bearer, 200);
   expect(revoked.body).toEqual({ accountId: collaboratorId, role: null });
   expect((await request('GET', collaborators, owner.bearer, 200)).body).toMatchObject({ collaborators: [] });
-  for (const deniedPath of [collaboration, `${collaboration}/outline`, document, comparePath]) {
+  for (const deniedPath of [collaboration, `${collaboration}/outline`, titles, document, comparePath]) {
     const denied = await request('GET', deniedPath, collaborator.bearer, 404);
     expect(denied.body.code).toBe('not_found');
   }

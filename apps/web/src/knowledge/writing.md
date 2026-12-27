@@ -272,6 +272,17 @@ Both panels clear retained private values on visit retirement.
 
 ### Find a page and link it
 
+In the notebook route, [Find page](title-search.tsx) searches a
+[title prefix across every branch](../../../../docs/knowledge/outline.md#find-a-live-page-by-title).
+It can take the loaded filter text as a starting prefix. Compare the ancestor path and document ID
+even if only one match is visible. A partial page can be empty. Use the offered next page to
+continue. Retry repeats the interrupted page. A stale search restarts at the beginning.
+
+The private return holds the query, revisions, current cursor and up to eight visited cursor
+positions for at most 15 minutes. Return to results reads that page again under the current viewer
+and notebook access. Keep rows and query out of browser addresses and storage. A change of access
+retires the results. The editor sidebar and reference picker retain their local outline filter.
+
 [Notebook links in other editors](../../../../docs/research/reading-and-writing/references.md#how-can-a-writer-check-the-right-page-without-leaving-a-draft)
 inform the shared [outline](navigation-page.tsx) in the notebook, shell and [reference picker](reference-local.tsx).
 Filter loaded titles uses a local literal substring after NFC normalization and locale-specific lowercasing.

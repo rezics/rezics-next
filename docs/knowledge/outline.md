@@ -130,6 +130,33 @@ structural nodes. Book's [title lifecycle](../../services/kernel/src/content/hos
 published snapshot labels and governs private title erasure. Knowledge's [lifecycle](access.md#access-and-lifecycle)
 owns trash, restore and erasure.
 
+### Find a live page by title
+
+The first page of siblings can end on the wrong [closing checklist](../research/product-visits/findpage.md).
+The active copy might sit under a parent the reader has never opened. A walk of every branch would
+read O(N) placements even for a unique prefix. On the current owner and admitted collaboration outline
+reads, `titlePrefix` selects the whole addressed notebook. Omit parent, historical revision and applied
+Subject. Trim both ends and lowercase each Unicode code point independently. Match the resulting literal
+UTF-8 prefix, including punctuation. An empty prefix is invalid.
+
+The [native page](../../services/kernel/src/content/knowledge-title-page.ts) seeks the active
+`(route, notebook_id, title_key, document_id)` index. One statement examines at most P + 1 keys
+(P ≤ 50, Web 20), each with at most 32 indexed placement, head and revision steps. Only a complete live
+path to root yields a row. Return ancestor titles in root order, never body bytes. A hidden path consumes
+its slot. Resume after the last examined document, even on an empty page. For M prefix candidates,
+exhaustion costs at most max(1, ceil(M/P)) uninterrupted reads on a stable notebook, including
+O(M × H) path work and one index seek per page. No count or tree traversal precedes the first result.
+The index stores one bounded key per active document. Creation and revision maintain the key with
+the head. Moving a branch or hiding a parent rewrites no descendant title keys. Account erasure
+clears the key with private identity.
+
+[Each read](../../services/kernel/src/content/knowledge-reads.ts) checks current permission in the
+notebook snapshot. Bind the cursor to the reader, operation, notebook, prefix, limit, partition epoch,
+structure and title revisions. Resolve the last document's key within that snapshot. An insertion or
+move changes the structure revision. Renaming any page, trashing a root or completing a restore changes
+the title revision because visible paths can change. Reject stale continuations. Body-only edits keep
+the search position and opening still fetches the current private document.
+
 ### Owned notebook organization consumer
 
 Decision: the existing notebook route offers explicit source selection, lazy destination-parent browsing, and a
