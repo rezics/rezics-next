@@ -390,16 +390,16 @@ END $$;
 
 
 --
--- Name: append_record_source_set(integer, uuid, integer, jsonb); Type: FUNCTION; Schema: semantic; Owner: -
+-- Name: append_record_source_set(integer, uuid, uuid, jsonb); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
-CREATE FUNCTION semantic.append_record_source_set(p_home integer, p_tx uuid, p_revision integer, p_input jsonb) RETURNS void
+CREATE FUNCTION semantic.append_record_source_set(p_home integer, p_tx uuid, p_incarnation uuid, p_input jsonb) RETURNS void
     LANGUAGE plpgsql
     AS $$
 DECLARE owner semantic.record_source_set; n integer; revisions integer;
 BEGIN
  SELECT * INTO STRICT owner FROM semantic.record_source_set
- WHERE partition_no=p_home AND transaction_id=p_tx AND revision=p_revision FOR UPDATE;
+ WHERE partition_no=p_home AND transaction_id=p_tx AND incarnation=p_incarnation FOR UPDATE;
  IF owner.sealed OR owner.native_xid<>pg_current_xact_id()::text THEN
   RAISE EXCEPTION 'Semantic record source set is not building';
  END IF;
@@ -3617,7 +3617,7 @@ BEGIN
   RAISE EXCEPTION 'Deferred Book home was not counted at label close' USING ERRCODE='23514';
  END IF;
  SELECT * INTO STRICT saved FROM semantic.record_source_set
-  WHERE partition_no=NEW.partition_no AND transaction_id=NEW.transaction_id;
+  WHERE partition_no=NEW.partition_no AND transaction_id=NEW.transaction_id AND incarnation=NEW.incarnation;
  IF NOT saved.sealed OR saved.native_xid<>pg_current_xact_id()::text OR NOT EXISTS(
   SELECT 1 FROM editorial.write_basis b WHERE b.partition_no=saved.partition_no AND b.transaction_id=saved.transaction_id
     AND b.xmin=pg_current_xact_id()::xid) THEN
@@ -3744,7 +3744,7 @@ $$;
 -- Name: create_subject_and_revision(integer, uuid, text, uuid, integer, text, jsonb, uuid, jsonb, integer); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
-CREATE FUNCTION semantic.create_subject_and_revision(p_route integer, p_subject uuid, p_type text, p_tx uuid, p_facts integer, p_release text, p_labels jsonb, p_actor uuid, p_source jsonb, p_source_home integer, OUT denied boolean, OUT source_revision double precision) RETURNS record
+CREATE FUNCTION semantic.create_subject_and_revision(p_route integer, p_subject uuid, p_type text, p_tx uuid, p_facts integer, p_release text, p_labels jsonb, p_actor uuid, p_source jsonb, p_source_home integer, OUT denied boolean, OUT source_incarnation uuid) RETURNS record
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -3756,7 +3756,7 @@ BEGIN
       RAISE EXCEPTION 'Book source set does not belong to the Subject home' USING ERRCODE='23514';
     END IF;
     INSERT INTO semantic.record_source_set(partition_no,transaction_id)
-      VALUES(p_source_home,p_tx) RETURNING revision::double precision INTO source_revision;
+      VALUES(p_source_home,p_tx) RETURNING incarnation INTO source_incarnation;
     -- Only a declared native birth with a complete label batch can
     -- settle its Subject and self-mapping counters at the label transition.
     IF p_type='schema:Book' AND p_actor IS NOT NULL AND jsonb_array_length(p_labels)>0
@@ -5306,14 +5306,19 @@ BEGIN
  IF TG_OP='DELETE' THEN RAISE EXCEPTION 'Immutable Semantic record source set'; END IF;
  IF TG_TABLE_NAME='record_source_set' THEN
   IF TG_OP='INSERT' THEN
+   -- Only the native insert can issue an incarnation, even after a rollback.
+   IF NEW.incarnation IS NOT NULL THEN
+    RAISE EXCEPTION 'Semantic record source set incarnation is generated' USING ERRCODE='23514';
+   END IF;
+   NEW.incarnation:=gen_random_uuid();
    IF NEW.initial_sources IS NOT NULL THEN
     RAISE EXCEPTION 'An initial Source must belong to the current original' USING ERRCODE='23514';
    END IF;
    RETURN NEW;
   END IF;
   IF OLD.sealed OR OLD.native_xid<>pg_current_xact_id()::text
-    OR (NEW.partition_no,NEW.transaction_id,NEW.revision,NEW.native_xid,NEW.erasure_key)
-      IS DISTINCT FROM (OLD.partition_no,OLD.transaction_id,OLD.revision,OLD.native_xid,OLD.erasure_key) THEN
+    OR (NEW.partition_no,NEW.transaction_id,NEW.incarnation,NEW.native_xid,NEW.erasure_key)
+      IS DISTINCT FROM (OLD.partition_no,OLD.transaction_id,OLD.incarnation,OLD.native_xid,OLD.erasure_key) THEN
    RAISE EXCEPTION 'Immutable Semantic record source set';
   END IF;
   IF NEW.initial_sources IS DISTINCT FROM OLD.initial_sources THEN
@@ -8941,17 +8946,17 @@ $$;
 
 
 --
--- Name: seal_record_source_set(integer, uuid, integer); Type: FUNCTION; Schema: semantic; Owner: -
+-- Name: seal_record_source_set(integer, uuid, uuid); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
-CREATE FUNCTION semantic.seal_record_source_set(p_home integer, p_tx uuid, p_revision integer) RETURNS void
+CREATE FUNCTION semantic.seal_record_source_set(p_home integer, p_tx uuid, p_incarnation uuid) RETURNS void
     LANGUAGE plpgsql
     SET plan_cache_mode TO 'force_generic_plan'
     AS $_$
 DECLARE owner semantic.record_source_set; n integer; calculated text; failure text;
 BEGIN
  SELECT * INTO STRICT owner FROM semantic.record_source_set
- WHERE partition_no=p_home AND transaction_id=p_tx AND revision=p_revision FOR UPDATE;
+ WHERE partition_no=p_home AND transaction_id=p_tx AND incarnation=p_incarnation FOR UPDATE;
  IF owner.sealed OR owner.native_xid<>pg_current_xact_id()::text THEN
   RAISE EXCEPTION 'Semantic record source set is not building';
  END IF;
@@ -10490,10 +10495,10 @@ $$;
 
 
 --
--- Name: write_initial_book_body(integer, integer, uuid, uuid, integer, jsonb, jsonb, integer[], uuid[], integer[], uuid[]); Type: FUNCTION; Schema: semantic; Owner: -
+-- Name: write_initial_book_body(integer, integer, uuid, uuid, uuid, jsonb, jsonb, integer[], uuid[], integer[], uuid[]); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
-CREATE FUNCTION semantic.write_initial_book_body(p_home integer, p_route integer, p_subject uuid, p_tx uuid, p_revision integer, p_members jsonb, p_facts jsonb, p_routes integer[], p_targets uuid[], p_homes integer[], p_candidates uuid[]) RETURNS TABLE(generation text, readiness text, change_position text, completed_position text, public_effective_at text, evidence text, witnesses jsonb, direct boolean)
+CREATE FUNCTION semantic.write_initial_book_body(p_home integer, p_route integer, p_subject uuid, p_tx uuid, p_incarnation uuid, p_members jsonb, p_facts jsonb, p_routes integer[], p_targets uuid[], p_homes integer[], p_candidates uuid[]) RETURNS TABLE(generation text, readiness text, change_position text, completed_position text, public_effective_at text, evidence text, witnesses jsonb, direct boolean)
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -10532,14 +10537,14 @@ BEGIN
     END IF;
     IF initial IS NOT NULL THEN
       UPDATE semantic.record_source_set s SET initial_sources=initial
-        WHERE (s.partition_no,s.transaction_id,s.revision)=(p_home,p_tx,p_revision)
+        WHERE (s.partition_no,s.transaction_id,s.incarnation)=(p_home,p_tx,p_incarnation)
           AND s.initial_sources IS NULL AND NOT s.sealed AND s.native_xid=pg_current_xact_id()::text
           AND NOT EXISTS(SELECT FROM semantic.record_source_set_member m
                          WHERE (m.partition_no,m.transaction_id)=(p_home,p_tx));
       IF NOT FOUND THEN initial:=NULL; END IF;
     END IF;
     IF initial IS NULL THEN
-      PERFORM semantic.append_record_source_set(p_home,p_tx,p_revision,p_members);
+      PERFORM semantic.append_record_source_set(p_home,p_tx,p_incarnation,p_members);
     END IF;
     previous_subject := current_setting('semantic.initial_label_subject',true);
     PERFORM set_config('semantic.initial_label_subject',p_subject::text,true);
@@ -10566,7 +10571,7 @@ BEGIN
     VALUES (p_route,p_subject,'ready')
     ON CONFLICT (route,subject_id) DO UPDATE SET readiness='ready'
     RETURNING * INTO STRICT page;
-  PERFORM semantic.seal_record_source_set(p_home,p_tx,p_revision);
+  PERFORM semantic.seal_record_source_set(p_home,p_tx,p_incarnation);
 
   -- Read after the Fact triggers, including any newly attached Page Source.
   -- Keep direct visibility and redirect checks for every target.
@@ -10602,10 +10607,10 @@ $$;
 
 
 --
--- Name: write_initial_subject_label_body(integer, uuid, uuid, integer, jsonb, uuid, integer, text, jsonb, text, timestamp with time zone); Type: FUNCTION; Schema: semantic; Owner: -
+-- Name: write_initial_subject_label_body(integer, uuid, uuid, uuid, jsonb, uuid, integer, text, jsonb, text, timestamp with time zone); Type: FUNCTION; Schema: semantic; Owner: -
 --
 
-CREATE FUNCTION semantic.write_initial_subject_label_body(p_route integer, p_subject uuid, p_tx uuid, p_source_revision integer, p_members jsonb, p_slot uuid, p_log_seq integer, p_language text, p_body jsonb, p_digest text, p_time timestamp with time zone) RETURNS jsonb
+CREATE FUNCTION semantic.write_initial_subject_label_body(p_route integer, p_subject uuid, p_tx uuid, p_incarnation uuid, p_members jsonb, p_slot uuid, p_log_seq integer, p_language text, p_body jsonb, p_digest text, p_time timestamp with time zone) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -10615,7 +10620,7 @@ DECLARE
   previous_subject text;
   counted boolean := false;
 BEGIN
-  PERFORM semantic.append_record_source_set(home, p_tx, p_source_revision, p_members);
+  PERFORM semantic.append_record_source_set(home, p_tx, p_incarnation, p_members);
   IF seeded_book THEN
     previous_subject := current_setting('semantic.initial_label_subject',true);
     PERFORM set_config('semantic.initial_label_subject',p_subject::text,true);
@@ -10648,7 +10653,7 @@ BEGIN
   );
   -- A retained publication point or dependency returns to the Page owner before sealing.
   IF publication->>'stage' = 'done' THEN
-    PERFORM semantic.seal_record_source_set(home, p_tx, p_source_revision);
+    PERFORM semantic.seal_record_source_set(home, p_tx, p_incarnation);
   END IF;
   RETURN publication;
 END;
@@ -15210,7 +15215,7 @@ CREATE TABLE semantic.record_source_set (
     partition_no integer NOT NULL,
     route integer GENERATED ALWAYS AS ((partition_no * 16)) STORED,
     transaction_id uuid NOT NULL,
-    revision integer NOT NULL,
+    incarnation uuid NOT NULL,
     native_xid text DEFAULT (pg_current_xact_id())::text NOT NULL,
     sealed boolean DEFAULT false NOT NULL,
     digest text,
@@ -15245,20 +15250,6 @@ CREATE TABLE semantic.record_source_set_member (
     CONSTRAINT record_source_set_member_check CHECK ((((kind = 'contribution'::text) AND (candidate_id IS NOT NULL) AND (field IS NULL) AND (language IS NULL)) OR ((kind = 'terms'::text) AND (candidate_id IS NULL) AND (document_id IS NULL) AND (field = ANY (ARRAY['labels'::text, 'descriptions'::text, 'aliases'::text])) AND (language ~ '^[a-z]{2,3}(-[A-Za-z0-9]{1,8})*$'::text)))),
     CONSTRAINT record_source_set_member_kind_check CHECK ((kind = ANY (ARRAY['contribution'::text, 'terms'::text]))),
     CONSTRAINT record_source_set_member_source_revision_check CHECK ((source_revision > 0))
-);
-
-
---
--- Name: record_source_set_revision_seq; Type: SEQUENCE; Schema: semantic; Owner: -
---
-
-ALTER TABLE semantic.record_source_set ALTER COLUMN revision ADD GENERATED ALWAYS AS IDENTITY (
-    SEQUENCE NAME semantic.record_source_set_revision_seq
-    START WITH 1
-    INCREMENT BY 1
-    NO MINVALUE
-    NO MAXVALUE
-    CACHE 1
 );
 
 
@@ -18170,14 +18161,6 @@ ALTER TABLE ONLY semantic.record_retention_schedule
 
 ALTER TABLE ONLY semantic.record_source_set_member
     ADD CONSTRAINT record_source_set_member_pkey PRIMARY KEY (partition_no, transaction_id, source_hash);
-
-
---
--- Name: record_source_set record_source_set_partition_no_transaction_id_revision_key; Type: CONSTRAINT; Schema: semantic; Owner: -
---
-
-ALTER TABLE ONLY semantic.record_source_set
-    ADD CONSTRAINT record_source_set_partition_no_transaction_id_revision_key UNIQUE (partition_no, transaction_id, revision);
 
 
 --

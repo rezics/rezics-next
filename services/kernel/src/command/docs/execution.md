@@ -86,9 +86,11 @@ retry on a serialization failure.
 
 Final authorization runs inside the serializable transaction before the receipt lookup. For eligible
 [Book originals](../../semantic/subject-birth-opening.ts), that lookup guards a scalar allocation. An existing
-receipt cannot evaluate the allocation. Only a revision in this native transaction's unsealed Source set
-can enroll. The ordered installation submits creator grants, identity, facts, Page components, account
-guard, fence, History and deferred constraints on that same writer. The installed native receiver can
+receipt cannot evaluate the allocation. Only the initial Subject revision with this native transaction's
+unsealed Source set can enroll. The opening returns the set's [incarnation](../../semantic/docs/lifecycle.md#native-command-record-sources)
+for the later body and seal checks. The ordered installation submits creator grants, identity, facts,
+Page components, account guard, fence, History and deferred constraints on that same writer.
+The installed native receiver can
 finish [empty canonical coverage](../../semantic/canonical-birth-coverage.ts) and prepare a
 [local named Link holder](../../semantic/docs/links.md#links-projection-write) at the end of that flight.
 Only the original home writes. The independent Links checkpoint and target still follow commit.

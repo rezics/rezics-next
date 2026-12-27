@@ -1526,8 +1526,8 @@ test('persisted Context defaults agree across correction readings and rebuilt re
   const history = await prepareRecordHistoryPurge(deps, authority!, historyContext);
   expect(history).not.toBeNull();
   const [nativeSet] = (
-    await f.admin.query<{ revision: number }>(
-      'SELECT revision FROM semantic.record_source_set WHERE partition_no=$1 AND transaction_id=$2',
+    await f.admin.query<{ incarnation: string }>(
+      'SELECT incarnation FROM semantic.record_source_set WHERE partition_no=$1 AND transaction_id=$2',
       [partition, laterOrigin.id],
     )
   ).rows;
@@ -1536,18 +1536,18 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     {
       partition,
       transactionId: laterOrigin.id,
-      revision: nativeSet!.revision,
+      incarnation: nativeSet!.incarnation,
     },
     historyContext,
   );
   expect(sourceSet).not.toBeNull();
   const encoded = Buffer.from(encodeLocator(laterLocator));
-  const minimizeLaterLink = () =>
+  const minimizeLaterLink = (set = sourceSet!) =>
     runCommand(f.pool, { maintenance: true, partition, clock: f.clock }, async (tx) =>
       noEffect(
         await minimizeHistoryOutbox(
           tx,
-          { partition_no: partition, authority: authority!, sourceSet: sourceSet! },
+          { partition_no: partition, authority: authority!, sourceSet: set },
           encoded,
         ),
       ),
@@ -1558,6 +1558,8 @@ test('persisted Context defaults agree across correction readings and rebuilt re
     gap = (await minimizeLaterLink()).value;
   }
   expect(gap).toBe('outbox-effects-not-dispatched');
+  const stale = { ...sourceSet!, locator: { ...sourceSet!.locator, incarnation: randomUUID() } };
+  expect((await minimizeLaterLink(stale)).value).toBe('record-source-stale');
   const originalLink = (await readCommittedProjectionEnvelope(f.admin, laterOrigin, 64, 'projector'))!.events[
     laterLocator.eventSeq
   ]!;

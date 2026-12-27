@@ -35,7 +35,7 @@ export type SemanticRecordSourceSet = Readonly<{ [semanticSourceSet]: true }>;
 export type SemanticRecordSourceSetLocator = Readonly<{
   partition: number;
   transactionId: string;
-  revision: number;
+  incarnation: string;
 }>;
 export type SemanticRecordSourceSetSnapshot = Readonly<{
   locator: SemanticRecordSourceSetLocator;
@@ -81,18 +81,23 @@ function building(tx: CommandTransaction, set: SemanticRecordSourceSet): Buildin
     throw new TypeError('Semantic source set is not from this live native command');
   return state;
 }
-function locatorInput(locator: SemanticRecordSourceSetLocator) {
+
+export function validateSemanticRecordSourceSetLocator(locator: SemanticRecordSourceSetLocator): void {
   if (
+    Object.keys(locator).length !== 3 ||
     !Number.isInteger(locator.partition) ||
     locator.partition < 0 ||
     locator.partition > 4095 ||
     routeOf(locator.transactionId) === null ||
-    !Number.isInteger(locator.revision) ||
-    locator.revision < 1 ||
-    locator.revision > 2147483647
+    typeof locator.incarnation !== 'string' ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(locator.incarnation)
   )
     throw new TypeError('Invalid Semantic source set locator');
-  return { partition: locator.partition, transaction: locator.transactionId, revision: locator.revision };
+}
+
+function locatorInput(locator: SemanticRecordSourceSetLocator) {
+  validateSemanticRecordSourceSetLocator(locator);
+  return { partition: locator.partition, transaction: locator.transactionId, incarnation: locator.incarnation };
 }
 function sourceHome(subject: string): number {
   const route = routeOf(subject);
@@ -128,7 +133,7 @@ function termMember(reference: TermReference) {
 /** One issuer per original command attempt, before Content/work/history serialization. */
 export async function beginSemanticRecordSourceSet(
   tx: CommandTransaction,
-  allocate?: (locator: { partition: number; transaction: string }) => Promise<{ revision: number } | undefined>,
+  allocate?: (locator: { partition: number; transaction: string }) => Promise<{ incarnation: string } | undefined>,
 ): Promise<SemanticRecordSourceSet> {
   const command = currentCommand(tx);
   if (commands.has(tx)) throw new TypeError('Repeated Semantic command source set');
@@ -141,7 +146,7 @@ export async function beginSemanticRecordSourceSet(
     locator: Object.freeze({
       partition: command.partition,
       transactionId: command.transactionId,
-      revision: row.revision,
+      incarnation: row.incarnation,
     }),
     seal: 'building',
     documents: new Set(),
@@ -242,7 +247,7 @@ export async function writeInitialSubjectLabelBody(
     route: input.route,
     subject_id: input.subject,
     transaction_id: state.locator.transactionId,
-    source_revision: state.locator.revision,
+    incarnation: state.locator.incarnation,
     slot_id: input.slot,
     log_seq: input.sequence,
     language: input.language,
@@ -462,7 +467,7 @@ export async function pageSemanticRecordSourceSets(
     });
     const sets = rows.map((row) =>
       Object.freeze({
-        locator: Object.freeze({ partition, transactionId: row.transaction_id, revision: row.revision }),
+        locator: Object.freeze({ partition, transactionId: row.transaction_id, incarnation: row.incarnation }),
         digest: row.digest!,
         members: row.members,
       }),

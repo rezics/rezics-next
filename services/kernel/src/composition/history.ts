@@ -108,6 +108,7 @@ import {
   requiresScopedSourceSetSeal,
   sealSemanticRecordSourceSet,
   semanticRecordSourceSetLocator,
+  validateSemanticRecordSourceSetLocator,
   verifySemanticRecordSourceSet,
 } from '../semantic/record-source-set.ts';
 import { installIdentitySourceConsumerRuntime } from './identity-source-consumer.ts';
@@ -221,6 +222,7 @@ export function installNativeHistory(): void {
     requiresScopedSourceSetSeal,
     sealSemanticRecordSourceSet,
     semanticRecordSourceSetLocator,
+    validateSemanticRecordSourceSetLocator,
     verifySemanticRecordSourceSet,
   });
   installHistoryComposition(nativeHistoryComposition());

@@ -2097,52 +2097,40 @@ CREATE TABLE core.record_history_purge_set (
     source_key text NOT NULL COLLATE pg_catalog."C",
     deletion_generation uuid NOT NULL,
     source_partition integer NOT NULL,
-    set_locator bytea NOT NULL,
-    set_revision bytea NOT NULL,
     original_transaction uuid NOT NULL,
+    set_incarnation uuid NOT NULL,
     member_count integer NOT NULL,
     next_attempt timestamp with time zone DEFAULT now() NOT NULL,
-    native_revision integer,
-    snapshot_digest text,
-    CONSTRAINT record_history_purge_set_check CHECK (((native_revision IS NULL) = (snapshot_digest IS NULL))),
+    snapshot_digest text NOT NULL,
     CONSTRAINT record_history_purge_set_member_count_check CHECK ((member_count BETWEEN 0 AND 512)),
-    CONSTRAINT record_history_purge_set_native_revision_check CHECK ((native_revision > 0)),
     CONSTRAINT record_history_purge_set_snapshot_digest_check CHECK ((snapshot_digest <> ''::text)),
-    CONSTRAINT record_history_purge_set_pkey PRIMARY KEY (source_key, deletion_generation, source_partition, set_locator, set_revision)
+    CONSTRAINT record_history_purge_set_pkey PRIMARY KEY (source_key, deletion_generation, source_partition, original_transaction)
 );
 
 CREATE TABLE core.record_history_source_set (
     source_partition integer NOT NULL,
-    set_locator bytea NOT NULL,
-    set_revision bytea NOT NULL,
     original_transaction uuid NOT NULL,
+    set_incarnation uuid NOT NULL,
     original_position bigint,
     member_count integer,
     producer_version integer NOT NULL,
-    native_revision integer,
     snapshot_digest text,
-    metadata_state text DEFAULT 'legacy'::text NOT NULL,
-    CONSTRAINT record_history_source_set_check CHECK ((((metadata_state = 'legacy'::text) AND (native_revision IS NULL) AND (snapshot_digest IS NULL) AND (member_count IS NOT NULL)) OR ((metadata_state = 'building'::text) AND (native_revision IS NOT NULL) AND (snapshot_digest IS NULL) AND (member_count IS NULL)) OR ((metadata_state = 'native-snapshot'::text) AND (native_revision IS NOT NULL) AND (snapshot_digest IS NOT NULL) AND (member_count IS NOT NULL)))),
+    metadata_state text NOT NULL,
+    CONSTRAINT record_history_source_set_check CHECK ((((metadata_state = 'building'::text) AND (snapshot_digest IS NULL) AND (member_count IS NULL)) OR ((metadata_state = 'native-snapshot'::text) AND (snapshot_digest IS NOT NULL) AND (member_count IS NOT NULL)))),
     CONSTRAINT record_history_source_set_member_count_check CHECK ((member_count BETWEEN 0 AND 512)),
-    CONSTRAINT record_history_source_set_metadata_state_check CHECK ((metadata_state = ANY (ARRAY['legacy'::text, 'building'::text, 'native-snapshot'::text]))),
-    CONSTRAINT record_history_source_set_native_revision_check CHECK ((native_revision > 0)),
     CONSTRAINT record_history_source_set_original_position_check CHECK ((original_position >= 0)),
     CONSTRAINT record_history_source_set_producer_version_check CHECK ((producer_version = 1)),
-    CONSTRAINT record_history_source_set_set_locator_check CHECK ((octet_length(set_locator) BETWEEN 1 AND 256)),
-    CONSTRAINT record_history_source_set_set_revision_check CHECK ((octet_length(set_revision) BETWEEN 1 AND 256)),
     CONSTRAINT record_history_source_set_snapshot_digest_check CHECK ((snapshot_digest <> ''::text)),
-    CONSTRAINT record_history_source_set_pkey PRIMARY KEY (source_partition, set_locator, set_revision),
-    CONSTRAINT record_history_source_set_source_partition_original_transac_key UNIQUE (source_partition, original_transaction)
+    CONSTRAINT record_history_source_set_pkey PRIMARY KEY (source_partition, original_transaction)
 );
 
 CREATE TABLE core.record_history_source_set_copy (
     source_partition integer NOT NULL,
-    set_locator bytea NOT NULL,
-    set_revision bytea NOT NULL,
     partition_no integer NOT NULL,
     artifact_type text NOT NULL COLLATE pg_catalog."C",
     locator bytea NOT NULL,
     original_transaction uuid NOT NULL,
+    set_incarnation uuid NOT NULL,
     original_position bigint,
     producer_version integer NOT NULL,
     state text DEFAULT 'pending'::text NOT NULL,
@@ -2153,11 +2141,9 @@ CREATE TABLE core.record_history_source_set_copy (
     CONSTRAINT record_history_source_set_copy_locator_check CHECK ((octet_length(locator) BETWEEN 1 AND 256)),
     CONSTRAINT record_history_source_set_copy_original_position_check CHECK ((original_position >= 0)),
     CONSTRAINT record_history_source_set_copy_producer_version_check CHECK ((producer_version = 1)),
-    CONSTRAINT record_history_source_set_copy_set_locator_check CHECK ((octet_length(set_locator) BETWEEN 1 AND 256)),
-    CONSTRAINT record_history_source_set_copy_set_revision_check CHECK ((octet_length(set_revision) BETWEEN 1 AND 256)),
     CONSTRAINT record_history_source_set_copy_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'minimized'::text]))),
     CONSTRAINT record_history_source_set_cop_partition_no_artifact_type_lo_key UNIQUE (partition_no, artifact_type, locator),
-    CONSTRAINT record_history_source_set_copy_pkey PRIMARY KEY (source_partition, set_locator, set_revision, partition_no, artifact_type, locator)
+    CONSTRAINT record_history_source_set_copy_pkey PRIMARY KEY (source_partition, original_transaction, set_incarnation, partition_no, artifact_type, locator)
 );
 
 CREATE TABLE core.relay_checkpoint_reset (
@@ -2246,15 +2232,11 @@ CREATE INDEX record_history_pending ON core.record_history_locator (source_key, 
 
 CREATE INDEX record_history_purge_runnable ON core.record_history_purge (next_run, source_key, deletion_generation);
 
-CREATE INDEX record_history_purge_set_runnable ON core.record_history_purge_set (source_key, deletion_generation, next_attempt, source_partition, set_locator, set_revision);
+CREATE INDEX record_history_purge_set_runnable ON core.record_history_purge_set (source_key, deletion_generation, next_attempt, source_partition, original_transaction);
 
 CREATE INDEX record_history_receiving_pending ON core.record_history_locator (source_key, next_attempt, partition_no, artifact_type, locator) WHERE ((state = 'pending'::text) OR (gap = 'record-source-native-release-pending'::text));
 
-CREATE INDEX record_history_source_set_copy_original ON core.record_history_source_set_copy (partition_no, original_transaction) WHERE (original_position IS NULL);
-
-CREATE INDEX record_history_source_set_copy_pending ON core.record_history_source_set_copy (source_partition, set_locator, set_revision, next_attempt, partition_no, artifact_type, locator) WHERE ((state = 'pending'::text) OR (gap = 'record-source-native-release-pending'::text));
-
-CREATE INDEX record_history_source_set_original ON core.record_history_source_set (source_partition, original_transaction) WHERE (original_position IS NULL);
+CREATE INDEX record_history_source_set_copy_pending ON core.record_history_source_set_copy (source_partition, original_transaction, set_incarnation, next_attempt, partition_no, artifact_type, locator) WHERE ((state = 'pending'::text) OR (gap = 'record-source-native-release-pending'::text));
 
 CREATE INDEX relay_head_change ON core.partition (relay_head_xid, partition_no) WHERE (relay_head_xid IS NOT NULL);
 

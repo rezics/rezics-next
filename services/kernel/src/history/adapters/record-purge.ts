@@ -106,7 +106,7 @@ function receivingTarget(saved: Binding, copy: RecordHistoryCopy) {
       copy.locator.toString('hex'),
       copy.sourceSet?.locator.partition ?? null,
       copy.sourceSet?.locator.transactionId ?? null,
-      copy.sourceSet?.locator.revision ?? null,
+      copy.sourceSet?.locator.incarnation ?? null,
     ]),
   );
   // The native custody target is a UUID. Keep deterministic restart identity while using

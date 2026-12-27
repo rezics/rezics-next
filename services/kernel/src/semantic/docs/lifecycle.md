@@ -252,6 +252,15 @@ old and current selections, actual term field/language revisions, and document i
 by Content. Reading a copied document uses Content's native original-source helper; missing metadata
 is unavailable, never source absence. Terms use their real field/language keys, without candidate IDs.
 
+The set belongs to one home and command transaction UUID. The native insert trigger assigns a fresh
+UUIDv4 incarnation and refuses a supplied one. A repeat of the same home and transaction after rollback
+gets a new incarnation. Append, seal, read and verification match all three values, even when the member
+digest agrees. The incarnation has no ordering or routing meaning. Member revisions remain the actual
+Subject versions. Reverse lookup orders by transaction UUID and returns the stored incarnation for each
+match. Restore the native row, [History associations](../../access/history-contract.md#bind-the-semantic-source-set)
+and purge inventory together, preserving those UUIDs. Reissuing an incarnation invalidates outstanding
+references. Erasure still addresses the set and each member by their own retained record keys.
+
 The original 512 submitted-fact, current-fact, term, byte and snak bounds remain binding. A set has at
 most 512 actual source units. Old/current versions share a unit only when
 that unit is the same actual contribution/document reference or term field/language. Distinct

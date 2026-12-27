@@ -46,7 +46,7 @@ const deadline = () => Date.now() + 30_000;
 async function sourceSet(subject: string, revision: number) {
   const rows = (
     await f.db.admin.query(
-      `SELECT s.transaction_id::text,s.revision,s.digest,s.members,s.sealed
+      `SELECT s.transaction_id::text,s.incarnation,s.digest,s.members,s.sealed
      FROM semantic.revision r JOIN semantic.record_source_set s
        ON s.partition_no=r.route/16 AND s.transaction_id=r.recorded_transaction_id
      WHERE r.route=$1 AND r.subject_id=$2 AND r.revision=$3`,
@@ -58,7 +58,7 @@ async function sourceSet(subject: string, revision: number) {
   const locator: SemanticRecordSourceSetLocator = {
     partition: partitionOf(routeOf(subject)!),
     transactionId: rows[0].transaction_id,
-    revision: rows[0].revision,
+    incarnation: rows[0].incarnation,
   };
   const snapshot = await readSemanticRecordSourceSet({ pool: f.db.pool }, locator, { deadline: deadline() });
   expect(snapshot).toEqual({ locator, digest: rows[0].digest, members: rows[0].members });
@@ -321,6 +321,7 @@ test('the original native command owns one immutable sealed set and rollback exp
     }),
   ).rejects.toThrow('Unsealed or mismatched');
   expect(await readSemanticRecordSourceSet({ pool: f.db.pool }, locator, { deadline: deadline() })).toBeNull();
+  const aborted = locator.incarnation;
 
   await expect(
     command(partition, async (tx) => {
@@ -352,6 +353,8 @@ test('the original native command owns one immutable sealed set and rollback exp
       ])
     ).rows[0];
     expect(await verifySemanticRecordSourceSet(tx, locator, row.digest)).toBe(true);
+    // Even the right transaction and digest cannot revive an aborted incarnation.
+    expect(await verifySemanticRecordSourceSet(tx, { ...locator, incarnation: aborted }, row.digest)).toBe(false);
     await expect(appendSemanticRecordSourceSet(tx, set, { sources: [], terms: [] })).rejects.toThrow('sealed');
   });
   expect((await readSemanticRecordSourceSet({ pool: f.db.pool }, locator, { deadline: deadline() }))?.members).toBe(1);

@@ -17,7 +17,7 @@ addresses AS (
     AND r.revision=1 AND r.kind='create' AND r.recorded_transaction_id>input.cursor_id
     AND EXISTS (SELECT FROM unnest(first.initial_sources) u WHERE u.source_key=input.key)
 )
-SELECT s.transaction_id::text AS transaction_id,s.revision::double precision AS revision,
+SELECT s.transaction_id::text AS transaction_id,s.incarnation::text AS incarnation,
  s.digest,s.members::double precision AS members
 FROM addresses a JOIN semantic.record_source_set s
  ON s.partition_no=(SELECT home FROM input) AND s.transaction_id=a.transaction_id AND s.sealed

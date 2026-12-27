@@ -218,7 +218,7 @@ async function termSourceSets(subject: string) {
   return (
     await f.admin.query(
       `SELECT r.revision AS subject_revision,r.recorded_transaction_id::text,
-        s.partition_no,s.transaction_id::text,s.revision,s.sealed,s.digest,s.members
+        s.partition_no,s.transaction_id::text,s.incarnation,s.sealed,s.digest,s.members
        FROM semantic.revision r JOIN semantic.record_source_set s
          ON s.partition_no=r.route/16 AND s.transaction_id=r.recorded_transaction_id
        WHERE r.route=$1 AND r.subject_id=$2 ORDER BY r.revision`,
@@ -249,7 +249,7 @@ async function termSourceMembers(subject: string, revision: number) {
     expect(row).toMatchObject({ kind: 'terms', subject_id: subject, candidate_id: null, document_id: null });
     expect(row.source_key).toBe(JSON.stringify(['terms', subject, row.source_revision, row.field, row.language]));
   }
-  const locator = { partition: set.partition_no, transactionId: set.transaction_id, revision: set.revision };
+  const locator = { partition: set.partition_no, transactionId: set.transaction_id, incarnation: set.incarnation };
   expect(await readSemanticRecordSourceSet({ pool: f.pool }, locator, { deadline: Date.now() + 30_000 })).toEqual({
     locator,
     digest: set.digest,
