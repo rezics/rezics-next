@@ -349,6 +349,32 @@ export function searchRoutes<App>(
         detail: {
           operationId: 'subject.search',
           'x-read-only': true,
+          parameters: [
+            {
+              in: 'header',
+              name: 'Search-Visit',
+              required: false,
+              description:
+                'For one shared Collection search, generate 32 random bytes as lowercase hex. Send the same value on repeats and every Next. Keep it in this tab. It grants no access.',
+              schema: { type: 'string', pattern: '^[0-9a-f]{64}$' },
+            },
+          ],
+          responses: {
+            503: {
+              description: 'Search unavailable or preparing a complete Collection order',
+              headers: {
+                'Search-Preparation': {
+                  description:
+                    'Only index_not_ready with this marker confirms progress. Repeat the identical POST after Retry-After. A visitor must keep Search-Visit.',
+                  schema: { type: 'string', enum: ['collection', 'visitor'] },
+                },
+                'Retry-After': {
+                  description: 'Minimum retry delay in seconds. Committed visitor progress can allow immediate continuation.',
+                  schema: { type: 'integer', minimum: 0 },
+                },
+              },
+            },
+          },
           requestBody: {
             required: true,
             content: { 'application/json': { schema: searchRequestSchema as unknown as OpenAPIV3.SchemaObject } },
