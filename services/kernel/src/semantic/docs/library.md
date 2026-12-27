@@ -4,6 +4,21 @@
 
 The caller retains its own viewer and deadline. Semantic supplies evidence and work declarations.
 
+## Shared Collection title points
+
+The [worker read](../collection-title-points.sql) takes one fresh statement per 1–100 terminal IDs.
+Each position probes the active home, erasure-aware Subject, ready selection, latest redirect and Subject
+label. Preserve order and repeats. Missing evidence or a redirected terminal stops the batch. Withheld
+terminals return no text. A visible terminal may lack a label. Each returned label costs at most 8192
+UTF-8 bytes. Refuse an oversized value without truncation.
+
+Native term writers maintain `canonical_name` as the first current label in language order. This matches
+Search for the supported ASCII language tags, independent of display preferences and original language.
+Release the connection before [normalizing](../../search/collection-title-projector.ts) on the physical
+Subjects index. Open and confirm each check release, alias, sort format and index UUID. Rotate the
+allocation or format on analyzer changes, including ICU upgrades. The Collection owner still fences
+changes across batches, protects recoverable keys and checks each reader's access independently.
+
 ## Ordered Collection changes
 
 [Collection validation](../collection-changes.ts) runs on one primary with complete current partition coverage.

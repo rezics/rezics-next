@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { createKernel } from '../../src/http/kernel.ts';
 import { createSemanticTitleInputsAdapter } from '../../src/semantic/adapters/title-inputs.ts';
 import { openCollectionBarrier, readCollectionChanges } from '../../src/semantic/collection-changes.ts';
+import { readCollectionTitlePoints } from '../../src/semantic/collection-title-points.ts';
 import { readLiveCopyLineage } from '../../src/access/live-copy-lineage.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { createSemanticDriver, type SemanticOutcomeDriver } from './outcome-driver.ts';
@@ -82,9 +83,11 @@ test('ordered Collection changes exclude rolled back writes and preserve a repla
     expect((await readCollectionChanges(since)).changes.some((row) => row.id === id)).toBe(false);
 
     await setVisibility('hidden');
+    expect(await readCollectionTitlePoints(pool, [id], input.deadline)).toEqual([null]);
     const closing = await openCollectionBarrier(input);
     if (!closing.stamp) throw new Error('Expected a drained writer');
     await setVisibility('visible');
+    expect(await readCollectionTitlePoints(pool, [id], input.deadline)).toEqual(['Mutation coverage']);
     const result = await readCollectionChanges(since);
     expect(result.reset).toBe(false);
     expect(result.lineage).toBe(opening.lineage);
@@ -235,7 +238,7 @@ test('native title currentness follows term and original-language writers', asyn
     'editor',
     'PATCH',
     `/v1/subjects/${subjectId}/terms`,
-    { labels: { en: 'Updated title input' } },
+    { labels: { en: 'Updated title input', de: 'Zweiter Titel', ja: '題名' } },
     { ...idempotency(), 'If-Match': '"1"' },
   );
   expect(changedTitle.status, JSON.stringify(changedTitle.body)).toBe(200);
@@ -292,6 +295,10 @@ test('native title currentness follows term and original-language writers', asyn
   const afterLanguage = await currentTitle(subjectId);
   expect(afterLanguage.basis).not.toBe(afterTitle.basis);
   expect(afterLanguage.entries[0]).toMatchObject({ originalLanguage: 'ja' });
+  // The shared order follows the first language, independent of original-language presentation.
+  expect(await readCollectionTitlePoints(driver.fixtures.pool, [subjectId], Date.now() + 10_000)).toEqual([
+    'Zweiter Titel',
+  ]);
 });
 
 test('native identity birth, control-home changes and redirects retire title currentness', async () => {
@@ -373,6 +380,9 @@ test('native identity birth, control-home changes and redirects retire title cur
   const observed = await currentTitle(redirected);
   expect(observed.basis).not.toBe(prior.basis);
   expect(observed.entries[0]).toMatchObject({ subjectId: redirected, sourceId: kept });
+  await expect(
+    readCollectionTitlePoints(driver.fixtures.pool, [kept, redirected], Date.now() + 10_000),
+  ).rejects.toThrow();
 }, 240_000);
 
 test('native lifecycle writes retire title basis and lineage fences stop observation', async () => {
