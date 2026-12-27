@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test';
 import { ProblemError } from '../../src/http/problem-error.ts';
-import { createFigureSource, type FigureRow } from '../../src/rating/realm-rank-figures.ts';
+import { createFigureSource, type FigureRow, type RealmRankFigureScope } from '../../src/rating/realm-rank-figures.ts';
 import type { SelectionEvidence } from '../../src/rating/realm-rank-observation.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
@@ -197,5 +197,92 @@ test('selection changes or withdrawal at close refuse even an empty keyed proof'
       });
       expect(reads).toBe(subjectIds.length);
     }
+  }
+});
+
+test('one finite scope brackets projection and two complete proofs with the original reader', async () => {
+  const events: string[] = [];
+  const source = createFigureSource({
+    async selection(reader) {
+      if (reader !== actor) throw new ProblemError('not_found');
+      events.push('selection');
+      return scope;
+    },
+    async read() {
+      events.push('keys');
+      return [orchards, siege];
+    },
+  });
+  const ids = [siege.subjectId, orchards.subjectId];
+  const deadline = Date.now() + 5000;
+  const staged = await source.withFigureScope(actor, selected, { deadline }, async ({ basis, read }) => {
+    events.push('enumerate');
+    const first = await read(ids);
+    events.push('project');
+    const second = await read(ids.toReversed());
+    expect(second.basis).toBe(first.basis);
+    expect(first.basis).not.toBe(basis);
+    return first.figures.map((item) => item.figure?.score);
+  });
+  expect(staged).toEqual([0, undefined]);
+  expect(events).toEqual(['selection', 'enumerate', 'keys', 'project', 'keys', 'selection']);
+});
+
+test('a lost closing grant withholds a staged result and supersedes a private callback error', async () => {
+  for (const fail of [false, true]) {
+    let granted = true;
+    let checks = 0;
+    const source = createFigureSource({
+      async selection(reader) {
+        checks++;
+        if (reader !== actor || !granted) throw new ProblemError('not_found');
+        return scope;
+      },
+      async read() {
+        return [mira];
+      },
+    });
+    const operation = source.withFigureScope(actor, selected, { deadline: Date.now() + 5000 }, async ({ read }) => {
+      const privateRow = await read([mira.subjectId]);
+      granted = false;
+      if (fail) throw new Error(privateRow.basis);
+      await read([mira.subjectId]);
+      return privateRow;
+    });
+    await expect(operation).rejects.toMatchObject({ code: 'not_found', detail: undefined });
+    expect(checks).toBe(2);
+  }
+});
+
+test('finite reads cannot be skipped, replayed outside the operation or replaced after failure', async () => {
+  const deadline = Date.now() + 5000;
+  const source = createFigureSource({
+    async selection() {
+      return scope;
+    },
+    async read() {
+      return [mira];
+    },
+  });
+  let retained!: RealmRankFigureScope['read'];
+  const common = await source.withFigureScope(actor, selected, { deadline }, async ({ basis, read }) => {
+    retained = read;
+    await read([]);
+    await read([]);
+    return basis;
+  });
+  await expect(retained([])).rejects.toMatchObject({ code: 'index_not_ready' });
+  for (const mode of ['skip', 'change', 'catch', 'extra']) {
+    const operation = source.withFigureScope(actor, selected, { deadline }, async ({ basis, read }) => {
+      expect(basis).toBe(common);
+      await read([]);
+      if (mode === 'extra') await read([]);
+      if (mode === 'change') await read([mira.subjectId]);
+      if (mode === 'catch' || mode === 'extra') await read([mira.subjectId]).catch(() => {});
+      return basis;
+    });
+    await expect(operation).rejects.toMatchObject({
+      code: mode === 'change' ? 'search_restart_required' : 'index_not_ready',
+    });
   }
 });

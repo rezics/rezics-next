@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto';
+import { requireAccessDeadline } from '../access/unavailable.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
@@ -11,7 +12,21 @@ import { STANDARD_QUESTION_ID } from './standard-question.ts';
 type Selection = Readonly<{ realmId: string; questionId: string }>;
 type Request = Selection & Readonly<{ subjectIds: readonly string[] }>;
 type Point = RealmRankFigureProof & Readonly<{ name: string | null; securityRevision: number }>;
+type FigureBatch = Readonly<{ basis: string; figures: readonly Point[] }>;
+export type RealmRankFigureScope = Readonly<{
+  basis: string;
+  read(subjectIds: readonly string[]): Promise<FigureBatch>;
+}>;
+
 export interface RealmRankFigureSource {
+  /** One trusted read-only operation. Stage results privately and await both reads before returning. */
+  withFigureScope<T>(
+    actor: Actor,
+    input: Selection,
+    context: { deadline: number },
+    work: (scope: RealmRankFigureScope) => Promise<T>,
+  ): Promise<T>;
+
   /** Standard Realm admission before enumerating a separately authorized finite set. */
   observeFigureScope(actor: Actor, input: Selection, context: { deadline: number }): Promise<SelectionEvidence>;
   /** One proof per requested ID in input order. Compare basis only across the same complete set. */
@@ -20,7 +35,7 @@ export interface RealmRankFigureSource {
     input: Request,
     scope: SelectionEvidence,
     context: { deadline: number },
-  ): Promise<Readonly<{ basis: string; figures: readonly Point[] }>>;
+  ): Promise<FigureBatch>;
 }
 
 export type FigureRow = {
@@ -203,7 +218,70 @@ export function createFigureSource(io: {
     if (input.questionId !== STANDARD_QUESTION_ID) throw new ProblemError('invalid_request');
     return { realmId: input.realmId, questionId: input.questionId };
   }
+  async function prove(keys: Keys, scope: SelectionEvidence, deadline: number): Promise<FigureBatch> {
+    const rows = keys.subject_ids.length ? await io.read(keys, deadline) : [];
+    const figures = proveFigureRows(keys, rows, scope);
+    // Stable across caller and planner ordering. Keep the per-set evidence separate from selection.
+    const ordered = [...rows].sort((a, b) => (a.subjectId < b.subjectId ? -1 : a.subjectId > b.subjectId ? 1 : 0));
+    const basis = createHash('sha256')
+      .update(JSON.stringify([scope, ordered]))
+      .digest('hex');
+    return { basis, figures };
+  }
   return {
+    async withFigureScope(actor, input, { deadline }, work) {
+      const authority = snapshotReadActor(actor);
+      const selected = standard(input);
+      if (!Number.isFinite(deadline)) throw new ProblemError('invalid_request');
+      requireAccessDeadline(deadline);
+      const opening = structuredClone(await io.selection(authority, selected, deadline));
+      const basis = createHash('sha256').update(JSON.stringify(opening)).digest('hex');
+      let first: string | undefined;
+      let paired = false;
+      let closed = false;
+      let failed = false;
+      let pending: Promise<void> | undefined;
+      const read: RealmRankFigureScope['read'] = (subjectIds) => {
+        if (closed || failed || paired || pending) {
+          failed = true;
+          return Promise.reject(new ProblemError('index_not_ready'));
+        }
+        const result = (async () => {
+          requireAccessDeadline(deadline);
+          const keys = figureKeys({ ...selected, subjectIds });
+          const batch = await prove(keys, opening, deadline);
+          if (closed || failed) throw new ProblemError('index_not_ready');
+          if (first === undefined) first = batch.basis;
+          else {
+            if (first !== batch.basis) throw new ProblemError('search_restart_required');
+            paired = true;
+          }
+          return batch;
+        })();
+        // A caught rejection or abandoned read must not allow the staged response to escape.
+        pending = result.then(
+          () => {
+            pending = undefined;
+          },
+          () => {
+            pending = undefined;
+            failed = true;
+          },
+        );
+        return result;
+      };
+      try {
+        const staged = await work({ basis, read });
+        if (!paired || failed || pending) throw new ProblemError('index_not_ready');
+        return staged;
+      } finally {
+        closed = true;
+        if (pending) await pending;
+        // A withdrawal here also supersedes any error derived from the private rows.
+        checkSelection(await io.selection(authority, selected, deadline), opening);
+        requireAccessDeadline(deadline);
+      }
+    },
     async observeFigureScope(actor, input, { deadline }) {
       return io.selection(snapshotReadActor(actor), standard(input), deadline);
     },
@@ -216,15 +294,9 @@ export function createFigureSource(io: {
       const expected = structuredClone(scope);
       const current = await io.selection(authority, selected, deadline);
       checkSelection(current, expected);
-      const rows = keys.subject_ids.length ? await io.read(keys, deadline) : [];
-      const figures = proveFigureRows(keys, rows, current);
+      const batch = await prove(keys, current, deadline);
       checkSelection(await io.selection(authority, selected, deadline), current);
-      // Stable across caller and planner ordering. No public cursor contains these private rows.
-      const ordered = [...rows].sort((a, b) => (a.subjectId < b.subjectId ? -1 : a.subjectId > b.subjectId ? 1 : 0));
-      const basis = createHash('sha256')
-        .update(JSON.stringify([current, ordered]))
-        .digest('hex');
-      return { basis, figures };
+      return batch;
     },
   };
 }
