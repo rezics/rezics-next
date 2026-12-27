@@ -3,6 +3,7 @@ package rezics.search;
 import java.io.IOException;
 import java.util.Base64;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 import org.apache.lucene.store.AlreadyClosedException;
 import org.opensearch.Version;
@@ -150,7 +151,38 @@ public final class DiscoveryPitLease extends BaseRestHandler {
         return pit.getKeepAlive() >= keepAlive && live(services, target, pit, term, keepAlive);
     }
 
+    /** A retained Subject build keeps the original scoring reader across unrelated refreshes.
+     * Only the signed handler can request this operation. SQL still owns renewal and retirement. */
+    Optional<SubjectLiteralStep.Page> readSubject(SubjectLiteralStep step) throws IOException {
+        var installed = services;
+        var target = decode(step.index(), step.uuid(), step.pit());
+        if (installed == null || target == null) throw SubjectLiteralStep.lost();
+        var pit = installed.search().getPitReaderContext(target.context());
+        if (pit == null || !target.context().equals(pit.id()) || !step.pit().equals(pit.getPitId())
+                || pit.getCreationTime() <= 0) throw SubjectLiteralStep.lost();
+        long term = pit.indexShard().getOperationPrimaryTerm();
+        long keepAlive = pit.getKeepAlive();
+        if (keepAlive <= 0 || !live(installed, target, pit, term, keepAlive, false)) throw SubjectLiteralStep.lost();
+        var request = new SearchRequest(step.index()).allowPartialSearchResults(false);
+        pit.validate(new ShardSearchRequest(new OriginalIndices(request), request, target.shard(), 1, AliasFilter.EMPTY,
+            1.0f, System.currentTimeMillis(), null, new String[0], target.context(), TimeValue.timeValueMillis(keepAlive)));
+        Optional<SubjectLiteralStep.Page> result;
+        try (var use = pit.markAsUsed(-1L);
+             var held = pit.acquireSearcher("rezics_subject_literal_step")) {
+            if (!live(installed, target, pit, term, keepAlive, false)) throw SubjectLiteralStep.lost();
+            result = step.read(pit.indexService(), held);
+        }
+        if (!live(installed, target, pit, term, keepAlive, false) || !step.pit().equals(pit.getPitId()))
+            throw SubjectLiteralStep.lost();
+        return result;
+    }
+
     private static boolean live(Services services, Target target, PitReaderContext pit, long term, int keepAlive) {
+        return live(services, target, pit, term, keepAlive, true);
+    }
+
+    private static boolean live(Services services, Target target, PitReaderContext pit, long term, long keepAlive,
+                                boolean requireFresh) {
         var cluster = services.cluster();
         var state = cluster.state();
         var index = target.shard().getIndex();
@@ -176,7 +208,7 @@ public final class DiscoveryPitLease extends BaseRestHandler {
             || shard.state() != IndexShardState.STARTED || shard.getOperationPrimaryTerm() != term
             || shard.getPendingPrimaryTerm() != term || shard.indexSettings().getNumberOfShards() != 1
             || shard.indexSettings().getNumberOfReplicas() != 0
-            || shard.hasRefreshPending()) return false;
+            || (requireFresh && shard.hasRefreshPending())) return false;
         var original = pit.getShardRouting();
         var current = shard.routingEntry();
         var primary = copy.primaryShard();
