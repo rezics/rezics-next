@@ -63,7 +63,7 @@ WHERE o.partition_no = :partition_no::integer AND o.epoch = :epoch::integer AND 
           JOIN content.revision v ON (v.route, v.thread_id, v.post_id) = (reply.route, reply.thread_id, reply.post_id)
           WHERE (reply.route, reply.thread_id, reply.post_id) = (t.route, t.thread_id, :subject::uuid)
             AND v.revision_id = (o.data->>'revisionId')::uuid AND v.availability = 'available'
-            AND reply.author_account_id::text = o.data->>'actorId' AND NOT reply.author_erased
+            AND reply.author_account_id::text = o.data->>'actorId'
             AND reply.deleted_at IS NULL AND reply.visibility IN ('published', 'protected') AND reply.availability = 'available'
         )))
     WHEN 'com.rezics.content.thread.classified.v1' THEN

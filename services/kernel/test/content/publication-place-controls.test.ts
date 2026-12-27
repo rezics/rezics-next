@@ -1,6 +1,8 @@
 import { PLATFORM_RESOURCE } from '../../src/access/bootstrap-governance.ts';
 import { expect, test } from 'bun:test';
 import { documentText, fromPlainText } from '@rezics/document';
+import markAuthorErased from '../../src/content/account-erasure-authored-mark.sql';
+import { nativeQueryValues } from '../../src/database/native-source-query.ts';
 import { createBoardEffect } from '../../src/content/board-projection.ts';
 import { createReportEffect } from '../../src/content/report-effect.ts';
 import recipients from '../../src/content/board-watch-recipients.sql';
@@ -617,12 +619,18 @@ test('a private saved intersection enrolls separately and all overlapping views 
     const ask = () =>
       publish({ filed: [], subject: edition, question: true, title: 'Is this edition missing a page?' });
     type Question = Awaited<ReturnType<typeof ask>>;
-    async function reply({ threadId }: Question) {
-      const { post } = await w.checked('POST', '/v1/threads/' + threadId + '/posts', {
-        visibility: 'published',
-        licence: 'MIT',
-        body: fromPlainText('Check the appendix.'),
-      });
+    async function reply({ threadId }: Question, bearer = w.owner.bearer) {
+      const { post } = await w.checked(
+        'POST',
+        '/v1/threads/' + threadId + '/posts',
+        {
+          visibility: 'published',
+          licence: 'MIT',
+          body: fromPlainText('Check the appendix.'),
+        },
+        201,
+        { bearer },
+      );
       return { postId: post.id as string, revisionId: post.revisionId as string };
     }
     async function hiddenReply(question: Question) {
@@ -664,9 +672,29 @@ test('a private saved intersection enrolls separately and all overlapping views 
     expect(await (await ask()).deliver()).toEqual([{ kind: 'discussion_view' }]);
     expect(await (await publish({ question: true, subject: await w.subject('bf:Instance') })).deliver()).toEqual([]);
     expect(await (await publish({ subject: edition })).deliver()).toEqual([]);
+
+    // Both events run after author erasure retained the exact public reply head.
+    const stopRetained = await subscribe('Replies awaiting selection', {
+      ...editionQuestions,
+      replyStatus: 'unaccepted',
+    });
+    const contributor = await w.person();
     const replied = await ask();
-    await reply(replied);
+    const retained = await reply(replied, contributor.bearer);
+    const marked = await w.db.admin.query(
+      markAuthorErased.sql,
+      nativeQueryValues(markAuthorErased, {
+        route: routeOf(retained.postId)!,
+        account_id: contributor.accountId,
+        item_kind: 'post',
+        item_id: retained.postId,
+      }),
+    );
+    expect(marked.rowCount).toBe(1);
     expect(await replied.deliver()).toEqual([]);
+    expect(await destinations(replied, published, retained.postId)).toEqual([replied.post.id]);
+    await stopRetained();
+
     const privateReply = await ask();
     await hiddenReply(privateReply);
     expect(await privateReply.deliver()).toEqual([{ kind: 'discussion_view' }]);

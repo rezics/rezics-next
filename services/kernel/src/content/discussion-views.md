@@ -74,6 +74,10 @@ and source position to the original outbox record. It seeks only subscriptions t
 | Accepted answer | The exact live selection, readable reply and selected revision under the current place policy. An answer clear or a replaced decision cannot supply this evidence. |
 | Approved reference | A newly approved option needed by the filter, backed by the current opening and an original reference. An [uninterrupted approval](classification-update.sql) survives unrelated filing changes. Removal or editing the opening invalidates it. |
 
+A [retained public reply](erasure-contract.md) still counts after its author's account
+is erased. It can trigger delivery when the published revision is still readable.
+An erased earlier revision cannot qualify through a different retained head.
+
 An approval can come before or after a reply or answer. Check all conditions on either
 relevant event. Recheck absence even when a reply was published before the opening
 event was processed. With answers off, readers can still distinguish no visible replies
