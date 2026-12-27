@@ -7,7 +7,7 @@ import { CollectionPage } from '../../../library/collection-page';
 import { collectionPageQuery } from '../../../library/collection-queries';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
-import { PageStory, PatternStory, pageReady } from '../../page';
+import { PageStory, PatternStory, pageReady, type PageStoryContext } from '../../page';
 import {
   collectionFilterRoutePath,
   collectionFilterSearch,
@@ -176,6 +176,50 @@ export const ActualCombinedTraditionalChinese: Story = {
 export const ActualCombinedJapanese: Story = {
   ...ActualCombined,
   tags: ['!dev'],
+};
+
+// Author passes Book address admission. This fixture's members reader supports only keywords and word count.
+const retained = { type: 'schema:Book', layout: 'list', ...states.combined };
+const unsupported = collectionFilterRoutePath({
+  ...retained,
+  'f.schema:author': '01a17a3b-07ab-779f-a76f-c4de973680d4',
+  'l.schema:author': 'Antoine de Saint-Exupéry',
+  cursor: 'later-page',
+});
+
+export const UnsupportedFilter: Story = {
+  name: 'Review a filter this collection cannot use',
+  parameters: { layout: 'fullscreen' },
+  render: () => <PageStory visitor="Signed Out" path={unsupported} />,
+};
+
+export const UnsupportedFilterRecovery: Story = {
+  ...UnsupportedFilter,
+  name: 'Remove the unsupported author and keep the other filters on this collection',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvasElement, mount }) => {
+    const ready = Promise.withResolvers<PageStoryContext>();
+    await mount(<PageStory visitor="Signed Out" path={unsupported} onReady={ready.resolve} />);
+    const { router } = await ready.promise;
+    const main = within(await within(canvasElement).findByRole('main'));
+    const title = { level: 1, name: 'A filtered reading list' };
+    await main.findByRole('heading', title);
+    await expect(await main.findByText(m.collection_filter_unsupported())).toBeVisible();
+    await expect(main.queryByText(m.collection_filter_no_match())).toBeNull();
+    await expect(main.queryByRole('link', { name: 'Snow Country' })).toBeNull();
+    const author = canvasElement.querySelector<HTMLAnchorElement>('[data-collection-remove-filter="schema:author"]')!;
+    await expect(author).toBeVisible();
+    author.focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(await main.findByRole('link', { name: 'Snow Country' })).toBeVisible();
+    await expect(main.getByRole('heading', title)).toBeVisible();
+    await expect(main.queryByText(m.collection_filter_unsupported())).toBeNull();
+    await expect(main.queryByRole('link', { name: 'A harem novel at the boundary' })).toBeNull();
+    await expect(main.queryByRole('link', { name: 'A long book without the tag' })).toBeNull();
+    const destination = new URL(router.state.location.publicHref, canvasElement.baseURI);
+    await expect(destination.pathname).toBe(`/${getLocale()}/collections/${id}`);
+    await expect(Object.fromEntries(destination.searchParams)).toEqual(retained);
+  },
 };
 
 export const NoMatches: Story = {

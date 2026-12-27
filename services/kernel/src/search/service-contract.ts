@@ -1,6 +1,12 @@
 import type { GeoClusterPage, GeoScopedClusterRequest } from '@rezics/geo-contract';
 import type { RecoveryCut } from './recovery-cut.ts';
-import type { DiscoveryFilterDocument, FilterDocument, FilterRelease, SpoilerThreshold } from '@rezics/filter';
+import type {
+  CollectionFilter,
+  DiscoveryFilterDocument,
+  FilterDocument,
+  FilterRelease,
+  SpoilerThreshold,
+} from '@rezics/filter';
 import type { AdmissionYield } from '../http/request.ts';
 import type { Pool } from 'pg';
 import type { KernelClock } from '../clock.ts';
@@ -65,6 +71,7 @@ export type SearchFilterDocument = FilterDocument | DiscoveryFilterDocument;
 
 /** Parsed and admitted once at the Search service boundary. */
 export type AdmittedSearchRequest = Readonly<{
+  collection?: CollectionFilter;
   text?: TextNode;
   filter?: SearchFilterDocument;
   geo?: SearchGeoCriteria;

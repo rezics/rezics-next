@@ -456,6 +456,10 @@ function largeThreadReply(index: number): AvailablePost {
   };
 }
 
+export const savedDiscussionPostId = largeThreadReply(22).id;
+const expiredOffset = Math.ceil(largeThreadReplyCount / conversationPageSize) * conversationPageSize;
+export const expiredDiscussionCursor = `replies/${expiredOffset}+=`;
+
 function pageOffset(cursor: string | null, prefix: 'board' | 'replies', total: number) {
   if (cursor === null) return 0;
   const token = new RegExp(`^${prefix}/([1-9][0-9]*)[+]=$`).exec(cursor);
@@ -532,6 +536,30 @@ function withVotes<T extends SuppliedReactions & { id: string }>(item: T, viewer
   return { ...item, reactions, viewerReaction: viewer ? (readers.get(viewer) ?? null) : null };
 }
 let concluded = false;
+let discussionFailure: 'title' | 'challenge' | undefined;
+
+export function interruptDiscussionTitle() {
+  discussionFailure = 'title';
+}
+
+export function challengeDiscussionRead() {
+  discussionFailure = 'challenge';
+}
+
+function discussionChallenge(request: Request, threadId: string | undefined) {
+  if (
+    discussionFailure !== 'challenge' ||
+    threadId !== largeConversationThread.id ||
+    !request.headers.has('authorization')
+  )
+    return;
+  return {
+    status: 401,
+    code: 'invalid_credentials',
+    headers: { 'WWW-Authenticate': 'Bearer error="invalid_token"', 'Content-Type': 'application/problem+json' },
+  };
+}
+
 let continuationInterrupted = false;
 export function interruptReplyContinuation() {
   continuationInterrupted = true;
@@ -565,6 +593,7 @@ export function resetConversationExamples() {
   votes.clear();
   follows.clear();
   concluded = false;
+  discussionFailure = undefined;
   continuationInterrupted = false;
   countInterrupted = false;
   replyAccess = undefined;
@@ -791,7 +820,7 @@ export function prepareDiscussionPosition(scenario: PositionScenario) {
   position = {
     state:
       scenario === 'saved'
-        ? { state: 'saved', postId: largeThreadReply(22).id }
+        ? { state: 'saved', postId: savedDiscussionPostId }
         : { state: scenario === 'missing' ? 'restart' : 'none' },
     uncertain: scenario === 'uncertain',
   };
@@ -926,6 +955,8 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: /^\/v1\/threads\/([^/]+)\/posts\/([^/]+)\/location$/,
     story: ({ match, request }) => {
+      const challenge = discussionChallenge(request, match?.[1]);
+      if (challenge) return challenge;
       const question = questionThreads.find(({ id }) => id === match?.[1]);
       if (question) {
         const postId = match?.[2];
@@ -1020,6 +1051,14 @@ export const routes: FakeRoute[] = [
       const value = suppliedThread(match?.[1]);
       if (match?.[1] === missingDiscussionId) return { status: 404, code: 'not_found' };
       if (!value) return;
+      if (!match?.[2] || match[2] === '/reading-page') {
+        const challenge = discussionChallenge(request, value.id);
+        if (challenge) return challenge;
+      }
+      if (value.id === largeConversationThread.id && !match?.[2] && discussionFailure === 'title') {
+        discussionFailure = undefined;
+        return { status: 503, code: 'dependency_unavailable' };
+      }
       if (match?.[2] === '/reading-page') {
         const page = readingPage(value, request);
         if (continuationInterrupted && value.id === largeConversationThread.id && page?.query.cursor) {

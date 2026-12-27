@@ -30,6 +30,7 @@ export function createSearchLibraryScopePort(): SearchLibraryScopePort {
   const members = operations.members;
   return Object.freeze({
     source: Object.freeze({
+      readComplete: source.readComplete,
       open: (deps: SearchCollectionSourceDeps) => createOrderedCollectionSourceApplication(source.open(deps)),
       readWorkState: source.readWorkState,
       readWorkGroup: source.readWorkGroup,

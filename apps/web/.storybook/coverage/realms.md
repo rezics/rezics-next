@@ -21,7 +21,9 @@ When a directory Zone is configured, the router carries the chosen view, sort an
 
 A verified address redirects the ID visit to the named home with its query and fragment (307).
 Without confirmation, a readable group stays on its ID and omits the address. In SameName, manually
-follow a group identified only by ID to see that case. A conflicting address needs a separate fixture.
+follow a group identified only by ID to see that case. In ConflictingAddress and MemberConflictingAddress,
+`r/readers-realm` resolves to a different ID. Check the original ID in the header and the member’s
+destination for starting a thread.
 Both entry paths share the [home and reading choices](#realm-by-address).
 
 Compare ForwardedLink and UnknownId. The same reader gets the same missing page. Check the account
@@ -36,7 +38,8 @@ opens the original Night Readers at `r/tide-east`.
 | apps/web/src/routes/realms/$id.tsx | check the welcome guide and discussion notifications | member | apps/web/src/stories/realms/readers-across-languages/readers-across-languages.stories.tsx#Member |
 | apps/web/src/routes/realms/$id.tsx | read threads with both posting and joining denied | signed-in nonmember | apps/web/src/stories/realms/readers-across-languages/readers-across-languages.stories.tsx#ReadOnly |
 | apps/web/src/routes/realms/$id.tsx | find the option to start a thread when joining is denied | signed-in nonmember | apps/web/src/stories/realms/readers-across-languages/readers-across-languages.stories.tsx#ParticipationWithoutJoin |
-| apps/web/src/routes/realms/$id.tsx | stay on the ID when a reported address resolves elsewhere | anonymous or signed in | missing |
+| apps/web/src/routes/realms/$id.tsx | stay on the ID when a reported address resolves elsewhere | anonymous | apps/web/src/stories/realms/membership/realm-home-recovery.stories.tsx#ConflictingAddress |
+| apps/web/src/routes/realms/$id.tsx | stay on the ID and verify the new thread link when a reported address resolves elsewhere | signed in | apps/web/src/stories/realms/membership/realm-home-recovery.stories.tsx#MemberConflictingAddress |
 | apps/web/src/routes/realms/$id.tsx | sign in with the original path and query, excluding the fragment | anonymous | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#SignInFromLink |
 | apps/web/src/routes/realms/$id.tsx | check the account privately without a Realm preview | signed in | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#ForwardedLink |
 | apps/web/src/routes/realms/$id.tsx | see the same help for a missing UUID | signed in | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#UnknownId |
@@ -52,7 +55,8 @@ checks that the reader can join it and returns through the directory to the save
 On `r/readers-realm`, compare two failures for the same signed-in member. If the public Home opens,
 keep reading or choose Check membership. `CheckMembership` starts with Joined, loses the personal
 read on refresh and restores the same group’s choices after a keyboard retry. If the first Home read
-fails, Try again reloads the page.
+fails, Try again reloads the page. RetryGuestHome checks the original address, query and fragment
+after that retry. A closed platform stops at the address lookup and offers Home and Search.
 
 | Route | State | Viewer | Story |
 | --- | --- | --- | --- |
@@ -67,8 +71,9 @@ fails, Try again reloads the page.
 | apps/web/src/routes/realms/by-address/$address.tsx | use member actions alongside a long group name | member | apps/web/src/stories/realms/membership/realm-home-recovery.stories.tsx#CheckMembership |
 | apps/web/src/routes/realms/by-address/$address.tsx | see that a discussion-only group has no Catalogue | anonymous | apps/web/src/stories/realms/reading-room/reading-room.stories.tsx#CatalogueNotConfigured |
 | apps/web/src/routes/realms/by-address/$address.tsx | find an orphaned group whose Catalogue is unavailable | anonymous | apps/web/src/stories/realms/appearance/realm-catalogue-navigation.stories.tsx#UnreadableRealm |
-| apps/web/src/routes/realms/by-address/$address.tsx | recognize a closed platform on entry | anonymous or signed in | missing |
-| apps/web/src/routes/realms/by-address/$address.tsx | recover when the first home read fails with 503 | anonymous | missing |
+| apps/web/src/routes/realms/by-address/$address.tsx | recognize a closed platform on entry | anonymous | apps/web/src/stories/realms/membership/realm-home-recovery.stories.tsx#PlatformClosed |
+| apps/web/src/routes/realms/by-address/$address.tsx | recognize a closed platform on entry | signed in | apps/web/src/stories/realms/membership/realm-home-recovery.stories.tsx#SignedInPlatformClosed |
+| apps/web/src/routes/realms/by-address/$address.tsx | recover when the first home read fails with 503 | anonymous | apps/web/src/stories/realms/membership/realm-home-recovery.stories.tsx#RetryGuestHome |
 | apps/web/src/routes/realms/by-address/$address.tsx | retry the page when the first public Home read fails with 503 | signed in | apps/web/src/stories/realms/membership/realm-home-recovery.stories.tsx#HomeUnavailable |
 | apps/web/src/routes/realms/by-address/$address.tsx | keep public discussions and find Check membership after the first personal read fails | signed in | apps/web/src/stories/realms/membership/realm-home-recovery.stories.tsx#MembershipUnavailable |
 | apps/web/src/routes/realms/by-address/$address.tsx | lose member actions on a failed refresh and recover them with Check membership | member | apps/web/src/stories/realms/membership/realm-home-recovery.stories.tsx#CheckMembership |
@@ -99,6 +104,11 @@ Signed-out entry redirects to sign-in with the localized return path and query (
 reader’s old credentials. A Realm can also withhold a destination while
 the reader still has a valid membership.
 
+LostSession captures the private guard’s document redirect before any list read. Storybook simulates
+sign-in and opens the routed membership page at the returned cursor. Realm fragments stay out of
+the return address. Compare FirstPageUnavailable and ContinuationUnavailable. Both allow a retry.
+Only the later page offers a fresh start from the first page.
+
 | Route | State | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/realms/index.tsx | find the first membership link in the private list | member | apps/web/src/stories/realms/your-realms/realms.stories.tsx#SignedIn |
@@ -108,9 +118,11 @@ the reader still has a valid membership.
 | apps/web/src/routes/realms/index.tsx | see a membership without an allowed destination | member | apps/web/src/stories/realms/your-realms/my-realms-current-entry.stories.tsx#RoutedWithheldDestination |
 | apps/web/src/routes/realms/index.tsx | review leaving a specific group and cancel | member | apps/web/src/stories/realms/your-realms/my-realms-current-entry.stories.tsx#RoutedDeliberateLeave |
 | apps/web/src/routes/realms/index.tsx | continue beyond an empty page with more available | member | apps/web/src/stories/realms/your-realms/my-realms-current-entry.stories.tsx#RoutedSparseContinuation |
-| apps/web/src/routes/realms/index.tsx | recover a lost session on private entry | returning reader | missing |
-| apps/web/src/routes/realms/index.tsx | recover when the first list request fails | member | missing |
-| apps/web/src/routes/realms/index.tsx | return to the first page after a continuation fails with 503 | member | missing |
+| apps/web/src/routes/realms/index.tsx | recover a lost session on private entry | returning reader | apps/web/src/stories/realms/your-realms/realms.stories.tsx#LostSession |
+| apps/web/src/routes/realms/index.tsx | see the first request fail without an empty list or pagination controls | member | apps/web/src/stories/realms/your-realms/realms.stories.tsx#FirstPageUnavailable |
+| apps/web/src/routes/realms/index.tsx | recover when the first list request fails | member | apps/web/src/stories/realms/your-realms/realms.stories.tsx#RetryFirstPage |
+| apps/web/src/routes/realms/index.tsx | choose between retrying a failed continuation and starting over | member | apps/web/src/stories/realms/your-realms/realms.stories.tsx#ContinuationUnavailable |
+| apps/web/src/routes/realms/index.tsx | return to the first page after a continuation fails with 503 | member | apps/web/src/stories/realms/your-realms/realms.stories.tsx#RestartAfterContinuation |
 
 | Decision | Viewer | Story |
 | --- | --- | --- |
@@ -132,7 +144,8 @@ outline before publication.
 ## Zone detail
 
 The Zone examples use controlled Web responses. A closed source at the root shows an error.
-A direct Subject link instead shows a missing page before any global Subject read.
+A direct Subject overview or details link shows a missing page before any global Subject read.
+A return to the Zone requires a separately verified origin. Neither direct link supplies one.
 
 | Route | State | Viewer | Story |
 | --- | --- | --- | --- |
@@ -151,17 +164,18 @@ A direct Subject link instead shows a missing page before any global Subject rea
 | --- | --- | --- | --- |
 | apps/web/src/routes/zones/$id_.$.tsx | open the configured guide | signed in | apps/web/src/stories/zones/reader/zone.stories.tsx#Subject |
 | apps/web/src/routes/zones/$id_.$.tsx | open an unknown configured path | anonymous | apps/web/src/stories/zones/reader/zone.stories.tsx#Preparing |
-| apps/web/src/routes/zones/$id_.$.tsx | read unavailable on a configured subpage (503) | anonymous | missing |
+| apps/web/src/routes/zones/$id_.$.tsx | read unavailable on a configured subpage (503) | anonymous | apps/web/src/stories/zones/reader/zones-configured-static.stories.tsx#GuideUnavailable |
+| apps/web/src/routes/zones/$id_.$.tsx | retry the saved guide after a 503 and read it on the same route | anonymous | apps/web/src/stories/zones/reader/zones-configured-static.stories.tsx#RetryGuide |
 
 ## Subject in a Zone
 
 | Route | State | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/zones/$id_.subjects.$subjectId.tsx | find the link back to the Zone | anonymous | apps/web/src/stories/zones/reader/zone.stories.tsx#SubjectReturn |
-| apps/web/src/routes/zones/$id_.subjects.$subjectId.tsx | open the overview directly when the source is closed | anonymous | missing |
+| apps/web/src/routes/zones/$id_.subjects.$subjectId.tsx | open the overview directly when the source is closed | anonymous | apps/web/src/stories/zones/reader/zones-configured-static.stories.tsx#ClosedSubjectOverview |
 
 ## Subject view in a Zone
 
 | Route | State | Viewer | Story |
 | --- | --- | --- | --- |
-| apps/web/src/routes/zones/$id_.subjects.$subjectId_.$view.tsx | open a valid details link directly when the source is closed | anonymous | missing |
+| apps/web/src/routes/zones/$id_.subjects.$subjectId_.$view.tsx | open a valid details link directly when the source is closed | anonymous | apps/web/src/stories/zones/reader/zones-configured-static.stories.tsx#ClosedSubjectDetails |

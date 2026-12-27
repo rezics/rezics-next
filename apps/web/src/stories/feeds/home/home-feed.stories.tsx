@@ -1,8 +1,10 @@
 import { FeedBrowsingMode } from '../../../features/feed/browsing';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, within, userEvent, waitFor } from 'storybook/test';
-import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
+import { prepareStoryServerRequests, setStoryRequestContext } from '../../../../.storybook/react-start';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import { selectBookListReview } from '../../../kernel/fake/a-collection-review';
+import { sessionQueryKey, signedOutSession } from '../../../session/browser-state';
 import { ReadingHome } from './reading-home';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -12,7 +14,12 @@ import { homeKindChoice } from '../../../features/pages/home-feed-kinds';
 import type { RoutePageData } from '../../../features/pages/route';
 import { websiteSignInHref, websiteSignUpHref } from '../../../session/return-target';
 import { PageStory, type PageStoryContext, pagePaths, pageReady } from '../../page';
-import { holdHomeFeedRequest, homeKindStoryPage, homeQuestionStoryPage } from '../../../kernel/fake/home-feed-stories';
+import {
+  holdHomeFeedRequest,
+  homeKindStoryPage,
+  homeQuestionStoryPage,
+  selectHomeFeedStory,
+} from '../../../kernel/fake/home-feed-stories';
 import { conversationLong } from '../../../kernel/fake/board-conversation';
 import { interfaceThreadTitle } from '../../../kernel/fake/realm-home-interface';
 import { chooseSelectOptionByName } from '../../support/select-option';
@@ -216,21 +223,17 @@ export const NoOnlineEdition: Story = {
 
 let discoveryVisit: PageStoryContext | undefined;
 
+function rememberVisit(visit: PageStoryContext) {
+  discoveryVisit = visit;
+  return () => {
+    if (discoveryVisit === visit) discoveryVisit = undefined;
+  };
+}
+
 export const DiscoverReturn: Story = {
   name: 'Interaction · browse by type, open a discussion and return',
   tags: ['!dev', 'interaction'],
-  render: () => (
-    <ReadingHome
-      visitor="Signed In"
-      path={pagePaths.home}
-      onReady={(visit) => {
-        discoveryVisit = visit;
-        return () => {
-          if (discoveryVisit === visit) discoveryVisit = undefined;
-        };
-      }}
-    />
-  ),
+  render: () => <ReadingHome visitor="Signed In" path={pagePaths.home} onReady={rememberVisit} />,
   play: async (context) => {
     await pageReady(context);
     const canvas = within(context.canvasElement);
@@ -599,6 +602,93 @@ export const Empty: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths.home} homeFeedFixture="empty" />,
   play: pageReady,
 };
+
+function prepareCatalogueVisit() {
+  selectBookListReview('ready');
+  return () => selectBookListReview(undefined, false);
+}
+
+export const EmptyGuest: Story = {
+  name: 'Guest · no recommendations yet',
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={pagePaths.home}
+      homeFeedFixture="empty"
+      onReady={rememberVisit}
+      prepareFixture={prepareCatalogueVisit}
+    />
+  ),
+  play: async ({ canvas }) => {
+    const link = await canvas.findByRole('link', { name: m.books_catalogue_title() });
+    await expect(link).toHaveAttribute('href', '/' + getLocale() + '/books?view=catalogue');
+  },
+};
+
+export const EmptyGuestReturn: Story = {
+  tags: ['!dev', 'interaction'],
+  render: EmptyGuest.render!,
+  play: async (context) => {
+    await EmptyGuest.play!(context);
+    const { router } = discoveryVisit!;
+    const home = router.state.location.publicHref;
+    const target = { name: m.books_catalogue_title() };
+    const link = context.canvas.getByRole('link', target);
+    link.focus();
+    await userEvent.keyboard('{Enter}');
+    const search = await context.canvas.findByRole('searchbox', { name: m.book_curate_search() });
+    await expect(search).toBeVisible();
+    await expect(router.state.location.publicHref).toBe(link.getAttribute('href'));
+    await waitFor(() =>
+      expect(context.canvasElement.querySelectorAll('[data-slot="book-catalogue-sample"] a')).toHaveLength(3),
+    );
+    router.history.back();
+    await waitFor(() => {
+      expect(router.state.location.publicHref).toBe(home);
+      expect(context.canvas.getByRole('link', target)).toHaveFocus();
+    });
+  },
+};
+
+export const GuestFirstFailure: Story = {
+  name: 'Guest · first Discover request interrupted',
+  render: () => <ReadingHome visitor="Signed Out" path={pagePaths.home} homeFeedFixture="first-interruption" />,
+  play: async ({ canvas }) => {
+    // Home retries a failed public feed on mount. Keep the outage through that automatic read.
+    await expect(await canvas.findByRole('button', { name: m.home_feed_retry_discovery() })).toBeEnabled();
+    selectHomeFeedStory('reading');
+  },
+};
+
+export const GuestFirstRetry: Story = {
+  tags: ['!dev', 'interaction'],
+  render: GuestFirstFailure.render!,
+  play: async (context) => {
+    await GuestFirstFailure.play!(context);
+    await userEvent.click(context.canvas.getByRole('button', { name: m.home_feed_retry_discovery() }));
+    await SignedOut.play!(context);
+    await expect(context.canvas.queryByRole('button', { name: m.home_feed_retry_discovery() })).toBeNull();
+  },
+};
+
+export const PersonalFeedRetired: Story = {
+  name: 'Personal reading ends when the session ends',
+  render: () => <ReadingHome visitor="Signed In" path={pagePaths.home} onReady={rememberVisit} />,
+  play: async (context) => {
+    const { canvas, canvasElement } = context;
+    const personal = await canvas.findByRole('link', { name: new RegExp(m.feed_action_in_library()) });
+    await expect(canvasElement.querySelector('[data-slot="home-work-library-score"]')).toBeVisible();
+    const { router, queryClient } = discoveryVisit!;
+    setStoryRequestContext({ visitor: 'Signed Out', url: router.state.location.publicHref });
+    queryClient.setQueryData(sessionQueryKey, signedOutSession);
+    await waitFor(() => {
+      expect(personal).not.toBeInTheDocument();
+      expect(canvasElement.querySelector('[data-slot="home-work-library-score"]')).toBeNull();
+    });
+    await SignedOut.play!(context);
+  },
+};
+
 export const Following: Story = {
   render: () => <PageStory visitor="Signed In" path={pagePaths.home} />,
   play: async (context) => {

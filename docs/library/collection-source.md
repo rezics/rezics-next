@@ -213,13 +213,13 @@ this does not promise a simultaneous cross-owner snapshot at network delivery.
 
 ## Scoped subject-search integration
 
-[Owner consumer requirements](owner-search.md#scoped-subject-search-consumption-required-runtime-pending)
+[Owner consumer requirements](owner-search.md#scoped-subject-search)
 adopt Library/Collection conditions in existing `subject.search`, without another source or interpreter.
 The sole [Search conditions](../search/conditions.md) authority covers universal mixed-kind requests; existing
 `subjects:search` is its first producer. Integrate actual delivered shared grammar and source producers. Manual membership is eligible canonical occurrence EXISTS, including subjects
 absent Everything; own private dynamics use native facts/pins, other readers complete authorized published output.
 Authorize every resource even under true OR/NOT before candidates. The exact one-Library-scope preparation rule,
-Everything basis equivalence, missing verified/logical-owner bridges and native text/Cost obligations are in that
+Everything basis equivalence, remaining preparation authority and native text cost obligations are in that
 owner section; generic prepared-plan vocabulary below grants no wider request-time operational permission.
 
 ## Admitted access and publication

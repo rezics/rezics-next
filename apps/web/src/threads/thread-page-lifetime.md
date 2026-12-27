@@ -56,6 +56,19 @@ only after its query function completed for the exact current target, session re
 only when its viewer still matches the session subject. Old callbacks cannot invalidate, remember a slug, refresh or
 navigate after their admission retires.
 
+## Direct discussion links
+
+An ID-only link resolves the current title. An obsolete slug can also redirect before consuming an old
+cursor. Both redirects keep the exact post and sort. Use the current location of that post to select the
+window. Without a post, an expired cursor offers a restart in the same order. A title miss ends at the
+missing page. A temporary failure keeps the current address for the route retry.
+
+A personal title, location or reading-page read rejected with 401 `invalid_credentials` cannot disclose
+the reason. On direct entries, offer sign-in alongside the guarded retry. The sign-in return uses the
+thread ID, order and valid post locator. Resolve the title and position for the returning reader without
+carrying a previous reader’s cursor or history state. The [shared link stories](../stories/community/threads/thread-addresses.stories.tsx)
+exercise both redirects and the loss of a previously visible saved position.
+
 ## Review header handoff
 
 Decision: the mounted review header consumes only the official installed `ReadingPageResponse.reviewContext`. It links
