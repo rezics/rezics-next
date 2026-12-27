@@ -50302,6 +50302,24 @@
                     "minLength": 1,
                     "type": "string"
                   },
+                  "tagLookup": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "after": {
+                        "maxLength": 48,
+                        "minLength": 1,
+                        "type": "string"
+                      },
+                      "prefix": {
+                        "maxLength": 48,
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "prefix"
+                    ],
+                    "type": "object"
+                  },
                   "until": {
                     "format": "date-time",
                     "maxLength": 24,
@@ -50421,6 +50439,28 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "tagPage": {
+                      "additionalProperties": false,
+                      "properties": {
+                        "labels": {
+                          "items": {
+                            "maxLength": 48,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "maxItems": 8,
+                          "type": "array"
+                        },
+                        "more": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "labels",
+                        "more"
+                      ],
+                      "type": "object"
                     }
                   },
                   "required": [
@@ -54808,6 +54848,195 @@
         ],
         "x-action": "account:update",
         "x-exposure": "public"
+      }
+    },
+    "/v1/accounts/{accountId}/knowledge/notebooks/{notebookId}/documents:search": {
+      "post": {
+        "operationId": "knowledge_notebook.search",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "notebookId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "cursor": {
+                    "maxLength": 4096,
+                    "minLength": 1,
+                    "type": "string"
+                  },
+                  "q": {
+                    "maxLength": 256,
+                    "minLength": 1,
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "q"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "examined": {
+                      "maximum": 64,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "after": {
+                            "maxLength": 61,
+                            "type": "string"
+                          },
+                          "before": {
+                            "maxLength": 49,
+                            "type": "string"
+                          },
+                          "documentId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "revisionId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "text": {
+                            "maxLength": 256,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          "title": {
+                            "maxLength": 512,
+                            "minLength": 1,
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "documentId",
+                          "revisionId",
+                          "title",
+                          "before",
+                          "text",
+                          "after"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 12,
+                      "type": "array"
+                    },
+                    "next": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "notebookId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "structureRevisionId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "notebookId",
+                    "structureRevisionId",
+                    "examined",
+                    "items",
+                    "next"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "cache-control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_80bb5a493957618c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_b054c9f593fcb2d9"
+          },
+          "412": {
+            "$ref": "#/components/responses/Problem412_fb07d771f7ad6b87"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-account-authority": "self",
+        "x-action": "account:read",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-body-limit": 8192,
+        "x-exposure": "public",
+        "x-private-response": true,
+        "x-read-only": true
       }
     },
     "/v1/accounts/{accountId}/knowledge/notebooks/{notebookId}/history": {
@@ -88979,6 +89208,22 @@
             "schema": {
               "type": "boolean"
             }
+          },
+          {
+            "in": "query",
+            "name": "reviewCopy",
+            "required": false,
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "reviewCursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
           }
         ],
         "responses": {
@@ -89144,8 +89389,952 @@
                             "copiedFrom": {
                               "additionalProperties": false,
                               "properties": {
+                                "canReview": {
+                                  "type": "boolean"
+                                },
                                 "id": {
                                   "type": "string"
+                                },
+                                "review": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "copiedRevision": {
+                                      "maximum": 9007199254740991,
+                                      "minimum": 1,
+                                      "type": "integer"
+                                    },
+                                    "currentRevision": {
+                                      "maximum": 9007199254740991,
+                                      "minimum": 1,
+                                      "type": "integer"
+                                    },
+                                    "next": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    },
+                                    "others": {
+                                      "items": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "addedAt": {
+                                            "type": "string"
+                                          },
+                                          "facts": {
+                                            "maxProperties": 4,
+                                            "patternProperties": {
+                                              "^.*$": {
+                                                "items": {
+                                                  "anyOf": [
+                                                    {
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "id": {
+                                                          "format": "uuid",
+                                                          "type": "string"
+                                                        },
+                                                        "kind": {
+                                                          "const": "item",
+                                                          "type": "string"
+                                                        },
+                                                        "labels": {
+                                                          "patternProperties": {
+                                                            "^.*$": {
+                                                              "type": "string"
+                                                            }
+                                                          },
+                                                          "type": "object"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "kind",
+                                                        "id",
+                                                        "labels"
+                                                      ],
+                                                      "type": "object"
+                                                    },
+                                                    {
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "day": {
+                                                          "maximum": 31,
+                                                          "minimum": 1,
+                                                          "type": "integer"
+                                                        },
+                                                        "kind": {
+                                                          "const": "time",
+                                                          "type": "string"
+                                                        },
+                                                        "month": {
+                                                          "maximum": 12,
+                                                          "minimum": 1,
+                                                          "type": "integer"
+                                                        },
+                                                        "year": {
+                                                          "type": "integer"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "kind",
+                                                        "year"
+                                                      ],
+                                                      "type": "object"
+                                                    },
+                                                    {
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "amount": {
+                                                          "maxLength": 127,
+                                                          "type": "string"
+                                                        },
+                                                        "kind": {
+                                                          "const": "quantity",
+                                                          "type": "string"
+                                                        },
+                                                        "unit": {
+                                                          "type": "string"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "kind",
+                                                        "amount",
+                                                        "unit"
+                                                      ],
+                                                      "type": "object"
+                                                    },
+                                                    {
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "kind": {
+                                                          "const": "code",
+                                                          "type": "string"
+                                                        },
+                                                        "value": {
+                                                          "type": "string"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "kind",
+                                                        "value"
+                                                      ],
+                                                      "type": "object"
+                                                    }
+                                                  ]
+                                                },
+                                                "maxItems": 3,
+                                                "type": "array"
+                                              }
+                                            },
+                                            "type": "object"
+                                          },
+                                          "id": {
+                                            "type": "string"
+                                          },
+                                          "note": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "resource": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "family": {
+                                                "enum": [
+                                                  "subject",
+                                                  "post",
+                                                  "thread",
+                                                  "realm",
+                                                  "zone",
+                                                  "collection",
+                                                  "conversation"
+                                                ]
+                                              },
+                                              "id": {
+                                                "format": "uuid",
+                                                "type": "string"
+                                              },
+                                              "post": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "authorId": {
+                                                    "format": "uuid",
+                                                    "type": "string"
+                                                  },
+                                                  "createdAt": {
+                                                    "format": "date-time",
+                                                    "type": "string"
+                                                  },
+                                                  "isReply": {
+                                                    "type": "boolean"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "authorId",
+                                                  "createdAt",
+                                                  "isReply"
+                                                ],
+                                                "type": "object"
+                                              },
+                                              "threadId": {
+                                                "format": "uuid",
+                                                "type": "string"
+                                              },
+                                              "title": {
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "family",
+                                              "id",
+                                              "title"
+                                            ],
+                                            "type": [
+                                              "object",
+                                              "null"
+                                            ]
+                                          },
+                                          "subject": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "cover": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "aspectRatio": {
+                                                    "maximum": 64,
+                                                    "minimum": 0.015625,
+                                                    "type": "number"
+                                                  },
+                                                  "credit": {
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "license": {
+                                                        "type": "string"
+                                                      },
+                                                      "obligations": {
+                                                        "items": {
+                                                          "type": "string"
+                                                        },
+                                                        "type": "array"
+                                                      },
+                                                      "rightsHolder": {
+                                                        "type": "string"
+                                                      },
+                                                      "via": {
+                                                        "additionalProperties": false,
+                                                        "properties": {
+                                                          "name": {
+                                                            "type": "string"
+                                                          },
+                                                          "url": {
+                                                            "type": "string"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "name",
+                                                          "url"
+                                                        ],
+                                                        "type": "object"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "rightsHolder",
+                                                      "via",
+                                                      "license",
+                                                      "obligations"
+                                                    ],
+                                                    "type": "object"
+                                                  },
+                                                  "focalPoint": {
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "x": {
+                                                        "type": "number"
+                                                      },
+                                                      "y": {
+                                                        "type": "number"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "x",
+                                                      "y"
+                                                    ],
+                                                    "type": [
+                                                      "object",
+                                                      "null"
+                                                    ]
+                                                  },
+                                                  "height": {
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                  },
+                                                  "media": {
+                                                    "format": "uuid",
+                                                    "type": "string"
+                                                  },
+                                                  "placeholder": {
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "color": {
+                                                        "type": "string"
+                                                      },
+                                                      "thumbhash": {
+                                                        "type": "string"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "thumbhash",
+                                                      "color"
+                                                    ],
+                                                    "type": "object"
+                                                  },
+                                                  "statement": {
+                                                    "format": "uuid",
+                                                    "type": "string"
+                                                  },
+                                                  "variants": {
+                                                    "items": {
+                                                      "additionalProperties": false,
+                                                      "properties": {
+                                                        "format": {
+                                                          "enum": [
+                                                            "avif",
+                                                            "webp"
+                                                          ],
+                                                          "type": "string"
+                                                        },
+                                                        "width": {
+                                                          "minimum": 1,
+                                                          "type": "integer"
+                                                        }
+                                                      },
+                                                      "required": [
+                                                        "format",
+                                                        "width"
+                                                      ],
+                                                      "type": "object"
+                                                    },
+                                                    "type": "array"
+                                                  },
+                                                  "width": {
+                                                    "minimum": 1,
+                                                    "type": "integer"
+                                                  },
+                                                  "zoom": {
+                                                    "maximum": 300,
+                                                    "minimum": 100,
+                                                    "type": "integer"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "media",
+                                                  "width",
+                                                  "height",
+                                                  "placeholder",
+                                                  "variants",
+                                                  "focalPoint",
+                                                  "credit"
+                                                ],
+                                                "type": [
+                                                  "object",
+                                                  "null"
+                                                ]
+                                              },
+                                              "creativeWork": {
+                                                "type": "boolean"
+                                              },
+                                              "description": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "language": {
+                                                    "type": "string"
+                                                  },
+                                                  "value": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "value",
+                                                  "language"
+                                                ],
+                                                "type": "object"
+                                              },
+                                              "id": {
+                                                "format": "uuid",
+                                                "type": "string"
+                                              },
+                                              "label": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "language": {
+                                                    "type": "string"
+                                                  },
+                                                  "value": {
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "value",
+                                                  "language"
+                                                ],
+                                                "type": [
+                                                  "object",
+                                                  "null"
+                                                ]
+                                              },
+                                              "type": {
+                                                "type": "string"
+                                              },
+                                              "types": {
+                                                "items": {
+                                                  "type": "string"
+                                                },
+                                                "type": "array"
+                                              }
+                                            },
+                                            "required": [
+                                              "id",
+                                              "type",
+                                              "types",
+                                              "label",
+                                              "creativeWork",
+                                              "cover"
+                                            ],
+                                            "type": "object"
+                                          },
+                                          "subjectId": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "target": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "family": {
+                                                "enum": [
+                                                  "subject",
+                                                  "post",
+                                                  "thread",
+                                                  "realm",
+                                                  "zone",
+                                                  "collection",
+                                                  "conversation"
+                                                ]
+                                              },
+                                              "id": {
+                                                "format": "uuid",
+                                                "type": "string"
+                                              }
+                                            },
+                                            "required": [
+                                              "family",
+                                              "id"
+                                            ],
+                                            "type": [
+                                              "object",
+                                              "null"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "target",
+                                          "subjectId",
+                                          "note",
+                                          "addedAt"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "maxItems": 10,
+                                      "type": "array"
+                                    },
+                                    "readings": {
+                                      "items": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "current": {
+                                            "additionalProperties": false,
+                                            "properties": {
+                                              "addedAt": {
+                                                "type": "string"
+                                              },
+                                              "facts": {
+                                                "maxProperties": 4,
+                                                "patternProperties": {
+                                                  "^.*$": {
+                                                    "items": {
+                                                      "anyOf": [
+                                                        {
+                                                          "additionalProperties": false,
+                                                          "properties": {
+                                                            "id": {
+                                                              "format": "uuid",
+                                                              "type": "string"
+                                                            },
+                                                            "kind": {
+                                                              "const": "item",
+                                                              "type": "string"
+                                                            },
+                                                            "labels": {
+                                                              "patternProperties": {
+                                                                "^.*$": {
+                                                                  "type": "string"
+                                                                }
+                                                              },
+                                                              "type": "object"
+                                                            }
+                                                          },
+                                                          "required": [
+                                                            "kind",
+                                                            "id",
+                                                            "labels"
+                                                          ],
+                                                          "type": "object"
+                                                        },
+                                                        {
+                                                          "additionalProperties": false,
+                                                          "properties": {
+                                                            "day": {
+                                                              "maximum": 31,
+                                                              "minimum": 1,
+                                                              "type": "integer"
+                                                            },
+                                                            "kind": {
+                                                              "const": "time",
+                                                              "type": "string"
+                                                            },
+                                                            "month": {
+                                                              "maximum": 12,
+                                                              "minimum": 1,
+                                                              "type": "integer"
+                                                            },
+                                                            "year": {
+                                                              "type": "integer"
+                                                            }
+                                                          },
+                                                          "required": [
+                                                            "kind",
+                                                            "year"
+                                                          ],
+                                                          "type": "object"
+                                                        },
+                                                        {
+                                                          "additionalProperties": false,
+                                                          "properties": {
+                                                            "amount": {
+                                                              "maxLength": 127,
+                                                              "type": "string"
+                                                            },
+                                                            "kind": {
+                                                              "const": "quantity",
+                                                              "type": "string"
+                                                            },
+                                                            "unit": {
+                                                              "type": "string"
+                                                            }
+                                                          },
+                                                          "required": [
+                                                            "kind",
+                                                            "amount",
+                                                            "unit"
+                                                          ],
+                                                          "type": "object"
+                                                        },
+                                                        {
+                                                          "additionalProperties": false,
+                                                          "properties": {
+                                                            "kind": {
+                                                              "const": "code",
+                                                              "type": "string"
+                                                            },
+                                                            "value": {
+                                                              "type": "string"
+                                                            }
+                                                          },
+                                                          "required": [
+                                                            "kind",
+                                                            "value"
+                                                          ],
+                                                          "type": "object"
+                                                        }
+                                                      ]
+                                                    },
+                                                    "maxItems": 3,
+                                                    "type": "array"
+                                                  }
+                                                },
+                                                "type": "object"
+                                              },
+                                              "id": {
+                                                "type": "string"
+                                              },
+                                              "note": {
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ]
+                                              },
+                                              "resource": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "family": {
+                                                    "enum": [
+                                                      "subject",
+                                                      "post",
+                                                      "thread",
+                                                      "realm",
+                                                      "zone",
+                                                      "collection",
+                                                      "conversation"
+                                                    ]
+                                                  },
+                                                  "id": {
+                                                    "format": "uuid",
+                                                    "type": "string"
+                                                  },
+                                                  "post": {
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "authorId": {
+                                                        "format": "uuid",
+                                                        "type": "string"
+                                                      },
+                                                      "createdAt": {
+                                                        "format": "date-time",
+                                                        "type": "string"
+                                                      },
+                                                      "isReply": {
+                                                        "type": "boolean"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "authorId",
+                                                      "createdAt",
+                                                      "isReply"
+                                                    ],
+                                                    "type": "object"
+                                                  },
+                                                  "threadId": {
+                                                    "format": "uuid",
+                                                    "type": "string"
+                                                  },
+                                                  "title": {
+                                                    "type": [
+                                                      "string",
+                                                      "null"
+                                                    ]
+                                                  }
+                                                },
+                                                "required": [
+                                                  "family",
+                                                  "id",
+                                                  "title"
+                                                ],
+                                                "type": [
+                                                  "object",
+                                                  "null"
+                                                ]
+                                              },
+                                              "subject": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "cover": {
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "aspectRatio": {
+                                                        "maximum": 64,
+                                                        "minimum": 0.015625,
+                                                        "type": "number"
+                                                      },
+                                                      "credit": {
+                                                        "additionalProperties": false,
+                                                        "properties": {
+                                                          "license": {
+                                                            "type": "string"
+                                                          },
+                                                          "obligations": {
+                                                            "items": {
+                                                              "type": "string"
+                                                            },
+                                                            "type": "array"
+                                                          },
+                                                          "rightsHolder": {
+                                                            "type": "string"
+                                                          },
+                                                          "via": {
+                                                            "additionalProperties": false,
+                                                            "properties": {
+                                                              "name": {
+                                                                "type": "string"
+                                                              },
+                                                              "url": {
+                                                                "type": "string"
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "name",
+                                                              "url"
+                                                            ],
+                                                            "type": "object"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "rightsHolder",
+                                                          "via",
+                                                          "license",
+                                                          "obligations"
+                                                        ],
+                                                        "type": "object"
+                                                      },
+                                                      "focalPoint": {
+                                                        "additionalProperties": false,
+                                                        "properties": {
+                                                          "x": {
+                                                            "type": "number"
+                                                          },
+                                                          "y": {
+                                                            "type": "number"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "x",
+                                                          "y"
+                                                        ],
+                                                        "type": [
+                                                          "object",
+                                                          "null"
+                                                        ]
+                                                      },
+                                                      "height": {
+                                                        "minimum": 1,
+                                                        "type": "integer"
+                                                      },
+                                                      "media": {
+                                                        "format": "uuid",
+                                                        "type": "string"
+                                                      },
+                                                      "placeholder": {
+                                                        "additionalProperties": false,
+                                                        "properties": {
+                                                          "color": {
+                                                            "type": "string"
+                                                          },
+                                                          "thumbhash": {
+                                                            "type": "string"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "thumbhash",
+                                                          "color"
+                                                        ],
+                                                        "type": "object"
+                                                      },
+                                                      "statement": {
+                                                        "format": "uuid",
+                                                        "type": "string"
+                                                      },
+                                                      "variants": {
+                                                        "items": {
+                                                          "additionalProperties": false,
+                                                          "properties": {
+                                                            "format": {
+                                                              "enum": [
+                                                                "avif",
+                                                                "webp"
+                                                              ],
+                                                              "type": "string"
+                                                            },
+                                                            "width": {
+                                                              "minimum": 1,
+                                                              "type": "integer"
+                                                            }
+                                                          },
+                                                          "required": [
+                                                            "format",
+                                                            "width"
+                                                          ],
+                                                          "type": "object"
+                                                        },
+                                                        "type": "array"
+                                                      },
+                                                      "width": {
+                                                        "minimum": 1,
+                                                        "type": "integer"
+                                                      },
+                                                      "zoom": {
+                                                        "maximum": 300,
+                                                        "minimum": 100,
+                                                        "type": "integer"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "media",
+                                                      "width",
+                                                      "height",
+                                                      "placeholder",
+                                                      "variants",
+                                                      "focalPoint",
+                                                      "credit"
+                                                    ],
+                                                    "type": [
+                                                      "object",
+                                                      "null"
+                                                    ]
+                                                  },
+                                                  "creativeWork": {
+                                                    "type": "boolean"
+                                                  },
+                                                  "description": {
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "language": {
+                                                        "type": "string"
+                                                      },
+                                                      "value": {
+                                                        "type": "string"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "value",
+                                                      "language"
+                                                    ],
+                                                    "type": "object"
+                                                  },
+                                                  "id": {
+                                                    "format": "uuid",
+                                                    "type": "string"
+                                                  },
+                                                  "label": {
+                                                    "additionalProperties": false,
+                                                    "properties": {
+                                                      "language": {
+                                                        "type": "string"
+                                                      },
+                                                      "value": {
+                                                        "type": "string"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "value",
+                                                      "language"
+                                                    ],
+                                                    "type": [
+                                                      "object",
+                                                      "null"
+                                                    ]
+                                                  },
+                                                  "type": {
+                                                    "type": "string"
+                                                  },
+                                                  "types": {
+                                                    "items": {
+                                                      "type": "string"
+                                                    },
+                                                    "type": "array"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "id",
+                                                  "type",
+                                                  "types",
+                                                  "label",
+                                                  "creativeWork",
+                                                  "cover"
+                                                ],
+                                                "type": "object"
+                                              },
+                                              "subjectId": {
+                                                "type": [
+                                                  "string",
+                                                  "null"
+                                                ]
+                                              },
+                                              "target": {
+                                                "additionalProperties": false,
+                                                "properties": {
+                                                  "family": {
+                                                    "enum": [
+                                                      "subject",
+                                                      "post",
+                                                      "thread",
+                                                      "realm",
+                                                      "zone",
+                                                      "collection",
+                                                      "conversation"
+                                                    ]
+                                                  },
+                                                  "id": {
+                                                    "format": "uuid",
+                                                    "type": "string"
+                                                  }
+                                                },
+                                                "required": [
+                                                  "family",
+                                                  "id"
+                                                ],
+                                                "type": [
+                                                  "object",
+                                                  "null"
+                                                ]
+                                              }
+                                            },
+                                            "required": [
+                                              "id",
+                                              "target",
+                                              "subjectId",
+                                              "note",
+                                              "addedAt"
+                                            ],
+                                            "type": [
+                                              "object",
+                                              "null"
+                                            ]
+                                          },
+                                          "inPlan": {
+                                            "type": "boolean"
+                                          },
+                                          "noteChanged": {
+                                            "type": "boolean"
+                                          },
+                                          "personalNote": {
+                                            "type": [
+                                              "string",
+                                              "null"
+                                            ]
+                                          },
+                                          "position": {
+                                            "maximum": 10,
+                                            "minimum": 1,
+                                            "type": "integer"
+                                          }
+                                        },
+                                        "required": [
+                                          "position",
+                                          "current",
+                                          "personalNote",
+                                          "inPlan",
+                                          "noteChanged"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "maxItems": 10,
+                                      "minItems": 1,
+                                      "type": "array"
+                                    }
+                                  },
+                                  "required": [
+                                    "copiedRevision",
+                                    "currentRevision",
+                                    "next",
+                                    "others",
+                                    "readings"
+                                  ],
+                                  "type": "object"
                                 },
                                 "title": {
                                   "type": "string"
