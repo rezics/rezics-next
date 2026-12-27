@@ -181,6 +181,34 @@ Ordinary new notes and later revisions follow the existing [collaboration rules]
 [Mounted examples](../stories/content/knowledge/knowledge-memo-insert.stories.tsx) include an
 intervening grant and a lost response.
 
+### Write from Connect
+
+[Copy a reviewed clip](../../../../docs/products/applications/connect.md#start-a-notebook-note)
+and open the existing Subject entry or notebook chooser. The [paste review](connect-insert.tsx)
+uses the owned blank editor and the same guarded first save as a saved memo, independent
+of memo permission. Closing or changing the destination discards the open review.
+Inserting preserves a custom title. One selected source can supply the default title.
+Changing the destination after insertion retains the draft and requires confirmation again.
+
+The [reader](connect-clips.ts) accepts the visible Markdown from
+[Connect](../../../browser-extension/README.md#prepare-a-clip-export), including
+[highlight locations](../../../browser-extension/README.md#highlights).
+Treat pasted evidence as unverified text. No clip ID, active link, managed reference,
+account read of the source or automatic clipboard access is implied. Choose passages in
+source order. Their citation is required. Each pasted source address and individual
+annotation starts excluded again. Body text can itself contain addresses.
+Deselecting a passage clears its annotation choice. Removing the last selection
+from a source clears its address approval.
+
+A second paste can contain the same words at a different position. Keep occurrences
+independent and flag equal citation text or an exact URL within the review. Never merge
+or search the notebook by title. Across pastes cap the review at 32 sources, 1 MiB
+and 10,000 lines. Compare each incoming citation and URL with at most 31 earlier
+ones. Reject the entire addition on malformed or ambiguous input, including sets with
+fenced code, leaving earlier choices intact. Check the [literal snapshot](memo-selection.ts)
+against the 2 MiB bound before preview. See the [comparison](../../../../docs/research/product-visits/webinbox.md)
+and the [signed-in chooser](../stories/content/knowledge/knowledge-create-entry.stories.tsx).
+
 ### Open an admitted document
 
 An admitted document provides a notebook return link in the main canvas even with navigation collapsed. Directory
