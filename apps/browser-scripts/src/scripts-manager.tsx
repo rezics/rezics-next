@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { CircleCheck, CodeXml, FileUp, Plus, RefreshCw } from 'lucide-react';
+import { CircleCheck, FileUp, Plus, RefreshCw } from 'lucide-react';
 import type { Request } from '@rezics/browser-sdk';
 import { LoadingFeedbackProvider, useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { ListRow, ListRowLink } from '@rezics/ui/list-row';
+import { ChoiceField } from '@rezics/ui/choice-field';
 import { ListToolbar } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -15,27 +16,48 @@ import { Services, useManagerServices, type ManagerServices } from './services';
 
 const pages = ['catalogue', 'community', 'installed', 'requests', 'sdk'];
 
-function catalogue(state: ManagerState, page: string, filter: string) {
+const scopes = [
+  { value: 'all', label: 'All installed' },
+  { value: 'updates', label: 'Updates available' },
+  { value: 'disabled', label: 'Disabled' },
+  { value: 'failed', label: 'Could not start' },
+] as const;
+type Scope = (typeof scopes)[number]['value'];
+
+function catalogue(state: ManagerState, installedOnly: boolean, filter: string, scope: Scope) {
   const { releases, installed } = state.book;
-  const query = filter.trim().toLowerCase();
-  const packages = new Set(
-    releases
-      .filter((row) =>
-        [row.name, row.namespace, row.description, row.author, ...row.sites].join(' ').toLowerCase().includes(query),
-      )
-      .map((row) => row.packageId),
-  );
-  return [...packages]
-    .flatMap((id) => {
-      const newest = latest(releases, id);
-      const entry = installed.find((item) => item.packageId === id);
-      const current = entry && releases.find((row) => sameRelease(entry, row));
-      const release = page === 'installed' ? current : newest;
+  const terms = filter.toLowerCase().split(/\s+/).filter(Boolean);
+  function matches(row: Release, sites = row.sites) {
+    const text = [row.name, row.namespace, row.version, row.description, row.author, ...sites].join(' ').toLowerCase();
+    return terms.every((term) => (/^\d+\.\d+\.\d+$/.test(term) ? row.version === term : text.includes(term)));
+  }
+
+  const entries = new Map(installed.map((item) => [item.packageId, item]));
+  return [...Map.groupBy(releases, (row) => row.packageId)]
+    .flatMap(([id, versions]) => {
+      const entry = entries.get(id);
+      const current = entry && versions.find((row) => sameRelease(entry, row));
+      if (installedOnly && (!current || !matches(current, entry?.sites))) return [];
+      const newest = latest(versions, id);
+      const update = current && current !== newest ? newest : undefined;
+      const status = entry && installationStatus(state, entry);
+      if (scope === 'updates' && !update) return [];
+      if (scope === 'disabled' && entry?.enabled) return [];
+      if (scope === 'failed' && !status?.failed) return [];
+      let release = installedOnly ? current : newest;
+      if (!installedOnly && release && !matches(release)) {
+        const matching = versions.filter((row) => matches(row));
+        if (!matching.length) return [];
+        release = latest(matching, id);
+      }
       if (!release) return [];
-      const status = entry && installationStatus(state, entry).label;
-      return [{ release, current, status, update: current && current !== newest ? newest : undefined }];
+      const sites = entry?.sites ?? [];
+      const host = sites.find((site) => terms.some((term) => site.includes(term))) ?? sites[0];
+      return [{ release, current, status, update, newest, host: host?.slice(8, -2), siteCount: sites.length }];
     })
-    .sort((a, b) => a.release.name.localeCompare(b.release.name));
+    .sort(
+      (a, b) => a.release.name.localeCompare(b.release.name) || a.release.namespace.localeCompare(b.release.namespace),
+    );
 }
 
 export function ScriptsManager({ services, mark = './mark.svg' }: { services: ManagerServices; mark?: string }) {
@@ -56,7 +78,9 @@ function App({ mark }: { mark: string }) {
   const [state, setState] = useState<ManagerState>();
   const [inbox, setInbox] = useState<Request[]>([]);
   const [path, setPath] = useState(services.path);
-  const [filter, setFilter] = useState('');
+  const [catalogueSearch, setCatalogueSearch] = useState('');
+  const [installedSearch, setInstalledSearch] = useState('');
+  const [installedScope, setInstalledScope] = useState<Scope>('all');
   const [draft, setDraft] = useState<string>();
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -137,7 +161,7 @@ function App({ mark }: { mark: string }) {
     setState(next);
     if (edit.type === 'save') {
       if (savingDraft) setDraft(undefined);
-      setFilter('');
+      setCatalogueSearch('');
       navigate(href('catalogue', readRelease(edit.source)));
       setNotice('Saved in your catalogue. Review site access before installing.');
     } else if (edit.type === 'apply') {
@@ -160,19 +184,19 @@ function App({ mark }: { mark: string }) {
     });
   }
 
-  const rows = state ? catalogue(state, page, filter) : [];
+  const installedOnly = page === 'installed';
+  const filter = installedOnly ? installedSearch : catalogueSearch;
+  const scope = installedOnly ? installedScope : 'all';
+  const emptyInstalled = installedOnly && !state?.book.installed.length;
+  const rows = state && (installedOnly || page === 'catalogue') ? catalogue(state, installedOnly, filter, scope) : [];
   const exact = state?.book.releases.find((release) => href(page, release) === path);
   const detail = path.includes('/');
-  const match = rows.some((row) => row.release.packageId === exact?.packageId);
-  const chosen = detail ? (match ? exact : undefined) : rows[0]?.release;
-  const outcome =
-    result &&
-    result !== 'unavailable' &&
-    result.revision === state?.book.revision &&
-    chosen &&
-    sameRelease(result.release, chosen)
-      ? result
-      : undefined;
+  const outcome = result && result !== 'unavailable' && result.revision === state?.book.revision ? result : undefined;
+  const saved = outcome && state?.book.releases.find((row) => sameRelease(row, outcome.release));
+  // Keep a completed change visible even when it removes the script from the filtered list.
+  const inScope = !installedOnly || state?.book.installed.some((item) => item.packageId === exact?.packageId);
+  const chosen = detail ? (inScope ? exact : undefined) : (saved ?? rows[0]?.release);
+  const outside = chosen && !rows.some((row) => row.release.packageId === chosen.packageId);
   const list = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const feedback = useRef<HTMLDivElement>(null);
@@ -190,32 +214,55 @@ function App({ mark }: { mark: string }) {
     } else if (previous.startsWith(path + '/')) {
       const packageId = previous.split('/')[1];
       const link = Array.from(list.current?.querySelectorAll('a') ?? []).find((a) => a.dataset.package === packageId);
-      link?.focus();
+      (link ?? list.current?.querySelector('input'))?.focus();
     }
   }, [path, detail]);
-  const title = page === 'installed' ? 'Installed' : 'Catalogue';
+  function refine(query: string, nextScope: Scope) {
+    if (installedOnly) {
+      setInstalledSearch(query);
+      setInstalledScope(nextScope);
+    } else setCatalogueSearch(query);
+    setResult(undefined);
+    if (detail) {
+      // Keep focus in the filter when returning from a desktop detail.
+      last.current = '#' + page;
+      navigate(last.current);
+    }
+  }
+  const title = installedOnly ? 'Installed' : 'Catalogue';
   return (
     <>
       <header className="mast">
         <div className="frame">
-          <a className="brand" href="#catalogue">
+          <a className="brand ui-touch-target" href="#catalogue">
             <img src={mark} alt="" width="28" height="28" />
             REZICS <span>Scripts</span>
           </a>
           <nav aria-label="Scripts">
             {pages.map((item) => (
-              <a key={item} href={'#' + item} aria-current={page === item ? 'page' : undefined}>
+              <a
+                key={item}
+                className="ui-touch-target"
+                href={'#' + item}
+                aria-current={page === item ? 'page' : undefined}
+              >
                 {item === 'sdk' ? 'SDK' : item[0]!.toUpperCase() + item.slice(1)}
                 {item === 'requests' && inbox.length > 0 && <strong> {inbox.length}</strong>}
               </a>
             ))}
           </nav>
           <div className="tools">
-            <Button size="sm" disabled={!state || busy} variant="outline" onClick={importFile}>
+            <Button
+              size="sm"
+              className="ui-control-sm"
+              disabled={!state || busy}
+              variant="outline"
+              onClick={importFile}
+            >
               <FileUp />
               Import
             </Button>
-            <Button size="sm" disabled={busy} onClick={() => openEditor()}>
+            <Button size="sm" className="ui-control-sm" variant="outline" disabled={busy} onClick={() => openEditor()}>
               <Plus />
               {draft !== undefined ? 'Draft' : 'New script'}
             </Button>
@@ -234,7 +281,7 @@ function App({ mark }: { mark: string }) {
                 </p>
               )}
             </div>
-            <Button variant="outline" size="sm" disabled={busy} onClick={() => refresh()}>
+            <Button variant="outline" size="sm" className="ui-control-sm" disabled={busy} onClick={() => refresh()}>
               <RefreshCw />
               {error ? 'Refresh access' : 'Check again'}
             </Button>
@@ -270,6 +317,7 @@ function App({ mark }: { mark: string }) {
             />
             <Button
               variant="ghost"
+              className="ui-control"
               disabled={busy}
               onClick={() => {
                 setDraft(undefined);
@@ -285,34 +333,47 @@ function App({ mark }: { mark: string }) {
               <aside ref={list}>
                 <ListToolbar
                   label={title}
-                  scope={<h1>{title}</h1>}
-                  scopeClassName="basis-full"
+                  scope={
+                    <>
+                      <h1>{title}</h1>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="ui-touch-target"
+                        aria-label="Refresh access"
+                        disabled={busy}
+                        onClick={() => refresh()}
+                      >
+                        <RefreshCw />
+                      </Button>
+                    </>
+                  }
+                  scopeClassName="basis-full justify-between"
                   className="gap-y-2"
                   filters={
-                    <Input
-                      className="min-w-0 flex-1"
-                      aria-label="Search scripts"
-                      placeholder="Search scripts or sites"
-                      type="search"
-                      value={filter}
-                      onChange={(event) => setFilter(event.target.value)}
-                    />
-                  }
-                  actions={
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="ui-touch-target"
-                      aria-label="Refresh access"
-                      disabled={busy}
-                      onClick={() => refresh()}
-                    >
-                      <RefreshCw />
-                    </Button>
+                    !emptyInstalled && (
+                      <>
+                        <Input
+                          aria-label="Search scripts"
+                          placeholder={installedOnly ? 'Name, version or saved site' : 'Name, version or site'}
+                          type="search"
+                          value={filter}
+                          onChange={(event) => refine(event.target.value, scope)}
+                        />
+                        {installedOnly && (
+                          <ChoiceField
+                            aria-label="Filter installed scripts"
+                            value={scope}
+                            items={scopes}
+                            onValueChange={(value) => refine(filter, value)}
+                          />
+                        )}
+                      </>
+                    )
                   }
                 />
                 <ul>
-                  {rows.map(({ release, current, status, update }) => {
+                  {rows.map(({ release, current, status, update, newest, host, siteCount }) => {
                     const active = detail && release.packageId === chosen?.packageId;
                     return (
                       <ListRow key={release.packageId} forceOverlay={active}>
@@ -321,27 +382,67 @@ function App({ mark }: { mark: string }) {
                           href={href(page, release)}
                           aria-current={active ? 'true' : undefined}
                         >
-                          {release.name}
+                          {release.name} · {release.namespace} · {release.version}
                         </ListRowLink>
-                        <CodeXml size={18} />
                         <div>
-                          <b>{release.name}</b>
+                          <div className="line">
+                            <b>{release.name}</b>
+                            <span className="version">{release.version}</span>
+                          </div>
                           <p>
-                            {release.namespace === bundledNamespace
-                              ? 'Bundled'
-                              : release.namespace === 'local'
-                                ? 'Local file'
-                                : 'Local · ' + release.namespace}{' '}
-                            · {current?.version ?? release.version}
-                            {current && ' · ' + status}
+                            {release.namespace}
+                            {release.namespace === bundledNamespace && ' · Bundled'}
                           </p>
-                          {update && <strong>Update to {update.version} available</strong>}
+                          {installedOnly && host && (
+                            <p>
+                              {host}
+                              {siteCount > 1 && ' + ' + (siteCount - 1)}
+                            </p>
+                          )}
+                          {current && (
+                            <p>
+                              {!installedOnly &&
+                                (release === current ? 'Installed · ' : `Installed ${current.version} · `)}
+                              {status?.label}
+                            </p>
+                          )}
+                          {update && release === current && <strong>Update to {update.version} available</strong>}
+                          {update && release === update && <strong>Update available</strong>}
+                          {release !== current && newest && release !== newest && (
+                            <strong>Latest {newest.version}</strong>
+                          )}
                         </div>
                       </ListRow>
                     );
                   })}
                 </ul>
-                {!rows.length && <p>{filter ? 'No matches.' : 'No installed scripts yet.'}</p>}
+                {!rows.length &&
+                  (emptyInstalled ? (
+                    <div>
+                      <p>No installed scripts yet.</p>
+                      <a className="link ui-touch-target" href="#catalogue">
+                        Browse the catalogue
+                      </a>
+                    </div>
+                  ) : (
+                    <div>
+                      <p role="status">
+                        {scope === 'updates' && !filter.trim()
+                          ? 'No updates in your catalogue.'
+                          : 'No matching scripts.'}
+                      </p>
+                      <Button
+                        variant="outline"
+                        className="ui-control"
+                        onClick={() => {
+                          refine('', 'all');
+                          list.current?.querySelector('input')?.focus();
+                        }}
+                      >
+                        Clear filters
+                      </Button>
+                    </div>
+                  ))}
               </aside>
               {chosen ? (
                 <Review
@@ -352,35 +453,26 @@ function App({ mark }: { mark: string }) {
                   state={state}
                   release={chosen}
                   busy={busy}
-                  result={outcome}
+                  result={chosen === saved ? outcome : undefined}
+                  inbox={inbox}
+                  outside={!!outside}
                   retry={() => refresh(chosen)}
-                  clearSearch={() => setFilter('')}
+                  clearSearch={() => {
+                    setInstalledSearch('');
+                    setInstalledScope('all');
+                  }}
                   submit={(edit) => void run(() => apply(edit))}
                   edit={openEditor}
                 />
               ) : (
-                <div className="empty">
-                  {detail && !match && <p>This release is outside the current list.</p>}
-                  {detail && rows.length ? (
-                    <a className="link" href={'#' + page}>
+                detail && (
+                  <div className="empty">
+                    <p>This release is no longer in {title}.</p>
+                    <a className="link ui-touch-target" href={'#' + page}>
                       Show {title}
                     </a>
-                  ) : filter ? (
-                    <Button
-                      variant="outline"
-                      onClick={() => {
-                        setFilter('');
-                        navigate('#' + page);
-                      }}
-                    >
-                      Clear search
-                    </Button>
-                  ) : (
-                    <a className="link" href="#catalogue">
-                      Browse the catalogue
-                    </a>
-                  )}
-                </div>
+                  </div>
+                )
               )}
             </div>
           )

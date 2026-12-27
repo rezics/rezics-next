@@ -340,7 +340,14 @@ function LayoutFromTabs({ space, tabs, close, saved }: WindowProps & Close & { s
           </Label>
           <div className="actions justify-between">
             <strong>Opening order · {selected.length}</strong>
-            <Button type="button" size="sm" variant="outline" disabled={saving} onClick={() => setReview(false)}>
+            <Button
+              type="button"
+              size="sm"
+              className="ui-control-sm"
+              variant="outline"
+              disabled={saving}
+              onClick={() => setReview(false)}
+            >
               Change tabs
             </Button>
           </div>
@@ -390,6 +397,7 @@ function LayoutFromTabs({ space, tabs, close, saved }: WindowProps & Close & { s
                   type="button"
                   variant="ghost"
                   size="sm"
+                  className="ui-control-sm"
                   disabled={!ids.length && !visible.length}
                   onClick={() => select(ids.length ? [] : page.map((tab) => tab.tabId))}
                 >
@@ -401,7 +409,9 @@ function LayoutFromTabs({ space, tabs, close, saved }: WindowProps & Close & { s
                   <Button
                     type="button"
                     size="sm"
+                    className="ui-control-sm aria-disabled:pointer-events-none aria-disabled:text-muted-foreground"
                     variant="outline"
+                    focusableWhenDisabled
                     disabled={!start}
                     onClick={() => setStart(start - layoutLimit)}
                   >
@@ -413,7 +423,9 @@ function LayoutFromTabs({ space, tabs, close, saved }: WindowProps & Close & { s
                   <Button
                     type="button"
                     size="sm"
+                    className="ui-control-sm aria-disabled:pointer-events-none aria-disabled:text-muted-foreground"
                     variant="outline"
+                    focusableWhenDisabled
                     disabled={start + page.length === visible.length}
                     onClick={() => setStart(start + layoutLimit)}
                   >

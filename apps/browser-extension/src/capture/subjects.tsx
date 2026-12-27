@@ -147,7 +147,7 @@ export function Subjects({
           <h3 className="min-w-0 flex-1" ref={heading} tabIndex={-1} dir="auto">
             {hint || 'Subject'} {(!hint || tie) && <Reference id={chosen} label="Subject" />}
           </h3>
-          <Button variant="ghost" size="sm" onClick={() => assign('')}>
+          <Button className="ui-control-sm" variant="ghost" size="sm" onClick={() => assign('')}>
             {clip ? 'Unlink' : 'Change'}
           </Button>
         </div>
@@ -159,7 +159,7 @@ export function Subjects({
   return (
     <section className="stack">
       {!clip && (
-        <Button variant="outline" disabled={busy} onClick={() => void readCurrentPage()}>
+        <Button className="ui-control" variant="outline" disabled={busy} onClick={() => void readCurrentPage()}>
           Use this page
         </Button>
       )}
@@ -168,12 +168,22 @@ export function Subjects({
           <p className="clip-subtle">Choose a clue to use as the query.</p>
           <div className="row">
             {sourceId && (
-              <Button size="sm" variant="outline" onClick={() => changeQuery(webOrigin + '/en/subjects/' + sourceId)}>
+              <Button
+                className="ui-control-sm"
+                size="sm"
+                variant="outline"
+                onClick={() => changeQuery(webOrigin + '/en/subjects/' + sourceId)}
+              >
                 Use Subject link
               </Button>
             )}
             {source.quote && [...source.quote.exact].length <= 64 && (
-              <Button size="sm" variant="outline" onClick={() => changeQuery(source.quote!.exact)}>
+              <Button
+                className="ui-control-sm"
+                size="sm"
+                variant="outline"
+                onClick={() => changeQuery(source.quote!.exact)}
+              >
                 Use passage
               </Button>
             )}
@@ -182,13 +192,13 @@ export function Subjects({
                 key={item.source + ':' + item.value}
                 size="sm"
                 variant="outline"
-                className="ui-control-sm max-w-full whitespace-normal wrap-anywhere"
+                className="ui-control-sm"
                 onClick={() => changeQuery(item.value)}
               >
                 {item.source} · {item.value}
               </Button>
             ))}
-            <Button size="sm" variant="ghost" onClick={() => changeQuery(source.title)}>
+            <Button className="ui-control-sm" size="sm" variant="ghost" onClick={() => changeQuery(source.title)}>
               Use title
             </Button>
           </div>
@@ -222,7 +232,7 @@ export function Subjects({
               : 'Look up sends only this search to REZICS.'}
         </p>
         <div className="row">
-          <Button type="submit" size="sm" disabled={!valid || busy}>
+          <Button className="ui-control-sm" type="submit" size="sm" disabled={!valid || busy}>
             <Search aria-hidden />
             {busy ? 'Looking up…' : 'Look up'}
           </Button>
@@ -252,7 +262,7 @@ export function Subjects({
           <p className="clip-subtle">Verify the destination yourself before using a link without a public preview.</p>
           <div className="row">
             <Open href={webOrigin + '/en/subjects/' + pasted}>Verify Subject</Open>
-            <Button type="button" size="sm" onClick={() => assign(pasted)}>
+            <Button className="ui-control-sm" type="button" size="sm" onClick={() => assign(pasted)}>
               {clip ? 'Link without preview' : 'Choose without preview'}
             </Button>
           </div>

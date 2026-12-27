@@ -50,7 +50,8 @@ A confirmed passage save marks that same details button so the bar stays clear o
 One work holds one server checkpoint. Show the admitted version and language with the saved chapter, even
 when a newer publication repeats its title. Capture the passage before asking about replacement. Ask when the
 catalogue or publication changes, the same occurrence resolves to another body, the saved place is withheld,
-or a chapter-only save would lose a passage. Render no withheld metadata. Cancel leaves the saved place intact.
+a chapter-only save would lose a passage, or a [reread](progress.md#reread-without-moving-a-saved-passage)
+would replace a passage. Render no withheld metadata. Cancel leaves the saved place intact.
 Confirmation uses the original selection and observed revision. Keep the explicit device choice separate and
 ordinary saves in the same publication immediate.
 Keep a chapter-only confirmation explicit when there was no visible passage to save. A failed checkpoint read has

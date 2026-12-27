@@ -345,7 +345,7 @@ body {
 }
 
 .folder-heading > button:first-child {
-  @apply h-auto min-h-10 min-w-0 flex-1 justify-start gap-2 rounded-lg px-1.5 text-start font-semibold whitespace-normal;
+  @apply min-w-0 flex-1 justify-start gap-2 rounded-lg px-1.5 text-start font-semibold;
 }
 .folder-heading > button[aria-expanded]:not(:hover, [data-drop]) {
   background: transparent;
@@ -368,6 +368,12 @@ body {
   }
   .desk .row-main {
     @apply py-1;
+  }
+  .tab-group .row-main {
+    @apply grid grid-cols-1 gap-0;
+  }
+  .tab-group .row-main > small {
+    @apply ms-0;
   }
   .desk .tile {
     @apply size-7;

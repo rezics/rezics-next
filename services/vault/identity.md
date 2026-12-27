@@ -22,6 +22,17 @@ access to a vault returns HTTP 403 and leaves the device session active. Require
 reverse proxy to limit unauthenticated starts, submissions and polls. Do not log bodies, authorization,
 cookies, sign-in queries or callback parameters. Serve the public endpoints over HTTPS.
 
+## Manual pairing page
+
+Use the single column from [Vault setup](../../apps/vault/src/onboarding.tsx) on the
+[browser page](src/pairing-page.ts). A card adds a second set of margins that can push the
+notice out of view on narrow phones. Keep the notice in normal flow so it can wrap
+and scroll. On short screens, tighten the gaps while keeping controls at least 44 CSS pixels tall.
+
+Use the [shared neutral palette and font stacks](../../packages/ui/src/styles.css) with local
+font fallbacks. The page stands alone without the app bundle or font downloads. Keep the
+keyboard outline outside the field so the error border stays visible when focus returns.
+
 ## REZICS Account
 
 Hosted sync is a closed beta. [Vault Web](../../apps/vault/hosted-web.md) handles browser

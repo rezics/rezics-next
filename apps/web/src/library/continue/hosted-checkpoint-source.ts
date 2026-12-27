@@ -2,7 +2,12 @@ import type { KernelClient } from '@rezics/client';
 import * as v from 'valibot';
 import { canonicalLanguageKey } from '@rezics/definitions/language';
 import { checkpointAddressSchema, checkpointBody, readingAddressSchema } from '../../books/reader/checkpoint-api';
-import { chapterTargetInBook, hostedBodySchema, hostedId as id, hostedTargetSchema } from '../../books/reader/native-api';
+import {
+  chapterTargetInBook,
+  hostedBodySchema,
+  hostedId as id,
+  hostedTargetSchema,
+} from '../../books/reader/native-api';
 import { sameBookBody } from '../../books/reader/source';
 import type { Locale } from '../../paraglide/runtime.js';
 
@@ -100,6 +105,7 @@ export type HostedCheckpointHref = (
     bodyRevision: string;
     bodySha256: string;
     view: 'chapter';
+    start?: 'chapter';
   } & ({ bodyPost: string } | { bodyDocument: string }),
 ) => string;
 
@@ -141,6 +147,7 @@ export function hostedCheckpointHref(
   item: HostedProgressSource & { subjectId: string },
   locale: Locale,
   href: HostedCheckpointHref,
+  start?: 'chapter',
 ) {
   return href(item.catalogueId, locale, {
     subject: item.subjectId,
@@ -151,6 +158,7 @@ export function hostedCheckpointHref(
     bodyRevision: item.targetRevisionId,
     bodySha256: item.targetSha256,
     view: 'chapter',
+    ...(start ? { start } : {}),
   });
 }
 

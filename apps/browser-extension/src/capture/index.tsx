@@ -84,7 +84,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
       {current && request && (
         <div className="notice stack mb-4" role="status">
           <p>Close this clip to continue with the new menu request.</p>
-          <Button variant="outline" size="sm" onClick={onHandled}>
+          <Button className="ui-control-sm" variant="outline" size="sm" onClick={onHandled}>
             Dismiss request
           </Button>
         </div>
@@ -95,6 +95,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
             <nav className="row justify-between" aria-label="Clipper tools">
               {(['new', 'saved', 'subjects'] as const).map((id) => (
                 <Button
+                  className="ui-control-sm"
                   key={id}
                   size="sm"
                   variant="ghost"
@@ -122,6 +123,7 @@ export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, re
                       Site template
                     </h1>
                     <Button
+                      className="ui-control-sm"
                       variant="ghost"
                       size="sm"
                       disabled={busy}

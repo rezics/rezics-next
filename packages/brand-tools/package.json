@@ -3,6 +3,10 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./native-page": {
+      "types": "./native-page.d.mts",
+      "default": "./native-page.mjs"
+    },
     "./web": {
       "types": "./web.d.mts",
       "default": "./web.mjs"
@@ -13,6 +17,8 @@
     }
   },
   "dependencies": {
+    "@fontsource-variable/manrope": "6.0.0",
+    "postcss": "8.5.35",
     "sharp": "0.35.6"
   }
 }

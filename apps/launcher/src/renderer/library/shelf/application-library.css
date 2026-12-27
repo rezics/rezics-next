@@ -40,10 +40,6 @@
 .shelf-heading.app-heading {
   gap: 14px;
 }
-.shelf-heading .app-add[data-slot='button'] {
-  color: var(--primary-foreground);
-  font-size: 13px;
-}
 .app-shortcuts {
   margin: 6px 0 22px;
 }

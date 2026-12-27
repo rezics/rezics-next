@@ -88,7 +88,6 @@ export function LibraryLayoutSwitch({
         { value: 'list', label: list, icon: <List /> },
       ]}
       onValueChange={onLayoutChange}
-      className="grid-switch"
     />
   );
 }
@@ -291,7 +290,7 @@ export function InstalledGames({
       {games.length ? (
         <>
           {from > 0 && (
-            <Button className="mb-5" variant="outline" onClick={() => setEarlier(earlier + 1)}>
+            <Button className="ui-control mb-5" variant="outline" onClick={() => setEarlier(earlier + 1)}>
               Show previous games ({from})
             </Button>
           )}
@@ -320,7 +319,7 @@ export function InstalledGames({
             })}
           </ul>
           {to < games.length && (
-            <Button className="my-5" variant="outline" onClick={() => setLater(later + 1)}>
+            <Button className="ui-control my-5" variant="outline" onClick={() => setLater(later + 1)}>
               Show more games ({games.length - to})
             </Button>
           )}
@@ -378,8 +377,8 @@ const GameTile = memo(function GameTile({
         favorite={
           library && (
             <Button
-              className="favorite-game"
-              size="icon-xs"
+              className="ui-touch-target"
+              size="icon-sm"
               variant="ghost"
               aria-pressed={favorite}
               title={favorite ? 'Unfavorite across workspaces' : 'Favorite across workspaces'}

@@ -167,6 +167,10 @@ native hosts, it builds a Linux AppImage, macOS DMG, or Windows NSIS installer w
 The target desktop environment controls its installed protocol association. Desktop requires a
 working Chromium sandbox on each host.
 
+The [local shell](src/shell.html) shares [offline presentation](../../packages/ui/README.md#pages-outside-the-app)
+with Android. The package includes its own stylesheet, mark and Manrope face. Keep Open next to the address
+in a wide window. A validation message goes below the address so it cannot move the submit button during correction.
+
 Both windows and the installers use [the REZICS mark](../../packages/ui/brand/rezics.svg).
 The build renders the window icon under `.temp/app`. Packaging adds Linux launcher sizes or the
 macOS app and disk image icon. Windows uses the same multi-size ICO for its executable, NSIS

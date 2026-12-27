@@ -1,12 +1,13 @@
 import { catalogueStressVolumeSubject, mangaCatalogueStress } from '../fixtures/book-catalogue-stress';
 import { discoveryArtwork } from '../fixtures/manga-anime-discovery-artwork';
-import { catalogueExamples } from './catalogue-showcase';
+import { catalogueExamples, catalogueSummary } from './catalogue-showcase';
 
 // Reuse the published catalogue fixture so each volume opens its own twelve chapters.
 // Only these stories enrich its otherwise sparse Subject records with art and credits.
 export type ArcInterruption = 'invalid' | 'withheld' | 'unavailable';
-let visit: { interruption: ArcInterruption | undefined; interrupted: boolean } | undefined;
-export function prepareNarrativeShowcase(interruption?: ArcInterruption) {
+type Interruption = ArcInterruption | 'chapters';
+let visit: { interruption: Interruption | undefined; interrupted: boolean } | undefined;
+export function prepareNarrativeShowcase(interruption?: Interruption) {
   const current = { interruption, interrupted: false };
   visit = current;
   return () => {
@@ -36,14 +37,18 @@ const chapters = [
   item(402, 'schema:Chapter', 'A Ticket for Kiri'),
   item(403, 'schema:Chapter', 'Extra · A Night at the Depot'),
 ];
+const season = item(404, 'schema:TVSeason', 'After the Last Tram · Season 1');
+const laterChapters = Array.from({ length: 23 }, (_, i) => item(405 + i, 'schema:Chapter', 'Station ' + (i + 3)));
 const collected = () =>
   chapters.slice(0, 2).map((chapter, index) => fact('rezics:chapter', chapter.id, [position(index + 1)]));
 const series = {
   ...item(1, mangaCatalogueStress.type, mangaCatalogueStress.label, [
     ...publication(),
     date('2021-08-19'),
+    fact('rezics:crossMediaCounterpart', season.id),
     ...collected(),
     fact('rezics:chapter', chapters[2]!.id, [snak('schema:position', '2.5')]),
+    ...laterChapters.map((chapter, index) => fact('rezics:chapter', chapter.id, [position(index + 3)])),
     fact('wdt:P2635', {
       amount: `+${mangaCatalogueStress.volumeCount * mangaCatalogueStress.chaptersPerVolume}`,
       unit: 'http://www.wikidata.org/entity/Q1980247',
@@ -76,6 +81,9 @@ const volumes = Array.from({ length: mangaCatalogueStress.volumeCount }, (_, ind
       date(`${2021 + Math.floor(index / 2)}-${index % 2 ? '12' : '08'}-19`),
       fact('wdt:P179', series.id, [position(number)]),
       ...(index === 0 ? collected() : []),
+      ...(index === 1
+        ? laterChapters.slice(10, 22).map((chapter, i) => fact('rezics:chapter', chapter.id, [position(i + 1)]))
+        : []),
       ...(index === 0
         ? [
             synopsis(
@@ -110,6 +118,8 @@ const items = [
   arc,
   ...volumes,
   ...chapters,
+  ...laterChapters,
+  season,
   item(21, 'schema:Person', 'Rei Miyata'),
   item(22, 'schema:Person', 'Noa Hara'),
   item(23, 'schema:Organization', 'Lantern Press'),
@@ -125,6 +135,18 @@ export const routes = catalogueRoutes({
   items,
   // Recovery visits split the same disclosed works across two pages and interrupt only the first continuation.
   listing: (subject, query) => {
+    if (visit?.interruption === 'chapters') {
+      if (
+        subject === series &&
+        query.get('property') === 'rezics:chapter' &&
+        query.has('cursor') &&
+        !visit.interrupted
+      ) {
+        visit.interrupted = true;
+        return { status: 503 };
+      }
+      return;
+    }
     if (!visit?.interruption || subject !== arc || query.get('property') !== 'rezics:storyArc') return;
     if (query.has('cursor') && !visit.interrupted) {
       visit.interrupted = true;
@@ -148,4 +170,47 @@ export const routes = catalogueRoutes({
             title: 'Which stops are on the foldout map?',
             body: 'My edition has a map of the first three lines. Did any of the later volumes include a new one?',
           },
+});
+
+// The ordinary sample catalogue pages from the beginning. Chapter returns also request the
+// rows before the selected placement in reverse order. Keep this example's decimal positions.
+routes.unshift({
+  method: 'GET',
+  path: /^\/v1\/subjects\/([^/]+)\/relations$/,
+  story: ({ request, match }) => {
+    const query = new URL(request.url).searchParams;
+    const holder = items.find((item) => item.id === match?.[1]);
+    if (!visit || !holder || query.get('property') !== 'rezics:chapter') return;
+    const cursor = query.get('cursor');
+    if (!query.has('position') && !cursor?.startsWith('tram:')) return;
+    const rows = holder.statements['rezics:chapter'] ?? [];
+    const before = query.get('direction') === 'before';
+    const index = rows.findIndex((row) => {
+      const position = row.qualifiers.find((part) => part.property.id === 'schema:position')?.value;
+      return position?.type === 'value' && Number(position.content) >= Number(query.get('position'));
+    });
+    const anchor = index < 0 ? rows.length : index;
+    const start = cursor ? Number(cursor.slice(5)) : before ? rows.length - anchor : anchor;
+    const limit = Number(query.get('limit') ?? 20);
+    const window = (before ? [...rows].reverse() : rows).slice(start, start + limit);
+    return {
+      status: 200,
+      relations: window.map((statement) => {
+        const target = statement.value.type === 'value' && statement.value.content;
+        const chapter = items.find((item) => item.id === target)!;
+        return {
+          target,
+          statement,
+          label: chapter.labels.en,
+          type: chapter.type,
+          summary: catalogueSummary(chapter, null),
+          related: {},
+          external: null,
+        };
+      }),
+      next: start + limit < rows.length ? 'tram:' + (start + limit) : null,
+      count: { value: rows.length, exact: true },
+      freshness: { consistency: 'eventual', caught_up: true, target_seconds: 10 },
+    };
+  },
 });

@@ -66,12 +66,13 @@ export function SetList({
   }
 
   return (
-    <aside className="clip-sets">
+    <aside className="clip-sets rounded-2xl">
       <div className="row justify-between">
         <h2 tabIndex={-1} ref={heading}>
           Research sets
         </h2>
         <Button
+          className="ui-touch-target"
           variant="ghost"
           size="icon-sm"
           disabled={busy}
@@ -108,6 +109,7 @@ export function SetList({
               <FolderOpen aria-hidden />
             </Button>
             <Button
+              className="ui-touch-target"
               variant="ghost"
               size="icon-sm"
               disabled={busy}
@@ -133,15 +135,29 @@ export function SetList({
                   : 'Replace your current selection? Unsaved changes will be lost.'}
               </p>
               <div className="row">
-                <Button autoFocus variant="outline" size="sm" disabled={busy} onClick={cancel}>
+                <Button
+                  className="ui-control-sm"
+                  autoFocus
+                  variant="outline"
+                  size="sm"
+                  disabled={busy}
+                  onClick={cancel}
+                >
                   Cancel
                 </Button>
                 {confirm.action === 'remove' ? (
-                  <Button variant="destructive" size="sm" disabled={busy} onClick={() => void remove(set)}>
+                  <Button
+                    className="ui-control-sm"
+                    variant="destructive"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void remove(set)}
+                  >
                     Delete set
                   </Button>
                 ) : (
                   <Button
+                    className="ui-control-sm"
                     size="sm"
                     onClick={() => {
                       ask(undefined);
@@ -159,6 +175,7 @@ export function SetList({
       {(!!history.length || result?.more) && (
         <div className="row justify-between">
           <Button
+            className="ui-control-sm"
             variant="outline"
             size="sm"
             disabled={busy || !history.length}
@@ -167,6 +184,7 @@ export function SetList({
             Previous sets
           </Button>
           <Button
+            className="ui-control-sm"
             variant="outline"
             size="sm"
             disabled={busy || !result?.more}
@@ -336,7 +354,7 @@ export function SetReview({
             <Button
               variant="outline"
               size="sm"
-              className="clip-jump"
+              className="ui-control-sm clip-jump"
               onClick={() => {
                 output.current?.querySelector('textarea')?.focus({ preventScroll: true });
                 output.current?.scrollIntoView({ block: 'start' });
@@ -371,10 +389,10 @@ export function SetReview({
           </label>
           <small>Only the name and clip order are saved. Anyone using this profile can read them.</small>
           <div className="row">
-            <Button type="submit" size="sm" disabled={!name.trim() || busy}>
+            <Button className="ui-control-sm" type="submit" size="sm" disabled={!name.trim() || busy}>
               Save on device
             </Button>
-            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={cancel}>
+            <Button className="ui-control-sm" type="button" variant="ghost" size="sm" disabled={busy} onClick={cancel}>
               Cancel
             </Button>
           </div>
@@ -386,7 +404,7 @@ export function SetReview({
       {!complete && (clips || error) && (
         <div className="row">
           {clips && <p role="alert">Some clips are missing. Retry or remove them before exporting.</p>}
-          <Button size="sm" variant="outline" onClick={() => load([...ids])}>
+          <Button className="ui-control-sm" size="sm" variant="outline" onClick={() => load([...ids])}>
             Retry
           </Button>
         </div>
@@ -408,6 +426,7 @@ export function SetReview({
                     <strong>Clip {index + 1}</strong>
                     <div className="row">
                       <Button
+                        className="ui-touch-target"
                         variant="ghost"
                         size="icon-sm"
                         title="Move up"
@@ -418,6 +437,7 @@ export function SetReview({
                         <ArrowUp />
                       </Button>
                       <Button
+                        className="ui-touch-target"
                         variant="ghost"
                         size="icon-sm"
                         title="Move down"
@@ -428,6 +448,7 @@ export function SetReview({
                         <ArrowDown />
                       </Button>
                       <Button
+                        className="ui-touch-target"
                         variant="ghost"
                         size="icon-sm"
                         title="Remove from selection"
@@ -452,7 +473,7 @@ export function SetReview({
                         <p className="notice">Same source and content as clip {duplicate + 1}. Both will appear.</p>
                       )}
                       {clip.quote && (
-                        <blockquote className="clip-passage" tabIndex={0} dir="auto">
+                        <blockquote className="clip-passage rounded-e-xl" tabIndex={0} dir="auto">
                           {clip.quote.exact}
                         </blockquote>
                       )}
@@ -464,6 +485,7 @@ export function SetReview({
                         />
                       </div>
                       <Button
+                        className="ui-control-sm"
                         variant="outline"
                         size="sm"
                         disabled={busy}
