@@ -21,6 +21,8 @@ type Input<Writer> = {
 // Capture actual storage, including the narrow route indexes that can hold a whole small population on one leaf.
 const owners = [
   'core.receipt',
+  'core.record_history_source_set',
+  'core.record_history_source_set_copy',
   'editorial.write_basis',
   'access.resource_initialization',
   'access.resource_role_grant',

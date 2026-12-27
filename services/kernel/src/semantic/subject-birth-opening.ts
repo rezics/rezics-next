@@ -61,7 +61,7 @@ export function birthFields(facts: readonly Fact[], selection: DefinitionRelease
 type Opened = {
   plan: SubjectFactPlan | undefined;
   facts: readonly Fact[];
-  revision: number;
+  incarnation: string;
   details: Map<string, ItemTypeDetails>;
   named: { id: string; type: string; order: string } | undefined;
 };
@@ -107,7 +107,7 @@ export function prepareBirthHolder(
 /** Only a receipt miss can reach this scalar subquery. A mapped original
  * needs the real terminal protocol. Invalid or cross-home target groups go
  * through normal validation without any preliminary write. The insert still
- * checks the original agent and allocates its own native Source revision.
+ * checks the original agent and allocates its own native Source set incarnation.
  */
 export function planBookBirth(
   body: object,
@@ -210,17 +210,12 @@ export function planBookBirth(
       enroll: () => enrollRevisionErasureSource(tx, target.route, target.id, 1, true, receipt, true),
       accept(json) {
         const { birth, targets, labels } = JSON.parse(json) as {
-          birth: { denied: boolean; source_revision: number };
+          birth: { denied: boolean; source_incarnation: string };
           targets: Array<{ id: string; type: string; agent_account_id: null; agent_verified: boolean }>;
           labels: Record<string, string> | null;
         };
         if (birth.denied === true) throw new AccountAgentWriteDeniedError(target.id);
-        if (
-          birth.denied !== false ||
-          !Number.isSafeInteger(birth.source_revision) ||
-          birth.source_revision < 1 ||
-          targets.length !== ids.length
-        )
+        if (birth.denied !== false || typeof birth.source_incarnation !== 'string' || targets.length !== ids.length)
           throw new TypeError('Invalid opening Subject result');
         const details = new Map<string, ItemTypeDetails>();
         for (const row of targets) {
@@ -232,7 +227,7 @@ export function planBookBirth(
           labels && sole && namedRoute !== null
             ? { id: sole.id, type: sole.type, order: labelOrderKey(labels) }
             : undefined;
-        allocated.set(tx, { plan, facts, revision: birth.source_revision, details, named });
+        allocated.set(tx, { plan, facts, incarnation: birth.source_incarnation, details, named });
       },
     };
   });

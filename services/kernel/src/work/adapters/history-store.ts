@@ -98,7 +98,7 @@ export function createNativeHistoryAssociation(): HistoryAssociationPort {
         );
         if (copies.rows.length > 16) throw new TypeError('Too many original work record sources');
         const sets = await tx.query(
-          `SELECT source_partition,set_locator,set_revision,original_transaction,original_position,producer_version
+          `SELECT source_partition,original_transaction,set_incarnation,original_position,producer_version
            FROM core.record_history_source_set_copy
            WHERE partition_no=$1 AND artifact_type='durable-work/v1' AND locator=$2 LIMIT 2`,
           [sourcePartition, locator],
@@ -150,21 +150,20 @@ export function createNativeHistoryAssociation(): HistoryAssociationPort {
       for (const set of sets) {
         await tx.query(
           `INSERT INTO core.record_history_source_set_copy
-           (source_partition,set_locator,set_revision,partition_no,artifact_type,locator,
-            original_transaction,original_position,producer_version)
-           VALUES($1,$2,$3,0,'durable-work/v1',$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
+           (source_partition,original_transaction,set_incarnation,partition_no,artifact_type,locator,
+            original_position,producer_version)
+           VALUES($1,$2,$3,0,'durable-work/v1',$4,$5,$6) ON CONFLICT DO NOTHING`,
           [
             set.source_partition,
-            set.set_locator,
-            set.set_revision,
-            locator,
             set.original_transaction,
+            set.set_incarnation,
+            locator,
             set.original_position,
             set.producer_version,
           ],
         );
         const accepted = await tx.query(
-          `SELECT source_partition,set_locator,set_revision,original_transaction,original_position,producer_version
+          `SELECT source_partition,original_transaction,set_incarnation,original_position,producer_version
            FROM core.record_history_source_set_copy
            WHERE partition_no=0 AND artifact_type='durable-work/v1' AND locator=$1 FOR SHARE`,
           [locator],
@@ -173,8 +172,7 @@ export function createNativeHistoryAssociation(): HistoryAssociationPort {
         if (
           !row ||
           row.source_partition !== set.source_partition ||
-          !Buffer.from(row.set_locator as Uint8Array).equals(Buffer.from(set.set_locator as Uint8Array)) ||
-          !Buffer.from(row.set_revision as Uint8Array).equals(Buffer.from(set.set_revision as Uint8Array)) ||
+          row.set_incarnation !== set.set_incarnation ||
           row.original_transaction !== set.original_transaction ||
           row.original_position !== set.original_position ||
           row.producer_version !== set.producer_version

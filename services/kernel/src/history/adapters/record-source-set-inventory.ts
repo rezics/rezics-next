@@ -93,7 +93,7 @@ export async function prepareRecordHistorySourceSetPage(
     if (
       snapshot.locator.partition !== set.locator.partition ||
       snapshot.locator.transactionId !== set.locator.transactionId ||
-      snapshot.locator.revision !== set.locator.revision ||
+      snapshot.locator.incarnation !== set.locator.incarnation ||
       snapshot.digest !== set.digest ||
       snapshot.members !== set.members
     )
@@ -130,41 +130,35 @@ export async function enrollRecordHistorySourceSets(
     const storageKey = recordSourceSetStorageKey(set.locator);
     await tx.query(
       `INSERT INTO core.record_history_purge_set
-       (source_key,deletion_generation,source_partition,set_locator,set_revision,original_transaction,member_count,native_revision,snapshot_digest)
-       VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING`,
-      [key, generation, ...storageKey, set.locator.transactionId, set.members, set.locator.revision, set.digest],
+       (source_key,deletion_generation,source_partition,original_transaction,set_incarnation,member_count,snapshot_digest)
+       VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
+      [key, generation, ...storageKey, set.members, set.digest],
     );
     const enrolled = await tx.query(
-      `SELECT original_transaction,member_count,native_revision,snapshot_digest FROM core.record_history_purge_set
-       WHERE source_key=$1 AND deletion_generation=$2 AND source_partition=$3 AND set_locator=$4 AND set_revision=$5 FOR SHARE`,
+      `SELECT member_count,snapshot_digest FROM core.record_history_purge_set
+       WHERE source_key=$1 AND deletion_generation=$2
+         AND (source_partition,original_transaction,set_incarnation)=($3,$4,$5) FOR SHARE`,
       [key, generation, ...storageKey],
     );
     const retained = enrolled.rows[0];
-    if (
-      !retained ||
-      retained.original_transaction !== set.locator.transactionId ||
-      retained.member_count !== set.members ||
-      retained.native_revision !== set.locator.revision ||
-      retained.snapshot_digest !== set.digest
-    )
+    if (!retained || retained.member_count !== set.members || retained.snapshot_digest !== set.digest)
       throw new TypeError('Conflicting immutable native source set enrollment');
     // Exact native verification is the only path from unresolved metadata to snapshot.
     await tx.query(
       `UPDATE core.record_history_source_set SET metadata_state='native-snapshot',snapshot_digest=$4,member_count=$5
-       WHERE source_partition=$1 AND set_locator=$2 AND set_revision=$3 AND metadata_state='building'
-       AND native_revision=$6 AND original_transaction=$7`,
-      [...storageKey, set.digest, set.members, set.locator.revision, set.locator.transactionId],
+       WHERE (source_partition,original_transaction,set_incarnation)=($1,$2,$3) AND metadata_state='building'`,
+      [...storageKey, set.digest, set.members],
     );
+    // An absent association is possible. An association with a different incarnation is a conflict.
     const original = await tx.query(
-      `SELECT original_transaction,native_revision,snapshot_digest,member_count,metadata_state
-       FROM core.record_history_source_set WHERE source_partition=$1 AND set_locator=$2 AND set_revision=$3 FOR SHARE`,
-      storageKey,
+      `SELECT set_incarnation,snapshot_digest,member_count,metadata_state
+       FROM core.record_history_source_set WHERE source_partition=$1 AND original_transaction=$2 FOR SHARE`,
+      [set.locator.partition, set.locator.transactionId],
     );
     const row = original.rows[0];
     if (
       row &&
-      (row.original_transaction !== set.locator.transactionId ||
-        row.native_revision !== set.locator.revision ||
+      (row.set_incarnation !== set.locator.incarnation ||
         row.snapshot_digest !== set.digest ||
         row.member_count !== set.members ||
         row.metadata_state !== 'native-snapshot')
@@ -188,10 +182,9 @@ export async function readRecordHistorySourceSetCopies(
 ): Promise<RecordHistoryCopy[]> {
   if (limit < 1) return [];
   const sets = await tx.query(
-    `SELECT source_partition,set_locator,set_revision,original_transaction,member_count,native_revision,snapshot_digest
+    `SELECT source_partition,original_transaction,set_incarnation,member_count,snapshot_digest
      FROM core.record_history_purge_set WHERE source_key=$1 AND deletion_generation=$2
-     AND native_revision IS NOT NULL AND snapshot_digest IS NOT NULL
-     AND next_attempt<=now() ORDER BY next_attempt,source_partition,set_locator,set_revision LIMIT 1 FOR UPDATE`,
+     AND next_attempt<=now() ORDER BY next_attempt,source_partition,original_transaction LIMIT 1 FOR UPDATE`,
     [key, generation],
   );
   const row = sets.rows[0];
@@ -200,24 +193,23 @@ export async function readRecordHistorySourceSetCopies(
     locator: {
       partition: row.source_partition,
       transactionId: row.original_transaction,
-      revision: row.native_revision,
+      incarnation: row.set_incarnation,
     },
     digest: row.snapshot_digest,
     members: row.member_count,
   };
   validateNativeRecordSourceSetSnapshot(set);
   const storageKey = recordSourceSetStorageKey(set.locator);
-  if (!storageKey[1].equals(row.set_locator) || !storageKey[2].equals(row.set_revision))
-    throw new TypeError('Conflicting native source set storage key');
   const copies = await tx.query<RecordHistoryCopy>(
     `SELECT partition_no,artifact_type,locator,gap FROM core.record_history_source_set_copy
-     WHERE source_partition=$1 AND set_locator=$2 AND set_revision=$3 AND (state='pending' OR gap='record-source-native-release-pending') AND next_attempt<=now()
+     WHERE (source_partition,original_transaction,set_incarnation)=($1,$2,$3)
+       AND (state='pending' OR gap='record-source-native-release-pending') AND next_attempt<=now()
      ORDER BY next_attempt,partition_no,artifact_type,locator LIMIT $4`,
     [...storageKey, limit],
   );
   await tx.query(
     `UPDATE core.record_history_purge_set SET next_attempt=now()+interval '30 seconds'
-     WHERE source_key=$1 AND deletion_generation=$2 AND source_partition=$3 AND set_locator=$4 AND set_revision=$5`,
+     WHERE source_key=$1 AND deletion_generation=$2 AND (source_partition,original_transaction,set_incarnation)=($3,$4,$5)`,
     [key, generation, ...storageKey],
   );
   return copies.rows.map((copy) => ({ ...copy, sourceSet: set }));
@@ -235,7 +227,7 @@ export async function recordRecordHistoryCopyProgress(
     const set = copy.sourceSet;
     await tx.query(
       `UPDATE core.record_history_source_set_copy SET state=$7,gap=$8,next_attempt=now()+interval '30 seconds'
-       WHERE source_partition=$1 AND set_locator=$2 AND set_revision=$3
+       WHERE (source_partition,original_transaction,set_incarnation)=($1,$2,$3)
          AND partition_no=$4 AND artifact_type=$5 AND locator=$6`,
       [
         ...recordSourceSetStorageKey(set.locator),

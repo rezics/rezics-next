@@ -160,10 +160,14 @@ claim about older writers.
 
 History aliases the original opaque `SemanticRecordSourceSet` from [`semantic/record-source-set.ts`](../semantic/record-source-set.ts).
 Its source-owned `semanticRecordSourceSetLocator(tx,set)` validates the same command synchronously at declaration,
-before nested serialization. The actual locator is `{partition,transactionId,revision:number}`. History stores
-that identity and each actual codec/SDK-generated artifact in the same command transaction. The existing byte
-copy keys encode the transaction UUID and decimal revision for History indexing only; they are not Source APIs.
-The original transaction, fence position, copy keys and native serialization ordering remain intact.
+before nested serialization. The [native locator](../semantic/docs/lifecycle.md#native-command-record-sources)
+is `{partition,transactionId,incarnation}`. History stores one header per source partition and original
+transaction. Its immutable set incarnation, the transaction and the source partition travel together on
+each actual codec or SDK artifact association, including Work receiving copies. The two UUIDs stay typed.
+Producer version 1 describes the artifact contract. It carries no set identity. Position finalization
+matches the exact set and original partition. A conflicting incarnation, position or artifact owner
+aborts enrollment. Purge retains one verified incarnation per deletion generation, source and original,
+checks that same identity through physical minimization and includes it in the restartable receiving ID.
 
 A declared set may still be building. History persists `metadata_state='building'` with null member count and
 digest, then finalizes the generated command position before COMMIT in the existing order. This is unresolved

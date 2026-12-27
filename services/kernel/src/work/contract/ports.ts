@@ -137,6 +137,14 @@ export type SqlPort = {
   hasRetainedCopies(client: WorkQueryClient, workflowId: string): Promise<boolean>;
 };
 
+type HistorySetAssociation = Readonly<{
+  source_partition: number;
+  original_transaction: string;
+  set_incarnation: string;
+  original_position: string;
+  producer_version: number;
+}>;
+
 export type HistoryAssociationPort = {
   validateLocator(artifactType: 'durable-work/v1', locator: { artifactType: 'durable-work/v1'; workId: string }): void;
   validateScope(artifactType: 'durable-work/v1', scope: WorkHistoryScope): void;
@@ -165,7 +173,7 @@ export type HistoryAssociationPort = {
     source_transaction: string;
     state: string;
     recordCopies: readonly Record<string, unknown>[];
-    recordSets: readonly Record<string, unknown>[];
+    recordSets: readonly HistorySetAssociation[];
     recordLocator: Uint8Array;
   }>;
   withConnection<T>(pool: WorkPool, body: (tx: WorkQueryClient) => Promise<T>): Promise<T>;
@@ -181,7 +189,7 @@ export type HistoryAssociationPort = {
     copies: readonly Record<string, unknown>[],
     locator: Uint8Array,
   ): Promise<void>;
-  insertRecordSets(tx: WorkQueryClient, sets: readonly Record<string, unknown>[], locator: Uint8Array): Promise<void>;
+  insertRecordSets(tx: WorkQueryClient, sets: readonly HistorySetAssociation[], locator: Uint8Array): Promise<void>;
   markAdmitted(tx: WorkQueryClient, partition: number, workId: string): Promise<void>;
   settleOwner(
     tx: WorkQueryClient,

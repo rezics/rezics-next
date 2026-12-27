@@ -11,7 +11,6 @@ import {
   type SemanticRecordSourceSet,
   recordCommandRecordSourceSetCopy,
   recordCommandRecordSourceSetCopies,
-  validateRecordSourceSetCommitment,
 } from '../../src/history/adapters/record-source-set.ts';
 import { nativeRecordSourceSetProducer } from '../../src/history/adapters/record-source-set-native.ts';
 import { routeOf, partitionOf } from '../../src/route/route.ts';
@@ -110,23 +109,6 @@ test('both declaration forms close before serialization, including commands with
   });
 });
 
-test('the compact transport boundary retains 512 and opaque term-capable membership without accepting a member vector', () => {
-  // Shape validation is not issuance or evidence of 512 native facts. That positive case
-  // requires the absent Semantic immutable issuer/reverse index, not a fake candidate/set.
-  const commitment = {
-    sourcePartition: partition,
-    locator: new Uint8Array([1]),
-    revision: new Uint8Array([2]),
-    originalTransaction: randomUUID(),
-    memberCount: 512,
-  };
-  expect(() => validateRecordSourceSetCommitment(commitment)).not.toThrow();
-  expect(() => validateRecordSourceSetCommitment({ ...commitment, memberCount: 513 })).toThrow();
-  expect(() => validateRecordSourceSetCommitment({ ...commitment, memberCount: 0 })).toThrow();
-  const vector = { ...commitment, members: [source] };
-  expect(() => validateRecordSourceSetCommitment(vector)).toThrow();
-});
-
 // These are the original owner type, not a structurally compatible History brand.
 import type { SemanticRecordSourceSet as OwnerSourceSet } from '../../src/semantic/record-source-set.ts';
 import { currentCommand } from '../../src/command/command.ts';
@@ -170,17 +152,17 @@ function sourceSetCommand(value: unknown) {
 test('History preserves the original opaque type and structured native snapshot without a member vector', () => {
   expect(originalType).toBe(true);
   const snapshot = {
-    locator: { partition: 0, transactionId: randomUUID(), revision: 1 },
+    locator: { partition: 0, transactionId: Bun.randomUUIDv7(), incarnation: randomUUID() },
     digest: 'native-digest',
     members: 512,
   };
   expect(() => validateNativeRecordSourceSetSnapshot(snapshot)).not.toThrow();
   expect(() => validateNativeRecordSourceSetSnapshot({ ...snapshot, members: 513 })).toThrow();
   expect(() => validateNativeRecordSourceSetSnapshot({ ...snapshot, members: [source] } as never)).toThrow();
-  expect(recordSourceSetStorageKey(snapshot.locator)[2].toString()).toBe('1');
+  expect(() => recordSourceSetStorageKey({ ...snapshot.locator, incarnation: snapshot.locator.transactionId })).toThrow();
 });
 
-test('History consumes the actual Semantic one-set building seal locator revision and reverse index without provisional issuer fields or premature completeness, source and real copy associations commit atomically', async () => {
+test('History binds staged Work, receipt and outbox to the exact incarnation found by the native reverse index', async () => {
   const producer = actualProducer();
   const workId = randomUUID();
   let locator: import('../../src/semantic/record-source-set.ts').SemanticRecordSourceSetLocator | undefined;
@@ -206,15 +188,15 @@ test('History consumes the actual Semantic one-set building seal locator revisio
     // Re-enrolling the actual staged artifact keeps one copy under the same command.
     await recordCommandRecordSourceSetCopy(tx, { artifactType: 'durable-work/v1', workId }, null);
     const building = await tx.query(
-      `SELECT metadata_state,member_count,snapshot_digest,native_revision,original_position FROM core.record_history_source_set
-       WHERE source_partition=$1 AND set_locator=$2 AND set_revision=$3`,
+      `SELECT metadata_state,member_count,snapshot_digest,set_incarnation,original_position FROM core.record_history_source_set
+       WHERE (source_partition,original_transaction,set_incarnation)=($1,$2,$3)`,
       recordSourceSetStorageKey(locator),
     );
     expect(building.rows[0]).toEqual({
       metadata_state: 'building',
       member_count: null,
       snapshot_digest: null,
-      native_revision: locator.revision,
+      set_incarnation: locator.incarnation,
       original_position: null,
     });
     // Real membership becomes known after nested work serialization, before native commit.
@@ -230,13 +212,13 @@ test('History consumes the actual Semantic one-set building seal locator revisio
   expect(snapshot?.members).toBeGreaterThan(0);
   const original = await f.db.admin.query(
     `SELECT original_position::text FROM core.record_history_source_set
-     WHERE source_partition=$1 AND set_locator=$2 AND set_revision=$3`,
+     WHERE (source_partition,original_transaction,set_incarnation)=($1,$2,$3)`,
     recordSourceSetStorageKey(locator),
   );
   expect(original.rows).toEqual([{ original_position: String(result.position) }]);
   const copies = await f.db.admin.query(
     `SELECT artifact_type,locator,original_transaction,original_position FROM core.record_history_source_set_copy
-     WHERE source_partition=$1 AND set_locator=$2 AND set_revision=$3`,
+     WHERE (source_partition,original_transaction,set_incarnation)=($1,$2,$3)`,
     recordSourceSetStorageKey(locator),
   );
   expect(copies.rows.map((row) => row.artifact_type).sort()).toEqual([
@@ -278,7 +260,11 @@ test('History consumes the actual Semantic one-set building seal locator revisio
     expect(['progress', 'complete']).toContain(page.state);
     expect(page.sets.length).toBeLessThanOrEqual(1);
     if (page.frontier !== null) expect(typeof page.frontier).toBe('string');
-    found ||= page.sets.some((set) => set.locator.transactionId === locator!.transactionId);
+    const match = page.sets.find((set) => set.locator.transactionId === locator!.transactionId);
+    if (match) {
+      expect(match).toEqual(snapshot);
+      found = true;
+    }
     if (found || page.state === 'complete') break;
     frontier = page.frontier;
   }
@@ -372,7 +358,8 @@ test('the native seal guard rolls back building source and generated work togeth
   expect(
     (
       await f.db.admin.query(
-        'SELECT locator FROM core.record_history_source_set_copy WHERE source_partition=$1 AND set_locator=$2 AND set_revision=$3',
+        `SELECT locator FROM core.record_history_source_set_copy
+         WHERE (source_partition,original_transaction,set_incarnation)=($1,$2,$3)`,
         recordSourceSetStorageKey(locator),
       )
     ).rows,

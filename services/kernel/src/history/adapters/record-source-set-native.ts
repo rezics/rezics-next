@@ -41,6 +41,7 @@ type NativeRecordSourceSetBinding = Pick<
   | 'requiresScopedSourceSetSeal'
   | 'sealSemanticRecordSourceSet'
   | 'semanticRecordSourceSetLocator'
+  | 'validateSemanticRecordSourceSetLocator'
   | 'verifySemanticRecordSourceSet'
 >;
 

@@ -338,7 +338,7 @@ async function writeSubjectNative(
     const inserted = await insertSubject.run(tx, { ...subjectInput, source_set_home: sourceHome });
     if (!inserted) throw new Error('Native Subject birth unavailable');
     if (inserted.denied) throw new AccountAgentWriteDeniedError(subjectId);
-    return inserted.source_revision;
+    return inserted.source_incarnation;
   };
   let sourceSet: SemanticRecordSourceSet;
   if (ordinaryBookBirth && !finishFollowsReservation) {
@@ -346,8 +346,8 @@ async function writeSubjectNative(
     // mutation keeps separate allocation.
     sourceSet = await beginSemanticRecordSourceSet(tx, async ({ partition, transaction }) => {
       if (transaction !== transactionId) throw new TypeError('Subject birth source transaction changed');
-      const revision = opening?.revision ?? (await createInitialRevision(partition));
-      return revision == null ? undefined : { revision };
+      const incarnation = opening?.incarnation ?? (await createInitialRevision(partition));
+      return incarnation == null ? undefined : { incarnation };
     });
   } else {
     sourceSet = initialSourceSet ?? (await beginSemanticRecordSourceSet(tx));

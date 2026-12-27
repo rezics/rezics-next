@@ -435,6 +435,7 @@ test('authored Book birth confirms one native name and captures its full erasure
          JOIN core.receipt r ON (r.partition_no,r.transaction_id)=(s.partition_no,s.transaction_id)
          JOIN core.record_history_source_set_copy c
            ON (c.partition_no,c.original_transaction)=(r.partition_no,r.transaction_id)
+          AND (c.source_partition,c.set_incarnation)=(s.partition_no,s.incarnation)
          WHERE (b.route,b.subject_id)=($1,$2)
          GROUP BY s.sealed,s.members`,
         [route, id],

@@ -7,7 +7,7 @@ export type SemanticRecordSourceSet = Readonly<{ [semanticSourceSet]: true }>;
 export type SemanticRecordSourceSetLocator = Readonly<{
   partition: number;
   transactionId: string;
-  revision: number;
+  incarnation: string;
 }>;
 export type SemanticRecordSourceSetSnapshot = Readonly<{
   locator: SemanticRecordSourceSetLocator;
@@ -34,6 +34,7 @@ export function sealSemanticRecordSourceSet(
   set: SemanticRecordSourceSet,
   options?: Readonly<{ verifyInScopedHistory: boolean }>,
 ): Promise<void>;
+export function validateSemanticRecordSourceSetLocator(locator: SemanticRecordSourceSetLocator): void;
 export function semanticRecordSourceSetLocator(
   tx: CommandTransaction,
   set: SemanticRecordSourceSet,
