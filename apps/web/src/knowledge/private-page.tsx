@@ -56,7 +56,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { ArrowLeft, ArrowUp, Eye, Globe, History, Link2, Pencil } from 'lucide-react';
 import { Link, useLocation } from '@tanstack/react-router';
-import { useQueryClient } from '@tanstack/react-query';
+import { QueryClientContext, useQueryClient } from '@tanstack/react-query';
 import {
   useEffect,
   useId,
@@ -64,6 +64,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useContext,
   useSyncExternalStore,
   type FormEvent,
   type MouseEvent,
@@ -147,7 +148,7 @@ import type { KnowledgeNavigationFailure } from './navigation.ts';
 
 import { KnowledgePublicationPanel, type KnowledgePublicationOperations } from './publication-panel';
 import { BodyArrival } from './body-arrival';
-import { KnowledgeNavigationReturnLink } from './navigation-return-link';
+import { KnowledgeNavigationReturnLink, knowledgeNavigationReturn } from './navigation-return-link';
 import { knowledgeNavigationBinding, knowledgeOwnerExposureRevision } from './navigation-return';
 import { focusPassage } from './scroll-to-passage';
 import type { ParagraphRecovery } from './history-paragraph';
@@ -744,6 +745,11 @@ function PrivateKnowledgeEditor({
 }) {
   const options = localeOptions(locale);
   const copy = pageCopy(locale);
+  const returnClient = useContext(QueryClientContext);
+  function retirePassage() {
+    if (returnClient && access.navigationBinding && address.kind === 'resume')
+      knowledgeNavigationReturn(returnClient).retirePassage(access.navigationBinding, address);
+  }
   const ids = {
     notebookTitle: `knowledge-notebook-title-${useId()}`,
     documentTitle: `knowledge-document-title-${useId()}`,
@@ -1136,6 +1142,7 @@ function PrivateKnowledgeEditor({
 
   function retire(state: 'retired' | 'denied' | 'signed-out' = 'retired') {
     if (!active.current) return;
+    retirePassage();
     lifecycleFocusRequest.current = null;
     active.current = false;
     generation.current += 1;
@@ -1381,6 +1388,7 @@ function PrivateKnowledgeEditor({
           retire(state);
           return;
         }
+        if (state === 'not-found') retirePassage();
         if (access.collaborationRole && state === 'not-found' && purpose !== 'initial') {
           retire('denied');
           return;

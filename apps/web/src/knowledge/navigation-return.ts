@@ -37,10 +37,27 @@ export class KnowledgeNavigationReturn {
     const visit = this.pending;
     return !!visit && !!(visit.frontier.titles || visit.frontier.bodies) && visit.expires > this.now();
   }
+  retirePassage(binding: string, address: KnowledgePrivateAddress) {
+    const visit = this.pending;
+    if (
+      visit?.frontier.bodies &&
+      visit.binding === binding &&
+      visit.address.notebookId === address.notebookId &&
+      visit.address.documentId === address.documentId
+    )
+      this.clear();
+  }
   takePassage(binding: string, address: KnowledgePrivateAddress) {
     const visit = this.pending;
-    if (!visit || visit.binding !== binding || visit.located || visit.expires <= this.now() ||
-        visit.address.notebookId !== address.notebookId || visit.address.documentId !== address.documentId) return;
+    if (
+      !visit ||
+      visit.binding !== binding ||
+      visit.located ||
+      visit.expires <= this.now() ||
+      visit.address.notebookId !== address.notebookId ||
+      visit.address.documentId !== address.documentId
+    )
+      return;
     visit.located = true;
     return visit.frontier.bodies;
   }
