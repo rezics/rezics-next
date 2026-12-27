@@ -11,23 +11,38 @@ import { slotView } from './slots.ts';
 import readSubject from './read-holder-facts.sql';
 import { subjectLabel } from './public-subject-facts.ts';
 export { subjectLabel } from './public-subject-facts.ts';
-/** Fixed-width decimal scientific encoding; preserves integer ordinals beyond Number's precision. */
+
+/** Exact decimal order under C collation, including ordinals beyond Number's precision. */
 export function positionKey(value: unknown): string {
-  const text = typeof value === 'string' ? value : (value as { amount?: string } | null)?.amount;
-  const match = text?.match(/^([+-]?)([0-9]+)(?:\.([0-9]+))?$/);
+  const text = typeof value === 'string' ? value : (value as { amount?: unknown } | null)?.amount;
+  if (typeof text !== 'string') return '1';
+  const match = /^([+-]?)([0-9]+)(?:\.([0-9]+))?$/.exec(text);
   if (!match) return '1';
   const digits = (match[2]! + (match[3] ?? '')).replace(/^0+/, '');
-  if (!digits) return '01' + '0'.repeat(1506);
+  if (!digits) return '01';
+
+  // Bias any decimal point position in a storable string into ten decimal digits.
+  // Keep the exponent of 100 even though only its leading 1 needs storing.
   const exponent = digits.length - (match[3]?.length ?? 0);
-  const magnitude = String(200000 + exponent).padStart(6, '0') + digits.padEnd(1500, '0');
-  return match[1] === '-' ? '00' + magnitude.replace(/[0-9]/g, (c) => String(9 - Number(c))) : '02' + magnitude;
+  let end = digits.length;
+  while (digits[end - 1] === '0') end--;
+  const magnitude = String(5_000_000_000 + exponent) + digits.slice(0, end);
+
+  // A proper prefix sorts first for positive values and last for negatives.
+  // Terminate before appending any month and day to a year.
+  return match[1] === '-'
+    ? '00' + magnitude.replace(/[0-9]/g, (c) => String(9 - Number(c))) + '~'
+    : '02' + magnitude + '!';
 }
+
 export function dateOrderKey(value: unknown): string {
-  const time = (value as { time?: string } | null)?.time;
-  const match = time?.match(/^([+-][0-9]+)-(\d{2})-(\d{2})T/);
+  const time = (value as { time?: unknown } | null)?.time;
+  if (typeof time !== 'string') return '1';
+  const match = /^([+-][0-9]+)-(\d{2})-(\d{2})T/.exec(time);
   if (!match) return '1';
   return positionKey(match[1]) + match[2] + match[3];
 }
+
 export function holderKeys(facts: readonly FactRow[], type: string) {
   const labels: Record<string, string> = {};
   const dates: string[] = [];

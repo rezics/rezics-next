@@ -60,6 +60,21 @@ See [costs](../../../../../docs/development/performance/launch-costs.md#withdraw
 [defaults and retirement](../../../test/semantic/context-default-current-reading.test.ts)
 and [interrupted local and Global delivery](../../../test/semantic/local-credit-withdrawal.test.ts).
 
+### Credit delivery cost
+
+For D keys including filters and E edits (local) or registrations (Global), each
+plan takes B = max(1, min(64, floor(64/D))) Contexts. P = ceil(E/B) pages require
+P+1 seeks. With H pages each for arming and settlement, allow 2P + 2H + 6 steps
+before sparse scans, redirects and retries. [Qualifier limits](../../../../../packages/definitions/src/validate.ts)
+allow a base key, up to 16 filter values and at most one extra character key.
+
+Probe both directions before and after each application. Local pages touch at
+most 2BD memberships per pass. Global reconciliation also touches 2D at the start
+and on each page. For two keys, a full frozen plan takes 2,271 JSON bytes and
+an interrupted page can repeat 132 probes per pass. Charge renewed source checks,
+physical tombstones, custody and terminal minimization. Expansion and full
+provenance can still require an inline walk.
+
 ## Relation properties
 
 Every item property in a definition release declares how it reads in both directions:
@@ -71,6 +86,12 @@ Every item property in a definition release declares how it reads in both direct
 - `order`: `position` (the statement's `schema:position`), `date` (the holder's earliest `schema:datePublished`) or `name` (its default label). Missing values sort last; ties use holder id and statement id. Properties without an order retain holder-id order.
 - `filter`: one admitted item qualifier whose values select inverse pages, for example a credit role.
 - `acyclic: true` declares that the relation's effective selected graph must be acyclic.
+
+[Position keys](../link-keys.ts) use C collation. A nonzero decimal takes 13 bytes
+plus its significant digits. Zero takes two bytes and missing sorts last in one.
+The exponent precedes the digits. The terminator keeps a shorter prefix first
+for positive values and last for negative values, even when four month and day
+digits follow a year. Count both keys on a positioned mirror change.
 
 For the released `follows` relation, normalize inverse `wdt:P156` reads into the canonical `wdt:P155` direction.
 Evaluate the graph for one release and Context after applying local replacements and suppressions to inherited
