@@ -7,21 +7,22 @@ import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions
 import { setupContent } from '../../src/content/setup.ts';
 import { nativeFixture, cookies, password } from '../access/native-account-bindings-fixture.ts';
 import { openGrowthDatabase } from '../support/growth.ts';
-import { registerTestClient, testKernel, testRouteKey } from '../support/test-kernel.ts';
+import { registerTestClient, testKernel, testRouteKey, type TestKernelOptions } from '../support/test-kernel.ts';
 
 /** One ordinary Auth/Access/Realm world; no semantic projection runner is started. */
-export async function realmBoardWorld() {
+export async function realmBoardWorld(features: { acceptedAnswers?: true } = {}) {
   const db = await openGrowthDatabase();
   db.pool.options.max = 1;
   const auth = await nativeFixture(db.pool);
-  const kernel = testKernel({
+  const runtime: TestKernelOptions = {
     pool: db.pool,
     auth: { ...auth.host.service.verifier, fetch: (url, init) => auth.host.service.handler(new Request(url, init)) },
     writeRate: createWriteRateLimiter({
       secret: 'realm-board-reference-native-write-rate-secret',
       overrides: JSON.stringify({ 'new-account': { write: { maximum: 100000, seconds: 86400 } } }),
     }),
-  });
+  };
+  let kernel = testKernel(runtime);
   const scopes = [...new Set([...actionCatalogue(kernel).keys(), 'gate:any'])].filter(
     (scope) => scope !== 'media:complete',
   );
@@ -104,6 +105,7 @@ export async function realmBoardWorld() {
       contextId: GLOBAL_CONTEXT,
     })
   ).realm;
+  if (features.acceptedAnswers) kernel = testKernel({ ...runtime, content: { acceptedAnswerPlaceId: realm.realmId } });
   db.pool.options.max = 1;
   return {
     person,

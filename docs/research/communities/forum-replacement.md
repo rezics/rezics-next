@@ -9,7 +9,8 @@ required grants and whose staff can triage by hand.
 
 This source review compares [Discourse at 0251c030a](https://github.com/discourse/discourse/tree/0251c030af58829c98771eb4434427f2b7f71fde)
 ([GPL-2.0-or-later](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/README.md#copyright--license))
-with [REZICS at 681462774f516](https://github.com/rezics/rezics-next/tree/681462774f516b2076dea59452de39336fdf4384).
+with [REZICS at 681462774f516](https://github.com/rezics/rezics-next/tree/681462774f516b2076dea59452de39336fdf4384)
+and the managed answer filters linked below.
 It traces Web callers, mounted routes and fixture definitions. Live availability and
 capacity remain unverified. Solved, Assign and Topic Voting are optional plugins.
 [First public scope](../../scope.md#public-systems) defers watches, pins, slow mode
@@ -63,13 +64,19 @@ no public replies, replies without a public selection and an answered discussion
 is independent. Hiding the selected revision can change the status while newer text
 remains visible. The product team still decides whether a fix shipped.
 
-**List unanswered reports in Bugs × Model X — unmet.** Solved supports
+**List reports without a public accepted answer in Bugs × Model X — partial.** Solved supports
 [category or tag eligibility](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/plugins/discourse-solved/lib/discourse_solved/guardian_extensions.rb#L5-L43)
 and [filtered lists and search](https://github.com/discourse/discourse/blob/0251c030af58829c98771eb4434427f2b7f71fde/plugins/discourse-solved/lib/discourse_solved/register_filters.rb#L14-L70).
-The [Realm list](../../../apps/web/src/community/realm-community/discussion-reader.ts)
-accepts text and answer status. The [managed query](../../../services/kernel/src/content/classification-schemas.ts)
-accepts neither. It orders by creation time and returns no latest activity or reply
-counts. Intersecting two loaded pages can miss the only eligible report.
+On the configured Realm the [managed query](../../../services/kernel/src/content/classification-schemas.ts)
+can combine Bugs, a linked Model X and `answerStatus=no-accepted-answer`. This includes
+both a silent report and one with several suggestions. A selection counts only while
+the exact reply revision is readable publicly and by the current reader.
+`questionsOnly=yes` independently narrows either state to explicit questions.
+The [HTTP cases](../../../services/kernel/test/content/discussion-classification-answers-http.test.ts)
+cover an account denied a public reply and a restricted revision still accessible
+by grant. The [Realm list](../../../apps/web/src/community/realm-community/discussion-reader.ts) can
+distinguish silence and search text. The managed query lacks those refinements,
+latest activity and reply counts. Intersecting two loaded pages can miss a report.
 
 ## Which additional workflows matter?
 
@@ -93,8 +100,11 @@ A busy section can be expensive even within the [limit of eight fields and 64 op
 For intersections the [reader](../../../services/kernel/src/content/classification-reader.ts)
 starts with the filter covering the fewest option IDs. Suppose it starts with Bugs.
 If 1,200 newer bug reports precede the first one about Model X, twelve candidates
-per request put the first match on request 101 under stable conditions. [Answer status](../../../services/kernel/src/content/board-question-status.ts)
-can also scan repeated batches of 24 hidden replies within one deadline.
+per request put the first match on request 101 under stable conditions. The
+[managed answer filter](../../../services/kernel/src/content/board-question-status.ts)
+checks at most one selected revision per surviving candidate, first publicly and
+then for a signed-in account. The Board's three-way status can scan repeated
+batches of 24 hidden replies within one deadline.
 [Measure](../../areas/content/classification.md#finish-a-sparse-read) time to the first
 match and exhaustion, work per request and backlog after moves. An empty page with a
 continuation or incomplete coverage cannot clear the queue.

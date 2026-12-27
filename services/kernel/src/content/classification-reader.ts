@@ -3,6 +3,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import { accessCheck } from './access-port.ts';
+import { readManagedAnswerStatus } from './board-question-status.ts';
 import {
   classificationGate,
   classificationLabels,
@@ -120,7 +121,7 @@ export async function currentOpening(
     opening.revisionId !== first.revisionId
   )
     return null;
-  return { opening, assignment };
+  return { opening, assignment, anchor: current.anchor };
 }
 
 export async function readDiscussionClassifications(
@@ -165,6 +166,9 @@ export async function readDiscussionClassifications(
   };
   const initial = await observe();
   const { boardId, fields, revision } = initial.value;
+  const supportsAnswerStatus =
+    !fieldsOnly && !query.threadId && fields.length > 0 && deps.acceptedAnswerPlaceId === realmId;
+  if (query.answerStatus && !supportsAnswerStatus) invalid();
   const ids = [...new Set([...subjectTargets(fields), ...(query.subjectId ? [query.subjectId] : [])])];
   const labels = await classificationLabels(deps, context, ids);
   const filter = selection(fields, query, labels.eligible);
@@ -181,6 +185,8 @@ export async function readDiscussionClassifications(
       match: query.match ?? 'all',
       emptyFieldId: query.emptyFieldId ?? null,
       subjectId: query.subjectId ?? null,
+      questionsOnly: query.questionsOnly ?? null,
+      answerStatus: query.answerStatus ?? null,
       ascending,
     },
   };
@@ -222,6 +228,7 @@ export async function readDiscussionClassifications(
     const observed = await currentOpening(deps, context, realmId, boardId, id);
     if (!observed) continue;
     const { opening, assignment } = observed;
+    if (query.questionsOnly && !assignment.question) continue;
     const current = currentChoices(
       fields,
       assignment.classification_choices.filter((id): id is string => id !== null),
@@ -231,6 +238,8 @@ export async function readDiscussionClassifications(
     );
     const choices = current.filter((key) => filter.available.has(key));
     if (!filter.matches(choices, opening)) continue;
+    if (query.answerStatus && (await readManagedAnswerStatus(deps, boardId, observed, context)) !== query.answerStatus)
+      continue;
     const item = { id, boardId, title: opening.title, choices };
     if (query.threadId) {
       const canClassify =
@@ -283,6 +292,7 @@ export async function readDiscussionClassifications(
   return {
     realmId,
     canManage: end.value.canManage,
+    supportsAnswerStatus,
     policyRevision: revision,
     coverage: initial.value.ready && end.value.ready ? 'current' : 'incomplete',
     fields: disclosedFields(fields, labels.eligible),
