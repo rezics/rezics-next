@@ -164,7 +164,7 @@ export function TemplatePicker({ operations, locale, head, disabled, insert }: O
         tabIndex={-1}
         onClickCapture={() => setNotice(undefined)}
         hidden={!!template}
-        className="scroll-mt-24 space-y-2 focus:outline-none"
+        className="scroll-mt-40 space-y-2 focus:outline-none"
       >
         {(canRead || !notice) && (
           <p className="text-muted-foreground">{canRead ? m.notes_form_scope() : m.notes_form_file_error()}</p>
