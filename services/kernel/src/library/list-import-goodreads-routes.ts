@@ -89,6 +89,8 @@ export function goodreadsImportRoutes(
             isbn: sourceField,
             isbn13: sourceField,
             exclusiveShelf: sourceField,
+            duplicateOf: t.Nullable(ordinal),
+            basis: t.Union([t.Literal('isbn'), t.Literal('title'), t.Literal('duplicate')]),
             match: t.Union([
               t.Literal('exact'),
               t.Literal('multiple'),

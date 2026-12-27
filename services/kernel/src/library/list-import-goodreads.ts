@@ -21,7 +21,7 @@ export type GoodreadsCatalogueReader = (
   row: GoodreadsCsvRow,
   languages: readonly string[],
   deadline: number,
-) => Promise<{ complete: boolean; editions: { id: string; label: string }[] }>;
+) => Promise<{ basis: 'isbn' | 'title'; complete: boolean; editions: { id: string; label: string }[] }>;
 
 type ScopedToken = { accountId: string; authnEpoch: number; expires: number; source: string; ordinal: number };
 type RowToken = ScopedToken & { editions: string[] };
@@ -75,23 +75,27 @@ export function createGoodreadsImport(
     const page = rows.slice(after + 1, after + 1 + GOODREADS_PAGE_SIZE);
     const source = createHash('sha256').update(csv).digest('base64url');
     const expiry = now() + TOKEN_LIFETIME_MS;
-    const seen = new Set<string>();
-    const repeats = new Set<number>();
+    const seen = new Map<string, number>();
+    const repeats = new Map<number, number>();
     for (const row of rows.slice(0, after + 1 + GOODREADS_PAGE_SIZE)) {
       const isbn = normalizeIsbn(row);
       const key = isbn
         ? `isbn:${isbn}`
         : `title:${JSON.stringify([normalizeTitle(row.title), normalizeTitle(row.author ?? '')])}`;
-      if (seen.has(key)) repeats.add(row.ordinal);
-      seen.add(key);
+      const first = seen.get(key);
+      if (first === undefined) seen.set(key, row.ordinal);
+      else if (row.ordinal > after) repeats.set(row.ordinal, first);
     }
 
     const observations = new Map<string, Awaited<ReturnType<typeof observe>>>();
     const viewed = [];
     for (const row of page) {
       const candidates: Candidate[] = [];
-      const duplicate = repeats.has(row.ordinal);
-      const result = duplicate ? { complete: true, editions: [] } : await match(row, languages, deadline);
+      const duplicateOf = repeats.get(row.ordinal) ?? null;
+      const result =
+        duplicateOf === null
+          ? await match(row, languages, deadline)
+          : { basis: 'duplicate' as const, complete: true, editions: [] };
       for (const { id, label } of result.editions) {
         if (!observations.has(id)) observations.set(id, await observe(account, id, deadline));
         const observation = observations.get(id);
@@ -107,15 +111,16 @@ export function createGoodreadsImport(
           });
         }
       }
-      const status = duplicate
-        ? 'duplicate'
-        : !result.complete
-          ? 'incomplete'
-          : candidates.length === 0
-            ? 'unmatched'
-            : candidates.length === 1
-              ? 'exact'
-              : 'multiple';
+      const status =
+        duplicateOf !== null
+          ? 'duplicate'
+          : !result.complete
+            ? 'incomplete'
+            : candidates.length === 0
+              ? 'unmatched'
+              : candidates.length === 1
+                ? 'exact'
+                : 'multiple';
       const rowToken =
         candidates.length > 0
           ? seal(tokens, ROW_SCOPE, {
@@ -127,7 +132,7 @@ export function createGoodreadsImport(
               editions: candidates.map(({ id }) => id),
             } satisfies RowToken)
           : null;
-      viewed.push({ ...row, match: status, candidates, rowToken } as const);
+      viewed.push({ ...row, duplicateOf, basis: result.basis, match: status, candidates, rowToken } as const);
     }
     const last = page.at(-1)?.ordinal ?? after;
     return { after, next: last + 1 < rows.length ? last : null, total: rows.length, rows: viewed };
