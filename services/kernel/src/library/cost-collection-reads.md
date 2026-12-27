@@ -72,6 +72,10 @@ any actual edits. Measure each rate separately under the [mixed workload](../../
   count. Fan-out adds one hit per affected registration and an extra seek at each continuation. A popular
   Subject can affect every build. A changed original and terminal can both require proof.
 - Each [list turn](collection-title-index.ts) rotates one due header. Failures leave the lease reclaimable.
+  The first [settlement](collection-title-apply.sql) pins both the serving format and the verified physical
+  installation. Every later write, including an empty ready check, must match both, the source generation
+  and basis, the publication epoch and the ticket version. A different format or installation retires the
+  build. The next sweep can start a fresh build after withdrawal.
   Ready lists get a source and format audit after ten minutes. Active work, withdrawal and corrections
   rejoin the due order immediately. The first scan registers up to two [reverse edges](collection-title-register.sql)
   per raw support before observing its title. An earlier missed edit is covered by that later observation.
@@ -81,11 +85,23 @@ any actual edits. Measure each rate separately under the [mixed workload](../../
 - Each list turn reserves [metadata](canonical-source-bounds.ts) plus 464 candidates (100 supports, up to 200
   registrations, 100 key writes and 64 possible withdrawals), 400 witnesses, 8192 rows, 3072 points and
   possible misses, 48 statements and 1 MiB. Projection and confirmation run outside transactions and have
-  their own limits. A missing native title point retires a build. A transport failure preserves progress.
+  their own limits. One [packet](collection-title-packet.ts) validates at most 100 positional answers.
+  Per terminal the 4,096-byte settlement reservation covers up to 3,074 hex key bytes, 64 hex proof bytes,
+  the UUID and array framing. The fixed 8 KiB covers the statement and header, including the installation.
+  A missing native title point retires a build. A transport failure preserves progress.
 - Setup scales with the raw population, including duplicates. A million distinct single-support groups cost
   10,000 full scans, an empty scan and a clean proof before corrections. Scans are shared even if no one
-  visits. Store one 1–1537 byte key and its ordered index entry per terminal, and a registration with two
-  lookup orders and a partial dirty index per distinct original or terminal. See [withdrawal](retention-inventory.md#retention-inventory).
+  visits. Store one 1–1537 byte key and its ordered index entry per terminal. A visible input adds a
+  32-byte proof in the same row, including visible absence and overflow. This adds 32 MB per million
+  visible terminals before row overhead. A withheld input has only the missing key and an empty proof.
+  Each distinct original or terminal also needs a registration with two lookup orders and a partial dirty
+  index. See [withdrawal](retention-inventory.md#retention-inventory).
+
+The [proof migration](../../db/library/migrations/20261227112443_collection_title_input_proof.sql)
+requires exclusive access with incompatible workers stopped. Both directions discard the disposable
+keys, registrations and build headers together. Original inputs cannot be recovered from old normalized
+keys. Native heads and the shared change publication survive. Budget a fresh sweep and full setup for each
+eligible list. A previous visit cannot continue on a replacement build.
 
 At [100 distinct Book creations/s](../../../../docs/development/performance/product-serving.md#score-one-offer)
 with no affected lists, a sustained full-batch rate r above one successful pass/s is necessary for recovery.

@@ -14,4 +14,4 @@ WHERE (h.route,h.collection_id,h.build,h.version)=(d.route,d.collection_id,d.bui
   AND clock_timestamp() < :until
 RETURNING h.route, h.collection_id::text AS "collectionId", h.owner_account_id::text AS owner,
           h.build::text, h.generation::text, h.basis, h.version::text, h.state,
-          h.format,h.publication::text,p.epoch::text AS epoch,h.frontier,(SELECT count(*) FROM due)>1 AS more;
+          h.format,h.installation,h.publication::text,p.epoch::text AS epoch,h.frontier,(SELECT count(*) FROM due)>1 AS more;

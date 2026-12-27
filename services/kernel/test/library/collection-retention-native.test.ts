@@ -289,12 +289,13 @@ test('public custody retains the source after draining the title keys, reverse i
   await f.pool.query(
     `WITH h AS (
        INSERT INTO library.collection_title_index
-         (route,collection_id,owner_account_id,generation,basis,build,state,format,publication)
-       VALUES ($1,$2,$3,gen_random_uuid(),repeat('a',64),gen_random_uuid(),'ready',repeat('b',64),gen_random_uuid())
+         (route,collection_id,owner_account_id,generation,basis,build,state,format,installation,publication)
+       VALUES ($1,$2,$3,gen_random_uuid(),repeat('a',64),gen_random_uuid(),'ready',repeat('b',64),repeat('c',64),gen_random_uuid())
        RETURNING route,collection_id,build
      ), keys AS (
-       INSERT INTO library.collection_title_key (route,collection_id,build,terminal,name_key)
-       SELECT h.*, gen_random_uuid(), decode('7a','hex') FROM h CROSS JOIN generate_series(1,65)
+       INSERT INTO library.collection_title_key (route,collection_id,build,terminal,name_key,input_proof)
+       SELECT h.*, gen_random_uuid(), decode('7a','hex'), decode(repeat('ab',32),'hex')
+       FROM h CROSS JOIN generate_series(1,65)
        RETURNING build,terminal
      )
      INSERT INTO library.collection_title_interest (build,terminal,subject,dirty)
