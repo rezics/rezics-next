@@ -49,9 +49,11 @@ route accepts only the Realm kind and UUID. The URL carries no title, public add
 or draft. Your Realms is always the way back to the membership list. A fresh authorized read supplies
 the lifecycle state and permits showing the reference. A denied visit offers only a new check and return.
 
-Show Restore only with current advice for a removed Realm. The confirmation replaces that action.
+Show Restore only with current advice for a removed Realm. Put the full authorized Realm ID in the
+confirmation with the effect of restoring it and the separate page access check. Focus Cancel first.
 Cancel returns focus to Restore. Recovery rejects removal advice. After a conflict, require a fresh
-read and deliberate review before a new request. An uncertain retry reuses the original command.
+read and deliberate review before a new request. For an unconfirmed restoration, offer a read-only
+refresh first. Even an active state cannot confirm the request. Explicit retry reuses the original command.
 
 Show a confirmed restoration immediately while checking the destination. A fresh same-target active read
 must match the restored head and successor lifecycle version. The destination reader verifies current

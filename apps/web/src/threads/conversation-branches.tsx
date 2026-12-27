@@ -25,7 +25,7 @@ import {
 import { createPortal } from 'react-dom';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { replaceReadingFragment } from '../shell/reading-history';
+import { replaceReadingFragment, type LocatorHistory } from '../shell/reading-history';
 import { acceptedAnswerLabel } from './accepted-answer-card';
 import { ConversationFind, type ConversationFindPage } from './conversation-find';
 import { ReplySearch } from './reply-search';
@@ -108,6 +108,7 @@ export function ConversationBranches({
   current,
   isCurrent,
   hash,
+  history,
   listRef,
   renderPost,
   placeReturn,
@@ -134,6 +135,7 @@ export function ConversationBranches({
   current: boolean;
   isCurrent: () => boolean;
   hash: string;
+  history?: LocatorHistory;
   listRef: RefObject<HTMLOListElement | null>;
   renderPost: (row: ConversationRow, parentInPath: boolean, firstAnchor?: string) => ReactNode;
   placeReturn?: string | undefined;
@@ -196,9 +198,14 @@ export function ConversationBranches({
   };
   const setFragment = (row: ConversationRow | null) => {
     const view = listRef.current?.ownerDocument.defaultView;
-    // replaceState preserves the current opaque cursor and route. Following a page relation
-    // does not start a router page read or create an authoring-departure transition.
-    if (view) replaceReadingFragment(view, `#${row?.anchorId ?? threadPostsHeadingId}`);
+    if (!view) return;
+    const fragment = `#${row?.anchorId ?? threadPostsHeadingId}` as const;
+    // An embedded discussion has its own address. Keep its cursor and entry without navigating the host.
+    if (history?.replaceLocator) {
+      const url = new URL(history.location.href, view.location.href);
+      url.hash = fragment;
+      history.replaceLocator(url);
+    } else replaceReadingFragment(view, fragment);
   };
   useLayoutEffect(() => {
     if (!ownsVisit() || !visit.focus) return;
