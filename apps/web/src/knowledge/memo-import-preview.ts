@@ -16,6 +16,7 @@ import {
   readUtf8,
 } from '../studio/hosted-import-archive';
 import { admitWriting } from '../threads/portable-writing';
+import { memoTag, validMemoTag, type MemoOrganization } from './memo';
 import { memoPortableBytes, memoPortableLimit, memoPortableVersion } from './memo-portable-format';
 import { isKnowledgeId } from './private-knowledge';
 
@@ -24,7 +25,12 @@ export type ImportIssue = 'invalid' | 'limit' | 'pair' | 'empty';
 type Source = {
   name: string;
   created?: string;
+  recorded?: string;
   updated?: string;
+  invalidDate?: boolean;
+  organization?: MemoOrganization;
+  invalidPin?: boolean;
+  omittedTags?: { count: number; examples: string[] };
   attachment?: boolean;
   archived?: boolean;
   reply?: boolean;
@@ -37,7 +43,7 @@ export type ImportRow = Source & {
   preview?: { body: DocumentSnapshot; excerpt: string };
   issue?: ImportIssue;
 };
-export type ImportReview = { rows: ImportRow[]; incomplete: boolean; metadata: boolean };
+export type ImportReview = { rows: ImportRow[]; incomplete: boolean };
 type Read = (name: string) => Promise<Uint8Array<ArrayBuffer>>;
 const record = (value: unknown): value is Record<string, unknown> =>
   !!value && typeof value === 'object' && !Array.isArray(value);
@@ -54,6 +60,47 @@ function invalid(): never {
 function tooLarge(): never {
   throw new HostedImportError('limit');
 }
+
+/** Keep optional filing information separate from the file identity and the author's text. */
+function metadata(source: Source, item: Record<string, unknown>, format: 'notes' | 'memos') {
+  const native = format === 'notes';
+  const created = native ? item.createdAt : item.createTime;
+  const original = native && item.originalCapturedAt !== undefined ? item.originalCapturedAt : created;
+  const updated = native ? item.savedAt : item.updateTime;
+  const now = Date.now();
+  function usable(value: unknown): value is string {
+    return timestamp(value) && !value.startsWith('0000') && Date.parse(value) <= now;
+  }
+  // A malformed original capture must never turn into the date of a previous import.
+  if (usable(original)) source.created = original;
+  else source.invalidDate = true;
+  if (usable(created)) {
+    if (created !== original) source.recorded = created;
+  } else source.invalidDate = true;
+  if (usable(updated)) source.updated = updated;
+  else source.invalidDate = true;
+
+  const tags: string[] = [];
+  const seen = new Set<string>();
+  const examples: string[] = [];
+  const labels: unknown[] = Array.isArray(item.tags) ? item.tags : [];
+  if (item.tags !== undefined && !Array.isArray(item.tags)) source.omittedTags = { count: 1, examples: [] };
+  // Even a file full of junk gets bounded local work and a visible count of everything left out.
+  for (const raw of labels.slice(0, 128)) {
+    const tag = typeof raw === 'string' && raw.length <= 96 ? memoTag(raw) : '';
+    const key = tag.toLowerCase();
+    if (tags.length < 12 && validMemoTag(tag) && !seen.has(key)) {
+      tags.push(tag);
+      seen.add(key);
+    } else if (examples.length < 6 && typeof raw === 'string' && raw) {
+      examples.push(raw.length > 96 ? raw.slice(0, 96) + '…' : raw);
+    }
+  }
+  if (labels.length > tags.length) source.omittedTags = { count: labels.length - tags.length, examples };
+  source.invalidPin = typeof item.pinned !== 'boolean';
+  source.organization = { pinned: item.pinned === true, tags };
+}
+
 export function importFailure(error: unknown): ImportIssue {
   return error instanceof HostedImportError && error.code === 'limit' ? 'limit' : 'invalid';
 }
@@ -121,7 +168,6 @@ class Review {
   private readonly first = new Map<string, number>();
   private bytes = 0;
   incomplete = false;
-  metadata = false;
 
   add(source: Source, body: DocumentSnapshot | null, issue?: ImportIssue) {
     const row: ImportRow = { ...source, number: this.rows.length + 1 };
@@ -150,26 +196,21 @@ class Review {
       items.length > memoPortableLimit
     )
       invalid();
-    this.metadata = true;
     const seen = new Set<string>();
-    for (const [index, item] of items.entries()) {
-      const source = { name: `${name} · ${index + 1}` };
+    for (const item of items) {
+      const source = { name };
       try {
         if (
           !record(item) ||
           !isKnowledgeId(item.memoId) ||
           seen.has(item.memoId) ||
           !isKnowledgeId(item.versionId) ||
-          !isKnowledgeId(item.revisionId) ||
-          !timestamp(item.createdAt) ||
-          !timestamp(item.savedAt) ||
-          typeof item.pinned !== 'boolean' ||
-          !Array.isArray(item.tags) ||
-          !item.tags.every((value) => typeof value === 'string')
+          !isKnowledgeId(item.revisionId)
         )
           invalid();
         seen.add(item.memoId);
-        this.add({ ...source, created: item.createdAt, updated: item.savedAt }, parseDocument(item.body));
+        metadata(source, item, 'notes');
+        this.add(source, parseDocument(item.body));
       } catch (error) {
         this.add(source, null, importFailure(error));
       }
@@ -177,7 +218,6 @@ class Review {
   }
 
   async pair(uid: string, read: Read, signal: AbortSignal) {
-    this.metadata = true;
     const source: Source = { name: uid + '.md' };
     try {
       const meta = parseCatalogueJson(await read(uid + '.json'), limits.sourceBytes);
@@ -186,11 +226,8 @@ class Review {
         !record(meta) ||
         meta.uid !== uid ||
         meta.contentPath !== 'memos/' + source.name ||
-        !timestamp(meta.createTime) ||
-        !timestamp(meta.updateTime) ||
         typeof meta.creator !== 'string' ||
         !meta.creator ||
-        typeof meta.pinned !== 'boolean' ||
         typeof meta.visibility !== 'string' ||
         typeof meta.state !== 'string' ||
         (meta.attachments !== undefined && !Array.isArray(meta.attachments))
@@ -198,8 +235,7 @@ class Review {
         this.add(source, null, 'pair');
         return;
       }
-      source.created = meta.createTime;
-      source.updated = meta.updateTime;
+      metadata(source, meta, 'memos');
       source.archived = meta.state === 'ARCHIVED';
       source.attachment = !!meta.attachments?.length;
       source.reply = !!meta.parent;
@@ -304,5 +340,5 @@ export async function previewMemoImport(files: ArrayLike<File>, signal: AbortSig
   else await looseReview(Array.from(files), review, signal);
   signal.throwIfAborted();
   if (!review.rows.length) invalid();
-  return { rows: review.rows, incomplete: review.incomplete, metadata: review.metadata };
+  return { rows: review.rows, incomplete: review.incomplete };
 }
