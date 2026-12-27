@@ -15,14 +15,42 @@ import { unavailable, type Anchor } from './direct-collection-proof.ts';
 
 export type CollectionInput = ReadCompleteCollection & { pool: Pool; access: Access; clock?: () => Date };
 
-export async function visitCollection<T>(
+async function withCollectionLedger<T>(
+  input: CollectionInput,
+  allowance: WorkAllowance,
+  read: (ledger: CollectionSourceLedger) => Promise<T>,
+): Promise<T> {
+  const ledger = new CollectionSourceLedger(allowance, input.deadline);
+  try {
+    return await read(ledger);
+  } catch (error) {
+    if (error instanceof Error) Object.defineProperty(error, 'work', { value: ledger.receipt(), configurable: true });
+    throw error;
+  }
+}
+
+/** Structural reads and guest profiles need only a live Kernel clock. A numeric
+ * sample cannot authorize a Collection or supply a signed Subject observation. */
+export function visitCollectionClock<T>(
+  input: CollectionInput,
+  allowance: WorkAllowance,
+  read: (ledger: CollectionSourceLedger, time: number) => Promise<T>,
+) {
+  return withCollectionLedger(input, allowance, (ledger) => {
+    const { clock = systemClock, deadline } = input;
+    const time = clock().getTime();
+    if (!Number.isFinite(time) || Date.now() >= deadline) unavailable();
+    return read(ledger, time);
+  });
+}
+
+export function visitCollection<T>(
   input: CollectionInput,
   allowance: WorkAllowance,
   read: (ledger: CollectionSourceLedger, at: AuthoritativeTime) => Promise<T>,
-): Promise<T> {
+) {
   const { pool, clock = systemClock, deadline } = input;
-  const ledger = new CollectionSourceLedger(allowance, deadline);
-  try {
+  return withCollectionLedger(input, allowance, async (ledger) => {
     const at = await ledger.bounded({ nativePoints: 1, nativeRows: 1, statements: 1, bytes: 512 }, () =>
       withCollectionReadConnection(pool, deadline, (client) => mintReadTime(client, clock)),
     );
@@ -31,10 +59,7 @@ export async function visitCollection<T>(
     } finally {
       releaseOperationalTime(at);
     }
-  } catch (error) {
-    if (error instanceof Error) Object.defineProperty(error, 'work', { value: ledger.receipt(), configurable: true });
-    throw error;
-  }
+  });
 }
 
 /** Both ends share the same repeatable-read snapshot and the ordinary batch Access formula.

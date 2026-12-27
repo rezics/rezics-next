@@ -103,6 +103,22 @@ Curated ranges, points and change probes use the same statements as ordered owne
 charges disclosure per raw pair on advance and per supplied witness on proof. Anonymous and signed
 readers use the current visitor policy. Missing or obsolete curated heads supply no range.
 
+Both Collection authorizations retain a [minted time](direct-collection-read.ts), as does each signed
+advance or proof. Structural checks (title open, title close and each change probe) and guest advances
+and proofs each save one clock statement, one point, one row and 512 charged bytes. The guest checks a
+fresh Kernel sample against the same [reader cut](../access/collection-reader-cut.ts) even for an empty
+proof. Each nonempty [guest disclosure](direct-collection-visitor.ts) still pays its own statement with
+both database timestamps. Building an ordinary guest order saves two clock statements per turn with
+one advance and one proof. A ready turn saves one for proof alone.
+
+For a dense guest title page of 100 plus one with unchanged inputs and no spill, six clock reads disappear.
+The modeled SQL subtotal falls from 26 to 20. Library pays two clocks, two admissions, two source cuts,
+two title heads, two ranges, two membership proofs and four disclosures. Search adds a window lookup,
+a barrier and two change reads. This SQL subtotal exceeds the
+[direct statement budget](../../../../docs/search/filtered-list-cost.md#budgets) before metadata,
+resource checks and catalogue dependencies. Two name batches before and after projection add four
+analyzer requests when each fits a single dispatch.
+
 A ready curated [title order](direct-collection-title.ts) pays one exact header point at open and close.
 Each [range](direct-collection-title-range.sql) uses one statement under that header. The seed costs up to
 four points for header, title, reference and live member. At most 100 further steps each seek the next

@@ -16,11 +16,12 @@ import { collectionPoints } from './direct-collection-groups.ts';
 import { openCuratedReferences } from './direct-collection-ordered.ts';
 import { openPublishedReferences } from './direct-collection-output.ts';
 import { unavailable } from './direct-collection-proof.ts';
-import { type CollectionInput, visitCollection } from './direct-collection-read.ts';
+import { type CollectionInput, visitCollection, visitCollectionClock } from './direct-collection-read.ts';
 import { openTitleOrder } from './direct-collection-title.ts';
 import { observeVisitorPairs } from './direct-collection-visitor.ts';
 
 type Check = (ledger: CollectionSourceLedger, at: AuthoritativeTime) => Promise<void>;
+type PacketTime = AuthoritativeTime | number;
 
 /** One independently authorized turn. A missing structural head cannot create work
  * for the curator. Even an empty result or a change-only turn requires a fresh close. */
@@ -45,25 +46,33 @@ export async function openVisitorSource(
   let closed = false;
   let titleState: 'unused' | 'busy' | 'open' | 'done' = 'unused';
 
-  function visit<T>(
-    allowance: WorkAllowance,
-    operation: (ledger: CollectionSourceLedger, at: AuthoritativeTime) => Promise<T>,
-  ) {
+  function current(allowance: WorkAllowance) {
     if (closed || allowance.reservationId !== initial.reservationId) unavailable();
-    return visitCollection(input, allowance, async (ledger, at) => {
-      const result = await operation(ledger, at);
-      return { result, work: ledger.receipt() };
-    });
+    return allowance;
   }
 
-  function profile(reader: OrderedCollectionReader, at: AuthoritativeTime) {
+  function visit<T>(
+    kind: 'structure' | 'packet',
+    allowance: WorkAllowance,
+    operation: (ledger: CollectionSourceLedger, at: PacketTime) => Promise<T>,
+  ) {
+    const read = async (ledger: CollectionSourceLedger, at: PacketTime) => {
+      const result = await operation(ledger, at);
+      return { result, work: ledger.receipt() };
+    };
+    return kind === 'structure' || actor.kind === 'anonymous'
+      ? visitCollectionClock(input, current(allowance), read)
+      : visitCollection(input, current(allowance), read);
+  }
+
+  function profile(reader: OrderedCollectionReader, at: PacketTime) {
     const roles = collectionBatchProfile(
       reader,
       source,
       accessRoot(access),
       actor,
       pool,
-      Date.parse(authoritativeTimeValue(at)),
+      typeof at === 'number' ? at : Date.parse(authoritativeTimeValue(at)),
     );
     if (roles === undefined) unavailable();
     return roles;
@@ -72,7 +81,7 @@ export async function openVisitorSource(
   function width(
     requested: number,
     reader: OrderedCollectionReader,
-    at: AuthoritativeTime,
+    at: PacketTime,
     ledger: CollectionSourceLedger,
     title = false,
   ) {
@@ -96,7 +105,7 @@ export async function openVisitorSource(
   async function titles(format: string, allowance: WorkAllowance) {
     if (!curated || titleState !== 'unused') unavailable();
     titleState = 'busy';
-    const { result: order, work } = await visit(allowance, (ledger) =>
+    const { result: order, work } = await visit('structure', allowance, (ledger) =>
       openTitleOrder(input, metadata, curated.pinned, format, ledger),
     );
     if (!order) {
@@ -111,7 +120,7 @@ export async function openVisitorSource(
       async advance(start, requested, allowance, reader) {
         if (titleState !== 'open') unavailable();
         titleState = 'busy';
-        const { result, work } = await visit(allowance, async (ledger, at) => {
+        const { result, work } = await visit('packet', allowance, async (ledger, at) => {
           const page = await order.range(ledger, start, width(requested, reader, at, ledger, true));
           const readable = await observeVisitorPairs(input, ledger, at, page.rows, source, reader);
           return page.settle(readable);
@@ -122,7 +131,7 @@ export async function openVisitorSource(
       async close(allowance) {
         if (titleState !== 'open') unavailable();
         titleState = 'busy';
-        const { work } = await visit(allowance, order.close);
+        const { work } = await visit('structure', allowance, order.close);
         titleState = 'done';
         return work;
       },
@@ -135,7 +144,7 @@ export async function openVisitorSource(
     work: initial,
     ...(curated && { titles }),
     async advance(after, requested, allowance, reader) {
-      const { result, work } = await visit(allowance, async (ledger, at) => {
+      const { result, work } = await visit('packet', allowance, async (ledger, at) => {
         const page = await references.range(ledger, after, width(requested, reader, at, ledger));
         const readable = await observeVisitorPairs(input, ledger, at, page.rows, source, reader);
         return page.settle(readable);
@@ -143,7 +152,7 @@ export async function openVisitorSource(
       return { ...result, work };
     },
     async prove(witnesses, allowance, reader) {
-      const { work } = await visit(allowance, async (ledger, at) => {
+      const { work } = await visit('packet', allowance, async (ledger, at) => {
         const keys = collectionPoints(witnesses, sealed ? null : metadata.route);
         profile(reader, at);
         if (keys.length) await references.prove(ledger, keys);
@@ -154,7 +163,7 @@ export async function openVisitorSource(
       return work;
     },
     async affected(ids, allowance) {
-      const { result, work } = await visit(allowance, async (ledger) => {
+      const { result, work } = await visit('structure', allowance, async (ledger) => {
         if (!Array.isArray(ids) || ids.length > 100 || ids.some((id) => routeOf(id) === null)) unavailable();
         return ids.length ? references.affected(ledger, [...new Set(ids)]) : false;
       });
@@ -162,14 +171,15 @@ export async function openVisitorSource(
     },
     async close(allowance) {
       if (titleState === 'open' || titleState === 'busy') unavailable();
-      const closing = visit(allowance, async (ledger, at) => {
+      const closing = visitCollection(input, current(allowance), async (ledger, at) => {
         await reauthorize(ledger, at);
-        const current = await references.head(ledger);
-        if (!current) unavailable();
-        if (current.digest !== references.pinned.digest) throw new ProblemError('stale_cursor');
+        const head = await references.head(ledger);
+        if (!head) unavailable();
+        if (head.digest !== references.pinned.digest) throw new ProblemError('stale_cursor');
+        return ledger.receipt();
       });
       closed = true;
-      return (await closing).work;
+      return closing;
     },
   };
   return Object.freeze(source);
