@@ -32,6 +32,9 @@ function Pair({ pair, live }: { pair: PublicationPair; live: boolean }) {
     tools.current?.focus({ preventScroll: true });
     tools.current?.scrollIntoView({ block: 'center' });
   }
+  if (selected.failure === 'interrupted' && candidate.failure === 'interrupted')
+    return <p role="status">{m.knowledge_unavailable()}</p>;
+
   return (
     <>
       {same && <p role="status">{live ? m.knowledge_series_same() : m.knowledge_publication_unchanged()}</p>}
@@ -59,11 +62,13 @@ function Pair({ pair, live }: { pair: PublicationPair; live: boolean }) {
           <p className="leading-relaxed text-muted-foreground">{m.knowledge_series_comparison()}</p>
         </div>
       )}
-      <div className={'grid min-w-0 gap-5 border-y border-border py-4 ' + (same ? '' : 'sm:grid-cols-2')}>
+      <div
+        className={'grid min-w-0 gap-4 border-y border-border py-3 sm:gap-5 sm:py-4 ' + (same ? '' : 'sm:grid-cols-2')}
+      >
         {sides.map(({ request, summary, failure }, i) => {
           const block = i === 0 ? difference?.left : difference?.right;
           return (
-            <section key={i} className="min-w-0 space-y-2">
+            <section key={i} className="min-w-0 space-y-1 sm:space-y-2">
               <h2 className="text-sm font-medium text-muted-foreground">
                 {i === 0
                   ? m.knowledge_series_selected()
@@ -198,12 +203,17 @@ export function Replacement({
   return (
     <section
       ref={panel}
-      className="mx-auto w-full min-w-0 max-w-3xl space-y-4 [overflow-wrap:anywhere]"
+      className="mx-auto w-full min-w-0 max-w-3xl space-y-3 [overflow-wrap:anywhere] sm:space-y-4"
       onKeyDown={(event) => {
         if (event.key === 'Escape' && !event.defaultPrevented) finish();
       }}
     >
-      <PageHeading tabIndex={-1}>{m.knowledge_series_check_title({ position: index + 1 })}</PageHeading>
+      <PageHeading
+        tabIndex={-1}
+        className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"
+      >
+        {m.knowledge_series_check_title({ position: index + 1 })}
+      </PageHeading>
       {notice && <p role="alert">{notice}</p>}
       {pair ? <Pair pair={pair} live={live} /> : <p role="status">{m.knowledge_publication_preview_loading()}</p>}
       {allowed && (
@@ -213,7 +223,7 @@ export function Replacement({
         <Button type="button" variant="outline" className={knowledgeControl} onClick={() => finish()}>
           {m.knowledge_series_keep()}
         </Button>
-        {allowed && (
+        {pair && allowed && (
           <Button type="button" className={knowledgeControl} onClick={() => void check(proposal, pair.identity, true)}>
             {m.knowledge_series_replace({ position: index + 1 })}
           </Button>
