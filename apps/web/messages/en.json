@@ -6755,6 +6755,7 @@
   "library_hosted_revised": "This chapter has been revised since you saved it.",
   "library_hosted_same": "The publication changed. This chapter still uses the saved revision.",
   "library_hosted_save_changed": "Your saved place changed. Refresh to see it.",
+  "library_hosted_sequel": "Sequel",
   "library_hosted_updates": "Updates",
   "library_public_records": "Public Library activity",
   "library_record_defaults": "Visibility for new records",

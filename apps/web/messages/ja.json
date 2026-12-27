@@ -6755,6 +6755,7 @@
   "library_hosted_revised": "保存後にこの章が改訂されました。",
   "library_hosted_same": "公開版は更新されましたが、この章は保存時と同じ版です。",
   "library_hosted_save_changed": "保存した位置が変わりました。更新して確認してください。",
+  "library_hosted_sequel": "続編",
   "library_hosted_updates": "更新を確認",
   "library_public_records": "公開されているライブラリの記録",
   "library_record_defaults": "新しい記録の公開範囲",

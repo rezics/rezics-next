@@ -46,6 +46,7 @@ import {
   bookShort,
   bookSubjectMap,
   bookStatement,
+  seriesVolumes,
   bookSubjects,
   bookSubjectRead,
   bookPageSubjectRead,
@@ -96,6 +97,7 @@ export const mergedEditionId = bookId(9901);
 export const staleComparisonEdition = bookEditions[14]!;
 const bunkoRecord = bookStatement('rezics:chapterCount', { amount: '+120', unit: '1' });
 export type BookScenario =
+  | 'branching-sequels'
   | 'edition-reading'
   | 'edition-coverage'
   | 'isbn-comparison'
@@ -182,6 +184,12 @@ function createBookVisit(scenario: BookScenario) {
     }
   return {
     scenario,
+    // Volume four also continues the first book, independently of volume two.
+    sequels: new Map(
+      (scenario === 'branching-sequels' ? [seriesVolumes[1]!, seriesVolumes[3]!] : []).map(
+        (volume) => [volume.id, bookStatement('wdt:P155', book.id)] as const,
+      ),
+    ),
     summaryPostId: atlasEditorial.postId as string | null,
     summaryVersion: 0,
     failed: false,
@@ -400,8 +408,9 @@ function collections(id: string) {
 /** Match actual directed statements, keeping their identity and qualifiers through both directions. */
 function relationRows(id: string, property: string, inverse: boolean, locale: string) {
   const owners = inverse ? bookSubjects : [bookSubjectMap.get(id)!];
-  return owners.flatMap((owner) =>
-    (owner.statements[property] ?? []).flatMap((statement) => {
+  return owners.flatMap((owner) => {
+    const sequel = property === 'wdt:P155' && selected.sequels.get(owner.id);
+    return (sequel ? [sequel] : (owner.statements[property] ?? [])).flatMap((statement) => {
       if (statement.value.type !== 'value' || typeof statement.value.content !== 'string') return [];
       const target = inverse ? owner.id : statement.value.content;
       if (inverse && statement.value.content !== id) return [];
@@ -421,8 +430,8 @@ function relationRows(id: string, property: string, inverse: boolean, locale: st
           related: bookSubjectRead(owner.id, locale).related,
         },
       ];
-    }),
-  );
+    });
+  });
 }
 
 function editionCards(rows: ReturnType<typeof relationRows>, locale: string) {

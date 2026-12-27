@@ -173,6 +173,8 @@ The shelf shows a summary. These examples supply the Continue region with positi
 | apps/web/src/routes/library/index.tsx | Fractional progress | member | apps/web/src/stories/library/continue/library-continue-patterns.stories.tsx#FractionProgress |
 | apps/web/src/routes/library/index.tsx | Position only | member | apps/web/src/stories/library/continue/library-continue-patterns.stories.tsx#PositionOnlyProgress |
 | apps/web/src/routes/library/index.tsx | No recorded position | member | apps/web/src/stories/library/continue/library-continue-patterns.stories.tsx#NoProgress |
+| apps/web/src/routes/library/continue.tsx | Check the digital edition at its last chapter and choose between two sequels or the series directory | member | apps/web/src/stories/library/continue/library-continue.stories.tsx#BranchingSequels |
+| apps/web/src/routes/library/continue.tsx | Decline a sequel, return to the original save and choose the French edition of the other sequel | member | apps/web/src/stories/library/continue/library-continue.stories.tsx#ChooseSequelEdition |
 | apps/web/src/routes/library/continue.tsx | No items to continue | member | apps/web/src/stories/library/continue/library-continue-patterns.stories.tsx#Empty |
 | apps/web/src/routes/library/continue.tsx | Retry a temporary read failure and find the session again | member | apps/web/src/stories/library/continue/library-continue-patterns.stories.tsx#Unavailable |
 | apps/web/src/routes/library/continue.tsx | Access denied without a retry prompt | member | apps/web/src/stories/library/continue/library-continue-patterns.stories.tsx#Denied |

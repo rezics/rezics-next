@@ -203,7 +203,7 @@ example covers only the first change of authority.
   `#FractionProgress` `#PositionOnlyProgress` `#NoProgress` `#SessionOnly` `#Empty` `#Preparing`
   `#Unavailable` `#Denied` `#Navigation` `#Loading`
 - [Library continue](../../apps/web/src/stories/library/continue/library-continue.stories.tsx)
-  `#Unavailable`
+  `#SavedUpdates` `#BranchingSequels` `#ChooseSequelEdition` `#Unavailable`
 - [Library progress session](../../apps/web/src/stories/library/progress/library-progress-session.stories.tsx)
   `#ProfileUnits` `#EmptyChanges` `#CompletedAmountHistory` `#SparseHistory` `#RetiredPair`
   `#HistoricScalar` `#Unavailable` `#UnresolvedUnit` `#WithheldSummaries` `#SignedIn`
