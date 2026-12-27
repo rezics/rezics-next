@@ -8,7 +8,7 @@ import { m } from '../paraglide/messages.js';
 import type { KnowledgeAuthoringDestination } from './authoring';
 import { KnowledgeDestinationReview } from './authoring-controls';
 import type { MemoSummary } from './memo';
-import { memoDate, MemoRows } from './memo-list';
+import { MemoCaptureTimes, memoDate, MemoRows } from './memo-list';
 import { savedMemoText, selectedMemoBody } from './memo-selection';
 import type { NotebookMemoReader } from './memo-source';
 import { knowledgeControl } from './workspace';
@@ -147,9 +147,10 @@ function SavedMemoReview({ reader, locale, destination, detail, subjectIds, inse
               <ArrowLeft aria-hidden />
               {m.knowledge_memo_insert_back()}
             </Button>
-            <time className="text-sm text-muted-foreground" dateTime={row.savedAt}>
-              {memoDate(row.savedAt, locale)}
-            </time>
+            <div className="text-sm text-muted-foreground">
+              {row.originalCapturedAt && <MemoCaptureTimes memo={row} locale={locale} />}
+              <time dateTime={row.savedAt}>{m.notes_export_saved({ date: memoDate(row.savedAt, locale) })}</time>
+            </div>
           </div>
           {text && (
             <>

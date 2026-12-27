@@ -10,6 +10,7 @@ export type PortableMemo = {
   revisionId: string;
   versionId: string;
   createdAt: string;
+  originalCapturedAt?: string;
   savedAt: string;
   pinned: boolean;
   tags: string[];

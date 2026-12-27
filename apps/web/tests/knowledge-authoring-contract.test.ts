@@ -293,7 +293,16 @@ test('review requires the whole current memo, then only the selected visible tex
   const body = structuredClone(fromPlainText(source));
   const first = body.doc.content![0]!;
   first.content![0]!.marks = [{ type: 'link', attrs: { href: 'https://unrelated.example/' } }];
-  const detail = { ...row, body, createdAt, savedAt: createdAt, links: [null], tags: [], pinned: false };
+  const detail = {
+    ...row,
+    body,
+    createdAt,
+    originalCapturedAt: null,
+    savedAt: createdAt,
+    links: [null],
+    tags: [],
+    pinned: false,
+  };
   expect(savedMemoText(row, { ...detail, versionId: structureRevisionId })).toEqual({ state: 'stale' });
   expect(savedMemoText(row, detail)).toEqual({ state: 'ready', text: source });
   const selection = source.slice(2);

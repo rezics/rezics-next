@@ -10,11 +10,34 @@ import { subjectHref } from '../subject/subject-href';
 import { knowledgeActionLink, knowledgeControl } from './workspace';
 import { MemoFinder } from './memo-finder';
 import { firstMemos, type MemoPosition } from './memo-return';
-import type { MemoDetail, MemoList, MemoPage, MemoRevision, MemoSummary } from './memo';
+import {
+  memoCapturedAt,
+  type MemoCapture,
+  type MemoDetail,
+  type MemoList,
+  type MemoPage,
+  type MemoRevision,
+  type MemoSummary,
+} from './memo';
 import type { MemoOperations } from './memo-workspace';
 
 export function memoDate(value: string, locale: string) {
   return new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
+}
+
+export function MemoCaptureTimes({ memo, locale }: { memo: MemoCapture; locale: string }) {
+  const { originalCapturedAt, createdAt } = memo;
+  if (!originalCapturedAt) return <time dateTime={createdAt}>{memoDate(createdAt, locale)}</time>;
+  return (
+    <>
+      <time className="block" dateTime={originalCapturedAt}>
+        {m.notes_original_date({ date: memoDate(originalCapturedAt, locale) })}
+      </time>
+      <time className="block" dateTime={createdAt}>
+        {m.notes_original_imported({ date: memoDate(createdAt, locale) })}
+      </time>
+    </>
+  );
 }
 
 export function MemoLinks({
@@ -151,7 +174,10 @@ export function MemoRows({
   const peers = identityPeers(
     page?.items ?? [],
     (item) => ('memoId' in item ? item.memoId : item.revisionId),
-    (item) => [item.excerpt, formatted('createdAt' in item ? (item.restoreUntil ?? item.createdAt) : item.savedAt)],
+    (item) => [
+      item.excerpt,
+      formatted('createdAt' in item ? (item.restoreUntil ?? memoCapturedAt(item)) : item.savedAt),
+    ],
   );
   return (
     <section className="min-w-0" aria-label={title}>
@@ -235,7 +261,7 @@ export function MemoRows({
             {page.items.map((item) => {
               const saved = 'memoId' in item ? item : undefined;
               const key = saved?.memoId ?? item.revisionId;
-              const date = saved?.createdAt ?? item.savedAt;
+              const date = saved ? memoCapturedAt(saved) : item.savedAt;
               const matches = peers.get(key);
               const content = (
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
@@ -261,7 +287,11 @@ export function MemoRows({
                       </>
                     ) : (
                       <>
-                        <time dateTime={date}>{formatted(date)}</time>
+                        <time dateTime={date}>
+                          {saved?.originalCapturedAt
+                            ? m.notes_original_date({ date: formatted(date) })
+                            : formatted(date)}
+                        </time>
                         {saved?.tags.slice(0, 2).map((tag) => (
                           <bdi
                             key={tag}

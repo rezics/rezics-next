@@ -17,7 +17,7 @@ import { searchSubjectChoices } from '../subject/choice-search';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { knowledgeEditorLabels } from './editor-labels';
 import { knowledgeActionLink, knowledgeControl } from './workspace';
-import { memoDate, MemoHistory, MemoLinks, MemoRows } from './memo-list';
+import { MemoCaptureTimes, memoDate, MemoHistory, MemoLinks, MemoRows } from './memo-list';
 import type {
   MemoChange,
   MemoDetail,
@@ -478,12 +478,9 @@ export function MemoWorkspace({
                 </Button>
               )}
               {head && (
-                <time
-                  dateTime={head.createdAt}
-                  className="text-sm text-muted-foreground max-sm:order-last max-sm:basis-full"
-                >
-                  {memoDate(head.createdAt, locale)}
-                </time>
+                <div className="text-sm text-muted-foreground max-sm:order-last max-sm:basis-full">
+                  <MemoCaptureTimes memo={head} locale={locale} />
+                </div>
               )}
               <Button
                 variant="outline"

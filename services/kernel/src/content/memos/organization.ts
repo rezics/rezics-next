@@ -8,6 +8,17 @@ export const MEMO_SEARCH_WINDOW = 128;
 
 export type MemoOrganization = { pinned?: boolean; tags?: string[] };
 
+export function memoInstant(value: string) {
+  if (
+    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) ||
+    value.startsWith('0000') ||
+    !Number.isFinite(Date.parse(value)) ||
+    new Date(value).toISOString() !== value
+  )
+    throw new KnowledgeInvalidInputError();
+  return value;
+}
+
 function label(value: string) {
   const normalized = value.normalize('NFKC').trim().replace(/\s+/gu, ' ');
   if (!normalized || /[\p{Cc}\p{Cs}]/u.test(normalized) || Array.from(normalized).length > MEMO_TAG_LENGTH)

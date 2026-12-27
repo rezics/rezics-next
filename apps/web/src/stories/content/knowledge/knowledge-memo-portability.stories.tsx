@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { documentTextWithoutSpoilers, fromPlainText, normalizeDocument } from '@rezics/document';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import type { MemoDetail, MemoSummary } from '../../../knowledge/memo';
+import { memoCapturedAt, type MemoDetail, type MemoSummary } from '../../../knowledge/memo';
 import { MemoPortability } from '../../../knowledge/memo-portability';
 import type { MemoOperations } from '../../../knowledge/memo-workspace';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -40,6 +40,7 @@ function fixture(scenario: Scenario) {
     revisionId: id(100 + index),
     versionId: id(200 + index),
     createdAt: new Date(Date.UTC(2026, 9, 30 - index, 23, 40)).toISOString(),
+    originalCapturedAt: index === passages.length - 1 ? '2025-10-16T12:00:00.000Z' : null,
     savedAt: new Date(Date.UTC(2026, 9, 31 - index, 1, 25)).toISOString(),
     body: fromPlainText(text),
     links: [],
@@ -120,7 +121,17 @@ function fixture(scenario: Scenario) {
       if (change.kind !== 'create') return { state: 'rejected' };
       const receipt = { memoId: crypto.randomUUID(), revisionId: crypto.randomUUID(), versionId: crypto.randomUUID() };
       const now = new Date().toISOString();
-      rows.unshift({ ...receipt, body: change.body, savedAt: now, createdAt: now, links: [], tags: [], pinned: false });
+      rows.push({
+        ...receipt,
+        body: change.body,
+        savedAt: now,
+        createdAt: now,
+        originalCapturedAt: change.originalCapturedAt ?? null,
+        links: [],
+        tags: change.tags ?? [],
+        pinned: change.pinned ?? false,
+      });
+      rows.sort((a, b) => memoCapturedAt(b).localeCompare(memoCapturedAt(a)) || b.memoId.localeCompare(a.memoId));
       return { state: 'acknowledged', receipt };
     },
   };

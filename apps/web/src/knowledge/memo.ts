@@ -4,6 +4,10 @@ import { isKnowledgeId } from './private-knowledge';
 
 export type MemoReceipt = { memoId: string; revisionId: string; versionId: string };
 export type MemoRevision = { revisionId: string; savedAt: string; excerpt: string };
+export type MemoCapture = { createdAt: string; originalCapturedAt: string | null };
+export function memoCapturedAt(memo: MemoCapture) {
+  return memo.originalCapturedAt ?? memo.createdAt;
+}
 export type MemoOrganization = { pinned: boolean; tags: string[] };
 export type MemoFilters = {
   q?: string;
@@ -15,14 +19,14 @@ export type MemoFilters = {
 };
 export type MemoSummary = MemoReceipt &
   MemoOrganization &
+  MemoCapture &
   MemoRevision & {
-    createdAt: string;
     deletedAt: string | null;
     restoreUntil: string | null;
   };
 export type MemoDetail = MemoReceipt &
-  MemoOrganization & {
-    createdAt: string;
+  MemoOrganization &
+  MemoCapture & {
     savedAt: string;
     body: DocumentSnapshot;
     links: ({ id: string; title: string } | null)[];
@@ -43,7 +47,7 @@ export type MemoPage = {
 export type MemoFailure = { state: 'unavailable' | 'retired' | 'missing' | 'stale' };
 export type MemoResult = MemoFailure | { state: 'page'; page: MemoPage } | { state: 'detail'; detail: MemoDetail };
 export type MemoChange =
-  | ({ kind: 'create'; body: DocumentSnapshot } & Partial<MemoOrganization>)
+  | ({ kind: 'create'; body: DocumentSnapshot; originalCapturedAt?: string } & Partial<MemoOrganization>)
   | ({ kind: 'revise'; memoId: string; expectedVersionId: string; body?: DocumentSnapshot } & Partial<MemoOrganization>)
   | { kind: 'link'; memoId: string; expectedVersionId: string; link: { add: string } | { remove: number } }
   | { kind: 'trash' | 'restore'; memoId: string; expectedVersionId: string };
@@ -87,11 +91,22 @@ function organization(value: Record<string, unknown>): Partial<MemoOrganization>
   return { ...(pinned !== undefined ? { pinned } : {}), ...(labels ? { tags: labels } : {}) };
 }
 
+export function memoInstant(value: unknown): value is string {
+  return date(value) && value.length === 24 && !value.startsWith('0000') && new Date(value).toISOString() === value;
+}
+
+function readCapture({ createdAt, originalCapturedAt }: Record<string, unknown>): MemoCapture | null {
+  if (
+    !memoInstant(createdAt) ||
+    !(originalCapturedAt === null || (memoInstant(originalCapturedAt) && originalCapturedAt <= createdAt))
+  )
+    return null;
+  return { createdAt, originalCapturedAt };
+}
+
 function memoFilters(value: unknown): MemoFilters {
   if (!record(value)) throw new Error('Invalid memo filters');
   const { q, tag, pinned, from, until, order } = value;
-  const instant = (v: unknown): v is string =>
-    date(v) && v.length === 24 && !v.startsWith('0000') && new Date(v).toISOString() === v;
   if (
     (q !== undefined &&
       (typeof q !== 'string' ||
@@ -102,8 +117,8 @@ function memoFilters(value: unknown): MemoFilters {
     (tag !== undefined && (typeof tag !== 'string' || tag.length > 96 || !validMemoTag(tag) || memoTag(tag) !== tag)) ||
     (pinned !== undefined && typeof pinned !== 'boolean') ||
     (order !== undefined && order !== 'newest' && order !== 'oldest') ||
-    (from !== undefined && !instant(from)) ||
-    (until !== undefined && !instant(until)) ||
+    (from !== undefined && !memoInstant(from)) ||
+    (until !== undefined && !memoInstant(until)) ||
     (from && until && from >= until)
   )
     throw new Error('Invalid memo filters');
@@ -149,8 +164,16 @@ function textSnapshot(value: unknown) {
 
 export function memoChange(value: unknown): MemoChange {
   if (record(value)) {
-    const { kind, memoId, expectedVersionId, link } = value;
-    if (kind === 'create') return { kind, body: textSnapshot(value.body), ...organization(value) };
+    const { kind, memoId, expectedVersionId, link, originalCapturedAt } = value;
+    if (originalCapturedAt !== undefined && (kind !== 'create' || !memoInstant(originalCapturedAt)))
+      throw new Error('Invalid memo capture date');
+    if (kind === 'create')
+      return {
+        kind,
+        body: textSnapshot(value.body),
+        ...organization(value),
+        ...(originalCapturedAt !== undefined ? { originalCapturedAt } : {}),
+      };
     if (isKnowledgeId(memoId) && isKnowledgeId(expectedVersionId)) {
       if (kind === 'trash' || kind === 'restore') return { kind, memoId, expectedVersionId };
       if (kind === 'revise' && (value.body !== undefined || value.tags !== undefined || value.pinned !== undefined))
@@ -192,7 +215,7 @@ function readPage(query: Exclude<MemoQuery, { kind: 'read' }>, value: unknown): 
   const seen = new Set<string>();
   for (const row of value.items) {
     if (!record(row)) return failed;
-    const { revisionId, savedAt, excerpt, createdAt, deletedAt, restoreUntil, pinned, tags: labels } = row;
+    const { revisionId, savedAt, excerpt, deletedAt, restoreUntil, pinned, tags: labels } = row;
     if (!isKnowledgeId(revisionId) || !date(savedAt) || typeof excerpt !== 'string' || excerpt.length > 320)
       return failed;
     const id = query.kind === 'history' ? revisionId : row.memoId;
@@ -203,17 +226,18 @@ function readPage(query: Exclude<MemoQuery, { kind: 'read' }>, value: unknown): 
       continue;
     }
     const ids = receipt(row);
+    const capture = readCapture(row);
     if (
       !ids ||
       typeof pinned !== 'boolean' ||
       !tags(labels) ||
-      !date(createdAt) ||
+      !capture ||
       !(deletedAt === null || date(deletedAt)) ||
       !(restoreUntil === null || date(restoreUntil)) ||
       (query.kind !== 'trashed' ? deletedAt !== null || restoreUntil !== null : !deletedAt || !restoreUntil)
     )
       return failed;
-    items.push({ ...ids, savedAt, excerpt, createdAt, deletedAt, restoreUntil, pinned, tags: labels });
+    items.push({ ...ids, savedAt, excerpt, ...capture, deletedAt, restoreUntil, pinned, tags: labels });
   }
   if (query.kind === 'search') {
     const { examined } = value;
@@ -265,13 +289,14 @@ export async function readMemo(client: KernelClient, accountId: string, request:
   if (result.status !== 200 || !record(value)) return { state: 'unavailable' };
   if (request.kind !== 'read') return readPage(request, value);
   const ids = receipt(value);
-  const { createdAt, savedAt, subjectIds, pinned, tags: labels } = value;
+  const capture = readCapture(value);
+  const { savedAt, subjectIds, pinned, tags: labels } = value;
   if (
     !ids ||
     ids.memoId !== request.memoId ||
     (request.revisionId && ids.revisionId !== request.revisionId) ||
     !date(savedAt) ||
-    !date(createdAt) ||
+    !capture ||
     typeof pinned !== 'boolean' ||
     !tags(labels) ||
     !Array.isArray(subjectIds) ||
@@ -286,14 +311,24 @@ export async function readMemo(client: KernelClient, accountId: string, request:
     return { state: 'unavailable' };
   // Notebook and download pickers need only the number of withheld links.
   const links = request.resolveLinks === false ? subjectIds.map(() => null) : await memoLinks(client, subjectIds);
-  return { state: 'detail', detail: { ...ids, createdAt, savedAt, body, links, pinned, tags: labels } };
+  return { state: 'detail', detail: { ...ids, ...capture, savedAt, body, links, pinned, tags: labels } };
 }
 
 export async function writeMemo(client: KernelClient, { change, binding }: MemoIntent): Promise<MemoOutcome> {
   const memos = client.accounts({ accountId: binding.viewer }).knowledge.memos;
   const options = { headers: { 'idempotency-key': JSON.stringify(binding.idempotencyKey) }, fetch };
   function send() {
-    if (change.kind === 'create') return memos.post({ body: change.body, ...organization(change) }, options);
+    if (change.kind === 'create') {
+      const { originalCapturedAt } = change;
+      return memos.post(
+        {
+          body: change.body,
+          ...organization(change),
+          ...(originalCapturedAt !== undefined ? { originalCapturedAt } : {}),
+        },
+        options,
+      );
+    }
     const memo = memos({ memoId: change.memoId });
     const basis = { expectedVersionId: change.expectedVersionId };
     switch (change.kind) {

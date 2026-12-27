@@ -63,6 +63,17 @@ test('an account-only client can create and reopen a memo without Search or Subj
   expect(search.status).toBe(200);
   expect(search.headers.get('cache-control')).toBe('private, no-store');
   expect(await search.json()).toMatchObject({ items: [{ memoId, pinned: false, tags: [] }], examined: 1, next: null });
+
+  const originalCapturedAt = '2000-10-27T23:59:59.123Z';
+  const path = new URL(url).pathname;
+  const imported = await fixture.call('POST', path, { ...input, originalCapturedAt }, { other: true });
+  expect(imported.status).toBe(200);
+  const first = await fixture.call('GET', path + '?limit=1', undefined, { other: true });
+  expect(first.value).toMatchObject({ items: [{ memoId, originalCapturedAt: null }], next: expect.any(String) });
+  const next = await fixture.call('GET', path + '?limit=1&cursor=' + encodeURIComponent(first.value.next), undefined, {
+    other: true,
+  });
+  expect(next.value).toMatchObject({ items: [{ ...imported.value, originalCapturedAt }], next: null });
 });
 
 test('one untitled line survives a lost acknowledgement and a tied capture time without a public anchor', async () => {
@@ -80,7 +91,7 @@ test('one untitled line survives a lost acknowledgement and a tied capture time 
   expect(Object.keys(created).sort()).toEqual(['memoId', 'revisionId', 'versionId']);
   expect((await call('POST', base, { body: fromPlainText('Different') }, { key })).status).toBe(422);
   const path = `${base}/${created.memoId}`;
-  expect(await get(path)).toMatchObject({ ...created, ...input, subjectIds: [] });
+  expect(await get(path)).toMatchObject({ ...created, ...input, originalCapturedAt: null, subjectIds: [] });
   expect((await call('GET', path, undefined, { anonymous: true })).status).toBe(401);
   for (const target of [base, path, `${path}/history`])
     expect((await call('GET', target, undefined, { other: true })).status).toBe(404);
@@ -277,19 +288,59 @@ test('personal labels, pins and literal text are current through retries, trash 
   expect((await find(replacement)).examined).toBe(0);
 });
 
+test('a reviewed date places a new copy on the old timeline while its revision and trash clocks stay current', async () => {
+  const { call, command } = fixture;
+  const originalCapturedAt = '2000-10-27T23:59:59.123Z';
+  const input = { body: fromPlainText('Last October'), originalCapturedAt, pinned: true, tags: ['Autumn'] };
+  for (const invalid of [null, '2001-02-29T00:00:00.000Z', '2000-10-27', '9999-01-01T00:00:00.000Z'])
+    expect((await call('POST', base, { ...input, originalCapturedAt: invalid })).status).toBe(400);
+  const key = crypto.randomUUID();
+  const created = await call('POST', base, input, { key });
+  expect(created.status).toBe(200);
+  expect(await call('POST', base, input, { key })).toEqual(created);
+  const changed = { ...input, originalCapturedAt: '2000-10-28T00:00:00.000Z' };
+  expect((await call('POST', base, changed, { key })).status).toBe(422);
+
+  const path = `${base}/${created.value.memoId}`;
+  const detail = await get(path);
+  expect(detail).toMatchObject({ ...created.value, originalCapturedAt, savedAt: detail.createdAt });
+  expect(Date.parse(detail.createdAt)).toBeGreaterThan(Date.parse(originalCapturedAt));
+  expect((await get(`${path}/history`)).items[0].savedAt).toBe(detail.createdAt);
+  const basis = { expectedVersionId: detail.versionId };
+  expect((await call('PUT', path, { ...basis, ...changed })).status).toBe(400);
+
+  const twin = await command(base, input, 200);
+  const ids = [twin.memoId, detail.memoId].sort();
+  const range = { from: originalCapturedAt, until: changed.originalCapturedAt, pinned: true };
+  const find = (filters: unknown) => command(`${base}:search`, filters, 200);
+  expect((await find(range)).items.map((row: { memoId: string }) => row.memoId)).toEqual([...ids].reverse());
+  const tagged = { ...range, tag: 'Autumn', limit: 1, order: 'oldest' };
+  const first = await find(tagged);
+  expect(first).toMatchObject({ items: [{ memoId: ids[0], originalCapturedAt }], next: expect.any(String) });
+  expect(await find({ ...tagged, cursor: first.next })).toMatchObject({
+    items: [{ memoId: ids[1], originalCapturedAt }],
+    next: null,
+  });
+  const trashed = await command(`${path}:trash`, basis, 200);
+  const row = (await get(`${base}?state=trashed`)).items.find(
+    (item: { memoId: string }) => item.memoId === detail.memoId,
+  );
+  expect(row).toMatchObject({ ...trashed, originalCapturedAt, createdAt: detail.createdAt });
+  expect(Date.parse(row.restoreUntil) - Date.parse(row.deletedAt)).toBe(30 * 86400000);
+  const restored = await command(`${path}:restore`, { expectedVersionId: trashed.versionId }, 200);
+  expect((await find({ ...range, tag: 'Autumn' })).items).toContainEqual(
+    expect.objectContaining({ ...restored, originalCapturedAt }),
+  );
+});
+
 test('a sparse search continues past a full window, preserves time ties and binds every filter', async () => {
   const { call, command, pool } = fixture;
   const route = routeOf(owner)!;
   const search = `${base}:search`;
   const from = '2001-01-01T00:00:00.000Z';
   const until = '2001-01-03T00:00:00.000Z';
-  const target = await command(base, { body: fromPlainText('Older train ticket') }, 200);
+  const target = await command(base, { body: fromPlainText('Older train ticket'), originalCapturedAt: from }, 200);
   const template = await command(base, { body: fromPlainText('Other receipts') }, 200);
-  await pool.query('UPDATE content.knowledge_memo SET created_at=$3 WHERE route=$1 AND memo_id=$2', [
-    route,
-    target.memoId,
-    from,
-  ]);
   // Keep the real owner and a real immutable source. Only the tied intervening population is synthetic.
   const ids = () => Array.from({ length: 128 }, () => newId(route));
   const tied = ids().sort();

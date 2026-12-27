@@ -2,7 +2,14 @@ import type { AccessClient } from '../../request/access.ts';
 import { pg } from '../../database/pg-fragment.ts';
 import { nativeQueryValues } from '../../database/native-source-query.ts';
 import { KnowledgeInvalidInputError, type KnowledgePageInput } from '../knowledge-model.ts';
-import { foldMemoText, MEMO_QUERY_LENGTH, MEMO_SEARCH_WINDOW, MEMO_TEXT_BYTES, memoTagKey } from './organization.ts';
+import {
+  foldMemoText,
+  memoInstant,
+  MEMO_QUERY_LENGTH,
+  MEMO_SEARCH_WINDOW,
+  MEMO_TEXT_BYTES,
+  memoTagKey,
+} from './organization.ts';
 import type { MemoSummaryRow } from './store.ts';
 import searchPage from './search-page.sql';
 
@@ -15,20 +22,9 @@ export type MemoSearch = KnowledgePageInput & {
   order?: 'newest' | 'oldest';
 };
 
-function instant(value: string) {
-  if (
-    !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(value) ||
-    value.startsWith('0000') ||
-    !Number.isFinite(Date.parse(value)) ||
-    new Date(value).toISOString() !== value
-  )
-    throw new KnowledgeInvalidInputError();
-  return value;
-}
-
 export function memoFilters(input: MemoSearch) {
-  const from = input.from === undefined ? null : instant(input.from);
-  const until = input.until === undefined ? null : instant(input.until);
+  const from = input.from === undefined ? null : memoInstant(input.from);
+  const until = input.until === undefined ? null : memoInstant(input.until);
   if (from && until && from >= until) throw new KnowledgeInvalidInputError();
   const term = input.q === undefined ? null : foldMemoText(input.q);
   if (
@@ -77,16 +73,16 @@ function candidates(owner: string, filters: Filters, page: Window, budget: numbe
   ),0)`;
   return pg`
     WITH candidates AS MATERIALIZED (
-      SELECT s.memo_id,s.created_at FROM ${source} s
+      SELECT s.memo_id,s.captured_at FROM ${source} s
       WHERE s.route=${route} AND s.owner_account_id=${account} AND ${active}
-        AND s.created_at >= ${filters.from ?? '-infinity'}::timestamptz
-        AND s.created_at < ${filters.until ?? 'infinity'}::timestamptz
-        AND (s.created_at,s.memo_id) ${comparison} (${page.before_at}::timestamptz,${page.before_id}::uuid)
-      ORDER BY s.created_at ${direction},s.memo_id ${direction} LIMIT ${budget + 1}::integer
+        AND s.captured_at >= ${filters.from ?? '-infinity'}::timestamptz
+        AND s.captured_at < ${filters.until ?? 'infinity'}::timestamptz
+        AND (s.captured_at,s.memo_id) ${comparison} (${page.before_at}::timestamptz,${page.before_id}::uuid)
+      ORDER BY s.captured_at ${direction},s.memo_id ${direction} LIMIT ${budget + 1}::integer
     )
     SELECT c.memo_id, ${bytes} AS bytes,
-           to_char(c.created_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time_key
-    FROM candidates c ORDER BY c.created_at ${direction},c.memo_id ${direction}`.compile();
+           to_char(c.captured_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS time_key
+    FROM candidates c ORDER BY c.captured_at ${direction},c.memo_id ${direction}`.compile();
 }
 
 export async function searchMemoWindow(client: AccessClient, owner: string, filters: Filters, page: Window) {

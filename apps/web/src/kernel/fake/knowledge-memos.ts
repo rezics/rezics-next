@@ -1,4 +1,5 @@
 import { documentText, fromPlainText, parseDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
+import { memoCapturedAt, memoInstant, type MemoCapture } from '../../knowledge/memo';
 import type { FakeRoute } from '../fake-modules';
 import { storyAccountId } from './identities';
 import { knowledgeCreateAccount, knowledgeCreateSubject } from './knowledge-create-entry';
@@ -35,12 +36,11 @@ const examples = [
   'Return the borrowed copy to the library.',
 ];
 type Revision = { revisionId: string; savedAt: string; body: DocumentSnapshot; subjectIds: (string | null)[] };
-type Entry = {
+type Entry = MemoCapture & {
   pinned: boolean;
   tags: string[];
   memoId: string;
   versionId: string;
-  createdAt: string;
   deletedAt: string | null;
   revisions: Revision[];
 };
@@ -54,6 +54,7 @@ function entry(first: Revision): Entry {
     memoId: crypto.randomUUID(),
     versionId: crypto.randomUUID(),
     createdAt: first.savedAt,
+    originalCapturedAt: null,
     deletedAt: null,
     revisions: [first],
   };
@@ -68,6 +69,7 @@ function row(memo: Entry) {
     pinned: memo.pinned,
     tags: memo.tags,
     createdAt: memo.createdAt,
+    originalCapturedAt: memo.originalCapturedAt,
     deletedAt: memo.deletedAt,
     restoreUntil: memo.deletedAt ? new Date(Date.parse(memo.deletedAt) + 30 * 86400000).toISOString() : null,
   };
@@ -114,6 +116,7 @@ function setup(mode: Scenario) {
         version(fromPlainText(thought), [], new Date(Date.UTC(2026, 11, 26, 17, 25) - i * 86_400_000).toISOString()),
       );
       memo.tags = i === 136 ? ['Sketches'] : ['Journal'];
+      if (i === 136) memo.originalCapturedAt = '2025-10-16T12:00:00.000Z';
       items.push(memo);
     }
   }
@@ -189,6 +192,7 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
       pinned: item.pinned,
       tags: item.tags,
       createdAt: item.createdAt,
+      originalCapturedAt: item.originalCapturedAt,
       sha256,
       headers,
     };
@@ -206,8 +210,8 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
       (entry) =>
         !entry.deletedAt &&
         (input.pinned === undefined || entry.pinned === input.pinned) &&
-        (typeof input.from !== 'string' || entry.createdAt >= input.from) &&
-        (typeof input.until !== 'string' || entry.createdAt < input.until) &&
+        (typeof input.from !== 'string' || memoCapturedAt(entry) >= input.from) &&
+        (typeof input.until !== 'string' || memoCapturedAt(entry) < input.until) &&
         (!tag || entry.tags.some((label) => fold(label) === tag)),
     );
     if (input.order === 'oldest') candidates.reverse();
@@ -229,9 +233,16 @@ const answer: NonNullable<FakeRoute['story']> = async ({ request, match }) => {
   let next: Entry;
   if (!id) {
     next = entry(version(parseDocument(input.body), []));
-    visit.items.unshift(next);
+    const { originalCapturedAt } = input;
+    if (originalCapturedAt !== undefined) {
+      if (!memoInstant(originalCapturedAt) || originalCapturedAt > next.createdAt) return invalid;
+      next.originalCapturedAt = originalCapturedAt;
+    }
+    visit.items.push(next);
+    visit.items.sort((a, b) => memoCapturedAt(b).localeCompare(memoCapturedAt(a)) || b.memoId.localeCompare(a.memoId));
   } else {
     if (!item) return missing;
+    if (input.originalCapturedAt !== undefined) return invalid;
     const last = item.revisions[0]!;
     if (visit.removed && request.method === 'PUT') {
       visit.removed = false;
