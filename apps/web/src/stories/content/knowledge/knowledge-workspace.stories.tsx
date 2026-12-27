@@ -488,6 +488,7 @@ function exampleSources(scenario: Scenario, sourceId = notebookId) {
                 language: head.language,
                 licence: head.licence,
                 sha256: historyRevision(head.revisionId).sha256,
+                savedBy: 'owner' as const,
                 createdAt: `2026-11-0${index + 1}T09:00:00Z`,
               })),
           },

@@ -12,6 +12,7 @@ export type KnowledgeHistoryRow = Readonly<{
   licence: string;
   sha256: string;
   createdAt: string;
+  savedBy: 'owner' | 'collaborator' | 'unavailable';
 }>;
 export type KnowledgeHistoryPage = Readonly<{
   documentId: string;
@@ -112,6 +113,7 @@ export function admitKnowledgeHistory(value: unknown, documentId: string): Knowl
     if (
       !record(row) ||
       !isKnowledgeId(row.revisionId) ||
+      (row.savedBy !== 'owner' && row.savedBy !== 'collaborator' && row.savedBy !== 'unavailable') ||
       !text(row.title, 512) ||
       !language(row.language) ||
       !text(row.licence, 128) ||
@@ -122,6 +124,7 @@ export function admitKnowledgeHistory(value: unknown, documentId: string): Knowl
       return failure(502);
     revisions.push({
       revisionId: row.revisionId,
+      savedBy: row.savedBy,
       title: row.title,
       language: row.language,
       licence: row.licence,

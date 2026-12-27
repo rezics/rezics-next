@@ -79,6 +79,7 @@ function page(
         language: 'en',
         licence: 'CC-BY-4.0',
         sha256: 'a'.repeat(64),
+        savedBy: 'owner' as const,
         createdAt: '2026-11-01T12:00:00.000Z',
       })),
       next,
