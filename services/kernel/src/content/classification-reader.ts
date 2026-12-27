@@ -6,7 +6,7 @@ import { routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import { accessCheck } from './access-port.ts';
 import { readManagedAnswerStatus } from './board-question-status.ts';
-import { discoveryText } from './document.ts';
+import { discoveryText, discussionTitleLabel } from './document.ts';
 import {
   CLASSIFY_THREAD_ACTION,
   READ_CLASSIFICATIONS_ACTION,
@@ -135,8 +135,7 @@ export async function currentOpening(
   if (!first || first.kind !== 'discussion' || first.documentKind !== 'opening' || !retain) return null;
   let row: Source | null = null;
   const current = await retain(async (client) => {
-    // Match only the title carried by this disclosure, including its length limit.
-    const headline = term && first.title ? discoveryText(first.title) : '';
+    const headline = term && first.fullTitle ? discoveryText(first.fullTitle) : '';
     row = (await source.run(client, { route, thread_id: threadId, term, headline })) ?? null;
   });
   const opening = current.value;
@@ -151,7 +150,7 @@ export async function currentOpening(
     assignment.first_post_id !== opening.id ||
     assignment.head_revision_id !== opening.revisionId ||
     opening.revisionId !== first.revisionId ||
-    (term && (opening.title !== first.title || !assignment.text_matches))
+    (term && (opening.fullTitle !== first.fullTitle || !assignment.text_matches))
   )
     return null;
   return { opening, assignment, publishedAt: assignment.published_at, anchor: current.anchor };
@@ -393,7 +392,7 @@ async function readClassificationWindow(
         ? await readManagedAnswerStatus(deps, boardId, observed, context)
         : undefined;
     if (query.answerStatus && answer !== query.answerStatus) continue;
-    const item = { id, boardId, title: opening.title, choices };
+    const item = { id, boardId, title: discussionTitleLabel(opening.fullTitle), choices };
     if (query.threadId && !directory && actor.kind === 'account') {
       const canClassify =
         actor.scopes.includes(CLASSIFY_THREAD_ACTION) &&

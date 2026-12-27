@@ -54,7 +54,9 @@ choice and newest first otherwise. A change to a raw activity rank cannot move a
 past that publication boundary. The return keeps the selected list order. A directory cursor,
 a field-only request or a single Thread cannot substitute for selection criteria.
 [Composer discovery](../../../../apps/web/src/threads/authoring.md) also matches titles and
-opening Posts when the writer submits the editable search phrase.
+opening Posts when the writer submits the editable search phrase. Both title searches use the
+complete title from the retained opening. A result label shows at most 512 Unicode code points.
+The matched excerpt can show text beyond that label.
 
 The [executor](selection-search.ts) checks the current Post chain before reading canonical bytes.
 It matches a single literal run after NFKC normalization, whitespace collapse and lowercasing.

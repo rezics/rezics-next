@@ -419,8 +419,10 @@ test('a reader finds a late nested reply in the fifth discussion selected by sec
     expect(suggestions.matches).toMatchObject([
       { kind: 'opening', threadId: first.id, postId: first.firstPost.id, revisionId: first.firstPost.revisionId },
     ]);
-    expect(suggestions.matches[0].title.isWellFormed()).toBe(true);
+    expect(suggestions.matches[0].title).toBe('x'.repeat(511) + '🦊');
     expect(suggestions.matches[0].excerpt).toContain('Cache recovery');
+    const byTitle = await w.checked('GET', realm + '/discussionClassifications?query=cache%20recovery', undefined, 200);
+    expect(byTitle.discussions.map((row: { id: string }) => row.id)).toEqual([first.id]);
 
     // Twelve newer openings put the long discussion behind a signed directory boundary.
     for (let index = 1; index <= 12; index++) await publish('Follow-up ' + index);

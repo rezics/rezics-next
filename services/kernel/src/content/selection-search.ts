@@ -6,7 +6,7 @@ import { routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import { contentNow } from './adapters/bind.ts';
 import tail from './reply-tail.sql';
-import { MAX_DOCUMENT_BYTES, readCanonicalBody } from './document.ts';
+import { discussionTitleLabel, MAX_DOCUMENT_BYTES, readCanonicalBody } from './document.ts';
 import type { ReadContext } from './model.ts';
 import { pagePostCandidates } from './post-pages.ts';
 import {
@@ -73,7 +73,7 @@ async function inspect(
   if (!post || !retain || (post.visibility !== 'published' && post.visibility !== 'protected')) return;
   const opening = post.documentKind === 'opening';
   if (opening && !includeOpenings) return;
-  let excerpt = opening && thread.title ? visibleTextExcerpt(thread.title, phrase) : undefined;
+  let excerpt = opening && post.fullTitle ? visibleTextExcerpt(post.fullTitle, phrase) : undefined;
   let bytes = 0;
   const current = await retain(async (client) => {
     if (excerpt) return;
@@ -110,7 +110,7 @@ async function inspect(
     retain: exact,
     match: {
       threadId: thread.id,
-      title: thread.title,
+      title: discussionTitleLabel(thread.title),
       postId,
       revisionId: post.revisionId,
       kind: post.documentKind,
