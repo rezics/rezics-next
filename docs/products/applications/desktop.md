@@ -95,6 +95,31 @@ opens Home and leaves the chapter for a later attempt.
 The file is unencrypted. It contains account and bookmark IDs, questions and review schedules.
 To see a passage, you still need its [bookmark and access to the book](reader.md).
 
+## Save a project or resume an import
+
+Choose a private destination in the system Save dialog. Check that the file arrived before
+leaving the page. If you cancel, request the file again.
+
+- In **Notes**, use [Import folder](../personal/knowledge.md#bring-a-markdown-folder-into-a-notebook)
+  to download a transfer record before saving and after each batch. Keep the folder separately.
+  **Download notebook backup** saves the active outline and its saved pages when available.
+  Share a manual and its acknowledgement privately with the other person.
+- In **Studio**, choose **Save selection** to reuse the chapter order with the same book.
+  The file contains private titles and version IDs. Keep a separate copy of the manuscript.
+- In **Dialogue**, review each side of a comparison separately. Save both JSON files and
+  reopen them together to compare the excerpts again.
+- In **Library**, open **Save progress** in a Goodreads review and choose **Download progress**.
+  To resume, bring the CSV and the progress file to the same account and check the proposed choices.
+- In **Rank**, download a challenge or answer. You can also save a blank board template.
+  Use a browser to export an editable board under its own title.
+- In **Cite**, save the project to keep your locations. Download CSL-JSON for a citation manager.
+  For a plain text or BibLaTeX bibliography, copy the preview or open the project in Cite
+  in a browser.
+
+For a research CSV, use **Keep a copy** first. The JSON includes the whole table, even rows
+outside the filter. Open it in a browser and choose **Export CSV**. For memo templates,
+open **Notes → Templates** in a browser and download the labels there.
+
 ## Read offline
 
 When a publisher allows a CC0 chapter to be kept, choose **Download chapter**.
