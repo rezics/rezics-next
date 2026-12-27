@@ -320,9 +320,9 @@ export class CreatorStatementWindows {
     };
   }
 
-  markKeyboardActivation(href: string, locale: string, keyboard: boolean) {
+  markPageActivation(href: string, locale: string, requestFocus: boolean) {
     this.cancelFocus();
-    if (!keyboard) return;
+    if (!requestFocus) return;
     const target = parseAddress(href, locale);
     if (!target) return;
     this.watchFocus(encodeAddress(target));

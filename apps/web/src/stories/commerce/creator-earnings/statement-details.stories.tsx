@@ -351,3 +351,37 @@ export const LaterEmptyLines: Story = {
     await expect(view.getByText(paidCreatorStatementFixture.paidReference!)).toBeVisible();
   },
 };
+
+// A single loaded window of a longer statement. The same order appears at both ends.
+const referenceLines = [
+  creatorLineFixture,
+  ...Array.from({ length: 18 }, (_, index) => ({
+    ...creatorLineFixture,
+    orderId: `019a2100-0000-7000-8000-0000000001${String(index).padStart(2, '0')}`,
+    offerId: creatorRefundFixture.offerId,
+    balanceTransactionId: `txn_creatorCharge_${index}`,
+    created: '2026-10-02T12:00:00Z',
+    recordedAt: '2026-10-02T12:01:00Z',
+  })),
+  { ...creatorRefundFixture, orderId: creatorLineFixture.orderId, offerId: creatorLineFixture.offerId },
+];
+
+export const FindSourceLines: Story = {
+  name: 'Find a charge and adjustment for one sale',
+  render: () => (
+    <PatternStory visitor="Signed In" path={`/creator/statements/${creatorStatementFixture.id}`}>
+      <AppShell>
+        <CreatorStatementPage
+          id={creatorStatementFixture.id}
+          locale={getLocale()}
+          from="story-statements-from+/="
+          page={{
+            kind: 'ready',
+            statement: creatorStatementFixture,
+            lines: { kind: 'ready', lines: referenceLines, next: 'story-lines-next+/=' },
+          }}
+        />
+      </AppShell>
+    </PatternStory>
+  ),
+};
