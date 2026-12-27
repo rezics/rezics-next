@@ -1632,8 +1632,9 @@ function LoadedCopiesPage({
           locations={[
             ...new Set([page.location, ...copies.map((copy) => copy.location)].filter((v): v is string => !!v?.trim())),
           ]}
-          onDone={() => {
+          onDone={(checked) => {
             setWalking(false);
+            if (checked) onRetryInventory?.();
             requestAnimationFrame(() => walker.current?.focus());
           }}
         />

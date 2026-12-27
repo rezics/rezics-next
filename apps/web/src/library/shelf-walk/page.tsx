@@ -43,7 +43,7 @@ export default function ShelfWalk({
 }: {
   origin: CopiesOrigin;
   locations: string[];
-  onDone(): void;
+  onDone(checked: boolean): void;
 }) {
   const { viewer, isCurrent } = origin;
   const locale = getLocale();
@@ -51,6 +51,7 @@ export default function ShelfWalk({
   const [visit, setVisit] = useState<Visit>();
   const [sheet, setSheet] = useState<Sheet>();
   const [state, setState] = useState<'loading' | 'ready' | 'failed' | 'forbidden'>('loading');
+  const checked = useRef(false);
   const field = useRef<HTMLInputElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
 
@@ -92,6 +93,7 @@ export default function ShelfWalk({
 
   function read(position: Position, review = false, retain = false) {
     if (!isCurrent('copy.list') || !validCopiesLocation(position.location) || !position.location.trim()) return;
+    checked.current = true;
     if (!retain) setSheet(undefined);
     setState('loading');
     setVisit({ ...position, review });
@@ -111,7 +113,7 @@ export default function ShelfWalk({
             variant="link"
             size="sm"
             className="ui-control-sm px-0"
-            onClick={() => isCurrent('copy.list') && onDone()}
+            onClick={() => isCurrent('copy.list') && onDone(checked.current)}
           >
             <ArrowLeftIcon aria-hidden="true" />
             {m.library_copy_heading()}

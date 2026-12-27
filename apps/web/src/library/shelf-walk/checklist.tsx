@@ -181,7 +181,8 @@ export function Checklist({
               <InventoryLoan loan={loan} />
             </div>
             <div className="space-y-1 text-sm sm:text-end">
-              {(review || state === 'unknown' || state === 'conflict') && (
+              {review && state === 'loan' && mark && <p className="font-medium">{labels[mark]}</p>}
+              {((review && state !== 'loan') || state === 'unknown' || state === 'conflict') && (
                 <p className="font-medium">
                   {labels[state]}
                   {review && mark && mark !== state && <> · {labels[mark]}</>}
