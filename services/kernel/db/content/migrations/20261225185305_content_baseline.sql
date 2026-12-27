@@ -277,9 +277,9 @@ BEGIN
     RAISE EXCEPTION 'Classification locator identity is immutable' USING ERRCODE = '23514';
   END IF;
   IF TG_OP = 'DELETE' THEN item := OLD; ELSE item := NEW; END IF;
-  INSERT INTO content.classification_pending(route, board_id, thread_id, source)
-  VALUES (item.route, item.board_id, item.thread_id, false)
-  ON CONFLICT (route, board_id, thread_id, source) DO UPDATE SET ticket = EXCLUDED.ticket WHERE false;
+  INSERT INTO content.classification_pending AS work(route, board_id, thread_id, source, dirty)
+  VALUES (item.route, item.board_id, item.thread_id, false, true)
+  ON CONFLICT (route, board_id, thread_id, source) DO UPDATE SET dirty = true WHERE NOT work.dirty;
   RETURN NULL;
 END;
 $$;
@@ -4291,10 +4291,20 @@ CREATE TABLE content.classification_pending (
     thread_id uuid NOT NULL,
     source boolean NOT NULL,
     ticket uuid NOT NULL DEFAULT gen_random_uuid(),
-    queued_at timestamp with time zone NOT NULL DEFAULT transaction_timestamp(),
+    dirty boolean NOT NULL DEFAULT false,
     CHECK (route = ((get_byte(uuid_send(CASE WHEN source THEN thread_id ELSE board_id END), 10) * 256)
                      + get_byte(uuid_send(CASE WHEN source THEN thread_id ELSE board_id END), 11))),
     PRIMARY KEY (route, board_id, thread_id, source)
+);
+
+-- Local scheduler hints only. Losing a cursor repeats work without changing coverage.
+-- The nil scope walks the database. Operator walks advance independently per board.
+CREATE TABLE content.classification_sweep (
+    scope uuid PRIMARY KEY,
+    pass_id uuid NOT NULL DEFAULT gen_random_uuid(),
+    after_thread uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+    after_board uuid NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000',
+    through_thread uuid
 );
 
 CREATE TABLE content.publication_policy_choice (
@@ -5337,9 +5347,9 @@ CREATE INDEX board_thread_hot_page_idx ON content.publication_policy_thread (rou
 
 CREATE INDEX publication_policy_classification_page_idx ON content.publication_policy_classification (route, board_id, created_at, thread_id);
 
-CREATE INDEX classification_pending_board_idx ON content.classification_pending (board_id, queued_at, route, thread_id, source);
+CREATE INDEX classification_pending_board_idx ON content.classification_pending (board_id, thread_id);
 
-CREATE INDEX classification_pending_due_idx ON content.classification_pending (queued_at, route, board_id, thread_id, source);
+CREATE INDEX classification_pending_due_idx ON content.classification_pending (thread_id, board_id);
 
 CREATE INDEX publication_policy_choice_page_idx ON content.publication_policy_choice (route, board_id, choice_id, created_at, thread_id);
 

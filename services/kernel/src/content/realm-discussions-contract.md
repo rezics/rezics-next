@@ -19,37 +19,55 @@ covers published Realm discussions without a choice, including first publication
    board generation invalidates the observation and its continuation. Restart from the first
    page after repair. A short or empty incomplete page cannot prove absence.
 2. The Content supervisor runs `content.discussion-classification.repair` every minute. For one
-   affected board, call [`repairDiscussionClassificationPage(pool, deadline, boardId)`](classification-maintenance.ts)
-   from trusted Kernel maintenance with an absolute deadline in milliseconds. Each call examines
-   at most 16 pending keys. Recheck readiness between turns. A page length reports work selected,
-   never completeness. If placement is unavailable, restore the affected homes before retrying.
+   affected board, call [`repairDiscussionClassificationPage(pool, deadline, boardId, continuation)`](classification-maintenance.ts)
+   from trusted Kernel maintenance with an absolute deadline in milliseconds. Start with a null
+   continuation. Pass the returned continuation to the next turn and stop when it is null.
+   `examined` counts distinct keys selected. `failures` counts exceptions, including deadlines.
+   An unavailable or split home can retain work without an exception. Recheck readiness after
+   each turn. Restore affected homes or fix failing keys before starting another pass.
 3. Verify the direct assignment and the selected list again. A move must disappear from the old
    selection even after an old event arrives. Check activity and pin order independently.
 
 The [Content baseline](../../db/content/migrations/20261225185305_content_baseline.sql) records
 a Thread-home ticket with publication, withdrawal or assignment changes. Mutating either
-directory table records a board-home ticket, even for deletion at the same assignment revision.
-The [live receiver](board-projection.ts) and worker lock that ticket and reread the exact routed
-Thread under a shared lock. They repair the listing and choices together, retire the board ticket
-and change the board generation in one transaction. Only then can the original Thread ticket
-be acknowledged by identity. A newer move survives that acknowledgement. No activity, pin,
-watch, publication event or public grant is written by repair.
+directory table marks a board-home ticket dirty, even for deletion at the same assignment
+revision. The [live receiver](board-projection.ts) and worker lock that ticket and reread the
+exact routed Thread under a shared lock. They repair the listing and choices together, retire
+the board ticket and advance the generation for dirty work in one transaction. Only then can
+the original Thread ticket be acknowledged by identity under the same placement generation.
+A new assignment or an intervening home move leaves a ticket for replay. Repair writes no
+activity, pin, watch, publication event or public grant.
+
+Acknowledging an already committed listing leaves the board generation unchanged. A new
+publication still advances it. First publication of an old draft and delayed repairs can enter
+behind a reader's position. Both sort directions share the same coverage observation and the
+current continuation has no fixed upper creation key.
 
 ### Cost for managed classification repair
 
 One lost choice used to survive indefinitely behind an equal projection revision. An empty
 global event queue could then certify a false negative. Each readiness observation now seeks
-one placement control, one board generation and the first pending key for that board. One
-maintenance turn reads 16 ordered ticket keys at most. Each key takes a board transaction and
-at most one Thread acknowledgement. It seeks one policy, two home records, the placement
-control, two tickets, one Thread and one listing key. It upserts at most 32 choices. Seeking
-33 obsolete choices can pass at most 32 retained keys. A full removal keeps the ticket for
-another turn. These steps cost O(log N) indexed blocks at the fixed limits and O(n log N)
-for n ordinary repairs. Each successful repair writes one generation for its own board.
+one placement control, one board generation and the first pending key for that board.
 
-The scheduled sweep can select up to 16 pages per minute. Sustained fallback arrivals must
-stay below completed repairs, at most 256 selected tickets per invocation before contention,
-retries or partial repairs. The [growth case](../../test/content/classification-maintenance.test.ts)
+Each [database pass](classification-pending.sql) or [board pass](classification-pending-board.sql)
+uses its own database-local scheduling cursor. Reserve by immutable Thread and board IDs.
+The initial Thread upper bound stops newer keys extending the pass. Seek the last Thread and
+at most 33 ordered ticket rows per turn. A discussion has at most two tickets, so this covers
+16 distinct keys and one lookahead. Commit the position before attempting any repair. A crash
+can defer work to the next pass. The cursor carries no authority to retire a ticket. A fenced
+or split pair keeps its tickets untouched while unrelated keys advance. A stale continuation
+stops at a pass boundary. Keys behind the cursor wait for the next pass.
+
+The scheduler allows 30 seconds per turn, up to 3 seconds for reservation and 1.5 seconds per
+key. Each key takes a board transaction and at most one Thread acknowledgement. It seeks one
+policy, two home records, the placement control, two tickets, one Thread and one listing key.
+It upserts at most 32 choices. Seeking 33 obsolete choices can pass at most 32 retained keys.
+A full removal keeps the ticket for another pass. Each failed key leaves later keys their own
+budget. Work costs O(log N) indexed blocks at fixed limits and O(n log N) for n ordinary repairs.
+
+The scheduled invocation stops at the pass boundary or after 16 pages. The next minute resumes
+any unfinished pass. Sustained fallback arrivals must stay below completed repairs, at most
+256 distinct keys per invocation before contention or partial repairs. The [growth case](../../test/content/classification-maintenance.test.ts)
 varies pending discussions in unrelated Realms. Production throughput remains unmeasured.
 
 ## Read a shared discussion link

@@ -83,9 +83,12 @@ Change actor, scope, type, selection, order, source epoch and access across cont
 Compare direct reads, reverse lists, a stale index and rebuilt results. Remove one projected
 choice without changing its Thread. Require incomplete coverage, [repair that board](../../../services/kernel/src/content/realm-discussions-contract.md#repair-managed-discussion-classifications)
 and replay a filing from before a move. The current choice must be discoverable without
-refreshing board activity. Leave a different Realm backlogged throughout. Measure statements,
-rows, bytes, latency and maintenance backlog across three scales, increasing unrelated data,
-one hot value and hidden prefixes separately. Follow [complete operations](../../architecture.md#bounded-operations)
+refreshing board activity. Leave a full page of fenced or separated homes ahead of a healthy
+Realm. Resume after a worker restart, verify the healthy delivery and check that the blocked
+tickets remain unchanged. Restore co-location and let the next pass retire those tickets.
+Retry an acknowledgement without changing any listing rows and reuse the continuation.
+Measure statements, rows, bytes, latency and maintenance backlog across three scales,
+increasing unrelated data, one hot value and hidden prefixes separately. Follow [complete operations](../../architecture.md#bounded-operations)
 and the [existing Content evidence rules](../content.capabilities.md#evidence-and-receiving).
 
 A section that changes readership also needs Content, Accounts and Search to prove the same
