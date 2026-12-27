@@ -4,7 +4,8 @@ import { prepareScopedSuggestionWindow, prepareTerminalSuggestionWindow } from '
 import { prepareTerminalSubjectWindow } from './terminal-subject-window.ts';
 import { takeCatalogueOpening, type CatalogueOpening } from './catalogue-opening.ts';
 import { prepareTerminalDiscoveryWindow } from './terminal-discovery-window.ts';
-import { retainPublicClose } from './public-preparation-store.ts';
+import type { AssetFacetProperty } from './asset-facet.ts';
+import { retainAssetFacetValues, retainPublicClose } from './public-preparation-store.ts';
 import { bookRelevanceBound } from './book-relevance-bound.ts';
 import { bookPageRelease } from './book-page-publication.ts';
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -188,7 +189,7 @@ export type DefaultPublicFilterRuntime = Readonly<{
   repair(
     job: PublicFilterConsumerJob,
     context: PublicFilterConsumerContext,
-    bookFacet?: BookFacetProperty,
+    valueFacet?: BookFacetProperty | AssetFacetProperty,
   ): Promise<
     | Awaited<ReturnType<PublicFilterConsumerOperations['repairStep']>>
     | { status: 'retired' }
@@ -404,8 +405,14 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     prepare?: (job: PublicFilterConsumerJob) => Promise<void>,
   ) {
     const physicalTarget = subjectIndexName(config.prefix, generation);
+    const assetValues: Parameters<typeof createFacetNativeOperations>[0]['assetValues'] = prepare && {
+      generation,
+      reserve: (job, property, queried, context) =>
+        retainAssetFacetValues(config.pool, config.prefix, job, property, queried, context.deadline),
+    };
     return createFacetNativeOperations({
       ...facetConsumerAdapter(generation, (context) => subjectOperations(physicalTarget, current, context), prepare),
+      ...(assetValues && { assetValues }),
       pool: config.pool,
       routeKey: config.routeKey,
       access: config.access,
@@ -1268,13 +1275,13 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
     privacy(operations) {
       return createQueryPrivacyConsumer(operations);
     },
-    repair(job, context, bookFacet) {
+    repair(job, context, valueFacet) {
       return track(async () => {
         checkDeadline(context);
         const digest = job.consumer.meaningDigest;
         if (digest === null) notReady();
         const locator = /^0:bootstrap:0%3A([0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})$/.exec(job.job);
-        if (bookFacet !== undefined) {
+        if (valueFacet !== undefined) {
           if (!locator) return { status: 'retired' as const };
           const bootstrap = `0:${locator[1]}`;
           const current = await openSubjectPublication(context);
@@ -1283,9 +1290,9 @@ export function createDefaultPublicFilterRuntime(config: DefaultPublicFilterRunt
           const recovered = await binding.recover({ bootstrap }, context);
           if (recovered.status !== 'adopted')
             return { status: 'unready' as const, reason: 'source_pending' as const, cost: recovered.cost };
-          return facetOperations(current.active, current.release).prepareBookFacet(
+          return facetOperations(current.active, current.release).prepareFacetValues(
             job,
-            bookFacet,
+            valueFacet,
             recovered,
             current.active,
             current.release,

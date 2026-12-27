@@ -138,6 +138,24 @@ Each batch reopens the original adopted observation, verifies the active generat
 starts a current execution. The worker resumes the stored frontier, even after the reader leaves or a
 process restarts. A stale job cannot open a replacement observation. When a concurrent reader
 withdraws its descriptor, confirmed Search closure and Source retirement cancel the obsolete job.
+
+A fresh, unscoped [asset selection](../asset-facet.ts) can request the same value builder
+after the property passes its own START. The filter must select both asset types and one
+model or sprite kind. It can include released values from that family's option fields,
+a whole triangle range for models or all four exact grid measurements for sprites.
+Search keeps every admitted selection, including format and licence on their own lists.
+Text, credit, a separate result-kind restriction, Type options or a cursor exclude this path.
+
+When a generation is missing, the reader spends its original deadline on one
+[conditional insert](../public-preparation-asset-facet.sql) before acquiring a build lease.
+Even an unsuccessful attempt charges the observation, registration, locator and attempted write.
+The existing due sweep can deliver the original job and a property hint until the observation
+expires. A conflicting delivery keeps its revision and delay. A lost reservation or pending
+enrollment may require another visit. The worker reconstructs the exact capture from the
+adopted Source definition, including ordered dependencies and name order for rig targets.
+A new execution must match that definition and pass START before any step can commit.
+Only a reader can disclose values after confirming the current contributor and any item target.
+
 Other facet plans retain the request-driven builder. A fresh read still checks the complete
 generation and every START and FINAL condition before supplying any values.
 
