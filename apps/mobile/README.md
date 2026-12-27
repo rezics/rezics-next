@@ -60,11 +60,11 @@ The [local page](native-assets/index.html) embeds its mark, typeface and
 [shared styles](../../packages/ui/README.md#pages-outside-the-app) so it can load without a network request.
 Leave space for the system insets and keep the primary action in reach with large text.
 
-A hosted request can start online and fail after the network drops. The packaged error page keeps one
-retry link. For an exact chapter while offline, Android checks the packaged reader and looks for that
-specific download. The page receives the route locale and an availability flag. It gets no chapter
-address, text, title, position or new bridge access. If the reader is unavailable, the ordinary error
-page still works.
+A hosted request can start online and fail after the network drops. For an exact chapter while
+offline, Android checks the packaged reader and looks for that specific download. The local page
+receives the route locale, exact availability and an optional localized action label. Chapter
+addresses, text, titles and positions stay out of that document. If the packaged reader is
+unavailable, the ordinary error page still works.
 
 **Open chapter** and **Try again** use the same gesture. Android checks connectivity again. Offline,
 the packaged reader admits the exact copy through its ordinary request interception. Online, Android
@@ -72,11 +72,23 @@ retries the full Web address with its return coordinates. The canonical download
 for that address only until the reader moves to another target. Never substitute the most recently
 updated download for an explicit request. Sign-in completion keeps its own navigation.
 
-The failure-page lookup runs off the UI thread and checks at most eight existing slots for the site.
-The hint can go stale, so opening still validates the retained bytes. Neither operation saves a position.
-To exercise the boundary, download a chapter, start a hosted load with a return cursor and disconnect
-before it completes. Open the chapter from the failure page. Repeat with a different release of the
-same chapter that has no download. Reconnect and retry that release with its original return cursor.
+On an exact miss, offer **Downloaded chapters** only when another intact copy exists. A main-frame
+gesture on the local page opens the [Android chooser](android/app/src/main/java/com/rezics/mobile/DownloadPicker.java).
+It shows the chapter and publication, selected language when present and distinguishing pin fields
+for matching labels. Cancel or Android Back dismisses it without adding Web history or changing retry.
+Selecting a valid row begins a separate exact visit. Regular Back skips the internal failure page.
+[Why Android needs its own choice before opening Reader](../../docs/research/product-visits/mobilebooks.md)
+
+The lookup checks up to eight existing slots for the site in one pass off the UI thread. A missing
+or invalid slot cannot supply a choice. The chooser holds metadata and copy revisions only. A changed
+copy invalidates the selection. Opening still checks connectivity and the ordinary reader validates
+retained bytes again offline. Neither lookup nor selection writes a position.
+
+To exercise the boundary, save two chapters with matching titles. Start a hosted load with a return
+cursor and disconnect before it completes. Open the exact copy. Cold-start a different release with
+no download. Open the list and press Back, then reconnect and retry the original address with its
+cursor. Repeat offline and choose the second copy. Check its release and verify that Back skips
+the error page. Repeat without any intact downloads and check that only retry remains.
 
 ### Reference decisions
 
