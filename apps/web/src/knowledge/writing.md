@@ -34,6 +34,30 @@ Do this once per acknowledged group. Keep the current window for edits and
 read retries. Inside Journal, refresh the selected day for imports. On exit,
 return to the chosen archive page and search its skipped windows again.
 
+### Pause a draft
+
+[Set aside](memo-pause.tsx) holds one extra validated snapshot in the
+admitted workspace. A local selection still consults the other departure
+guards. A route change or reload protects both drafts. The return record
+holds no writing. Unmounting the workspace ends recovery.
+
+Switching exchanges the active writing and the paused draft in one UI
+action. Carry the edit baseline, last edit position, tag input, selected
+tags, pin and template or revision context. While conversion is pending,
+wait for a snapshot. Keep resolved links and command bindings out of the
+slot. A new draft requires no memo read, even after a failed reference lookup. Resuming an edit opens its text
+immediately, then reads the original memo once. Disable Save until the
+version and revision agree or the writer resolves a conflict. A missing
+original uses the existing explicit detachment decision. An uncertain
+write stays in the active editor until the exact retry settles.
+
+Use **PauseDraft** in the [memo stories](../stories/content/knowledge/knowledge-memos.stories.tsx).
+After the refusal, set aside the draft and try the switchman. Resume after
+the interrupted read. Switch with an unsaved edit to the pilot memo and
+save both in order. Set aside another edit and open the rose to retire
+the signed-in visit. Compare **LostResponse** with a draft already set
+aside. [Interruption study](../../../../docs/research/product-visits/memoreturn.md)
+
 ## Journal in Notes
 
 The [Journal](memo-journal.tsx) requires list and search. Open it from the

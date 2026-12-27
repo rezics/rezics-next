@@ -33,7 +33,23 @@ and choose **Save page**. Open the new private memo in Recent.
 When signed in, write a thought and choose **Save** or press
 **Ctrl + Enter** (**⌘ + Enter** on Mac). Only you can
 read it, even after you link it to a book or character. Save before refreshing
-the page or changing accounts. Unsaved writing stays in the open editor.
+the page or changing accounts.
+
+### Check another memo while writing
+
+Choose **Set aside** beside **Tags** to keep your draft on this page.
+Open a memo in the list to check a detail, then choose **Continue writing**.
+Your text, pin, tags and unfinished tag search come back. If you started
+editing the second memo, **Switch drafts** puts that edit aside and brings
+the first draft back. You can switch again or save one and continue the other.
+
+You can set aside a draft after a refused save. If the save might have gone
+through, [resolve the save](#recover-your-writing) first. When you resume an
+edit, Notes checks the saved version again before you can save.
+
+Only one draft fits beside your open note. **Discard draft** asks before
+clearing the one you set aside. Both drafts disappear when you leave this
+page, reload, sign out or lose access. Save each one you want to keep.
 
 ## Revisit a day
 
@@ -47,8 +63,8 @@ If you appended the original date as text, you can search for it there.
 
 **Search this day** looks only within the selected local day. When two entries
 start alike, choose **Show match** on each to compare passages while keeping
-your draft open. Save any writing you want to keep before choosing a passage
-to open that memo in the editor.
+your draft open. Save your writing or choose **Set aside** before opening a
+passage in the editor.
 Choosing a new day clears the search. **Exit journal** brings back your previous
 filters and page.
 
