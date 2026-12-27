@@ -252,6 +252,7 @@ const ownerKnowledgeReadOperations = [
   'knowledge_notebook.metadata',
   'knowledge_notebook.outline',
   'knowledge_notebook.owned_list',
+  'knowledge_notebook.search',
   'knowledge_notebook.structure_history',
   'knowledge_notebook.trash_list',
 ];
