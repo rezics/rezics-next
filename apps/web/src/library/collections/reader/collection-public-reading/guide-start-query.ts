@@ -90,19 +90,19 @@ function sharedMemberOf(member: RawMember): CollectionMember {
   return row;
 }
 
+type SharedPoint = { collection: SharedCollectionSummary; member: RawMember };
+
+function checkedPoint({ collection, member }: SharedPoint, data: v.InferOutput<typeof address>): SharedCollectionMember {
+  if (member?.id !== data.memberId) throw notFound();
+  return {
+    collection: sharedCollectionOf(collection, data.collectionId),
+    member: sharedMemberOf(member),
+  };
+}
+
 export const readSharedCollectionMember = createServerFn({ method: 'GET' })
   .validator(validateAddress)
-  .handler(async ({ data }): Promise<SharedCollectionMember> => {
-    const { collection, member } = await readAnonymousShare<{
-      collection: SharedCollectionSummary;
-      member: RawMember;
-    }>(data, '');
-    if (member?.id !== data.memberId) throw notFound();
-    return {
-      collection: sharedCollectionOf(collection, data.collectionId),
-      member: sharedMemberOf(member),
-    };
-  });
+  .handler(async ({ data }) => checkedPoint(await readAnonymousShare<SharedPoint>(data, ''), data));
 
 export const readSharedCollectionContext = createServerFn({ method: 'GET' })
   .validator(validateAddress)
@@ -123,16 +123,36 @@ export const readSharedCollectionContext = createServerFn({ method: 'GET' })
     };
   });
 
+function deadline(member: CollectionMember) {
+  const target = readingTarget(member.note);
+  if (!target) return null;
+  return { id: member.id, title: memberTitle(member), chapter: target.chapter, day: target.day };
+}
+
+// A reading can move before the selected range or beyond its continuation.
+export const readGuideDeadline = createServerFn({ method: 'GET' })
+  .validator(validateAddress)
+  .handler(async ({ data }) => {
+    const point = await readAnonymousShare<SharedPoint>(data, '').catch((error) => {
+      if (isNotFound(error)) return null;
+      throw error;
+    });
+    if (!point) return null;
+    return deadline(checkedPoint(point, data).member);
+  });
+
 const calendarAddress = v.strictObject({
   collectionId: operand,
   readingFrom: v.pipe(v.string(), v.length(10), v.check(readingDay)),
+  review: v.optional(v.boolean()),
   cursor: v.nullable(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
 });
 
 export const readGuideCalendar = createServerFn({ method: 'GET' })
   .validator((input: unknown) => v.parse(calendarAddress, input))
   .handler(async ({ data }) => {
-    const query = new URLSearchParams({ view: 'FULL', readingFrom: data.readingFrom, limit: '12' });
+    const limit = data.review ? 100 : 12;
+    const query = new URLSearchParams({ view: 'FULL', readingFrom: data.readingFrom, limit: String(limit) });
     if (data.cursor) query.set('cursor', data.cursor);
     try {
       const page = await readPublicMembers<{ members: RawMember[]; next: string | null }>(
@@ -141,16 +161,15 @@ export const readGuideCalendar = createServerFn({ method: 'GET' })
       );
       if (
         !Array.isArray(page.members) ||
-        page.members.length > 12 ||
+        page.members.length > limit ||
         (page.next !== null && (typeof page.next !== 'string' || !page.next || page.next === data.cursor))
       )
         throw new Error('Invalid reading page');
       // Do not pass prompt text or discussion addresses to the date finder.
       const rows = page.members.map((raw) => {
-        const member = sharedMemberOf(raw);
-        const target = readingTarget(member.note);
-        if (!target || target.day < data.readingFrom) throw new Error('Invalid reading');
-        return { id: raw.id, title: memberTitle(member), chapter: target.chapter, day: target.day };
+        const row = deadline(sharedMemberOf(raw));
+        if (!row || row.day < data.readingFrom) throw new Error('Invalid reading');
+        return row;
       });
       return { kind: 'ready', rows, next: page.next } as const;
     } catch (error) {
