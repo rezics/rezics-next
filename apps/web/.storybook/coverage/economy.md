@@ -73,13 +73,14 @@ for the [private Commerce contract](../../../../docs/areas/commerce.md).
 | apps/web/src/routes/offers/$id.tsx | Check which revisions of one Post are included | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#PostRevisions |
 | apps/web/src/routes/offers/$id.tsx | Read a long title before buying | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#LongCjkTitle |
 | apps/web/src/routes/offers/$id.tsx | Offer missing or concealed | Visitor | apps/web/src/stories/site-shell/recovery/route-errors.stories.tsx#NotFound |
+| apps/web/src/routes/offers/$id.tsx | Withdrawn before review, no terms or retry | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#Delisted |
 | apps/web/src/routes/offers/$id.tsx | Platform closed on initial read | Visitor | apps/web/src/stories/site-shell/recovery/route-errors.stories.tsx#Closed |
 | apps/web/src/routes/offers/$id.tsx | First read unavailable | Visitor | apps/web/src/stories/site-shell/recovery/route-errors.stories.tsx#Unavailable |
 | apps/web/src/routes/offers/$id.tsx | Retry still unavailable | Visitor | apps/web/src/stories/site-shell/recovery/route-errors.stories.tsx#StillUnavailable |
-| apps/web/src/routes/offers/$id.tsx | Retry restores a usable offer | Visitor | missing |
+| apps/web/src/routes/offers/$id.tsx | Retry restores a usable offer | Visitor | apps/web/src/stories/site-shell/recovery/route-errors.stories.tsx#SuccessfulRetry |
 | apps/web/src/routes/offers/$id.tsx | Price basis or benefit unknown, purchase disabled | Buyer | missing |
 | apps/web/src/routes/offers/$id.tsx | Terms changed, review required | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#TermsChanged |
-| apps/web/src/routes/offers/$id.tsx | Offer withdrawn between review and checkout | Buyer | missing |
+| apps/web/src/routes/offers/$id.tsx | Offer withdrawn between review and checkout | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#WithdrawnAfterReview |
 | apps/web/src/routes/offers/$id.tsx | Checkout interrupted, retry offered | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#KernelUnavailable |
 | apps/web/src/routes/offers/$id.tsx | Retry the same checkout after losing the response | Buyer | missing |
 | apps/web/src/routes/offers/$id.tsx | Already owned, open access or order | Buyer | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#AlreadyOwned |
@@ -87,14 +88,14 @@ for the [private Commerce contract](../../../../docs/areas/commerce.md).
 | apps/web/src/routes/offers/$id.tsx | Acquisition pending, open existing order | Buyer with order access | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#AcquisitionPending |
 | apps/web/src/routes/offers/$id.tsx | Acquisition pending, no order link | Buyer without order access | apps/web/src/stories/commerce/offers/offer-review.stories.tsx#PendingWithoutOrderRead |
 
-The [offer read](../../../../services/kernel/src/commerce/routes.ts) conceals withdrawn offers with a 404.
-`Delisted` uses a synthetic 200 with a visible title. Withdrawal after review is a separate
-[checkout conflict](../../src/checkout/offer-recovery.ts).
+The [offer read](../../../../services/kernel/src/commerce/routes.ts) conceals withdrawn offers with the same
+404 as a missing offer. If the seller withdraws it after review, [checkout](../../src/checkout/offer-recovery.ts)
+returns `offer_unavailable`. The buyer can still see the terms, with Buy disabled. A changed revision
+requires a fresh review.
 
-The [shell examples](../../src/stories/site-shell/recovery/route-error-fixture.tsx) use the public offer route.
-The [retry fixture](../../src/kernel/fake/shell-errors.ts) puts the offer under `body.offer`.
-The [loader](../../src/checkout/offer.server.ts) expects a top-level offer after
-[recording serialization](../../src/kernel/fake.ts). Keep successful recovery open.
+The [shell examples](../../src/stories/site-shell/recovery/route-error-fixture.tsx) exercise the public offer
+route. After one failed read the [offer fixture](../../src/kernel/fake/checkout.ts) can return the requested
+offer with its price and delivery terms. The visitor can then choose Buy to sign in.
 
 ## Order detail
 

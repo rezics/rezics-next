@@ -195,8 +195,10 @@ including a matching query and a query with no results. The recording account op
 exposure group before reading `GET /v1/subjects/:id/collections`. The recorder starts a Kernel worker
 and waits for the two edition links to project.
 
-The checkout records use an in-process Kernel over the same database and a local Stripe fixture. Three
-offers include a long CJK title and a delisted offer. Orders exercise paid, pending and failed settlement.
+The checkout records use an in-process Kernel over the same database and a local Stripe fixture.
+Record the two active offers, including the long CJK title. The public read hides delisted offers.
+The [offer fake](../src/kernel/fake/checkout.ts) returns a 404 for the creator's withdrawn example.
+Orders exercise paid, pending and failed settlement.
 The recorder stops Kernel and removes the containers it started on success or failure. It uses no shared
 database, search node or development Kernel.
 

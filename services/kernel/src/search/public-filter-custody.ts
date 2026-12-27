@@ -109,6 +109,7 @@ import type {
   RetainedRepairSettlement,
   RetainedRepairPage,
   PublicFilterRepairSourceBinding,
+  AssetClose,
   CustodyCost,
   CustodyPreparationFrontier,
   CustodyDefinition,
@@ -2217,9 +2218,17 @@ export function createPublicFilterCustody(
     input: PublicFilterQueriedObservation,
     meter: Meter,
     release?: CustodyUse,
+    assetClose?: AssetClose,
   ) {
+    // A fresh numeric page can surrender only its own live use. Keep the lock through
+    // deletion so losing a release cannot turn an unrelated close into success.
+    const requireLiveUse = assetClose
+      ? ` AND state='open' AND EXISTS (
+           SELECT 1 FROM search.public_filter_reference
+           WHERE (partition_no,observation,token)=($1,$2,$4) AND expires_at>$5 FOR UPDATE)`
+      : '';
     const gate = `UPDATE search.public_filter_observation SET state=CASE WHEN state='closed' THEN 'closed' ELSE 'closing' END
-      WHERE (partition_no,observation)=($1,$2) AND queried=$3
+      WHERE (partition_no,observation)=($1,$2) AND queried=$3${requireLiveUse}
       RETURNING state,CASE WHEN state='closed' THEN consumer_work END AS consumer_work`;
     const barrier = await sql(
       db,
@@ -2235,10 +2244,13 @@ export function createPublicFilterCustody(
         input.snapshot.observation,
         encode(input),
         ...(release ? [release.token] : []),
+        ...(assetClose ? [Date.now()] : []),
       ],
+      assetClose ? { points: 3, keys: 5, writes: 2 } : undefined,
     );
-    if (release) meter.resultWrites += barrier.rows[0]?.releases ?? 0;
-    if (!barrier.rowCount) throw new Failure('observation_lost');
+    if (release && !assetClose) meter.resultWrites += barrier.rows[0]?.releases ?? 0;
+    if (!barrier.rowCount || (assetClose && barrier.rows[0]?.releases !== 1)) throw new Failure('observation_lost');
+    assetClose?.released(meter);
     return barrier.rows[0]!;
   }
   const api: PublicFilterCustody = {
@@ -4050,21 +4062,24 @@ export function createPublicFilterCustody(
         return { status: 'fenced' as const, cost: meter };
       });
     },
-    closeObservation(q, search, context, release, retireBookSource, committedFence) {
+    closeObservation(q, search, context, release, retireBookSource, committedFence, assetClose) {
       const input = copyCustodyInput(q);
       queried(input);
       if (release) requireValue(release.observation === input.snapshot.observation);
-      const ownBookSource =
-        retireBookSource &&
-        (release || committedFence) &&
+      const independentTarget =
+        (retireBookSource || assetClose) &&
         input.snapshot.kind === 'pit' &&
         typeof input.consumer.readDefinition === 'string' &&
         /discovery-g[1-9][0-9]*$/.test(input.consumer.physicalTarget) &&
         /^0:[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(input.snapshot.observation);
+      const ownBookSource = retireBookSource && (release || committedFence) && independentTarget;
       if (committedFence) requireValue(ownBookSource);
+      if (assetClose) requireValue(independentTarget && release && !committedFence && !retireBookSource);
       return run(context, async (meter, context) => {
         const values = [partition(input.snapshot.observation), input.snapshot.observation];
-        const barrier = committedFence ? undefined : await closeBarrier(pool, input, meter, release);
+        assetClose?.stage?.('barrier');
+        const barrier = committedFence ? undefined : await closeBarrier(pool, input, meter, release, assetClose);
+        assetClose?.stage?.('inventory');
         if (barrier?.state === 'closed')
           return {
             status: 'closed' as const,
@@ -4170,21 +4185,25 @@ export function createPublicFilterCustody(
             values,
           )
         ).rows as OwnedLocator[];
+        if (assetClose && owned.some((member) => member.reader_scope != null)) assetClose.stage?.('transfer');
         const physical: OwnedLocator[] = [];
         for (const member of owned) {
           if (member.reader_scope == null || (await needsNativeDelete(meter, input.snapshot.observation, member)))
             physical.push(member);
         }
-        if (physical.length)
+        if (physical.length) {
+          assetClose?.stage?.('delete');
           await deletePits(
             physical.map(({ locator }) => locator),
             search,
             context,
             meter,
           );
+        }
         if (publishedHome && !(await homeOrderTasksDrained(input.snapshot.observation, search, context, meter)))
           throw new Failure('deadline');
         check(context);
+        assetClose?.stage?.('settlement');
         const ids = physical.map((row) => row.id);
         // The delete receipts and the terminal state commit together. Excluding those exact IDs
         // lets the sibling CTE see whether any other owned locator remains in the same snapshot.
@@ -4232,6 +4251,7 @@ export function createPublicFilterCustody(
           },
         );
         if (!settled.rowCount) throw new Failure('deadline');
+        assetClose?.stage?.('closed');
         return {
           status: 'closed' as const,
           consumerWork: settled.rows[0].consumer_work as string | null,

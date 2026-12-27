@@ -212,7 +212,8 @@ example covers only the first change of authority.
 - [Library progress](../../apps/web/src/stories/library/progress/library-progress.stories.tsx)
   `#SignedIn` `#FilteredLaterPageEmpty` `#UnknownUnitLongTitles` `#Unavailable`
   `#ExplicitVersionChoice` `#UnsupportedProfile` `#UnknownUnitDetailsOpen` `#ExposureOpen`
-  `#ExposureClosed` `#Empty` `#Error`
+  `#ExposureClosed` `#Empty` `#Error` `#ActiveSessionReturn` `#ActiveSessionsRefused`
+  `#ActiveAccessLost` `#WorkDiscoveryRecovery`
 - [Private diary](../../apps/web/src/stories/library/private-data/private-diary.stories.tsx)
   `#YearOnlyUnallocated` `#EmptyYear` `#PreparingOrUnavailable` `#PastMonth` `#BusyHistory`
   `#ReadingTimeline` `#NovemberJournal` `#PrivateWriting` `#LongMultilingualNote` `#FirstUse`

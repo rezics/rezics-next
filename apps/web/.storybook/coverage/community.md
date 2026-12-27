@@ -1,11 +1,15 @@
 # Discussions, notices and messages in Storybook
 
-Trace publication and return paths across posts, the Inbox and direct messages. [Coverage map](README.md)
+[Publish in a particular Realm](#discussion-authoring), [return from a reply](#inbox-notice) or
+[resume a message draft](#messages). [Coverage map](README.md)
+
+Each story applies to both toolbar widths. The map describes fixture behavior. Browser observations
+and live delivery have separate evidence.
 
 ## Content routes
 
 - `/favorites` uses the shared Favorites list in `apps/web/src/stories/community/favorites/private-favorites.stories.tsx#PrivateList`
-  and `#Empty`. The populated fixture covers private notes, manual order, date sort, removal, exact post links
+  and `#Empty`. The populated region covers private notes, manual order, date sort, removal, exact post links
   and withheld sources at `interfaces-community-favorites--private-list`.
 
 - `/studio` mounts the actual signed-in entry with a constructed inventory response in `apps/web/src/stories/content/studio/studio-entry.stories.tsx#Empty`, `apps/web/src/stories/content/studio/studio-entry.stories.tsx#NewDraft` and `apps/web/src/stories/content/studio/studio-entry.stories.tsx#Unavailable`.
@@ -24,14 +28,31 @@ Trace publication and return paths across posts, the Inbox and direct messages. 
 | Route | State | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/discussions_.new.$placeId.tsx | empty composer | member | apps/web/src/stories/community/posts/post-editor.stories.tsx#NewThreadEmpty |
-| apps/web/src/routes/discussions_.new.$placeId.tsx | open a Realm discussion | member | apps/web/src/stories/community/authoring/composition-destination.stories.tsx#Discussion |
+| apps/web/src/routes/discussions_.new.$placeId.tsx | confirm the Realm before writing | member | apps/web/src/stories/community/authoring/composition-destination.stories.tsx#Discussion |
 | apps/web/src/routes/subjects/$id_.publish.$placeId.$kind.tsx | open a Subject review | member | apps/web/src/stories/community/authoring/composition-destination.stories.tsx#Review |
+| apps/web/src/routes/discussions_.new.$placeId.tsx | publish in fox-west, read the opening and return to Recent | member | apps/web/src/stories/realms/readers-across-languages/reading-groups.stories.tsx#FirstThread |
+| apps/web/src/routes/threads/$id_.$slug.tsx | remove one rating citation and save the review with its text intact | author | apps/web/src/stories/community/reviews/rating-citations.stories.tsx#Edit |
+
+The authoring examples and the Inbox use separate publications. They cover different steps of the journey.
 
 ## Inbox notice
 
-`apps/web/src/stories/account/inbox/notice-details.stories.tsx#Reply` opens the exact notice read using the reply from
-the mixed Inbox fixture. `#ReportOutcome` shows a reporter receipt with unavailable target context and the captured
-Unread return address. Both stories mount the signed-in Inbox Detail route with illustrative native responses.
+In apps/web/src/stories/account/inbox/inbox-page.stories.tsx#LargeInbox choose **Unread → Reply → Next**.
+Expand **Letters from B-612** on page two. The two 18:00 UTC notices from Mira open different posts.
+Back returns to the chosen unread notice. Open the 12:45 UTC notice through **Options → Notification details → Open reply**.
+Only that reply disappears. The discussion title receives focus. Return to the notification or choose
+**Read from the beginning** to focus the opening post. Returning through the missing notice restores the
+filtered page at its heading. Neither visit marks a notice as read.
+
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/inbox.tsx | compare replies with the same timestamp and a same-title discussion | member | apps/web/src/stories/account/inbox/inbox-page.stories.tsx#LargeInbox |
+| apps/web/src/routes/inbox.tsx | return from details, mark that notification as read and continue | member | apps/web/src/stories/account/inbox/inbox-page.stories.tsx#UnreadReturn |
+| apps/web/src/routes/inbox_.notice.tsx | inspect the sender and exact reply link | member | apps/web/src/stories/account/inbox/notice-details.stories.tsx#Reply |
+| apps/web/src/routes/inbox_.notice.tsx | report receipt remains available without the reported content | reporter | apps/web/src/stories/account/inbox/notice-details.stories.tsx#ReportOutcome |
+| apps/web/src/routes/threads/$id_.$slug.tsx | return from a watched opening to the unread notification | member | apps/web/src/stories/account/inbox/inbox-consumption.stories.tsx#KeyboardReturn |
+| apps/web/src/routes/threads/$id_.$slug.tsx | return from one reply, then choose how to continue when another disappears | member | apps/web/src/stories/account/inbox/inbox-page.stories.tsx#WithdrawnReply |
+| apps/web/src/routes/threads/$id_.$slug.tsx | lose access to the entire discussion after leaving Inbox | member | missing |
 
 ## Messages
 
@@ -52,26 +73,54 @@ a conversation appears during submission.
 and checks that departure removes the conversation and its history from view. The stories mount the routed workspace
 with illustrative Messaging port responses. Native SDK verification runs separately.
 
+Use apps/web/src/stories/account/messaging/messaging.stories.tsx#RequestReturn to return to Muna's filtered
+request, then accept it and return to the filter after the row leaves. In
+apps/web/src/stories/account/messaging/messaging.stories.tsx#DraftReturn reopen the same group and recover the draft.
+`#Closed` denies the workspace. `#NoMembership` withholds one conversation and its history.
+The conversation reader gives the same answer for 403 and 404. A direct lookup by account can separately
+report that there is no existing conversation.
+
 ## Thread by ID
 
-| Route | State | Viewer | Desktop | Phone |
-| --- | --- | --- | --- | --- |
-| apps/web/src/routes/threads/$id.tsx | populated | anonymous | apps/web/src/stories/community/threads/thread-reading.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/threads/$id.tsx | populated | member | apps/web/src/stories/community/threads/thread-reading.stories.tsx#Populated | missing |
-| apps/web/src/routes/threads/$id.tsx | populated | suspended | missing | missing |
-| apps/web/src/routes/threads/$id.tsx | empty | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/threads/$id.tsx | long content | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/threads/$id.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/threads/$id.tsx | error | anonymous, member, suspended | missing | missing |
+An ID without a title resolves the current slug. The redirect keeps the selected post, cursor, sort and
+admitted return information. Only the [slug route](#thread-by-id-and-slug) displays the discussion.
+A title of `null` already selects the slug `thread`.
+
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/threads/$id.tsx | follow an ID-only link through the redirect to the intended post | anonymous, member | missing |
+| apps/web/src/routes/threads/$id.tsx | title lookup cannot find the discussion | anonymous, member | missing |
+| apps/web/src/routes/threads/$id.tsx | title lookup fails before redirection | anonymous, member | missing |
+
+apps/web/src/stories/community/authoring/own-drafts.stories.tsx#StructuredPublishedReadback verifies
+the outgoing ID-only link. apps/web/src/stories/community/threads/thread-media.stories.tsx#Thread starts
+with a synthetic mention ID. Its thread and posts fixtures lack a matching reading-page recording.
 
 ## Thread by ID and slug
 
-| Route | State | Viewer | Desktop | Phone |
-| --- | --- | --- | --- | --- |
-| apps/web/src/routes/threads/$id_.$slug.tsx | populated | anonymous | apps/web/src/stories/community/threads/thread-reading.stories.tsx#SignedOut | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | populated | member | apps/web/src/stories/community/threads/thread-reading.stories.tsx#Populated | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | populated | suspended | missing | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | empty | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | long content | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | preparing / unavailable | anonymous, member, suspended | missing | missing |
-| apps/web/src/routes/threads/$id_.$slug.tsx | error | anonymous, member, suspended | missing | missing |
+| Route | State | Viewer | Story |
+| --- | --- | --- | --- |
+| apps/web/src/routes/threads/$id_.$slug.tsx | read a public discussion | anonymous | apps/web/src/stories/community/threads/thread-page.stories.tsx#SignedOutDiscussion |
+| apps/web/src/routes/threads/$id_.$slug.tsx | read the opening and replies with personal controls | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#PopulatedDiscussion |
+| apps/web/src/routes/threads/$id_.$slug.tsx | choose a parent post before signing in | anonymous | apps/web/src/stories/community/threads/thread-page.stories.tsx#ReplyFromGuest |
+| apps/web/src/routes/threads/$id_.$slug.tsx | resume at that parent with the editor focused | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#ReplyAfterSignIn |
+| apps/web/src/routes/threads/$id_.$slug.tsx | read an opening with spoilers and no replies | anonymous | apps/web/src/stories/community/threads/thread-page.stories.tsx#ReadingSpoilers |
+| apps/web/src/routes/threads/$id_.$slug.tsx | start the first reply to a long opening | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#LongWriting |
+| apps/web/src/routes/threads/$id_.$slug.tsx | return to the beginning from an empty later window | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#SparseContinuation |
+| apps/web/src/routes/threads/$id_.$slug.tsx | navigate sections of a long post in the reading region | anonymous | apps/web/src/stories/community/threads/thread-reading-region.stories.tsx#LongDocument |
+| apps/web/src/routes/threads/$id_.$slug.tsx | read a discussion with 237 replies | anonymous | apps/web/src/stories/community/threads/thread-page.stories.tsx#LargeConversation |
+| apps/web/src/routes/threads/$id_.$slug.tsx | start the long discussion without a saved position | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#LongDiscussionMember |
+| apps/web/src/routes/threads/$id_.$slug.tsx | resume at a saved reply on a later page | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#LaterPage |
+| apps/web/src/routes/threads/$id_.$slug.tsx | read but lack permission to reply | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#ReplyDenied |
+| apps/web/src/routes/threads/$id_.$slug.tsx | recover reply controls after a public response | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#CheckReplyAccess |
+| apps/web/src/routes/threads/$id_.$slug.tsx | read despite unavailable illustration and activity | member | apps/web/src/stories/community/threads/thread-page.stories.tsx#IndependentFailure |
+| apps/web/src/routes/threads/$id_.$slug.tsx | preview the pending detail layout | member | apps/web/src/stories/community/threads/thread-reading.stories.tsx#Loading |
+| apps/web/src/routes/threads/$id_.$slug.tsx | unknown discussion | anonymous | apps/web/src/stories/community/threads/thread-page.stories.tsx#MissingDiscussion |
+| apps/web/src/routes/threads/$id_.$slug.tsx | follow an outdated slug with a post locator | anonymous, member | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | recover from an invalid continuation | anonymous, member | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | reading service unavailable on entry | anonymous, member | missing |
+| apps/web/src/routes/threads/$id_.$slug.tsx | retire personal content after a credential challenge | suspended | missing |
+
+The thread reading preview's `#Unavailable` and `#CurrentDenial` display prepared error and missing-page components.
+They do not exercise a failed route read. A [suspended personal request](../../../../docs/areas/web.capabilities.md#page-states)
+requires a credential challenge. Reply permissions alone cannot demonstrate that outcome.

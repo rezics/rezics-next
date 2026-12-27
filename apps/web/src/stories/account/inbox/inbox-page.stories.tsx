@@ -15,6 +15,7 @@ import { InboxVisit } from './inbox-visit';
 import { PageStory, PatternStory } from '../../page';
 import {
   recordedReply,
+  withdrawnReplyId,
   inboxReadRecoveryStory,
   inboxSeenAccessStory,
   inboxSeenRecoveryStory,
@@ -46,9 +47,9 @@ async function rowsReady({ canvasElement }: { canvasElement: HTMLElement }) {
   await inboxNoticeList(canvasElement);
 }
 
-function recordedPostHref() {
+function recordedPostHref(postId = recordedReply.id) {
   const { id, title } = recordedThread.thread;
-  return inboxContent.threadHref(getLocale(), { id, title, postId: recordedReply.id });
+  return inboxContent.threadHref(getLocale(), { id, title, postId });
 }
 
 function noticeLink(list: HTMLElement, label: string) {
@@ -224,7 +225,7 @@ export const MoreThanNinetyNine: Story = {
 const largeInboxDescription = {
   docs: {
     description: {
-      story: `Synthetic inbox with ${largeInboxNoticeCount} notices and independent All and Unread cursor pages. Open the first conversation or the read reply from Mira Okabe on the second page for a routed post and exact Back. Unread → Reply → page two puts two same-second recorded posts next to another discussion with the same title. Moderation finds a report and an older decision beyond page twelve. Access to the reported post changes on opening the receipt. Other topics illustrate density.`,
+      story: `Synthetic inbox with ${largeInboxNoticeCount} notices. Under Unread → Reply → page two, expand Letters from B-612. Mira’s two replies at 18:00 UTC open different posts. The older reply at 12:45 UTC disappears on opening. Return through the notification or read the opening post. Moderation finds a report and an older decision beyond page twelve. Access to the reported post changes on opening the receipt. Other topics illustrate density.`,
     },
   },
 };
@@ -233,6 +234,54 @@ export const LargeInbox: Story = {
   name: '247 notices',
   render: () => <InboxStory fixture="large-inbox" />,
   parameters: largeInboxDescription,
+};
+
+export const WithdrawnReply: Story = {
+  ...LargeInbox,
+  name: 'One reply disappears from a readable discussion',
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    await inboxNoticeList(canvasElement);
+    for (const name of [m.inbox_triage_filter_unread(), m.inbox_kind_reply()]) {
+      const filter = () => canvas.getByRole('button', { name });
+      await waitFor(() => expect(filter()).toHaveAttribute('aria-disabled', 'false'));
+      await userEvent.click(filter());
+      await waitFor(() => expect(filter()).toHaveAttribute('aria-pressed', 'true'));
+      await waitFor(() => expect(filter()).toHaveAttribute('aria-disabled', 'false'));
+    }
+    await userEvent.click(canvas.getByRole('button', { name: m.inbox_next_page() }));
+    const older = () =>
+      canvasElement.querySelector<HTMLAnchorElement>(`a[href="${recordedPostHref(withdrawnReplyId)}"]`)!;
+    await waitFor(() => expect(older()).toBeInTheDocument());
+    const group = older().closest('details[data-inbox-conversation]')!;
+    await userEvent.click(group.querySelector('summary')!);
+    const recent = group.querySelector<HTMLAnchorElement>(`a[href="${recordedPostHref()}"]`)!;
+    const notice = recent.closest<HTMLElement>('[data-notice-id]')!.dataset.noticeId;
+    await userEvent.click(recent);
+    await waitFor(() => expect(canvasElement.querySelector(`#post-${recordedReply.id}`)).toHaveFocus());
+    await userEvent.click(canvas.getByRole('button', { name: m.inbox_notice_back() }));
+    await canvas.findByText(m.inbox_return_notice_restored());
+    const returned = canvasElement.querySelector<HTMLElement>(`[data-notice-id="${notice}"]`)!;
+    await expect(returned).toHaveAttribute('data-unread', 'true');
+    await waitFor(() =>
+      expect(within(returned).getByRole('button', { name: m.inbox_notice_mark_seen() })).toHaveFocus(),
+    );
+
+    const row = older().closest<HTMLElement>('[data-notice-id]')!;
+    await userEvent.click(row.querySelector('details[data-inbox-reason] summary')!);
+    await userEvent.click(within(row).getByRole('link', { name: m.inbox_notice_detail_heading() }));
+    const open = await canvas.findByRole('link', { name: m.inbox_notice_open_reply() });
+    await expect(open).toHaveAttribute('href', recordedPostHref(withdrawnReplyId));
+    await userEvent.click(open);
+    await canvas.findByText(m.thread_post_notice_unavailable());
+    await expect(canvas.getByRole('heading', { name: recordedThread.thread.title, level: 1 })).toHaveFocus();
+    await expect(canvasElement.querySelector('[data-slot="post-reading-frame"]')).toBeNull();
+    await expect(canvas.getByRole('button', { name: m.inbox_notice_back_to_detail() })).toBeVisible();
+    await expect(canvas.getByRole('link', { name: m.thread_reading_position_restart() })).toHaveAttribute(
+      'href',
+      recordedPostHref(recordedThread.thread.firstPost.id),
+    );
+  },
 };
 
 export const FirstUnread: Story = {

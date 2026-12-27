@@ -26,10 +26,11 @@ even with one slot left. If one overflows, replay just its prefix through the la
 exact native cursor. After the first stored row, read only the remaining slots. Suppress the empty state
 for saved-only results. An exhausted later address keeps First page and the criterion.
 
-For matching titles among disclosed choices, show enough of each supplied description to distinguish
-them. Use the shared identifier when descriptions still tie or are missing. Apply this to the current
-directory page, pin controls and Library destinations. A missing pin target stays unavailable. Preserve
-native order. Labels never identify a write.
+Compare the current directory page, Library destinations and available pins together by Collection ID.
+For matching titles, show the distinguishing description or the shared short identifier when descriptions
+tie or are missing. Repeat that clue and any directory visibility in pin management and its action menu,
+even when only one namesake is pinned. A missing pin target stays unavailable. Preserve native order.
+Labels never identify a write.
 
 Row, preview heading and curated pin links carry the admitted My collections title, layout and cursor.
 Use this same-locale return for the directory link and after deletion. Preserve it through member
