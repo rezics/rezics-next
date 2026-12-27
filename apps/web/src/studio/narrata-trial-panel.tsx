@@ -59,6 +59,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   const paused = useRef<TrialPlay | undefined>(undefined);
   const request = useRef<AbortController | null>(null);
   const focus = useRef<{ marker: string; address: StoryJump } | null>(null);
+  const auditReturn = useRef<HTMLElement | null>(null);
   const panel = useRef<HTMLDivElement>(null);
   const issued = useRef<TrialCommand | null>(null);
 
@@ -147,6 +148,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   }
 
   function launch(next: TrialCommand) {
+    auditReturn.current = null;
     setOpen(true);
     setAudit(undefined);
     setOrigin(undefined);
@@ -232,6 +234,13 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
   useEffect(() => {
     if (!open) return;
     const frame = requestAnimationFrame(() => {
+      const target = auditReturn.current;
+      if (audit && !origin && !play && !failure && target?.isConnected) {
+        auditReturn.current = null;
+        target.focus({ preventScroll: true });
+        target.closest('li')?.scrollIntoView({ block: 'center' });
+        return;
+      }
       panel.current?.focus({ preventScroll: true });
       panel.current?.scrollIntoView({ block: 'start' });
     });
@@ -325,8 +334,14 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
                   audit={audit}
                   busy={busy || !!failure}
                   advance={(all) => run((signal) => audit.advance(signal, progress, all))}
-                  jump={(address, route) => jump(audit.book, address, route)}
-                  replay={replay}
+                  jump={(from, address, route) => {
+                    auditReturn.current = from;
+                    jump(audit.book, address, route);
+                  }}
+                  replay={(from, route) => {
+                    auditReturn.current = from;
+                    replay(route);
+                  }}
                   inspect={inspect}
                 />
               </div>
