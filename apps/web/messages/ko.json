@@ -862,7 +862,7 @@
   "atlas_chronology_rule": "같은 분기에서 날짜는 같고 마커는 다른 사건을 확인하세요. 주제 연결만으로 그 자리에 있었다고 볼 수는 없습니다.",
   "atlas_chronology_filter": "충돌 가능성이 있는 사건만",
   "atlas_chronology_none": "서로 다른 장소에 표시된 사건 중 날짜가 같은 사건이 없습니다.",
-  "atlas_chronology_compare": "#{number} 항목과 비교",
+  "atlas_chronology_compare": "장소 비교",
   "atlas_chronology_back": "“{title}”(으)로 돌아가기",
   "atlas_worlddesk_access": "지도에는 내 열람 권한이 적용됩니다. 다른 독자에게는 일부가 보이지 않을 수 있습니다.",
   "atlas_worlddesk_without": "이 게시물에 접근할 수 없는 경우 미리 보기",

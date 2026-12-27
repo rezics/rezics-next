@@ -862,7 +862,7 @@
   "atlas_chronology_rule": "同じ分岐で同じ日に異なるマーカーにある出来事を確認します。主題へのリンクだけでは、その場にいたとは限りません。",
   "atlas_chronology_filter": "矛盾の可能性がある出来事のみ",
   "atlas_chronology_none": "異なる場所のマーカーで日付が重なる出来事はありません。",
-  "atlas_chronology_compare": "#{number} と比較",
+  "atlas_chronology_compare": "場所を比較",
   "atlas_chronology_back": "「{title}」に戻る",
   "atlas_worlddesk_access": "地図には自分の閲覧権限が適用されます。他の読者には見えない場合があります。",
   "atlas_worlddesk_without": "この投稿を閲覧できない場合を試す",

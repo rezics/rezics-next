@@ -862,7 +862,7 @@
   "atlas_chronology_rule": "Prüfe Ereignisse am selben Datum an verschiedenen Markierungen in einem gemeinsamen Zweig. Die Verknüpfung allein belegt keine Anwesenheit.",
   "atlas_chronology_filter": "Nur mögliche Konflikte",
   "atlas_chronology_none": "Keine gleichen Daten an verschiedenen markierten Orten.",
-  "atlas_chronology_compare": "Vergleiche mit Nr. {number}",
+  "atlas_chronology_compare": "Orte vergleichen",
   "atlas_chronology_back": "Zurück zu „{title}“",
   "atlas_worlddesk_access": "Karten nutzen deine Zugriffsrechte. Andere sehen eventuell weniger.",
   "atlas_worlddesk_without": "Fehlenden Zugriff auf diesen Beitrag simulieren",

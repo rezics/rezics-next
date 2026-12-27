@@ -862,7 +862,7 @@
   "atlas_chronology_rule": "檢查同一分支上日期相同、標記位置不同的事件。關聯條目並不能證明其在場。",
   "atlas_chronology_filter": "只看可能衝突的事件",
   "atlas_chronology_none": "不同標記地點沒有日期相同的事件。",
-  "atlas_chronology_compare": "對照第 {number} 項",
+  "atlas_chronology_compare": "比較地點",
   "atlas_chronology_back": "返回「{title}」",
   "atlas_worlddesk_access": "地圖使用你的存取權限，其他讀者可能看不到部分內容。",
   "atlas_worlddesk_without": "模擬無權存取此貼文",

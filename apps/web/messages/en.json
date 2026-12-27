@@ -862,7 +862,7 @@
   "atlas_chronology_rule": "Check events on the same date at different markers on a shared branch. A Subject link alone doesn’t prove presence.",
   "atlas_chronology_filter": "Only possible conflicts",
   "atlas_chronology_none": "No matching dates at different marked places.",
-  "atlas_chronology_compare": "Compare with #{number}",
+  "atlas_chronology_compare": "Compare places",
   "atlas_chronology_back": "Back to “{title}”",
   "atlas_worlddesk_access": "Maps use your access. Other readers may see less.",
   "atlas_worlddesk_without": "Simulate no access to this Post",

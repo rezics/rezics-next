@@ -862,7 +862,7 @@
   "atlas_chronology_rule": "Vérifiez les événements à la même date sur des repères différents d’une même branche. Le lien avec le sujet ne prouve pas sa présence.",
   "atlas_chronology_filter": "Conflits possibles uniquement",
   "atlas_chronology_none": "Aucune date commune à des lieux marqués différents.",
-  "atlas_chronology_compare": "Comparer avec le nº {number}",
+  "atlas_chronology_compare": "Comparer les lieux",
   "atlas_chronology_back": "Retour à « {title} »",
   "atlas_worlddesk_access": "Les cartes utilisent vos droits d’accès. Certains lecteurs verront moins de contenu.",
   "atlas_worlddesk_without": "Simuler un refus d’accès à cette publication",

@@ -109,21 +109,20 @@ export function StudioEditor({
   const [timeline, inspect] = useState<AtlasDefinition | null>(null);
   const [problem, report] = useState<StudioIssue | null>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
-  const returning = useRef<false | 'title' | 'chronology'>(false);
+  const returning = useRef(false);
+  const editingPeer = useRef(false);
   const fields = useRef<HTMLFieldSetElement>(null);
   const failure = useRef<HTMLDivElement>(null);
   // The new sheet's fields only exist after the preview and selection commit together.
   useEffect(() => {
-    if (preview || timeline || !returning.current) return;
-    const selector =
-      returning.current === 'chronology' ? '[data-studio="chronology"]' : '[data-studio="event"] input[aria-required]';
+    if (preview || !returning.current) return;
     returning.current = false;
-    const input = fields.current?.querySelector<HTMLElement>(selector);
+    const input = fields.current?.querySelector<HTMLInputElement>('[data-studio="event"] input[aria-required]');
     if (input) {
       input.focus({ preventScroll: true });
       input.scrollIntoView({ block: 'center' });
     } else previewButton.current?.focus();
-  }, [preview, timeline, active]);
+  }, [preview, active]);
   useEffect(() => {
     if (write.error) failure.current?.focus();
   }, [write.error]);
@@ -172,7 +171,8 @@ export function StudioEditor({
     edit({ ...draft, definition: next });
   }
   function openEvent(event: AtlasEvent, returnEvent?: string) {
-    returning.current = 'title';
+    returning.current = !timeline;
+    editingPeer.current = !!timeline;
     select({ sheet: event.sheet, marker: event.marker, event: event.key, returnEvent });
     inspect(null);
   }
@@ -187,6 +187,7 @@ export function StudioEditor({
     }
     report(null);
     if (action === 'chronology') {
+      editingPeer.current = false;
       inspect(result.draft.definition);
       return;
     }
@@ -415,24 +416,27 @@ export function StudioEditor({
           </Button>
         )}
       </FormActions>
-      {timeline && (
-        <SubjectChronology
-          definition={timeline}
-          current={timeline.events.find((event) => event.key === active.event)!}
-          close={() => {
-            returning.current = 'chronology';
-            inspect(null);
-          }}
-          edit={(event) => openEvent(event, event.key === active.event ? active.returnEvent : active.event)}
-        />
-      )}
+      <SubjectChronology
+        definition={timeline}
+        selected={active.event}
+        close={() => inspect(null)}
+        finalFocus={() => {
+          const selector = editingPeer.current
+            ? '[data-studio="event"] input[aria-required]'
+            : '[data-studio="chronology"]';
+          const target = fields.current?.querySelector<HTMLElement>(selector);
+          target?.scrollIntoView({ block: 'center' });
+          return target ?? false;
+        }}
+        edit={(event) => openEvent(event, event.key === active.event ? active.returnEvent : active.event)}
+      />
       {preview ? (
         <StudioPreview
           atlas={preview}
           active={active}
           entry={view}
           close={(next) => {
-            returning.current = 'title';
+            returning.current = true;
             if (next) select(next);
             show(null);
           }}

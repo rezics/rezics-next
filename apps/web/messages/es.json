@@ -862,7 +862,7 @@
   "atlas_chronology_rule": "Revisa los eventos de la misma fecha en distintos marcadores de una misma rama. El vínculo con la ficha no demuestra que estuviera allí.",
   "atlas_chronology_filter": "Solo posibles conflictos",
   "atlas_chronology_none": "No coinciden las fechas en distintos lugares marcados.",
-  "atlas_chronology_compare": "Comparar con el n.º {number}",
+  "atlas_chronology_compare": "Comparar lugares",
   "atlas_chronology_back": "Volver a «{title}»",
   "atlas_worlddesk_access": "Los mapas usan tus permisos. Otros lectores podrían ver menos.",
   "atlas_worlddesk_without": "Simular falta de acceso a esta publicación",
