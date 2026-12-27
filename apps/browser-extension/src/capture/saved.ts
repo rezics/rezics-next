@@ -1,8 +1,10 @@
 import type { Clipping } from '@rezics/web-clipper';
+import { excerpt, highlightError, location, savedText, type Highlight } from './highlights';
 
 export interface SavedClip extends Clipping {
   id: string;
   revision: number;
+  highlights?: Highlight[];
   reading?: { added: string; part: number };
   originalTitle?: string;
   note: string;
@@ -25,6 +27,8 @@ export interface ResearchSet {
 }
 
 export interface Entry {
+  highlight?: { start: number; label: string; note: string; revision: number };
+  highlightCount?: number;
   matchedNote: boolean;
   reading?: SavedClip['reading'];
   address?: string;
@@ -140,6 +144,10 @@ export function updateClip(clip: SavedClip, action: 'save' | 'delete' | 'duplica
     request.onsuccess = () => {
       if ((request.result?.revision ?? 0) !== clip.revision)
         return fail('The saved version changed. Copy your edits and reopen it.');
+      if (action !== 'delete' && clip.highlights?.length) {
+        const error = highlightError(savedText(clip), clip.highlights);
+        if (error) return fail(error);
+      }
       const next = { ...clip, revision: clip.revision + 1 };
       function write() {
         if (action === 'delete') store.delete(clip.id);
@@ -171,16 +179,64 @@ export function readingParts(text: string) {
   return parts;
 }
 
-export type ClipFilters = { later?: boolean; mode?: Clipping['mode']; tag?: string; annotated?: boolean };
-export type ClipCursor = [time: string, id: string];
+export type ClipFilters = {
+  highlights?: boolean;
+  later?: boolean;
+  mode?: Clipping['mode'];
+  tag?: string;
+  annotated?: boolean;
+};
+export type ClipCursor = [time: string, id: string, start?: number];
 
-export function matchingEntry(item: SavedClip, term: string, filters: ClipFilters = {}): Entry | undefined {
+function snippet(text: string, term: string, size = 126) {
+  const at = term ? text.toLowerCase().indexOf(term) : -1;
+  const start = Math.max(0, at - 38);
+  const end = start + size;
+  return (start ? '…' : '') + text.slice(start, end) + (text.length > end ? '…' : '');
+}
+
+export function matchingEntries(item: SavedClip, term: string, filters: ClipFilters = {}, after?: ClipCursor): Entry[] {
   const { id, title, originalTitle, site, captured, tags, mode, subjectHint } = item;
-  if (filters.later && !item.reading) return;
-  if (filters.mode && filters.mode !== mode) return;
-  if (filters.annotated && !item.note.trim()) return;
+  if (filters.later && !item.reading) return [];
+  if (filters.mode && filters.mode !== mode) return [];
   const tag = filters.tag?.trim().toLowerCase();
-  if (tag && !tags.split(',').some((value) => value.trim().toLowerCase() === tag)) return;
+  if (tag && !tags.split(',').some((value) => value.trim().toLowerCase() === tag)) return [];
+  if (filters.highlights) {
+    if (!item.highlights?.length) return [];
+    const text = savedText(item);
+    const sourceMatch =
+      !term ||
+      [title, originalTitle ?? '', site, item.author, item.url, tags].some((value) =>
+        value.toLowerCase().includes(term),
+      );
+    const results: Entry[] = [];
+    let parts: string[] | undefined;
+    for (const mark of item.highlights) {
+      if (after?.[1] === id && mark.start <= (after[2] ?? -1)) continue;
+      if (filters.annotated && !mark.note.trim()) continue;
+      const quote = excerpt(text, mark);
+      if (!sourceMatch && !quote.toLowerCase().includes(term) && !mark.note.toLowerCase().includes(term)) continue;
+      const host = new URL(item.url).host;
+      parts ??= readingParts(text);
+      const { label } = location(parts, mark.start);
+      results.push({
+        id,
+        title,
+        host,
+        site: site.trim() || host,
+        captured,
+        mode,
+        address: item.url,
+        tags: '',
+        matchedNote: false,
+        passage: snippet(quote, term),
+        highlight: { start: mark.start, label, note: snippet(mark.note, term, 90), revision: item.revision },
+      });
+      if (results.length > clipPageSize) break;
+    }
+    return results;
+  }
+  if (filters.annotated && !item.note.trim()) return [];
   const matchedNote = !!term && item.note.toLowerCase().includes(term);
   if (
     !term ||
@@ -205,31 +261,33 @@ export function matchingEntry(item: SavedClip, term: string, filters: ClipFilter
     const queuePreview = filters.later && !term;
     const part = queuePreview && item.reading?.part;
     const excerpt = part ? readingParts(body)[part]! : body;
-    const at = term ? excerpt.toLowerCase().indexOf(term) : -1;
-    const start = Math.max(0, at - 38);
-    const end = start + (queuePreview ? 90 : 126);
-    return {
-      id,
-      title,
-      host,
-      site: site.trim() || host,
-      captured,
-      mode,
-      subjectHint: queuePreview ? undefined : subjectHint,
-      matchedNote,
-      reading: item.reading,
-      address: filters.later ? item.url : undefined,
-      tags: queuePreview ? '' : tags,
-      originalTitle: !queuePreview && originalTitle && originalTitle !== title ? originalTitle : undefined,
-      passage: (start ? '…' : '') + excerpt.slice(start, end) + (excerpt.length > end ? '…' : ''),
-    };
+    return [
+      {
+        highlightCount: item.highlights?.length,
+        id,
+        title,
+        host,
+        site: site.trim() || host,
+        captured,
+        mode,
+        subjectHint: queuePreview ? undefined : subjectHint,
+        matchedNote,
+        reading: item.reading,
+        address: filters.later ? item.url : undefined,
+        tags: queuePreview ? '' : tags,
+        originalTitle: !queuePreview && originalTitle && originalTitle !== title ? originalTitle : undefined,
+        passage: snippet(excerpt, term, queuePreview ? 90 : 126),
+      },
+    ];
   }
+  return [];
 }
 
 export function clipPage(entries: Entry[], later = false) {
   const last = entries[clipPageSize - 1];
   const next: ClipCursor | undefined =
     last && entries.length > clipPageSize ? [later ? last.reading!.added : last.captured, last.id] : undefined;
+  if (next && last?.highlight) next.push(last.highlight.start);
   return { entries: entries.slice(0, clipPageSize), next };
 }
 
@@ -239,7 +297,8 @@ export async function listClips(query: string, after?: ClipCursor, filters?: Cli
   const entries: Entry[] = [];
   do {
     signal?.throwIfAborted();
-    const range = after && IDBKeyRange.upperBound(after, true);
+    // The next highlight may belong to the same clip. Resume inside it once.
+    const range = after && IDBKeyRange.upperBound([after[0], after[1]], after[2] === undefined);
     after = await transaction<ClipCursor | undefined>('clips', 'readonly', (store, done) => {
       const cursor = store.index(filters?.later ? 'later' : 'timeline').openCursor(range, 'prev');
       let examined = 0;
@@ -247,8 +306,8 @@ export async function listClips(query: string, after?: ClipCursor, filters?: Cli
         const row = cursor.result;
         if (!row || signal?.aborted) return done(undefined);
         const item: SavedClip = row.value;
-        const entry = matchingEntry(item, term, filters);
-        if (entry) entries.push(entry);
+        const matches = matchingEntries(item, term, filters, after);
+        entries.push(...matches.slice(0, clipPageSize + 1 - entries.length));
         if (entries.length > clipPageSize) return done(undefined);
         if (++examined === 64) return done(row.key as ClipCursor);
         row.continue();

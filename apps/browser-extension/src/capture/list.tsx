@@ -4,7 +4,7 @@ import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { ArrowRight, Bookmark, Expand, Folders, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, Expand, Folders, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
 import { Check } from '../controls';
 import { type ClipCursor, type ClipFilters, type Entry, type SavedClip, setLimit } from './saved';
 import { SetList, SetReview, unchanged, type Selection } from './sets';
@@ -41,6 +41,21 @@ export function ClipSummary({ item }: { item: Entry }) {
           “{item.passage}”
         </span>
       )}
+      {item.highlight && (
+        <>
+          <small className="clip-later">{item.highlight.label}</small>
+          {item.highlight.note && (
+            <span className="clip-line-note" dir="auto">
+              {item.highlight.note}
+            </span>
+          )}
+        </>
+      )}
+      {!!item.highlightCount && (
+        <small>
+          {item.highlightCount} {item.highlightCount === 1 ? 'highlight' : 'highlights'}
+        </small>
+      )}
       {item.subjectHint && <small>Subject · {item.subjectHint}</small>}
       {item.tags && <small>{item.tags}</small>}
       {item.matchedNote && <small>Match in private annotation</small>}
@@ -51,7 +66,7 @@ export function ClipSummary({ item }: { item: Entry }) {
 type Props = {
   active: boolean;
   editing: boolean;
-  open: (item: SavedClip, later: boolean) => void;
+  open: (item: SavedClip, later: boolean, start?: number) => void;
   openReviewClip: (item: SavedClip) => void;
   returnId?: string;
   webOrigin: string;
@@ -73,7 +88,8 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   const [outside, markOutside] = useState(false);
   const [error, fail] = useState('');
   const [loading, wait] = useState(true);
-  const [opening, select] = useState('');
+  const [opening, select] = useState<Entry>();
+  const [returnStart, setReturnStart] = useState<number>();
   const search = useRef<HTMLInputElement>(null);
   const target = useRef<HTMLButtonElement>(null);
   const results = useRef<HTMLDivElement>(null);
@@ -81,17 +97,18 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   const focus = useRef<'return' | 'page' | 'review' | undefined>(returnId ? 'return' : undefined);
   const { ids, set } = selection;
   const selected = new Set(ids);
+  const highlights = !!filters.highlights;
   const later = !!filters.later;
   const filtered = !!(filters.mode || filters.annotated || filters.tag?.trim());
   const entries = result?.entries ?? [];
-  const visible = entries.filter(({ id }) => selected.has(id)).length;
+  const visible = highlights ? 0 : entries.filter(({ id }) => selected.has(id)).length;
   const hidden = ids.length - visible;
   const combined = ids.length + entries.length - visible;
 
   useEffect(() => {
     if (!active || review || editing) {
       if (!active) reviewing(false);
-      select('');
+      select(undefined);
       if (!review) focus.current = 'return';
       setResult(undefined);
       wait(true);
@@ -144,9 +161,10 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   }
 
   function filter(next: ClipFilters, text = query) {
-    select('');
+    select(undefined);
     markOutside(false);
     focus.current = undefined;
+    if (next.highlights !== filters.highlights) setResult(undefined);
     setQuery(text);
     setFilters(next);
     page([]);
@@ -156,20 +174,25 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   useEffect(() => {
     if (!opening || !active) return;
     let current = true;
-    void getClip(opening).then(
+    void getClip(opening.id).then(
       (value) => {
         if (!current) return;
-        select('');
+        select(undefined);
         if (later && !value.reading) {
           fail('This clip left Read later. Refresh or find it in All clips.');
           return;
         }
-        open(value, later);
+        if (opening.highlight && opening.highlight.revision !== value.revision) {
+          fail('This clip changed. Refresh to see its current highlights.');
+          return;
+        }
+        setReturnStart(opening.highlight?.start);
+        open(value, later, opening.highlight?.start);
         window.scrollTo({ top: 0 });
       },
       (error) => {
         if (!current) return;
-        select('');
+        select(undefined);
         fail(error.message);
       },
     );
@@ -183,13 +206,27 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   }
 
   function start(next: Selection) {
-    select('');
+    select(undefined);
     resumeAt(undefined);
     change(next);
     browse(false);
     focus.current = undefined;
     reviewing(true);
     window.scrollTo({ top: 0 });
+  }
+
+  function emptyMessage() {
+    if (history.length) return highlights ? 'No more highlights.' : 'No more saved clips.';
+    if (query.trim() || filtered) {
+      if (highlights) return 'No matching highlights. Try another phrase, note or source.';
+      if (later) return 'No clips in Read later match. Try another search or clear filters.';
+      return 'No saved clips match. Try another title, source, passage or tag.';
+    }
+    if (highlights) return 'No highlights yet. Open a saved copy and choose Highlight.';
+    if (later) return 'Read later is empty. Open a saved passage or article and choose Add to Read later.';
+    return libraryOnly
+      ? 'Highlight text on a page, open Connect in the side panel and choose New clip. Refresh here after saving.'
+      : 'Choose New clip to save a passage, article or citation here.';
   }
 
   if (!active || editing) return null;
@@ -216,9 +253,25 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
       <div className="row justify-between">
         <h1>Clip library</h1>
         <div className="row">
+          {later && (
+            <PassageInput
+              open={(item) => {
+                select(undefined);
+                open(item, true);
+                window.scrollTo(0, 0);
+              }}
+            />
+          )}
           {!libraryOnly && (
-            <a href="./index.html?clips" target="_blank" rel="noreferrer noopener" className="clip-expand">
-              <Expand aria-hidden /> Open in tab
+            <a
+              href="./index.html?clips"
+              target="_blank"
+              rel="noreferrer noopener"
+              className="clip-expand"
+              aria-label="Open in tab"
+              title="Open in tab"
+            >
+              <Expand aria-hidden /> <span>Open in tab</span>
             </a>
           )}
           <Button
@@ -239,8 +292,8 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
               className="ui-control-sm"
               size="sm"
               variant="ghost"
-              aria-pressed={!later}
-              onClick={() => filter({ ...filters, later: false })}
+              aria-pressed={!later && !highlights}
+              onClick={() => filter({ ...filters, later: false, highlights: false })}
             >
               All clips
             </Button>
@@ -249,19 +302,19 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
               size="sm"
               variant="ghost"
               aria-pressed={later}
-              onClick={() => filter({ ...filters, later: true })}
+              onClick={() => filter({ ...filters, later: true, highlights: false })}
             >
-              <Bookmark aria-hidden /> Read later
+              Read later
             </Button>
-            {later && (
-              <PassageInput
-                open={(item) => {
-                  select('');
-                  open(item, true);
-                  window.scrollTo(0, 0);
-                }}
-              />
-            )}
+            <Button
+              className="ui-control-sm"
+              size="sm"
+              variant="ghost"
+              aria-pressed={highlights}
+              onClick={() => filter({ ...filters, later: false, highlights: true })}
+            >
+              Highlights
+            </Button>
           </div>
           <ListToolbar
             label="Find saved clips"
@@ -273,8 +326,8 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
                   <Input
                     ref={search}
                     type="search"
-                    aria-label="Search saved clips"
-                    placeholder="Search clips"
+                    aria-label={highlights ? 'Search highlights and notes' : 'Search saved clips'}
+                    placeholder={highlights ? 'Highlights or notes' : 'Search clips'}
                     maxLength={4096}
                     value={query}
                     onChange={(e) => filter(filters, e.currentTarget.value)}
@@ -322,7 +375,12 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
                 Has annotation
               </Check>
               {filtered && (
-                <Button className="ui-control-sm" variant="ghost" size="sm" onClick={() => filter({ later })}>
+                <Button
+                  className="ui-control-sm"
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => filter({ later, highlights })}
+                >
                   Clear filters
                 </Button>
               )}
@@ -335,7 +393,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
                   .filter(Boolean)
                   .join(' · ')}
               </small>
-              <Button className="ui-control-sm" variant="ghost" size="sm" onClick={() => filter({ later })}>
+              <Button className="ui-control-sm" variant="ghost" size="sm" onClick={() => filter({ later, highlights })}>
                 Clear filters
               </Button>
             </div>
@@ -391,8 +449,12 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
           )}
           {outside && !loading && !!entries.length && !error && (
             <div className="row">
-              <p role="status">That clip is outside the current results.</p>
-              {(history.length > 0 || filtered || query || later) && (
+              <p role="status">
+                {highlights
+                  ? 'That highlight is outside the current results.'
+                  : 'That clip is outside the current results.'}
+              </p>
+              {(history.length > 0 || filtered || query || later || highlights) && (
                 <Button
                   className="ui-control-sm"
                   size="sm"
@@ -407,7 +469,14 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
               )}
             </div>
           )}
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <div className="row">
+              <p role="alert">{error}</p>
+              <Button size="sm" variant="outline" className="ui-control-sm" onClick={() => refresh(version + 1)}>
+                Refresh
+              </Button>
+            </div>
+          )}
           {loading && (
             <p role="status" className={result ? 'sr-only' : undefined}>
               Loading clips…
@@ -415,68 +484,70 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
           )}
           {result && !loading && !error && !entries.length && (
             <div className="stack">
-              <p role="status">
-                {history.length
-                  ? 'No more saved clips.'
-                  : query.trim() || filtered
-                    ? later
-                      ? 'No clips in Read later match. Try another search or clear filters.'
-                      : 'No saved clips match. Try another title, source, passage or tag.'
-                    : later
-                      ? 'Read later is empty. Open a saved passage or article and choose Add to Read later.'
-                      : libraryOnly
-                        ? 'Highlight text on a page, open Connect in the side panel and choose New clip. Refresh here after saving.'
-                        : 'Choose New clip to save a passage, article or citation here.'}
-              </p>
-              {(query || filtered || later) && (
+              <p role="status">{emptyMessage()}</p>
+              {(query || filtered || later || highlights) && (
                 <Button
                   className="ui-control-sm"
                   variant="outline"
                   size="sm"
-                  onClick={() => filter(later && (query || filtered) ? { later } : {}, '')}
+                  onClick={() => filter((later || highlights) && (query || filtered) ? { later, highlights } : {}, '')}
                 >
-                  {later && (query || filtered) ? 'Clear search and filters' : 'Show all clips'}
+                  {(later || highlights) && (query || filtered) ? 'Clear search and filters' : 'Show all clips'}
                 </Button>
               )}
             </div>
           )}
           {result && !!entries.length && (
             <div>
-              <div className="row justify-between clip-page">
-                <Check
-                  checked={visible === entries.length}
-                  disabled={loading || !!error || combined > setLimit}
-                  set={(all) =>
-                    choose(
-                      all
-                        ? [...new Set([...ids, ...entries.map((entry) => entry.id)])]
-                        : ids.filter((id) => !entries.some((entry) => entry.id === id)),
-                    )
-                  }
-                >
-                  Select page
-                </Check>
-                <small>{combined > setLimit ? 'Up to ' + setLimit + ' per set' : 'On this device'}</small>
-              </div>
+              {highlights ? (
+                <small>On this device · Newest clips first</small>
+              ) : (
+                <div className="row justify-between clip-page">
+                  <Check
+                    checked={visible === entries.length}
+                    disabled={loading || !!error || combined > setLimit}
+                    set={(all) =>
+                      choose(
+                        all
+                          ? [...new Set([...ids, ...entries.map((entry) => entry.id)])]
+                          : ids.filter((id) => !entries.some((entry) => entry.id === id)),
+                      )
+                    }
+                  >
+                    Select page
+                  </Check>
+                  <small>{combined > setLimit ? 'Up to ' + setLimit + ' per set' : 'On this device'}</small>
+                </div>
+              )}
               <div ref={results} aria-busy={loading}>
                 {entries.map((item) => (
-                  <div key={item.id} className="listing clip-row" data-selected={selected.has(item.id)}>
-                    <Check
-                      checked={selected.has(item.id)}
-                      disabled={loading || !!error || (!selected.has(item.id) && ids.length >= setLimit)}
-                      set={(add) => choose(add ? [...ids, item.id] : ids.filter((id) => id !== item.id))}
-                    >
-                      <span className="sr-only">
-                        Select {item.title} · {item.host} · {labels[item.mode]} ·{' '}
-                        {new Date(item.captured).toLocaleString()} · {item.passage}
-                      </span>
-                    </Check>
+                  <div
+                    key={item.id + '/' + item.highlight?.start}
+                    className="listing clip-row"
+                    data-selected={!highlights && selected.has(item.id)}
+                  >
+                    {!highlights && (
+                      <Check
+                        checked={selected.has(item.id)}
+                        disabled={loading || !!error || (!selected.has(item.id) && ids.length >= setLimit)}
+                        set={(add) => choose(add ? [...ids, item.id] : ids.filter((id) => id !== item.id))}
+                      >
+                        <span className="sr-only">
+                          Select {item.title} · {item.host} · {labels[item.mode]} ·{' '}
+                          {new Date(item.captured).toLocaleString()} · {item.passage}
+                        </span>
+                      </Check>
+                    )}
                     <Button
                       variant="ghost"
                       className="entry"
-                      ref={returnId === item.id ? target : undefined}
+                      ref={
+                        returnId === item.id && (!highlights || returnStart === item.highlight?.start)
+                          ? target
+                          : undefined
+                      }
                       disabled={!!opening || loading}
-                      onClick={() => select(item.id)}
+                      onClick={() => select(item)}
                     >
                       <ClipSummary item={item} />
                       <ArrowRight aria-hidden />
