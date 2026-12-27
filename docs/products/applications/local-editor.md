@@ -73,6 +73,38 @@ If the file changes on disk, Find still searches your open draft. Use **Save**
 to check for a conflict and **Compare** to inspect the other version. A word
 added only on disk will be absent from your search results.
 
+## Replace a name across chapters
+
+Open **Find**, search the draft, then choose **Replace**. Enter the new name
+on one line. Use **Match case** to distinguish a person called Mira from a
+boat called MIRA. Check the context too. A star can have the same spelling as
+the person. The search includes Markdown such as link destinations and code.
+
+- **One occurrence.** Check the highlighted line and column. **Replace next**
+  changes it immediately in the draft and advances past the new text. To skip a
+  match, use the arrow keys in the list. At the end, **From start** returns to
+  the first match without editing. This matters when changing Mira to Mirabel.
+- **Several occurrences.** Click rows or press **Space** on a result. Continue
+  on later pages, or choose **Select all** and clear the exceptions. Changing
+  the query or **Match case** clears the checks. Changing the replacement keeps
+  them. **Clear** returns to replacing one at a time.
+- **Review selected** shows the original and proposed readings in source order.
+  Check both columns when a name appears twice on one line. **Edit selection**
+  returns to your choices. **Apply to Draft** makes one edit and selects the
+  first change in Source. Already identical matches are skipped.
+
+**Esc** discards uncommitted choices. It keeps changes made with **Replace next**,
+as does **Done**. Use **Undo** once per individual change or reviewed group.
+**Back** returns to the place you left. **Save** remains separate, including
+when another program has changed the file.
+
+Use a nonempty literal replacement up to 256 UTF-16 units. Include the whole
+character, including accents. If the draft changes during review, reopen Find.
+When there are over 1,000 matches, narrow the query or check up to 1,000 from
+any pages. Very long paragraphs can require smaller groups. See
+[renaming a character](../../research/product-visits/replacepass.md) for the
+difference between a literal match and the person you mean.
+
 ## Make a chapter proof
 
 To send the last chapter of one volume and the first of the next, choose **Proof**
@@ -285,6 +317,21 @@ the next block to finish a match. The scan yields between batches, retaining
 one checkpoint per matching block. Result 21 starts a new page of up to 20
 rows. Reading a page skips earlier blocks by count and rescans only the blocks
 needed for those rows. A common letter still requires scanning the full draft.
+
+[Replacement](../../../apps/local-editor/src/replace-pass.ts) retains at most
+1,000 offsets for one search. Select all can read that many across blocks.
+Review sorts those choices, checks character boundaries and prepares a single
+CodeMirror transaction on the unchanged draft. Each change can copy its line.
+The sum of original line lengths, counting a line once per changed occurrence,
+must fit 16,777,216 UTF-16 units. Review and Replace next also serialize the
+candidate to check the 16 MiB UTF-8 file limit. Each single edit starts a new
+search. A group pays those costs once. Review pages read up to 20 changes from
+the two immutable documents.
+
+[Source](../../../apps/local-editor/src/source-wrapping.ts) counts lines over
+32,768 UTF-16 units when opening and recounts only touched lines on edits.
+While any remain, Source scrolls horizontally to keep jumps visible past very
+long paragraphs. Live Preview still wraps.
 
 For a [chapter proof](../../../apps/local-editor/src/proof-selection.ts), the
 [outline parser](../../../apps/local-editor/src/outline-index.ts) reads the whole
