@@ -88,6 +88,16 @@ export {
   type FavoriteSort,
   type FavoriteStates,
 } from './content-favorites.ts';
+type PublicDiscussionDirectory = Routes['realms'][':realmId'];
+export type PublicDiscussionClassificationsQuery =
+  PublicDiscussionDirectory['publicDiscussionClassifications']['get']['query'];
+export type PublicDiscussionClassificationsPage =
+  PublicDiscussionDirectory['publicDiscussionClassifications']['get']['response'][200];
+export type PublicDiscussionSubjectsQuery = PublicDiscussionDirectory['publicDiscussionSubjects']['get']['query'];
+export type PublicDiscussionSubjectsPage =
+  PublicDiscussionDirectory['publicDiscussionSubjects']['get']['response'][200];
+export type PublicDiscussionLabelsPage =
+  PublicDiscussionDirectory['publicDiscussionLabels'][':threadId']['get']['response'][200];
 type DiscussionClassificationRoutes = Routes['realms'][':realmId']['discussionClassifications'];
 export type DiscussionClassificationsQuery = DiscussionClassificationRoutes['get']['query'];
 export type DiscussionClassificationsPage = DiscussionClassificationRoutes['get']['response'][200];

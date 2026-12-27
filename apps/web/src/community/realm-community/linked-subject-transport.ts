@@ -8,6 +8,7 @@ import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import { kernelClient } from '../../kernel/client';
 import { problemCode } from '../../kernel/problem-code';
+import { linkedTypeLabels } from './linked-subject-type-labels';
 import { readWithin } from '../../kernel/read-deadline';
 import type { SessionEnv } from '../../session/client';
 import { prepareSession, sessionSubject, viewerCredential } from '../../session/request';
@@ -47,7 +48,8 @@ export const readDiscussionSubjects = createServerFn({ method: 'GET' })
     try {
       return await readWithin(
         async (signal): Promise<Result> => {
-          await prepareSession(request, env as Partial<SessionEnv>);
+          if (await prepareSession(request, env as Partial<SessionEnv>))
+            return { kind: 'denied', refreshExposure: true };
           const authorization = viewerCredential(request);
           if (!authorization || sessionSubject(request) !== subject) return { kind: 'denied', refreshExposure: true };
           signal.throwIfAborted();
@@ -78,18 +80,9 @@ export const readDiscussionSubjects = createServerFn({ method: 'GET' })
           )
             return { kind: 'unavailable' };
           const page = result.data;
-          const types = page.selection
-            ? [page.selection.type]
-            : page.subjects.length
-              ? [page.subjects[0]!.type]
-              : page.types;
-          const labels = types.length
-            ? await import('../../subject/definitions')
-                .then(({ typeNames }) => typeNames(types, locale))
-                .catch(() => new Map<string, string>())
-            : new Map<string, string>();
+          const typeLabels = await linkedTypeLabels(page, locale);
           signal.throwIfAborted();
-          return { kind: 'ready', page, typeLabels: Object.fromEntries(labels) };
+          return { kind: 'ready', page, typeLabels };
         },
         request.signal,
         2_000,

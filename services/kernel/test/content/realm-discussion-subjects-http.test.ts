@@ -247,6 +247,31 @@ test('Linked discussion Subjects require their exact gate and count only current
     expect(ids([...firstWindow.discussions, ...secondWindow.discussions])).toEqual(ids(openings));
     expect(secondWindow.nextThreadCursor).toBeNull();
 
+    // The same reader cannot transfer either sealed frontier between public and grant-only streams.
+    const openPath = path.replace('/discussionSubjects', '/publicDiscussionSubjects');
+    const browse = (url: string) => url.replace(path, openPath);
+    expect((await world.call('GET', openPath)).value.code).toBe('platform_closed');
+    await world.checked('POST', '/v1/platform/exposure/realm_discussion_directory:open', undefined, 200);
+    expect((await world.call('GET', browse(list + suffix))).value.code).toBe('invalid_cursor');
+    expect((await world.call('GET', browse(modelPath + next))).value.code).toBe('invalid_cursor');
+    const publicWindow = await world.checked('GET', browse(modelPath), undefined, 200);
+    expect(ids(publicWindow.discussions)).toEqual(ids(firstWindow.discussions));
+    expect(publicWindow.discussions[0]).not.toHaveProperty('boardId');
+    const continuation = '&threadCursor=' + publicWindow.nextThreadCursor;
+    expect((await world.call('GET', modelPath + continuation)).value.code).toBe('invalid_cursor');
+    const guest = await world.kernel.handle(new Request('http://kernel.test' + browse(modelPath + continuation)));
+    expect(guest.status).toBe(400);
+    expect(await guest.json()).toMatchObject({ code: 'invalid_cursor' });
+    const continued = await world.checked('GET', browse(modelPath + continuation), undefined, 200);
+    expect(ids(continued.discussions)).toEqual(ids(secondWindow.discussions));
+    const shared = await world.kernel.handle(new Request('http://kernel.test' + browse(modelPath)));
+    expect(shared.status).toBe(200);
+    expect(await shared.json()).toMatchObject({
+      selection: { id: model, type: 'rezics:AIModel' },
+      discussions: publicWindow.discussions,
+    });
+    await world.checked('POST', '/v1/platform/exposure/realm_discussion_directory:close', undefined, 200);
+
     // The first witness for this type and value is opening eight, behind seven stale links.
     const release = await world.subject('rezics:AIModelRelease');
     const releasePath = typed('rezics:AIModelRelease');

@@ -5,7 +5,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import type { AccessClient, Actor, Resource } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
-import { accessCheck, admitGroup, commandAccessContext } from './access-port.ts';
+import { accessCheck, admitAnonymousGroups, admitGroup, commandAccessContext } from './access-port.ts';
 import type { ContentBoardDependencies } from './boards.ts';
 import type { ContentCommandDependencies } from './commands.ts';
 import { ContentNotFoundError } from './command-errors.ts';
@@ -22,6 +22,16 @@ export function classificationRealm(id: string) {
   const route = routeOf(id);
   if (route === null) throw new ContentNotFoundError();
   return { route, id };
+}
+
+export const DISCUSSION_DIRECTORY_GROUP = 'realm_discussion_directory';
+
+/** A closed group can admit a staff account. Public browsing also requires an actual opening. */
+export function requireOpenDiscussionDirectory(
+  deps: Pick<ContentCommandDependencies, 'pool' | 'clock'>,
+  deadline: number,
+) {
+  return admitAnonymousGroups(deps.pool, [DISCUSSION_DIRECTORY_GROUP], deps.clock(), deadline);
 }
 
 export function classificationGate(
@@ -56,7 +66,7 @@ export async function classificationPolicy(client: AccessClient, realm: Resource
 }
 
 /** Evaluate the real caller and the public floor independently. A Realm need not own a catalogue. */
-export async function prepareClassificationRealm(
+export async function prepareClassificationRead(
   deps: ContentCommandDependencies,
   realm: Resource,
   context: ReadContext,
@@ -67,12 +77,11 @@ export async function prepareClassificationRealm(
   const read = (actor: Actor) =>
     accessCheck(deps.access, actor, 'realm:read', { ...realm, eligibility: realmReadEligibility(realm) }, request);
   const viewer = await read(context.actor);
-  const publicly = await read(anonymous);
-  const manage = await accessCheck(deps.access, context.actor, 'realm:manage', realm, request);
+  const publicly = context.actor.kind === 'anonymous' ? undefined : await read(anonymous);
   return async (client: AccessClient) => {
     if (
       !(await allowRealmRead(viewer, client, attempt?.time)) ||
-      !(await allowRealmRead(publicly, client, attempt?.time))
+      (publicly && !(await allowRealmRead(publicly, client, attempt?.time)))
     )
       throw new ContentNotFoundError();
     const row = await realmHead.run(client, {
@@ -81,6 +90,22 @@ export async function prepareClassificationRealm(
       at: attempt ? authoritativeTimeValue(attempt.time) : deps.clock().toISOString(),
     });
     if (!row || row.visibility !== 'public') throw new ContentNotFoundError();
+    return row;
+  };
+}
+
+export async function prepareClassificationRealm(
+  deps: ContentCommandDependencies,
+  realm: Resource,
+  context: ReadContext,
+  attempt?: CommandAttempt,
+) {
+  const verify = await prepareClassificationRead(deps, realm, context, attempt);
+  const scope = { pool: deps.pool, deadline: context.deadline };
+  const request = attempt ? commandAccessContext(scope, attempt) : scope;
+  const manage = await accessCheck(deps.access, context.actor, 'realm:manage', realm, request);
+  return async (client: AccessClient) => {
+    const row = await verify(client);
     const canManage = row.ownership_state === 'owned' && (await manage(client, attempt?.time));
     return { canManage };
   };
@@ -90,6 +115,7 @@ export async function classificationLabels(
   deps: ContentCommandDependencies,
   context: ReadContext,
   ids: readonly string[],
+  audience: 'public' | 'private' = 'private',
 ) {
   const subjects: DiscussionResponse['subjects'] = [];
   const eligible = new Set<string>();
@@ -102,11 +128,12 @@ export async function classificationLabels(
   for (const id of ids) {
     const summary = viewer.summaries.get(id);
     const visible = publicly.summaries.get(id);
-    const name = summary?.label?.value.trim().slice(0, 512);
+    const name = (audience === 'public' ? visible : summary)?.label?.value.trim().slice(0, 512);
     if (
       summary?.id !== id ||
       visible?.id !== id ||
       !name ||
+      !summary.label?.value.trim() ||
       !visible.label?.value.trim() ||
       visible.type !== summary.type
     )

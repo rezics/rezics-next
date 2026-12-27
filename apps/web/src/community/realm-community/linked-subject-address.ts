@@ -1,4 +1,10 @@
-import type { RealmDiscussionSubjectsPage, RealmDiscussionSubjectsQuery } from '@rezics/client';
+import type {
+  PublicDiscussionSubjectsPage,
+  RealmDiscussionSubjectsPage,
+  RealmDiscussionSubjectsQuery,
+} from '@rezics/client';
+
+export type LinkedDiscussionPage = RealmDiscussionSubjectsPage | PublicDiscussionSubjectsPage;
 
 const id = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export const directoryPosition = /^[a-zA-Z0-9_-]{1,4096}$/;
@@ -70,9 +76,10 @@ function validSubject(value: NonNullable<RealmDiscussionSubjectsPage['selection'
 }
 
 export function matchesSubjectSelection(
-  page: RealmDiscussionSubjectsPage,
+  page: LinkedDiscussionPage,
   realmId: string,
   address: RealmDiscussionSubjectsQuery,
+  audience: 'private' | 'public' = 'private',
 ) {
   if (
     !isSubjectId(page?.realmId) ||
@@ -105,7 +112,11 @@ export function matchesSubjectSelection(
   if (!address.threadCursor && !page.discussions.length) return false;
   const threads = new Set<string>();
   for (const discussion of page.discussions) {
-    if (!isSubjectId(discussion?.id) || !isSubjectId(discussion.boardId) || threads.has(discussion.id)) return false;
+    if (!isSubjectId(discussion?.id) || threads.has(discussion.id)) return false;
+    if (
+      audience === 'private' ? !('boardId' in discussion && isSubjectId(discussion.boardId)) : 'boardId' in discussion
+    )
+      return false;
     const title = discussion.title;
     if (title !== null && (typeof title !== 'string' || title.length > 512)) return false;
     threads.add(discussion.id);

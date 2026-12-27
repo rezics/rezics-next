@@ -20,22 +20,24 @@ export const RealmDiscussionSubjectsQuerySchema = t.Object(
   closed,
 );
 
+const directory = {
+  realmId: id,
+  coverage: t.Union([t.Literal('current'), t.Literal('incomplete')]),
+  types: t.Array(type, { maxItems: DIRECTORY_LIMIT }),
+  subjects: t.Array(
+    t.Object({ ...identity, minimumTopicCount: t.Integer({ minimum: 1, maximum: WITNESS_LIMIT }) }, closed),
+    { maxItems: DIRECTORY_LIMIT },
+  ),
+  nextDirectoryCursor: next,
+  selection: t.Union([t.Object(identity, closed), t.Null()]),
+  nextThreadCursor: next,
+};
+const entry = { id, title: t.Union([t.String({ maxLength: 512 }), t.Null()]) };
+export const PublicDiscussionSubjectsResponseSchema = t.Object(
+  { ...directory, discussions: t.Array(t.Object(entry, closed), { maxItems: DISCUSSION_LIMIT }) },
+  closed,
+);
 export const RealmDiscussionSubjectsResponseSchema = t.Object(
-  {
-    realmId: id,
-    coverage: t.Union([t.Literal('current'), t.Literal('incomplete')]),
-    types: t.Array(type, { maxItems: DIRECTORY_LIMIT }),
-    subjects: t.Array(
-      t.Object({ ...identity, minimumTopicCount: t.Integer({ minimum: 1, maximum: WITNESS_LIMIT }) }, closed),
-      { maxItems: DIRECTORY_LIMIT },
-    ),
-    nextDirectoryCursor: next,
-    selection: t.Union([t.Object(identity, closed), t.Null()]),
-    discussions: t.Array(
-      t.Object({ id, boardId: id, title: t.Union([t.String({ maxLength: 512 }), t.Null()]) }, closed),
-      { maxItems: DISCUSSION_LIMIT },
-    ),
-    nextThreadCursor: next,
-  },
+  { ...directory, discussions: t.Array(t.Object({ ...entry, boardId: id }, closed), { maxItems: DISCUSSION_LIMIT }) },
   closed,
 );

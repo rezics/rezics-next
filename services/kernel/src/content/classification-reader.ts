@@ -11,6 +11,8 @@ import {
   classificationRealm,
   disclosedFields,
   prepareClassificationRealm,
+  prepareClassificationRead,
+  requireOpenDiscussionDirectory,
   type ClassificationDependencies,
 } from './classification-evidence.ts';
 import {
@@ -21,10 +23,17 @@ import {
   subjectTargets,
   type ClassificationField,
 } from './discussion-classification.ts';
-import type { DiscussionQuery, DiscussionResponse } from './classification-schemas.ts';
+import type {
+  DiscussionQuery,
+  DiscussionResponse,
+  PublicDiscussionQuery,
+  PublicDiscussionResponse,
+  PublicDiscussionLabels,
+} from './classification-schemas.ts';
 import type { ReadContext } from './model.ts';
 import {
   ContentNotFoundError,
+  observeBoardRecords,
   readPublishedThreadOpeningMetadata,
   snapshot,
   type NativePostMetadata,
@@ -46,11 +55,19 @@ function invalid(): never {
   throw new ProblemError('invalid_request');
 }
 
-function selection(fields: ClassificationField[], query: DiscussionQuery, eligible: ReadonlySet<string>) {
+function selection(
+  fields: ClassificationField[],
+  query: DiscussionQuery,
+  eligible: ReadonlySet<string>,
+  directory: boolean,
+) {
   const filters = query.filters?.split(',').sort() ?? [];
   const descendants = query.descendants === 'yes';
   const emptyField = fields.find((field) => field.id === query.emptyFieldId);
-  if (query.emptyFieldId && !emptyField) invalid();
+  if (query.emptyFieldId && !emptyField) {
+    if (directory) throw new ContentNotFoundError();
+    invalid();
+  }
   const available = new Set(
     fields.flatMap((field) =>
       field.options
@@ -134,37 +151,45 @@ async function linkedPopulation(deps: ClassificationDependencies, realmId: strin
   }
 }
 
-export async function readDiscussionClassifications(
+/** The audience is fixed by the mounted route. Only the private reader can request management evidence. */
+async function readClassificationWindow(
   deps: ClassificationDependencies,
   realmId: string,
   context: ReadContext,
   query: DiscussionQuery,
-  form = false,
-): Promise<DiscussionResponse> {
+  mode: 'private' | 'form' | 'public',
+  expectedOpeningRevisionId?: string,
+) {
   const { actor, deadline } = context;
-  if (actor.kind !== 'account') throw new ProblemError('platform_closed');
+  const directory = mode === 'public';
+  const form = mode === 'form';
+  if (directory) await requireOpenDiscussionDirectory(deps, deadline);
+  else if (actor.kind !== 'account') throw new ProblemError('platform_closed');
   const realm = classificationRealm(realmId);
   const fieldsOnly = query.fieldsOnly === 'yes';
   if ((fieldsOnly || query.threadId) && Object.values(query).filter((value) => value !== undefined).length > 1)
     invalid();
   if (form && !fieldsOnly) invalid();
+  if (directory && (fieldsOnly || !!query.threadId !== !!expectedOpeningRevisionId)) invalid();
   if (query.threadId && routeOf(query.threadId) === null) invalid();
   if (query.subjectId && routeOf(query.subjectId) === null) invalid();
   const observe = async () => {
-    const verify = await prepareClassificationRealm(deps, realm, context);
-    const participate = await accessCheck(
-      deps.access,
-      actor,
-      'realm:participate',
-      realmParticipationAnchor(realm).resource,
-      { pool: deps.pool, deadline },
-    );
+    const verify = directory
+      ? await prepareClassificationRead(deps, realm, context)
+      : await prepareClassificationRealm(deps, realm, context);
+    const participate = directory
+      ? undefined
+      : await accessCheck(deps.access, actor, 'realm:participate', realmParticipationAnchor(realm).resource, {
+          pool: deps.pool,
+          deadline,
+        });
     const create = form
       ? await accessCheck(deps.access, actor, 'thread:create', realm, { pool: deps.pool, deadline })
       : undefined;
     return snapshot(deps, realmId, context, async (client) => {
-      const { canManage } = await verify(client);
-      const canParticipate = await participate(client);
+      const authority = await verify(client);
+      const canManage = 'canManage' in authority ? authority.canManage : undefined;
+      const canParticipate = await participate?.(client);
       if (form && (!canParticipate || !(await create?.(client)))) throw new ProblemError('forbidden');
       const policy = await classificationPolicy(client, realm);
       const projection =
@@ -182,20 +207,32 @@ export async function readDiscussionClassifications(
   };
   const initial = await observe();
   const { boardId, fields, revision } = initial.value;
-  const supportsAnswerStatus =
-    !fieldsOnly && !query.threadId && fields.length > 0 && deps.acceptedAnswerPlaceId === realmId;
-  if (query.answerStatus && !supportsAnswerStatus) invalid();
+  const board = directory ? await observeBoardRecords(deps, [boardId], context) : undefined;
+  if (board) {
+    const policy = board.records[0]?.value;
+    if (
+      !policy ||
+      policy.realmId !== realmId ||
+      policy.purpose !== 'discussion' ||
+      policy.visibility !== 'published' ||
+      policy.availability !== 'available'
+    )
+      throw new ContentNotFoundError();
+  }
   const ids = [...new Set([...subjectTargets(fields), ...(query.subjectId ? [query.subjectId] : [])])];
-  const labels = await classificationLabels(deps, context, ids);
-  const filter = selection(fields, query, labels.eligible);
+  const labels = await classificationLabels(deps, context, ids, directory ? 'public' : 'private');
+  const filter = selection(fields, query, labels.eligible, directory);
+  const hasFields = directory ? filter.available.size > 0 : fields.length > 0;
+  const supportsAnswerStatus = !fieldsOnly && !query.threadId && hasFields && deps.acceptedAnswerPlaceId === realmId;
+  if (query.answerStatus && !supportsAnswerStatus) invalid();
   const linkedRevision =
-    query.subjectId && fields.length && initial.value.ready
+    query.subjectId && hasFields && initial.value.ready
       ? await linkedPopulation(deps, realmId, initial.anchor.epoch, deadline)
       : null;
   const ascending = query.sort === 'oldest';
   const binding: ListCursorBinding = {
-    route: 'realm.discussion_classifications',
-    viewer: actor.accountId,
+    route: directory ? 'realm.public_discussion_classifications' : 'realm.discussion_classifications',
+    viewer: actor.kind === 'account' ? actor.accountId : null,
     query: {
       realmId,
       boardId,
@@ -230,7 +267,7 @@ export async function readDiscussionClassifications(
   }
   let rows: Candidate[] = [];
   if (query.threadId) rows.push({ thread_id: query.threadId, cursor_time: null });
-  else if (!fieldsOnly && fields.length) {
+  else if (!fieldsOnly && hasFields) {
     // During board repair keep the prior partial-read path. In particular, an
     // unpopulated second group cannot displace a source with verifiable rows.
     const groups = initial.value.ready
@@ -260,6 +297,7 @@ export async function readDiscussionClassifications(
     const { opening, assignment } = observed;
     if (query.questionsOnly && !assignment.question) continue;
     if (cursor_time && cursor_time !== assignment.created_at) throw new ProblemError('dependency_unavailable');
+    if (expectedOpeningRevisionId && expectedOpeningRevisionId !== opening.revisionId) throw new ContentNotFoundError();
     const current = currentChoices(
       fields,
       assignment.classification_choices.filter((id): id is string => id !== null),
@@ -272,10 +310,11 @@ export async function readDiscussionClassifications(
     if (query.answerStatus && (await readManagedAnswerStatus(deps, boardId, observed, context)) !== query.answerStatus)
       continue;
     const item = { id, boardId, title: opening.title, choices };
-    if (query.threadId) {
+    if (query.threadId && !directory && actor.kind === 'account') {
       const canClassify =
         current.length === choices.length &&
-        (initial.value.canManage || (assignment.author_account_id === actor.accountId && initial.value.canParticipate));
+        (initial.value.canManage === true ||
+          (assignment.author_account_id === actor.accountId && initial.value.canParticipate === true));
       const approvable = fields.flatMap((field) =>
         field.source === 'approval'
           ? field.options.flatMap((value) =>
@@ -294,7 +333,7 @@ export async function readDiscussionClassifications(
       };
     } else discussions.push(item);
   }
-  if (query.threadId && !thread) throw new ContentNotFoundError();
+  if (query.threadId && !thread && !discussions.length) throw new ContentNotFoundError();
   await labels.verify();
   if (linkedRevision && (await linkedPopulation(deps, realmId, initial.anchor.epoch, deadline)) !== linkedRevision)
     throw new ProblemError('dependency_unavailable');
@@ -323,17 +362,124 @@ export async function readDiscussionClassifications(
     end.value.canParticipate !== initial.value.canParticipate
   )
     throw new ProblemError('dependency_unavailable');
-  if (!form) await classificationGate(deps, actor, deadline, 'realm:read');
+  if (board && !(await board.current())) throw new ProblemError('dependency_unavailable');
+  if (directory) await requireOpenDiscussionDirectory(deps, deadline);
+  else if (!form) await classificationGate(deps, actor, deadline, 'realm:read');
+  const coverage: DiscussionResponse['coverage'] = initial.value.ready && end.value.ready ? 'current' : 'incomplete';
+  return {
+    fields,
+    revision,
+    canManage: end.value.canManage,
+    coverage,
+    subjects: labels.subjects,
+    eligible: labels.eligible,
+    available: filter.available,
+    discussions,
+    thread,
+    nextCursor,
+    supportsAnswerStatus,
+  };
+}
+
+export async function readDiscussionClassifications(
+  deps: ClassificationDependencies,
+  realmId: string,
+  context: ReadContext,
+  query: DiscussionQuery,
+  form = false,
+): Promise<DiscussionResponse> {
+  const {
+    canManage,
+    revision,
+    coverage,
+    fields,
+    eligible,
+    subjects,
+    discussions,
+    thread,
+    nextCursor,
+    supportsAnswerStatus,
+  } = await readClassificationWindow(deps, realmId, context, query, form ? 'form' : 'private');
+  if (canManage === undefined) throw new ProblemError('dependency_unavailable');
   return {
     realmId,
-    canManage: end.value.canManage,
+    canManage,
     supportsAnswerStatus,
     policyRevision: revision,
-    coverage: initial.value.ready && end.value.ready ? 'current' : 'incomplete',
-    fields: disclosedFields(fields, labels.eligible),
-    subjects: labels.subjects,
+    coverage,
+    fields: disclosedFields(fields, eligible),
+    subjects,
     discussions,
     thread,
     nextCursor,
   };
+}
+
+/** Construct the reading surface only from eligible paths. Repair slots and write rules remain private. */
+export async function readPublicDiscussionClassifications(
+  deps: ClassificationDependencies,
+  realmId: string,
+  context: ReadContext,
+  query: PublicDiscussionQuery,
+): Promise<PublicDiscussionResponse> {
+  const { fields, coverage, subjects, available, discussions, nextCursor, supportsAnswerStatus } =
+    await readClassificationWindow(deps, realmId, context, query, 'public');
+  const retained = new Set(subjectTargets(fields, available));
+  if (query.subjectId) retained.add(query.subjectId);
+  return {
+    realmId,
+    coverage,
+    supportsAnswerStatus,
+    fields: fields.flatMap((field) => {
+      const options = field.options
+        .filter((option) => available.has(option.id))
+        .map(({ id, parentId, label, subjectId }) => ({
+          id,
+          ...(parentId ? { parentId } : {}),
+          ...(subjectId ? { subjectId } : { label: label! }),
+        }));
+      return options.length
+        ? [
+            {
+              id: field.id,
+              name: field.name,
+              source: field.source,
+              canFilterEmpty: options.length === field.options.length,
+              options,
+            },
+          ]
+        : [];
+    }),
+    subjects: subjects.filter((subject) => retained.has(subject.id)),
+    discussions: discussions.map(({ id, title, choices }) => ({ id, title, choices })),
+    nextCursor,
+  };
+}
+
+export async function readPublicDiscussionLabels(
+  deps: ClassificationDependencies,
+  realmId: string,
+  context: ReadContext,
+  threadId: string,
+  openingRevisionId: string,
+): Promise<PublicDiscussionLabels> {
+  const { fields, subjects, discussions } = await readClassificationWindow(
+    deps,
+    realmId,
+    context,
+    { threadId },
+    'public',
+    openingRevisionId,
+  );
+  const selected = new Set(discussions[0]!.choices);
+  const labels: PublicDiscussionLabels['labels'] = [];
+  for (const field of fields) {
+    for (const option of field.options) {
+      if (!selected.has(option.id)) continue;
+      const name = option.subjectId ? subjects.find((item) => item.id === option.subjectId)?.name : option.label;
+      if (!name) throw new ProblemError('dependency_unavailable');
+      labels.push({ choiceId: option.id, fieldName: field.name, source: field.source, name });
+    }
+  }
+  return { realmId, threadId, openingRevisionId, labels };
 }

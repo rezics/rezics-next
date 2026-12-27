@@ -3,7 +3,7 @@ import { allowRealmRead } from '../community/realm.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccessClient } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { readCurrentSubjectSummaries } from '../semantic/current-subject-summaries.ts';
+import { classificationLabels, requireOpenDiscussionDirectory } from './classification-evidence.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
 import { admitGroup } from './access-port.ts';
 import { prepareRealmRead, type ContentBoardDependencies } from './boards.ts';
@@ -27,6 +27,7 @@ import {
   WITNESS_LIMIT,
   type RealmDiscussionSubjectsQuerySchema,
   type RealmDiscussionSubjectsResponseSchema,
+  type PublicDiscussionSubjectsResponseSchema,
 } from './realm-discussion-subject-schemas.ts';
 
 const zero = '00000000-0000-0000-0000-000000000000';
@@ -36,16 +37,49 @@ type Query = Static<typeof RealmDiscussionSubjectsQuerySchema>;
 type Response = Static<typeof RealmDiscussionSubjectsResponseSchema>;
 type Association = Awaited<ReturnType<typeof witnesses.run>>[number];
 
-export async function readRealmDiscussionSubjects(
-  dependencies: ContentBoardDependencies & { routeKey: Uint8Array },
+type Dependencies = ContentBoardDependencies & { routeKey: Uint8Array };
+
+export function readRealmDiscussionSubjects(
+  dependencies: Dependencies,
   realmId: string,
   context: ReadContext,
   query: Query,
 ): Promise<Response> {
+  return linkedWindow(dependencies, realmId, context, query, 'private');
+}
+
+export async function readPublicDiscussionSubjects(
+  dependencies: Dependencies,
+  realmId: string,
+  context: ReadContext,
+  query: Query,
+): Promise<Static<typeof PublicDiscussionSubjectsResponseSchema>> {
+  const { coverage, types, subjects, selection, discussions, nextDirectoryCursor, nextThreadCursor } =
+    await linkedWindow(dependencies, realmId, context, query, 'public');
+  return {
+    realmId,
+    coverage,
+    types,
+    subjects,
+    selection,
+    discussions: discussions.map(({ id, title }) => ({ id, title })),
+    nextDirectoryCursor,
+    nextThreadCursor,
+  };
+}
+
+async function linkedWindow(
+  dependencies: Dependencies,
+  realmId: string,
+  context: ReadContext,
+  query: Query,
+  audience: 'public' | 'private',
+) {
   const actor = context.actor;
   const route = routeOf(realmId);
   if (route === null) throw new ContentNotFoundError();
-  if (actor.kind !== 'account') throw new ProblemError('platform_closed');
+  if (audience === 'public') await requireOpenDiscussionDirectory(dependencies, context.deadline);
+  else if (actor.kind !== 'account') throw new ProblemError('platform_closed');
   const { subjectId, subjectType } = query;
   if (subjectId && !subjectType) throw new ProblemError('invalid_request');
   if (query.threadCursor && !subjectId) throw new ProblemError('invalid_cursor');
@@ -54,10 +88,11 @@ export async function readRealmDiscussionSubjects(
   // Both the current caller and the unauthenticated public floor must admit the Realm.
   const checkRealm = async () => {
     const viewer = await prepareRealmRead(dependencies, actor, realmId, context.deadline);
-    const publicly = await prepareRealmRead(dependencies, anonymous, realmId, context.deadline);
+    const publicly =
+      actor.kind === 'anonymous' ? viewer : await prepareRealmRead(dependencies, anonymous, realmId, context.deadline);
     if (!viewer || !publicly) throw new ContentNotFoundError();
     return async (client: AccessClient) => {
-      if (!(await allowRealmRead(viewer, client)) || !(await allowRealmRead(publicly, client)))
+      if (!(await allowRealmRead(viewer, client)) || (publicly !== viewer && !(await allowRealmRead(publicly, client))))
         throw new ContentNotFoundError();
     };
   };
@@ -74,14 +109,16 @@ export async function readRealmDiscussionSubjects(
   const population = await observe();
   // Directory progress survives switching Subjects. Thread progress never crosses a selection.
   const common = { realmId, subjectType: subjectType ?? null, revision: population.revision };
+  const stream = audience === 'public' ? 'realm.publicDiscussionSubjects' : 'realm.discussionSubjects';
+  const viewer = actor.kind === 'account' ? actor.accountId : null;
   const directoryBinding = {
-    route: 'realm.discussionSubjects.type-subject-thread',
-    viewer: actor.accountId,
+    route: stream + '.type-subject-thread',
+    viewer,
     query: common,
   };
   const threadBinding = {
-    route: 'realm.discussionSubjects.thread',
-    viewer: actor.accountId,
+    route: stream + '.thread',
+    viewer,
     query: { ...common, subjectId: subjectId ?? null },
   };
   const cursor = async (binding: ListCursorBinding, size: number, token?: string) => {
@@ -160,16 +197,13 @@ export async function readRealmDiscussionSubjects(
     ...(anchor ? [anchor] : []),
   ];
   const originals = [...new Set(raw.map((row) => row.subject_id))];
-  const labels = await readCurrentSubjectSummaries({ ...dependencies, ...context }, originals);
-  const publicly = await readCurrentSubjectSummaries({ ...dependencies, ...context, actor: anonymous }, originals);
+  const labels = await classificationLabels(dependencies, context, originals, audience);
+  const names = new Map(labels.subjects.map((subject) => [subject.id, subject]));
   const identity = (id: string, type: string) => {
-    const summary = labels.summaries.get(id);
-    const name = summary?.label?.value.trim().slice(0, 512);
-    const visible = publicly.summaries.get(id);
-    return summary?.id === id && summary.type === type && name && visible?.id === id &&
-      visible.type === type && visible.label?.value.trim() ? { id, type, name } : null;
+    const subject = names.get(id);
+    return subject?.type === type ? subject : null;
   };
-  const candidates = raw.filter(({ subject_id }) => labels.summaries.get(subject_id)?.id === subject_id);
+  const candidates = raw.filter(({ subject_id }) => labels.eligible.has(subject_id));
   const boards = await observeBoardRecords(dependencies, [...new Set(candidates.map((row) => row.board_id))], context);
   const visibleBoards = new Set(
     boards.records.flatMap(({ value }) =>
@@ -204,7 +238,6 @@ export async function readRealmDiscussionSubjects(
     if (!current || current.revisionId !== openings.get(id)?.revisionId) openings.delete(id);
   }
   await labels.verify();
-  await publicly.verify();
   if (!(await boards.current())) throw new ProblemError('dependency_unavailable');
 
   const admitted = (row: Association) => {
@@ -251,18 +284,21 @@ export async function readRealmDiscussionSubjects(
   const finalRealm = await checkRealm();
   const current = await snapshot(dependencies, realmId, context, finalRealm);
   if (current.anchor.epoch !== selected.anchor.epoch) throw new ProblemError('dependency_unavailable');
-  await admitGroup({
-    pool: dependencies.pool,
-    access: () => dependencies.access,
-    actor,
-    group: 'realm_thread_tags',
-    clientAction: 'realm:read',
-    deadline: context.deadline,
-    clock: dependencies.clock,
-  });
+  if (audience === 'public') await requireOpenDiscussionDirectory(dependencies, context.deadline);
+  else
+    await admitGroup({
+      pool: dependencies.pool,
+      access: () => dependencies.access,
+      actor,
+      group: 'realm_thread_tags',
+      clientAction: 'realm:read',
+      deadline: context.deadline,
+      clock: dependencies.clock,
+    });
+  const coverage: Response['coverage'] = population.complete && finalPopulation.complete ? 'current' : 'incomplete';
   return {
     realmId,
-    coverage: population.complete && finalPopulation.complete ? 'current' : 'incomplete',
+    coverage,
     types,
     subjects,
     nextDirectoryCursor,
