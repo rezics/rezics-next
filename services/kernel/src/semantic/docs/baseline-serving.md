@@ -72,7 +72,26 @@ so even a second correction fully settled during the visit prevents release.
 
 This uses one keyed witness per changed original and never pages through history. A pending
 population input, a simultaneous withdrawal proof or a change of identity still blocks reuse.
-It grants no ACK and does not apply to suggestions, keyword visits or retained readers.
+It grants no ACK. Suggestions and lexical keyword visits keep their own coverage requirements.
+
+### The first attached page after a correction
+
+The standalone name-ordered Book list, Home and an ordinary mixed shelf can encounter the same changed Book.
+A selection outside the enrolled predicate can leave that population current while the Book’s
+own privacy position has advanced. [Attachment](../public-filter-source-binding.ts) records the
+local store and restore generation alongside its pre-PIT PostgreSQL snapshot. Only the request
+which opens and adopts that attachment can offer the receipt for its first sealed page.
+The standalone list requires the installed name and ID order, a single Book type filter and an
+unexpired native page. Grouped readers retain their own shared population checks.
+A physical reader lease must first prove equality with the current directory reader.
+
+[FINAL](../public-filter-coverage-population.sql) checks the publication, pending inputs, receiver
+and every original and terminal in the complete raw window, including rejected hits. A newer
+position on a direct raw Subject can use the [same full-copy check](../public-filter-original-copy.ts)
+against the earlier attachment snapshot. The current security revision and physical target must
+match the hit. The page reserves five extra inputs once and fourteen per distinct newer Subject
+within the existing limit of 1,000. The reader cannot carry this proof to another page, cursor,
+withdrawal, prepared read or ranked Book view. All current disclosure decisions still apply.
 
 ### Incremental catalogue withdrawal on a new store
 

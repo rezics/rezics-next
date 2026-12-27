@@ -23,6 +23,7 @@ type PanelProps = {
   disabled: boolean;
   onLoanChange?: ((open: boolean) => void) | undefined;
   onCommandLock?: ((locked: boolean) => void) | undefined;
+  editor?: { onReview: () => void; scopeId: string; inline: boolean };
   standalone?: {
     open: boolean;
     onClose: () => void;
@@ -45,6 +46,7 @@ function CopyLoanVisit({
   originating,
   disabled,
   standalone,
+  editor,
   onLoanChange,
   onCommandLock,
 }: PanelProps) {
@@ -149,6 +151,7 @@ function CopyLoanVisit({
   const inspect = () => {
     if (!source.isCurrent() || expanded) return;
     focusAfterExpansion.current = 'heading';
+    editor?.onReview();
     setExpanded(true);
   };
   const close = () => {
@@ -176,6 +179,7 @@ function CopyLoanVisit({
       <header className="flex flex-wrap items-center justify-between gap-3">
         <h3
           id={`${id}-title`}
+          aria-describedby={expanded ? editor?.scopeId : undefined}
           ref={panelTitle}
           tabIndex={-1}
           className="font-semibold focus-visible:outline-2 focus-visible:outline-ring"
@@ -196,7 +200,7 @@ function CopyLoanVisit({
             className={compactWrap}
             onClick={standalone?.onClose ?? close}
           >
-            {m.library_loans_close()}
+            {editor ? m.library_copy_loan_back() : m.library_loans_close()}
           </Button>
         ) : !failed && !unavailable && answer && (found || copyCanStartLoan) ? (
           <Button
@@ -213,6 +217,11 @@ function CopyLoanVisit({
           </Button>
         ) : null}
       </header>
+      {expanded && editor?.inline && (
+        <p id={editor.scopeId} className="text-sm text-muted-foreground">
+          {m.library_copy_loan_scope()}
+        </p>
+      )}
       {expanded && !failed && !unavailable && answer && (
         <div className="group-has-[[data-slot=loan-command-form]]/loan:hidden group-has-[[data-slot=loan-receipt]]/loan:hidden">
           {found &&
@@ -291,6 +300,7 @@ function CopyLoanVisit({
                 disabled={controlsDisabled}
                 onRefresh={refresh}
                 readVersion={readVersion}
+                editorScopeId={expanded ? editor?.scopeId : undefined}
                 {...(onLockChange ? { onLockChange } : {})}
                 onCreated={onLoanChange}
               />

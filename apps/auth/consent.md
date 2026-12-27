@@ -37,7 +37,15 @@ Link the summary back to New access and keep literal permission codes in their r
 After approval, focus the confirmed action with the reviewed application and acting account. Put
 Review current permissions next to that result, ahead of the exact approved list and generic history.
 Only the live approval can tie those details together. The check replaces that result with a fresh read.
-In other states, unresolved notices and refusals precede the current request on the mounted `/consent` route.
+
+When the application is missing or a review cannot load, **Look up this request again** checks only the
+supplied client and scopes. Omit the lookup if the client ID is missing or the client or scope parameter
+is repeated. The unavailable review cannot establish whether an earlier approval took effect or which
+account was used. Link directly to Connected apps in Account security (`/security#connections`) to check
+the signed-in account, the application's client identifier and its current permissions. Keep any departure
+warning on this link.
+
+Outside the live approval, unresolved notices and refusals precede the current request on the mounted `/consent` route.
 History retains only the first unresolved classification and the latest interruption, acknowledgement, refusal or local
 Decline, at most two generic records. Records carry no former account, client, scope, request key, payload, URL or
 timestamp. A new acknowledgement explains only its own result; neither it nor a refusal, Decline or current read can

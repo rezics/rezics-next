@@ -1127,6 +1127,35 @@ test('native close revalidates a held obsolete maximum after another factory rel
   }
 }, 120_000);
 
+test('asset close fences once with its own live token and refuses a different token before deletion', async () => {
+  const n = await setup('-discovery-g1', 0);
+  const acquired = await registry.acquire(n.queried, context());
+  if (acquired.status !== 'acquired') throw new Error(acquired.reason);
+  const stages: string[] = [];
+  const close = (token: string) =>
+    registry.closeObservation(n.queried, search, context(), { ...acquired.use, token }, undefined, undefined, {
+      released(cost) {
+        stages.push('released');
+        expect(cost).toMatchObject({ statements: 1, inputKeys: 5, dependencyPoints: 3, resultWrites: 2 });
+      },
+      stage: (stage) => stages.push(stage),
+    });
+  try {
+    expect(await close(crypto.randomUUID())).toMatchObject({
+      status: 'unready',
+      reason: 'observation_lost',
+      cost: { engineRequests: 0 },
+    });
+    expect(stages).toEqual(['barrier']);
+    stages.length = 0;
+    expect((await close(acquired.use.token)).status).toBe('closed');
+    expect(stages).toEqual(['barrier', 'released', 'inventory', 'delete', 'settlement', 'closed']);
+  } finally {
+    await registry.release(acquired.use, context());
+    await registry.closeObservation(n.queried, search, context());
+  }
+});
+
 test('live uses forbid native deletion, expired uses drain, and a deadline or lost close delivery recovers only its owned PIT', async () => {
   const n = await setup();
   const unrelated = await setup();
