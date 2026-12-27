@@ -2,6 +2,41 @@
 
 [Kernel Search](../README.md)
 
+## Visitor relevance readers
+
+[Search visitor orders](../collection-visit-store.ts) have a separate
+[PIT reservation](../collection-visit-pit-open.sql) on the first nonempty scoring group.
+One episode can have one outstanding open. A single partition-zero counter allows up to
+256 expected primary shards across all prefixes, including pending opens and failed closes.
+This bounds visitor admission independently of the 256 result slots. Engine headroom, fair
+admission and actual shard placement still need physical evidence. Saturation gives ordinary
+unavailability without a progress marker. Direct and private Members reads keep their own lifetime.
+
+The issuer pays for [custody](../collection-visit-pit.ts) before dispatch. Each row below
+is an upper reservation for that operation. Points also reserve the same number of empty seeks.
+The ordinary settings and keyed DFS requests still debit the caller's transport meter.
+
+| Operation | Statements including native calls | Rows | Points | KiB |
+| --- | ---: | ---: | ---: | ---: |
+| Cursorless lookup including possible lease and reader lookup | 1 | 8 | 6 | 84 |
+| First open including emergency cleanup | 8 | 44 | 44 | 480 |
+| Cluster identity on a renewal | 1 | 0 | 0 | 5 |
+| Extra PIT work inside an existing apply | 0 | 4 | 6 | 72 |
+| Withdrawal including possible early close scheduling | 1 | 8 | 9 | 8 |
+| One worker claim, including an empty scan | 1 | 20 | 16 | 88 |
+| Deletion and settlement after that claim | 3 | 12 | 12 | 280 |
+
+First open includes cluster identity, the charged SQL reservation, one native open, up to
+two locator writes and, on attachment failure, cluster identity, exact deletion and refund.
+The two receipt-only windows are at most two seconds each. No visit action can use that
+extra time. A confirmed pre-dispatch failure uses only the opener cancellation.
+
+The existing Search PIT timer gives the visitor lane a two-second deadline per tick.
+Probe the first four due entries by prefix and time, lock at most one and persist a
+five-second retry delay before contacting the engine. Release each SQL checkout before
+external I/O. Native identity, open and delete replies are capped at 4, 80 and 96 KiB
+respectively. See [visitor PIT disposition](erasure.md#visitor-pit-disposition).
+
 ## Prepared public-filter generations
 
 New public-filter generations store every raw candidate and its checked owner witness in indexed rows keyed by the exact registration, build and generation; mixed Discovery removes a candidate from the output index only for an aligned definitive false from the shared current catalogue predicate. Unknown predicate evidence remains a candidate. Concept hierarchy, caller-specific Access and disclosure remain serving-time checks, and each bounded append atomically advances the raw/output frontiers.

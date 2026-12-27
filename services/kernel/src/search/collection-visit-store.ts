@@ -3,11 +3,14 @@ import type { Pool } from 'pg';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type {
+  OrderedCollectionClaim,
+  OrderedCollectionRead,
   OrderedCollectionRequest,
   OrderedCollectionRow,
-  OrderedCollectionTurn,
 } from '../library/contract/index.ts';
 import { routeOf } from '../route/contract.ts';
+import { visitorPitClaim } from './collection-visit-pit.ts';
+import type { OpenSearch } from './opensearch.ts';
 import advance from './collection-visit-advance.sql';
 import apply from './collection-visit-apply.sql';
 import create from './collection-visit-create.sql';
@@ -19,6 +22,13 @@ import seek from './collection-visit-seek.sql';
 import { withScopePreparationConnection, withScopePreparationTransaction } from './scope-preparation-store.ts';
 
 type Input = Omit<OrderedCollectionRequest, 'actor'> & { pool: Pool; prefix: string };
+type VisitorClaim = OrderedCollectionClaim & { custody: ReturnType<typeof visitorPitClaim>['custody'] };
+
+export function visitorReader(turn: OrderedCollectionClaim, search: OpenSearch) {
+  if (!('custody' in turn) || typeof turn.custody !== 'function') throw unavailable();
+  return (turn as VisitorClaim).custody(search);
+}
+
 type State = {
   episode: string;
   version: string;
@@ -26,6 +36,7 @@ type State = {
   count: number;
   bytes: number;
   reader: string | null;
+  cluster?: string | null;
   checkpoint: string | null;
   watermark: string | null;
 };
@@ -81,7 +92,7 @@ function charge(input: Input, statements: number, nativeRows: number, nativePoin
 type VisitKey = { binding: Buffer; episode: string; version: string };
 
 async function withdraw(input: Input, key: VisitKey, lease: string | null, expired: boolean) {
-  charge(input, 1, 4, 5, 4096);
+  charge(input, 1, 8, 9, 8192);
   const result = await withScopePreparationConnection(input.pool, input.deadline, (client) =>
     client.query(
       retire.sql,
@@ -104,7 +115,7 @@ async function open(input: Input, binding: Buffer): Promise<{ state: State; leas
   }
 
   // Prepay both the lookup and possible update, including a busy or lost CAS.
-  charge(input, 1, 6, 5, 84 * 1024);
+  charge(input, 1, 8, 6, 84 * 1024);
   const lease = randomUUID();
   const claimUntil = Math.min(deadline, Date.now() + 5000);
   const { rows } = await withScopePreparationConnection(pool, deadline, (client) =>
@@ -149,7 +160,7 @@ async function open(input: Input, binding: Buffer): Promise<{ state: State; leas
 /** Only Search's authorized visitor branch supplies both keyed commitments.
  * The lookup stores no nonce, account, Collection ID, query text or grant.
  * Search owns fresh Source and viewer proofs before advancement or delivery. */
-export async function openVisitorOrder(request: Input): Promise<OrderedCollectionTurn> {
+export async function openVisitorOrder(request: Input): Promise<OrderedCollectionRead | VisitorClaim> {
   const input = { ...request };
   const { pool, prefix, collectionId, basis, observation, source, reservationId, deadline } = input;
   if (
@@ -222,8 +233,10 @@ export async function openVisitorOrder(request: Input): Promise<OrderedCollectio
   if (!state.complete) {
     if (!lease || (checkpoint === null) !== (watermark === null) || (version === '0') !== (checkpoint === null))
       throw unavailable();
+    const pit = visitorPitClaim(input, { ...key, lease }, reader, state.cluster ?? null);
     return {
       ...common,
+      custody: pit.custody,
       kind: 'building',
       after: checkpoint,
       reader,
@@ -249,12 +262,15 @@ export async function openVisitorOrder(request: Input): Promise<OrderedCollectio
         // Include transaction controls and a possible rollback. A duplicate
         // from an earlier slice aborts the full insert and frontier together.
         const n = batch.length;
+        const pin = pit.apply(next, successor);
+        if (pin.locator) charge(input, 0, 4, 6, 72 * 1024);
         charge(input, 4, 8 + 3 * n, 12 + 7 * n, 96 * 1024 + 4096 * n, n);
         const committed = await withScopePreparationTransaction(pool, until, async (client) => {
           const applied = await client.query(
             apply.sql,
             nativeQueryValues(apply, {
               ...key,
+              ...pin,
               lease,
               bytes,
               previous: checkpoint,

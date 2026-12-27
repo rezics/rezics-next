@@ -11,6 +11,20 @@ import { HIT_TEMPLATE, SCOPE_HIT_TEMPLATE } from './query-templates.ts';
 import { compileText, type TextNode } from './text.ts';
 
 type Shards = { total: number; successful: number; failed: number; skipped: number; failures?: unknown[] };
+type Creation = { status: number; body: { pit_id?: string; _shards?: Shards } };
+
+/** Visitor storage owns physical opens even when no result can be committed. */
+export type VisitorPit = {
+  deadline: number;
+  open(
+    target: string,
+    uuid: string,
+    shards: number,
+    dispatch: (search: OpenSearch, timeoutMs: number) => Promise<Creation>,
+  ): Promise<Creation>;
+  verify(): Promise<void>;
+  observed(locator: string, reader: string, expires: number): void;
+};
 type RelevancePage = {
   pit_id?: string;
   _shards: Shards;
@@ -43,7 +57,7 @@ function restart(): never {
   throw new ProblemError('search_restart_required');
 }
 
-function validPit(pit: unknown): pit is string {
+export function validCollectionPit(pit: unknown): pit is string {
   // A close must name one opaque native context. OpenSearch also accepts a delete-all selector.
   return typeof pit === 'string' && pit !== '_all' && /^[A-Za-z0-9_+/=-]+$/.test(pit);
 }
@@ -66,7 +80,7 @@ function decodeReader(reader: string) {
     typeof shards !== 'number' ||
     !Number.isSafeInteger(shards) ||
     shards < 1 ||
-    !validPit(pit) ||
+    !validCollectionPit(pit) ||
     typeof expires !== 'number' ||
     !Number.isSafeInteger(expires) ||
     expires <= Date.now()
@@ -113,10 +127,10 @@ export async function readCollectionRelevance(input: RelevanceInput): Promise<re
 
 /** Only the first nonempty group may open a reader. Subsequent groups have to prove that same PIT. */
 export async function readPreparedCollectionRelevance(
-  input: RelevanceInput & { reader: string | null },
+  input: RelevanceInput & { reader: string | null; visit?: VisitorPit },
 ): Promise<{ hits: readonly SearchHit[]; reader: string | null }> {
   try {
-    return await score(input, { reader: input.reader });
+    return await score(input, { reader: input.reader, ...(input.visit && { visit: input.visit }) });
   } catch (error) {
     if (error instanceof OpenSearchError && lostContext(error.status, error.body)) restart();
     throw error;
@@ -141,7 +155,7 @@ export async function closePreparedCollectionRelevance(
 
 async function score(
   { search, prefix, generation, indexUuid, text, ids, deadline }: RelevanceInput,
-  prepared?: { reader: string | null },
+  prepared?: { reader: string | null; visit?: VisitorPit },
 ) {
   const target = subjectIndexName(prefix, generation);
   if (typeof indexUuid !== 'string' || !indexUuid.trim() || indexUuid === '_na_')
@@ -153,6 +167,8 @@ async function score(
   if (requested.size !== keys.length || keys.some((id) => routeOf(id) === null))
     throw new TypeError('Collection relevance requires distinct routed Subject IDs');
   const retained = prepared && prepared.reader !== null ? decodeReader(prepared.reader) : null;
+  const visit = prepared?.visit;
+  if (visit) deadline = Math.min(deadline, visit.deadline, retained?.expires ?? Infinity);
   if (retained && (retained.target !== target || retained.uuid !== indexUuid)) restart();
   if (!keys.length && !retained) return { hits: [], reader: null };
 
@@ -193,16 +209,18 @@ async function score(
   const shards = await pinnedShards();
   if (retained && (retained.shards !== shards || retained.expires <= Date.now())) restart();
   let pit = retained?.pit;
+  if (visit && pit) await visit.verify();
   if (prepared && !pit) {
-    const opened = await search.request<{ pit_id?: string; _shards?: Shards }>(
-      'POST',
-      `/${target}/_search/point_in_time`,
-      undefined,
-      { query: { keep_alive: '5m', allow_partial_pit_creation: false }, timeoutMs: remaining() },
-    );
+    const dispatch = (client: OpenSearch, timeoutMs: number) =>
+      client.request<Creation['body']>('POST', `/${target}/_search/point_in_time`, undefined, {
+        query: { keep_alive: '5m', allow_partial_pit_creation: false },
+        timeoutMs,
+        ...(visit && { maxResponseBytes: 80 * 1024 }),
+      });
+    const opened = visit ? await visit.open(target, indexUuid, shards, dispatch) : await dispatch(search, remaining());
     if (
       opened.status !== 200 ||
-      !validPit(opened.body?.pit_id) ||
+      !validCollectionPit(opened.body?.pit_id) ||
       'error' in opened.body ||
       !complete(opened.body._shards, shards)
     )
@@ -271,5 +289,6 @@ async function score(
   }
   remaining();
   if (pit && expires <= Date.now()) restart();
+  if (pit && reader) visit?.observed(pit, reader, expires);
   return { hits, reader };
 }
