@@ -356,6 +356,25 @@ hide control. A refusal keeps the email, clears the password and focuses a destr
 401 reports incorrect email or password without identifying an account, 429 includes valid `Retry-After` seconds,
 and an unconfirmed response enters current-session review without a resend or a success claim.
 
+### Sign-in providers
+
+Ordinary login reads enabled providers from the `X-Rezics-Social-Providers` header on the existing
+`/signin/page` response. The provider choice is separate from account-operation and step-up authentication.
+Selecting a provider retires idle autofill and starts one `POST /signin/social/start`. The browser generates a
+fresh 32-byte base64url flow, stores the flow, purpose, provider and bounded login query in the initiating tab,
+and navigates to the selected provider's HTTPS origin. A link also names the reviewed account. Local continuation
+records expire after 15 minutes. No password, provider token or returned email goes into browser storage.
+
+Only the exact return marker for that tab and purpose may consume the flow for one `POST /signin/social/finish`.
+A login requires a native `login` proof with empty scope and the `federated` method, including the usual
+authenticator challenge when required. Lost acknowledgements use the session check. The original query goes
+through `signInTarget` and the callback marker never becomes an authorization parameter.
+
+An unlinked provider may suggest its verified email on the mounted login form. The visitor must still authenticate
+an existing account or choose Standard signup. Only that explicit choice starts the password form. Ordinary signup
+continues to default to Enhanced. After native sign-in the visitor reviews the provider on Security, where linking
+requires a new authorization. They can resume the original request whether they link or skip it.
+
 ## Recovery
 
 The recovery chooser pairs trusted-device approval with sign-in and the saved Account key with the
@@ -810,11 +829,21 @@ the account owns.
 | `/security#account-protection` | Switch to passwordless sign-in, manage approvers and security keys |
 | `/security#email`         | Change sign-in and recovery email                           |
 | `/security#password`      | Add or change a password                                    |
+| `/security#sign-in-providers` | Link a provider for sign-in or remove an existing link |
 | `/security#authenticator` | Manage a phone authenticator and backup codes               |
 | `/security#passkeys`      | Review, add, rename or remove passkeys                      |
 | `/security#devices`       | Review signed-in devices, Launcher permissions and sessions |
 | `/security#connections`   | Review or remove access granted to applications             |
 | `/security#applications`  | Inspect owned applications and open the developer console   |
+
+Provider links are separate from app permissions. Read `GET /signin/social/providers` and
+`GET /signin/social/links` together, matching the account before showing actions. Each list contains at
+most five providers. Disabled providers remain removable. Every change requires an explicit review
+and fresh native authentication. Step-up returns to the provider section for a new decision. A link
+callback must match the account reviewed before leaving. `POST /signin/social/unlink` names that account
+and provider. Removal retires all provider sessions, so read the session inventory again after confirmed
+or uncertain removal. Refreshing links never repeats a change. Password recovery and switching to
+Enhanced also remove linked providers.
 
 The page also links to `/organizations/new` and the destructive review at `/account/delete`.
 One private BFF read of `GET /security-page` supplies the viewer, inventories and action advice. One

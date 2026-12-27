@@ -47,6 +47,8 @@ const icons: Record<ActivityKind, LucideIcon> = {
   authenticator_enabled: ScanLine,
   authenticator_replaced: ScanLine,
   authenticator_disabled: ScanLine,
+  social_linked: LogIn,
+  social_unlinked: Unlink,
   app_connected: Link2,
   app_disconnected: Unlink,
   app_sharing_approved: Link2,
@@ -258,6 +260,9 @@ function SecurityActions({ events }: { events: SecurityEvent[] }) {
         <AccountTaskLink href="/security#devices" icon={Laptop} title={m.auth_security_devices()} />
         <AccountTaskLink href="/security#connections" icon={Link2} title={m.auth_security_connections()} />
         <AccountTaskLink href="/security#password" icon={KeyRound} title={m.auth_security_change_password()} />
+        {kinds.has('social_linked') || kinds.has('social_unlinked') ? (
+          <AccountTaskLink href="/security#sign-in-providers" icon={LogIn} title={m.auth_social_heading()} />
+        ) : null}
         {kinds.has('app_sharing_approved') || kinds.has('app_sharing_reduced') ? (
           <AccountTaskLink href="/sharing" icon={Link2} title={connectClaimMessages(locale).sharing} />
         ) : null}

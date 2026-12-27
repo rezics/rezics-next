@@ -12,6 +12,7 @@ import { AuthShell } from '../../../frame';
 import { m } from '../../../paraglide/messages.js';
 import { storyWebsite, websiteQuery } from '../../support/website-entry';
 import { RecoverySignInNavigation } from '../../../recovery-link';
+import { rememberLink } from '../../../social';
 import { Route } from '../../../routes/signup';
 import { button, fill, waitFor } from '../../support/auth-story';
 import { installSignupFixture, syntheticSignup, type SignupObservation, type SignupScenario } from './route-fixture';
@@ -45,12 +46,14 @@ function SignupEntry({ scenario, entry = '/signup' }: { scenario: SignupScenario
     const observation: SignupObservation = { adviceReads: 0, verificationReady: false, registrations: [], signIns: 0 };
     observations.set(element, observation);
     const release = installSignupFixture(scenario, observation);
+    if (entry.endsWith('#link-github')) rememberLink({ provider: 'github', query: websiteQuery });
     setInstalled(true);
     return () => {
       release();
+      if (entry.endsWith('#link-github')) window.sessionStorage.removeItem('auth.social.link');
       observations.delete(element);
     };
-  }, [scenario]);
+  }, [scenario, entry]);
 
   return (
     <div ref={frame} data-signup-fixture>
@@ -107,6 +110,9 @@ async function beginRegistration(canvas: HTMLElement) {
     throw new Error('The registration must carry the synthetic values and token.');
 }
 
+export const StandardForProvider = {
+  render: () => <SignupEntry scenario="ready" entry={`/signup${websiteQuery}#link-github`} />,
+};
 export const Ready = {
   render: () => <SignupEntry scenario="ready" />,
   play: async ({ canvasElement }: Interaction) => {

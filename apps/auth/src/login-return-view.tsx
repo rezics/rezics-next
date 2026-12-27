@@ -15,6 +15,7 @@ export function LoginReturnView({ records, onDismiss }: { records: LoginReturnHi
   const title = hasSaved ? m.auth_security_target_return_heading() : m.auth_login_return_heading();
   const methods = {
     saved: m.auth_login_browser_accounts,
+    social: m.auth_social_heading,
     autofill: m.auth_login_autofill,
     passkey: m.auth_login_passkey,
     authenticator: m.auth_factor_heading,
@@ -37,7 +38,13 @@ export function LoginReturnView({ records, onDismiss }: { records: LoginReturnHi
         {records.map((record, index) => (
           <div key={index} className="grid gap-1 border-s-2 border-border ps-3">
             <p className="font-medium">{methods[record.method]()}</p>
-            <p>{record.method === 'saved' ? m.auth_login_saved_unknown() : phases[record.phase]()}</p>
+            <p>
+              {record.method === 'saved'
+                ? m.auth_login_saved_unknown()
+                : record.method === 'social' && record.phase === 'options'
+                  ? m.auth_social_failure()
+                  : phases[record.phase]()}
+            </p>
           </div>
         ))}
         {records.some((record) => record.method !== 'saved') && <p>{m.auth_login_return_separate()}</p>}

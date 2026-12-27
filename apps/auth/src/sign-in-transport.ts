@@ -1,3 +1,4 @@
+import type { SocialProvider } from './social';
 import type { PendingLogin } from './device-sign-in';
 import {
   parseSignInError,
@@ -14,7 +15,7 @@ import type { AuthenticatorMethod } from './authenticator-code-field';
 import { privateAuthRead } from './private-auth-read';
 import { readJsonBounded } from './private-auth-json';
 
-export type SignInChallenge = Readonly<{ id: string; primary: 'pwd' | 'pop' }>;
+export type SignInChallenge = Readonly<{ id: string; primary: 'pwd' | 'pop' | 'federated' }>;
 type ChallengeResponse = {
   ok: false;
   status: 202;
@@ -22,7 +23,9 @@ type ChallengeResponse = {
   retryAfter: null;
   challenge: SignInChallenge;
 };
-export type SignInTransportResult = AuthPostResult<SignInProof> | ChallengeResponse;
+type Unlinked = { ok: false; status: 404; code: 'not_linked'; retryAfter: null; email?: string };
+type Received<T> = AuthPostResult<T> | ChallengeResponse | Unlinked;
+export type SignInTransportResult = Received<SignInProof>;
 const challengeBytes = JSON.stringify({ status: 'second_factor_required', challenge_id: 'A'.repeat(43) }).length;
 
 /** One deadline owns dispatch and bounded acknowledgement. Never retries possibly applied authentication. */
@@ -34,9 +37,10 @@ async function receive<T>(
   primary?: SignInChallenge['primary'],
   factorCompletion = false,
   isCurrent: () => boolean = () => true,
-): Promise<AuthPostResult<T> | ChallengeResponse> {
+  provider?: SocialProvider,
+): Promise<Received<T>> {
   try {
-    const result = await privateAuthRead<AuthPostResult<T> | ChallengeResponse | PendingLogin>(async (signal) => {
+    const result = await privateAuthRead<Received<T> | PendingLogin>(async (signal) => {
       const response = await fetch(path, {
         method: 'POST',
         credentials: 'same-origin',
@@ -54,7 +58,9 @@ async function receive<T>(
             ? primary === 'pop'
               ? 4096
               : challengeBytes
-            : signInResponseBytes.error,
+            : provider && response.status === 404
+              ? 2048
+              : signInResponseBytes.error,
         signal,
       );
       if (response.status === 200) {
@@ -95,6 +101,30 @@ async function receive<T>(
             challenge: { id: value.challenge_id, primary },
           };
       } else {
+        if (
+          provider &&
+          response.status === 404 &&
+          value &&
+          typeof value === 'object' &&
+          'error' in value &&
+          value.error === 'not_linked' &&
+          'provider' in value &&
+          value.provider === provider &&
+          (!('email' in value) || typeof value.email === 'string') &&
+          Object.keys(value).every((key) => ['provider', 'error', 'email'].includes(key))
+        )
+          return {
+            ok: false,
+            status: 404,
+            code: 'not_linked',
+            retryAfter: null,
+            ...('email' in value &&
+            typeof value.email === 'string' &&
+            value.email.length <= 254 &&
+            /^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(value.email)
+              ? { email: value.email }
+              : {}),
+          };
         let code = parseSignInError(value, response.status);
         if (
           factorCompletion &&
@@ -154,6 +184,23 @@ export function submitSignIn(
     primary,
     false,
     isCurrent,
+  );
+}
+
+export function submitSocialSignIn(
+  flow: string,
+  provider: SocialProvider,
+  profile: SignInProfile,
+): Promise<SignInTransportResult> {
+  return receive(
+    '/signin/social/finish',
+    { flow },
+    signInProofBytes(profile),
+    (value) => parseSignInProof(value, profile, 'federated'),
+    'federated',
+    false,
+    undefined,
+    provider,
   );
 }
 
