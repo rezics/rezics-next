@@ -216,7 +216,7 @@ export function LibraryFilters({
             type="search"
             value={filter.query ?? ''}
             maxLength={libraryLimits.query}
-            placeholder={hasTools ? 'Search workspace' : 'Search games'}
+            placeholder="Search"
             onChange={(event) => change({ ...filter, query: event.currentTarget.value })}
           />
         </label>

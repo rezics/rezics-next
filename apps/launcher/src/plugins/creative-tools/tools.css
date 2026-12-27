@@ -7,14 +7,6 @@
 .tool-library .section-heading {
   gap: 4px;
 }
-.tool-library .section-heading .actions {
-  color: var(--muted-foreground);
-  gap: 0;
-}
-.tool-library .section-heading button {
-  font-size: 12px;
-  gap: 6px;
-}
 .tool-list {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -54,17 +46,6 @@
   gap: 4px;
   align-items: center;
 }
-.tool-controls .tool-open {
-  background: var(--soft);
-  color: var(--tint);
-  font-size: 13px;
-  font-weight: 680;
-  min-width: 68px;
-}
-.tool-controls .tool-open:hover {
-  background: var(--tint);
-  color: var(--canvas);
-}
 .tool-running {
   color: light-dark(#14603a, #94f7bc);
   font-size: 13px;
@@ -98,7 +79,7 @@
   padding: 16px;
   border-radius: 14px;
   border: 1px solid var(--line);
-  background: var(--top);
+  background: var(--card);
 }
 .tool-list[data-layout='grid'] .tool-controls {
   grid-area: auto;
@@ -141,9 +122,5 @@
   }
   .tool-controls > :last-child {
     margin-inline-start: auto;
-  }
-  .tool-controls button {
-    min-height: 36px;
-    min-width: 36px;
   }
 }

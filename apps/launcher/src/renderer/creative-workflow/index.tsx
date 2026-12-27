@@ -22,7 +22,7 @@ function CopyPaths({ paths }: { paths: string }) {
   }
   return (
     <>
-      <Button variant="ghost" size="sm" type="button" onClick={copy}>
+      <Button variant="ghost" size="sm" className="ui-control-sm" type="button" onClick={copy}>
         {state === 'copied' ? <Check /> : <Copy />}
         <span aria-live="polite">{state === 'copied' ? 'Paths copied' : 'Copy paths to check'}</span>
       </Button>
@@ -147,7 +147,7 @@ function choiceSummary(item: Inspection, inventory: Inventory | undefined) {
 export function WorkflowInspector() {
   return (
     <Dialog>
-      <DialogTrigger render={<Button variant="ghost" size="sm" />}>
+      <DialogTrigger render={<Button variant="ghost" size="sm" className="ui-control-sm" />}>
         <WorkflowIcon />
         ComfyUI workflows
       </DialogTrigger>
@@ -232,13 +232,20 @@ function InspectionPanel() {
       <div className="section-heading">
         <DialogTitle>ComfyUI workflows</DialogTitle>
         <div className="actions">
-          <Button type="button" ref={open} variant="outline" onClick={() => workflow.current?.click()}>
+          <Button
+            type="button"
+            className="ui-control"
+            ref={open}
+            variant="outline"
+            onClick={() => workflow.current?.click()}
+          >
             <FileJson />
             {result ? 'Change files' : 'Choose files'}
           </Button>
           {(result || reading) && (
             <Button
               type="button"
+              className="ui-control"
               variant="ghost"
               onClick={() => {
                 reset();
@@ -297,7 +304,7 @@ function InspectionPanel() {
             )}
           </div>
           {canCompare && (
-            <Button type="button" onClick={() => directory.current?.click()}>
+            <Button type="button" className="ui-control" onClick={() => directory.current?.click()}>
               <FolderSearch />
               {inventory ? 'Choose folder' : 'Compare folder'}
             </Button>
