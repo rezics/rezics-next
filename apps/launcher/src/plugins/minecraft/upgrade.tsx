@@ -375,7 +375,6 @@ function MinecraftUpgradePanel({
       <Failure error={error} retry={reload} />
       <Failure error={action.error} />
       {attempt && active && <PreparationProgress attempt={attempt} />}
-      {upgrade?.state === 'ready' && <VerifiedDownloads attempt={upgrade} />}
       {(changed || active) && <Failure error={source.error} retry={source.reload} />}
       {upgrade?.state === 'ready' && (
         <p role="status" className="muted">
@@ -386,6 +385,7 @@ function MinecraftUpgradePanel({
             : 'Version verified and applied.'}
         </p>
       )}
+      {upgrade?.state === 'ready' && <VerifiedDownloads attempt={upgrade} />}
       <div className="actions">
         {upgrade && active ? (
           <Button

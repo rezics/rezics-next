@@ -108,6 +108,27 @@ describe('Platform Realm claim review and genuine native approval journey', () =
     expect(calls).toHaveLength(1);
   });
 
+  test('a refused approval readback retires the private result before a fresh queue visit', async () => {
+    const reads: unknown[] = [];
+    const control = createRealmClaimReview(realmId, pending, {
+      read: async (input) => {
+        reads.push(input);
+        return reads.length === 1 ? pending : reads.length === 2 ? { kind: 'denied' } : empty;
+      },
+      approve: async () => ({ kind: 'approved', claim }),
+    });
+    await control.prepare(requestId);
+    await control.confirm();
+    expect(control.getSnapshot()).toMatchObject({ read: { kind: 'denied' }, intent: null, receipt: null });
+    await control.refresh();
+    expect(reads).toEqual([
+      { realmId, inspectRequestId: requestId },
+      { realmId, inspectRequestId: requestId },
+      { realmId },
+    ]);
+    expect(control.getSnapshot()).toMatchObject({ read: empty, intent: null, receipt: null });
+  });
+
   test('an uncertain applied approval recovers with the same key even after its row leaves the queue', async () => {
     const intents: unknown[] = [];
     const reads: unknown[] = [];

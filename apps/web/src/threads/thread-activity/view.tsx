@@ -79,6 +79,9 @@ export function useThreadActivity({
           onSelect: () => void retry(),
         }
       : undefined;
+  const refreshLabel = replyAccess
+    ? m.thread_answer_refresh({}, options)
+    : m.thread_activity_refresh_count({}, options);
   const feedback = (
     <div
       data-slot="thread-activity"
@@ -119,9 +122,8 @@ export function useThreadActivity({
         <Button
           type="button"
           variant={replyAccess ? 'outline' : 'ghost'}
-          size={replyAccess ? 'sm' : 'icon-sm'}
-          className={replyAccess ? 'ui-control-sm h-auto max-w-full whitespace-normal' : 'ui-touch-target rounded-full'}
-          title={m.thread_answer_refresh({}, options)}
+          size="sm"
+          className="ui-control-sm"
           aria-busy={pending}
           disabled={!canRetry || pending}
           onClick={(event) => {
@@ -134,7 +136,7 @@ export function useThreadActivity({
           }}
         >
           <RefreshCwIcon aria-hidden="true" className="size-4" />
-          <span className={replyAccess ? undefined : 'sr-only'}>{m.thread_answer_refresh({}, options)}</span>
+          {refreshLabel}
         </Button>
       ) : null}
     </div>
