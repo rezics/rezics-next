@@ -25,6 +25,7 @@ pub(crate) enum FileError {
     UnsupportedExtension,
     SafeSaveUnavailable,
     DestinationExists,
+    ProofUnverified,
     Io,
 }
 
@@ -198,16 +199,9 @@ impl ManuscriptFiles {
         })
     }
 
-    pub(crate) fn save_as(&self, mut path: PathBuf, source: &str) -> FileResult<LocalFile> {
+    pub(crate) fn save_as(&self, path: PathBuf, source: &str) -> FileResult<LocalFile> {
         let mut active = self.0.lock().map_err(|_| FileError::Io)?;
-        if path.extension().is_none() {
-            path.set_extension("md");
-        }
-        let path = selected_path(&path)?;
-        // A Save As copy cannot replace the conflicted original or any existing file.
-        stage(&path, source)?
-            .persist_noclobber(&path)
-            .map_err(|error| FileError::from(error.error))?;
+        let path = create_copy(path, source, active.as_ref())?;
         let manuscript = ActiveManuscript {
             handle: Uuid::new_v4().to_string(),
             path,
@@ -218,6 +212,45 @@ impl ManuscriptFiles {
         *active = Some(manuscript);
         Ok(file)
     }
+
+    // A proof must not acquire or replace the editing grant, even on a read-back failure.
+    pub(crate) fn write_proof(&self, path: PathBuf, source: &str) -> FileResult<String> {
+        let active = self.0.lock().map_err(|_| FileError::Io)?;
+        let path = create_copy(path, source, active.as_ref())?;
+        if !read_bytes(&path).is_ok_and(|bytes| bytes == source.as_bytes()) {
+            return Err(FileError::ProofUnverified);
+        }
+        Ok(path
+            .file_name()
+            .expect("a selected copy has a file name")
+            .to_string_lossy()
+            .into_owned())
+    }
+}
+
+fn create_copy(
+    mut path: PathBuf,
+    source: &str,
+    active: Option<&ActiveManuscript>,
+) -> FileResult<PathBuf> {
+    if path.extension().is_none() {
+        path.set_extension("md");
+    }
+    let path = selected_path(&path)?;
+    // Even a missing original is still the editor's save target.
+    if let Some(file) = active {
+        if path == file.path
+            || (cfg!(windows)
+                && path.to_string_lossy().to_lowercase()
+                    == file.path.to_string_lossy().to_lowercase())
+        {
+            return Err(FileError::DestinationExists);
+        }
+    }
+    stage(&path, source)?
+        .persist_noclobber(&path)
+        .map_err(|error| FileError::from(error.error))?;
+    Ok(path)
 }
 
 fn selected_path(path: &Path) -> FileResult<PathBuf> {
@@ -399,6 +432,42 @@ fn replace_file(_path: &Path, _replacement: &Path, _displaced: &Path) -> io::Res
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn proof_reopens_in_another_visit_without_retargeting_the_original() {
+        let directory = tempfile::tempdir().unwrap();
+        let original = directory.path().join("稿.md");
+        let copy = directory.path().join("校樣.markdown");
+        let section = "## 渡口 / Ferry\r\n潮水退了。🛶\nThe tide has gone out.\r";
+        let proof = section.repeat(1400);
+        let draft = format!("{proof}## Private\nEnd.");
+        fs::write(&original, &draft).unwrap();
+        let editor = ManuscriptFiles::default();
+        let opened = editor.open(original.clone()).unwrap();
+        assert_eq!(
+            editor.write_proof(copy.clone(), &proof).unwrap(),
+            "校樣.markdown"
+        );
+        assert_eq!(
+            editor.write_proof(copy.clone(), &draft).unwrap_err(),
+            FileError::DestinationExists
+        );
+        assert_eq!(fs::read(&original).unwrap(), draft.as_bytes());
+        assert_eq!(ManuscriptFiles::default().open(copy).unwrap().source, proof);
+        fs::rename(&original, directory.path().join("moved.md")).unwrap();
+        assert_eq!(
+            editor.write_proof(original.clone(), &proof).unwrap_err(),
+            FileError::DestinationExists
+        );
+        assert!(!original.exists());
+        assert!(matches!(
+            editor.save(&opened.file.handle, &draft).unwrap(),
+            SaveManuscript::Conflict {
+                external_source: None,
+                ..
+            }
+        ));
+    }
 
     #[test]
     fn external_write_survives_and_a_new_session_reopens_the_exact_saved_copy() {

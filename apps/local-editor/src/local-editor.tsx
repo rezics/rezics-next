@@ -4,6 +4,7 @@ import { ActionBar, ToolbarButton } from '@rezics/ui/toolbar';
 import {
   ArrowLeft,
   ArrowRight,
+  BookCheck,
   Eye,
   FilePlus2,
   FolderOpen,
@@ -18,6 +19,7 @@ import { getCurrentWindow } from '@tauri-apps/api/window';
 import { useEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { LocalSession, type FileComparison, type LocalFailure, type LocalFilePort } from './local-session.ts';
+import { ProofDialog } from './proof-dialog.tsx';
 import { SourceEditor, type ManuscriptControls } from './source-editor.tsx';
 import { DiscardDialog } from './editor-dialog.tsx';
 import { ComparisonDialog } from './comparison-dialog.tsx';
@@ -50,7 +52,7 @@ function describeFailure({ operation, reason }: LocalFailure): string {
   }
 }
 
-type Dialog = 'new' | 'open' | 'close' | 'find' | FileComparison;
+type Dialog = 'new' | 'open' | 'close' | 'find' | 'proof' | FileComparison;
 const isMac = navigator.platform.startsWith('Mac');
 
 export function LocalEditor({ files }: { files: LocalFilePort }) {
@@ -132,9 +134,10 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
       if (event.defaultPrevented || event.isComposing || event.altKey || (!event.ctrlKey && !event.metaKey)) return;
       const { dialog, session } = state.current;
       const key = event.key.toLowerCase();
-      if (key === 'f' && !event.shiftKey && (isMac ? event.metaKey : event.ctrlKey)) {
+      const proof = key === 'p' && event.shiftKey;
+      if ((proof || (key === 'f' && !event.shiftKey)) && (isMac ? event.metaKey : event.ctrlKey)) {
         event.preventDefault();
-        if (!event.repeat && !dialog && !session.pending) setDialog('find');
+        if (!event.repeat && !dialog && !session.pending) setDialog(proof ? 'proof' : 'find');
         return;
       }
       if (key !== 'n' && key !== 's' && key !== 'o') return;
@@ -163,7 +166,7 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
     if (isTauri()) {
       void getCurrentWindow()
         .onCloseRequested((event) => {
-          if (session.pending || session.dirty) {
+          if (session.pending || session.dirty || state.current.dialog === 'proof') {
             event.preventDefault();
             if (!session.pending && !state.current.dialog) setDialog('close');
           }
@@ -275,6 +278,16 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
               compact
               onClick={() => show(session.mode === 'source' ? 'preview' : 'source')}
             />
+            <ToolbarButton
+              label="Proof"
+              icon={<BookCheck />}
+              compact
+              disabled={busy}
+              aria-haspopup="dialog"
+              aria-keyshortcuts={isMac ? 'Meta+Shift+P' : 'Control+Shift+P'}
+              title={isMac ? 'Chapter proof (⇧⌘P)' : 'Chapter proof (Ctrl+Shift+P)'}
+              onClick={() => setDialog('proof')}
+            />
           </div>
           <div
             className="flex shrink-0 items-center min-[23rem]:gap-0.5 min-[23rem]:border-s min-[23rem]:ps-1"
@@ -379,7 +392,8 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
         render={render}
       />
 
-      {typeof dialog === 'string' && dialog !== 'find' && (
+      {dialog === 'proof' && <ProofDialog session={session} onClose={() => setDialog(null)} />}
+      {(dialog === 'new' || dialog === 'open' || dialog === 'close') && (
         <DiscardDialog
           action={dialog}
           name={session.name}
