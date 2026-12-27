@@ -1,3 +1,4 @@
+import { Menu } from '@rezics/ui/menu';
 import { Alert } from '@rezics/ui/shadcn/alert';
 import { Button } from '@rezics/ui/shadcn/button';
 import { ActionBar, ToolbarButton } from '@rezics/ui/toolbar';
@@ -190,6 +191,29 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
   }, [session]);
 
   const busy = session.pending !== null;
+  const fileActions = [
+    {
+      label: 'New',
+      icon: <FilePlus2 />,
+      title: isMac ? 'New manuscript (⌘N)' : 'New manuscript (Ctrl+N)',
+      shortcut: isMac ? 'Meta+N' : 'Control+N',
+      onSelect: () => replaceManuscript('new'),
+    },
+    {
+      label: 'Open…',
+      icon: <FolderOpen />,
+      title: isMac ? 'Open manuscript (⌘O)' : 'Open manuscript (Ctrl+O)',
+      shortcut: isMac ? 'Meta+O' : 'Control+O',
+      onSelect: () => replaceManuscript('open'),
+    },
+    {
+      label: 'Save As…',
+      icon: <SavePen />,
+      title: isMac ? 'Save As (⇧⌘S)' : 'Save As (Ctrl+Shift+S)',
+      shortcut: isMac ? 'Meta+Shift+S' : 'Control+Shift+S',
+      onSelect: () => run(() => session.saveAs()),
+    },
+  ];
   return (
     <main className="flex h-dvh flex-col text-sm antialiased">
       <header className="shrink-0 border-b px-3 py-2 max-[23rem]:px-1 sm:px-4">
@@ -289,38 +313,31 @@ export function LocalEditor({ files }: { files: EditorFilePort }) {
               onClick={() => setDialog('proof')}
             />
           </div>
-          <div
-            className="flex shrink-0 items-center min-[23rem]:gap-0.5 min-[23rem]:border-s min-[23rem]:ps-1"
-            role="group"
-            aria-label="File actions"
-          >
-            <ToolbarButton
-              label="New"
-              icon={<FilePlus2 />}
-              compact
-              disabled={busy}
-              title={isMac ? 'New manuscript (⌘N)' : 'New manuscript (Ctrl+N)'}
-              aria-keyshortcuts={isMac ? 'Meta+N' : 'Control+N'}
-              onClick={() => replaceManuscript('new')}
-            />
-            <ToolbarButton
-              label="Open…"
-              icon={<FolderOpen />}
-              compact
-              disabled={busy}
-              title={isMac ? 'Open manuscript (⌘O)' : 'Open manuscript (Ctrl+O)'}
-              aria-keyshortcuts={isMac ? 'Meta+O' : 'Control+O'}
-              onClick={() => replaceManuscript('open')}
-            />
-            <ToolbarButton
-              label="Save As…"
-              icon={<SavePen />}
-              compact
-              disabled={busy}
-              title={isMac ? 'Save As (⇧⌘S)' : 'Save As (Ctrl+Shift+S)'}
-              aria-keyshortcuts={isMac ? 'Meta+Shift+S' : 'Control+Shift+S'}
-              onClick={() => run(() => session.saveAs())}
-            />
+          <div className="ms-auto flex shrink-0 items-center border-s ps-1" role="group" aria-label="File actions">
+            <div className="flex min-[46rem]:hidden">
+              <Menu
+                title="File actions"
+                sheetDescription={session.name}
+                trigger={
+                  <ToolbarButton label="File" aria-label="File actions" icon={<FolderOpen />} disclosure disabled={busy} />
+                }
+                entries={fileActions.map(({ label, icon, onSelect }) => ({ type: 'item', label, icon, onSelect }))}
+              />
+            </div>
+            <div className="hidden gap-0.5 min-[46rem]:flex">
+              {fileActions.map(({ label, icon, title, shortcut, onSelect }) => (
+                <ToolbarButton
+                  key={label}
+                  label={label}
+                  icon={icon}
+                  compact
+                  disabled={busy}
+                  title={title}
+                  aria-keyshortcuts={shortcut}
+                  onClick={onSelect}
+                />
+              ))}
+            </div>
           </div>
         </ActionBar>
       </header>

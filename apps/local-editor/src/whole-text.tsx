@@ -10,9 +10,13 @@ type Props = {
 
 export function WholeText({ label, source, selection }: Props) {
   const count = Math.ceil((source?.length ?? 0) / textSize);
-  const [page, setPage] = useState(() =>
-    selection ? Math.max(0, Math.min(count - 1, Math.floor(selection.from / textSize))) : 0,
-  );
+  const [page, setPage] = useState(() => {
+    if (!selection || !source) return 0;
+    const index = Math.min(count - 1, Math.floor(selection.from / textSize));
+    // A break can move back one character to keep a pair together.
+    const next = index + 1;
+    return next < count && selection.from >= rawBoundary(source, next * textSize) ? next : index;
+  });
   const mark = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
     const selected = mark.current;
@@ -24,9 +28,12 @@ export function WholeText({ label, source, selection }: Props) {
   function passage(text: string) {
     const from = rawBoundary(text, page * textSize);
     const to = rawBoundary(text, (page + 1) * textSize);
-    if (!selection || selection.to < from || selection.from > to) return text.slice(from, to);
+    if (!selection) return text.slice(from, to);
     const start = Math.max(selection.from, from);
     const end = Math.min(selection.to, to);
+    // Keep a deletion marker on just one page, including at the end of a file.
+    const deletion = selection.from === selection.to && (start < to || to === text.length);
+    if (start > end || (start === end && !deletion)) return text.slice(from, to);
     return (
       <>
         {text.slice(from, start)}

@@ -18,6 +18,9 @@ keep the whole manuscript on your computer.
 3. Choose **Save** to update the file or **Save As** to create a copy. Pick a new name
    for a copy. Save As leaves existing files alone.
 
+In a narrow window, open **File** for **New**, **Open** and **Save As**.
+**Save** stays on the toolbar.
+
 ## Find a scene
 
 Choose **Outline** or press **Ctrl+Shift+O** (**Command+Shift+O** on macOS).
