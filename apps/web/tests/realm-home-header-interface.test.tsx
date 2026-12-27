@@ -4,7 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { createMemoryHistory, createRootRoute, createRouter, RouterProvider } from '@tanstack/react-router';
 import { createKernelClient } from '@rezics/client';
 import * as start from '../.storybook/react-start';
-import { RealmHomeActions, type RealmFollowSession } from '../src/community/realm-home-actions';
+import { RealmHomeActions, discussionStartReturn, type RealmFollowSession } from '../src/community/realm-home-actions';
 import type { NativeRealmHomeObservation } from '../src/community/realm-home-native';
 import { RealmHomeDetails, RealmHomeHeader, RealmImageSources } from '../src/community/realm-home-header';
 import type { RealmPresentationImage } from '../src/threads/board-community-source';
@@ -440,4 +440,18 @@ test('an authored empty description never falls back to a different Realm summar
   } finally {
     await view.close();
   }
+});
+
+test('a filtered Realm start keeps the localized ID and carries private cursors only for the signed-in visit', () => {
+  const realm = '0192f3a0-6c1e-7b2a-9d4e-000000000001';
+  const id = '0192f3a0-6c1e-7b2a-9d4e-000000000002';
+  const origin = '/fr/realms/by-address/reading';
+  const home = '/fr/realms/' + realm;
+  const query = '?view=classification&source=managed&filters=' + id + '&sort=oldest';
+  const at = origin + query + '&cursor=more';
+  expect(discussionStartReturn(at, realm, 'fr', true)).toBe(home + query + '&cursor=more');
+  expect(discussionStartReturn(at, realm, 'fr', false)).toBe(home + query);
+  expect(discussionStartReturn(at + '&filters=' + id, realm, 'fr', true)).toBe(home);
+  const linked = '?view=classification&type=schema%3ABook&subject=' + id;
+  expect(discussionStartReturn(origin + linked + '&threadCursor=next', realm, 'fr', false)).toBe(home + linked);
 });

@@ -1,3 +1,5 @@
+import { comparingEditions } from '../../../kernel/fake/managed-classification';
+import { managedHref } from '../../../community/realm-community/managed-address';
 import type { Meta } from '@storybook/react-vite';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
@@ -211,5 +213,34 @@ export const SubjectDiscussionStorageChange = {
     await waitFor(() => expect(send).toBeEnabled());
     await expect(editor).toHaveTextContent('lamplighter');
     await expect(title).toHaveValue('What did you notice on your second reading?');
+  },
+};
+
+export const FilteredRealm = {
+  render: () => {
+    const returnTo = managedHref(`/${getLocale()}/realms/${interfaceRealmId}`, { filters: comparingEditions });
+    return (
+      <PageStory
+        visitor="Signed In"
+        credentialMode="session"
+        path={`/discussions/new/${interfaceRealmId}?returnTo=${encodeURIComponent(returnTo)}`}
+      />
+    );
+  },
+  play: async (context: { canvasElement: HTMLElement }) => {
+    await newThreadReady(context);
+    const writer = within(context.canvasElement);
+    const option = await writer.findByRole('checkbox', { name: /Comparing editions/ });
+    await expect(option).toBeChecked();
+    await expect(writer.getByRole('link', { name: m.realm_view_classification() })).toHaveAttribute(
+      'href',
+      managedHref(`/${getLocale()}/realms/${interfaceRealmId}`, { filters: comparingEditions }),
+    );
+    await expect(writer.getByRole('checkbox', { name: /Group reading/ })).toBeDisabled();
+    await userEvent.click(writer.getByRole('checkbox', { name: /Book club/ }));
+    await expect(option).not.toBeChecked();
+    await expect(writer.getByRole('checkbox', { name: /Group reading/ })).toBeEnabled();
+    await userEvent.click(writer.getByRole('checkbox', { name: m.thread_new_private_option() }));
+    await expect(writer.queryByRole('checkbox', { name: /Comparing editions/ })).toBeNull();
   },
 };

@@ -101,7 +101,7 @@ type OpeningPost = Pick<
   'id' | 'threadId' | 'revisionId' | 'revisedAt' | 'createdAt' | 'licence' | 'subjectIds' | 'mediaIds' | 'boardId'
 >;
 
-function openingEntry(post: OpeningPost, title: string, authorId: string, boardTitle: string | null): OwnDraftEntry {
+function openingEntry(post: OpeningPost, title: string, authorId: string, boardTitle: string | null, placeId: string): OwnDraftEntry {
   return {
     id: post.id,
     threadId: post.threadId,
@@ -115,7 +115,7 @@ function openingEntry(post: OpeningPost, title: string, authorId: string, boardT
     licence: post.licence,
     subjectIds: [...post.subjectIds],
     mediaIds: [...post.mediaIds],
-    board: { id: post.boardId, title: boardTitle, realmId: null },
+    board: { id: post.boardId, title: boardTitle, realmId: placeId === PAGE_GLOBAL_CONTEXT ? null : placeId },
     language: null,
     actions: {
       resume: `/v1/accounts/${authorId}/drafts/${post.id}?threadId=${post.threadId}`,
@@ -205,6 +205,7 @@ export function createStudioAccountPort(
       if (!head.ok) return head;
       const { post, title, viewerId } = head.value;
       if (
+        !head.value.placeId ||
         post.id !== postId ||
         post.authorId !== accountId ||
         viewerId !== accountId ||
@@ -218,7 +219,7 @@ export function createStudioAccountPort(
           ? listed.board.title
           : null;
       const label = destination ?? (head.value.placeId === PAGE_GLOBAL_CONTEXT ? m.ctxw_global({}, accountOptions(locale)) : null);
-      return await openEntry(openingEntry(post, title, post.authorId, label), signal, async () => {
+      return await openEntry(openingEntry(post, title, post.authorId, label, head.value.placeId), signal, async () => {
         const selection = await projectPostDocumentHead(head.value, source.read().csrfReady && !!input.csrfToken);
         return selection ? { ok: true, value: selection } : { ok: false, error: unavailable(locale) };
       });
@@ -279,6 +280,7 @@ export function createStudioAccountPort(
       thread.title,
       post.authorId,
       thread.placeId === PAGE_GLOBAL_CONTEXT ? m.ctxw_global({}, accountOptions(locale)) : null,
+      thread.placeId,
     );
     visibleEntries.delete(post.id);
     visibleEntries.set(post.id, entry);
@@ -356,6 +358,9 @@ export function createStudioAccountPort(
     const selection = selections.get(request.target.document.postId);
     if (!selection?.native || !sameExact(selection.revision.exact, request.target.document))
       return failure('stale', m.studio_reload_before_review({}, accountOptions(locale)));
+    const entry = selectedEntries.get(request.target.document.postId);
+    if (!entry || entry.board.id !== selection.native.boardId || entry.revisionId !== request.target.document.revisionId)
+      return failure('stale', m.studio_reload_before_review({}, accountOptions(locale)));
     const review: PublicationReview = {
       reviewId: '',
       authority: 'local',
@@ -366,6 +371,7 @@ export function createStudioAccountPort(
       entries: [{ occurrenceId: null, title: selection.revision.title, document: selection.revision.exact }],
       notices: [],
       articleSnapshot: {
+        ...(entry.board.realmId ? {realm:{id:entry.board.realmId,accountId}} : {}),
         boardId: selection.native.boardId,
         licence: selection.native.licence,
         subjectIds: [...selection.native.subjectIds],
@@ -392,6 +398,9 @@ export function createStudioAccountPort(
     const target = review.target.document;
     const prior = selections.get(target.postId);
     const snapshot = review.articleSnapshot;
+    if (request.classification && (!snapshot.realm || snapshot.realm.accountId !== accountId ||
+      snapshot.realm.id !== selectedEntries.get(target.postId)?.board.realmId))
+      return failure('stale', m.studio_reopen_before_save({}, accountOptions(locale)));
     if (!prior?.native || !sameExact(prior.revision.exact, target))
       return failure('stale', m.studio_review_stale({}, accountOptions(locale)));
     const result = await commands.revise(
@@ -405,6 +414,7 @@ export function createStudioAccountPort(
         licence: snapshot.licence,
         subjectIds: [...snapshot.subjectIds],
         visibility: 'published',
+        ...(request.classification ? { classification:request.classification } : {}),
       },
       signal,
     );

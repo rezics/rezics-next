@@ -83,6 +83,12 @@ Draft titles stay out of thread addresses and the shared slug cache. Publishing 
 action. On acknowledgement show the outcome before the submitted revision details. Offer an exact thread
 link only after a separate current read shows the published post. Let the thread reader resolve its title.
 Return to drafts requests the retained page again.
+For an eligible Realm opening, [classification](../authoring.md#classify-a-realm-discussion) applies
+only to Publish. Reopen the selected draft to read the current Realm policy. Keep Save changes
+available even when a required field is empty or the form is unavailable. A title edit and a
+body-only promotion send the same classification with the pinned revision. An uncertain publication
+locks the picker and reuses the original choices, policy revision and command key on retry.
+
 Keep the language and licence with the selected draft. Show reference groups only for attached Subjects
 or media. Keep the exact revision available even without attachments. Explain readback limits alongside
 the recovery action when a save or publish outcome is uncertain.

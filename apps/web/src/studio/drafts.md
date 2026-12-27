@@ -84,6 +84,13 @@ Saving an edited discussion title uses the selected opening Post's revision in `
 draft row and offers publication review with the new title after the current Thread and saved Post revision
 agree with the submitted edit. A title change keeps the Thread ID.
 
+For a Realm discussion, keep the publication place from the admitted draft or exact Thread
+when reopening a Post or creating an account draft. The local review reads the
+[publication choices](../threads/authoring.md#classify-a-realm-discussion) for this Realm.
+Changing a choice or refreshing the form retires confirmation. Publish carries the selection
+and policy revision on the same saved opening revision. Retry retains the original command.
+A private save carries no classification.
+
 ## Structured initial drafts
 
 This section describes the Post composer. [Original Book operations](manuscript-contract.md)

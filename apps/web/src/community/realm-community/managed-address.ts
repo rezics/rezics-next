@@ -1,5 +1,5 @@
 import type { DiscussionClassificationsQuery } from '@rezics/client';
-import { directoryPosition, isSubjectId } from './linked-subject-address';
+import { directoryPosition, isSubjectId, linkedSubjectAddress, classificationHref } from './linked-subject-address';
 
 export type ManagedFilters = Omit<DiscussionClassificationsQuery, 'fieldsOnly' | 'threadId'>;
 
@@ -60,6 +60,21 @@ export function managedHref(path: string, query: ManagedFilters = {}) {
   if (query.sort === 'oldest') params.set('sort', 'oldest');
   if (query.cursor) params.set('cursor', query.cursor);
   return `${path}?${params}`;
+}
+
+/** No omitted or duplicated operand may turn one kind of return into another. */
+export function classificationDestination(path: string, params: URLSearchParams, share = false): string | undefined {
+  if (params.get('view') !== 'classification' || params.getAll('view').length !== 1) return;
+  if (params.has('source')) {
+    const query = managedAddress(params);
+    return query ? (share ? sharedManagedHref(path, query) : managedHref(path, query)) : undefined;
+  }
+  for (const key of params.keys())
+    if (!['view', 'type', 'subject', 'directoryCursor', 'threadCursor'].includes(key)) return;
+  const linked = linkedSubjectAddress(params);
+  if (linked.expired) return;
+  const { directoryCursor, threadCursor, ...selection } = linked;
+  return classificationHref(path, share ? selection : linked);
 }
 
 export function sharedManagedHref(path: string, { cursor, ...filters }: ManagedFilters) {

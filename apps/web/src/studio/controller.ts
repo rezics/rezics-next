@@ -1,3 +1,4 @@
+import type { OpeningClassification } from '../threads/opening-classification';
 import { checkDocument, normalizeDocument, serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { editionDocumentDigest } from '../content-editions/edition-model';
 import { getLocale, type Locale } from '../paraglide/runtime.js';
@@ -1204,7 +1205,7 @@ export class StudioController {
     if (!this.canMutate()) return;
     this.patch({ review: null });
   };
-  publish = async (): Promise<boolean> => {
+  publish = async (classification?: OpeningClassification): Promise<boolean> => {
     if (
       !this.current() ||
       this.state.operation ||
@@ -1231,7 +1232,10 @@ export class StudioController {
         });
         return false;
       }
-      this.publishAttempt = { projectId: this.input.projectId, review, idempotencyKey: crypto.randomUUID() };
+      if (classification && (review.authority !== 'local' || review.target.kind !== 'article' || !review.articleSnapshot?.realm))
+        return false;
+      this.publishAttempt = { projectId: this.input.projectId, review, idempotencyKey: crypto.randomUUID(),
+        ...(classification ? {classification: structuredClone(classification)} : {}) };
     }
     const attempt = this.publishAttempt;
     return this.run<PublicationRecord>(

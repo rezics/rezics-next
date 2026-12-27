@@ -128,7 +128,14 @@ function LinkedDiscussions({
                     headingLevel={3}
                     title={title(discussion)}
                     primaryLinkDataSlot={discussion.id}
-                    href={threadLocation(locale, discussion)}
+                    href={threadLocation(
+                      locale,
+                      discussion,
+                      undefined,
+                      undefined,
+                      undefined,
+                      classificationHref(`/${locale}/realms/${page.realmId}`, address),
+                    )}
                   />
                 ))}
             </FeedRows>

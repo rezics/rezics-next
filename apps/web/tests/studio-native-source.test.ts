@@ -117,11 +117,11 @@ function visit(commands?: OwnDraftCommands) {
 const postResponse = (post: Awaited<ReturnType<typeof savedPost>>) =>
   Response.json({ post }, { headers: { etag: JSON.stringify(post.revisionId) } });
 
-function readNativeOpening(request: Request, post: Awaited<ReturnType<typeof savedPost>>, openingTitle = title) {
+function readNativeOpening(request: Request, post: Awaited<ReturnType<typeof savedPost>>, openingTitle = title, placeId:string = PAGE_GLOBAL_CONTEXT) {
   const { pathname, searchParams } = new URL(request.url);
   if (pathname === `/v1/posts/${postId}`) return postResponse(post);
   if (pathname === `/v1/threads/${threadId}`)
-    return Response.json({ thread: { id: threadId, title: openingTitle, boardId, placeId: PAGE_GLOBAL_CONTEXT, kind: 'discussion', firstPost: post } });
+    return Response.json({ thread: { id: threadId, title: openingTitle, boardId, placeId, kind: 'discussion', firstPost: post } });
   if (pathname === `/v1/accounts/${accountId}/drafts/${postId}`) {
     expect(searchParams.get('threadId')).toBe(threadId);
     return postResponse(post);
@@ -234,6 +234,8 @@ test('Studio saves a rich draft revision, then retitles the same private opening
 test('account publication sends the exact reviewed Text revision through the native revision command', async () => {
   let post = { ...(await savedPost(textBody)), subjectIds: [id(9)] };
   const key = id(10);
+  const realmId = id(42);
+  const classification = {policyRevision:4,choices:[id(43)]};
   const writes: Request[] = [];
   send = async (request) => {
     if (request.method === 'POST') {
@@ -241,7 +243,7 @@ test('account publication sends the exact reviewed Text revision through the nat
       post = { ...post, revisionId: changedId, visibility: 'published' };
       return postResponse(post);
     }
-    return readNativeOpening(request, post);
+    return readNativeOpening(request, post,title,realmId);
   };
   const port = visit({
     revise: (input, signal) => ownDraftNativeCommandTransport.revise!(input, csrfToken, signal),
@@ -257,13 +259,13 @@ test('account publication sends the exact reviewed Text revision through the nat
     signal,
   );
   if (!review.ok) throw new Error(review.error.message);
-  expect(port.articlePresentation(review.value)).toEqual({ destinationLabel: 'Global' });
+  expect(review.value.articleSnapshot?.realm).toEqual({id:realmId,accountId});
   expect(port.articlePresentation({
     ...review.value,
     articleSnapshot: { ...review.value.articleSnapshot!, boardId: 'different-board' },
   })).toEqual({});
 
-  expect(await port.publish({ projectId: accountId, review: review.value, idempotencyKey: key }, signal)).toMatchObject(
+  expect(await port.publish({ projectId: accountId, review: review.value, idempotencyKey: key, classification }, signal)).toMatchObject(
     {
       ok: true,
       value: {
@@ -285,25 +287,26 @@ test('account publication sends the exact reviewed Text revision through the nat
     licence: post.licence,
     subjectIds: post.subjectIds,
     mediaIds: [],
-    visibility: 'published',
+    visibility: 'published',classification,
   });
 });
 
 test('own-drafts publication also accepts the native Text profile', async () => {
   const post = { ...(await savedPost(textBody, changedId)), visibility: 'published' };
   const key = id(11);
+  const classification = {policyRevision:5, choices:[id(44)]};
   let delivered = false;
   send = async (request) => {
     expect(request.method).toBe('POST');
     expect(new URL(request.url).pathname).toBe(`/v1/posts/${postId}/revisions`);
     expect(request.headers.get('if-match')).toBe(JSON.stringify(revisionId));
     expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(key));
-    expect(await request.json()).toEqual({ body: textBody, mediaIds: [], visibility: 'published' });
+    expect(await request.json()).toEqual({ body: textBody, mediaIds: [], visibility: 'published', classification });
     delivered = true;
     return postResponse(post);
   };
   const result = await ownDraftNativeCommandTransport.write(
-    { action: 'publish', postId, threadId, body: textBody, revisionId, mediaIds: [], idempotencyKey: key },
+    { action: 'publish', postId, threadId, body: textBody, revisionId, mediaIds: [], idempotencyKey: key, classification },
     csrfToken,
     new AbortController().signal,
   );

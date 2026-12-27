@@ -1,5 +1,5 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import { managedAddress } from '../community/realm-community/managed-address';
+import { classificationDestination } from '../community/realm-community/managed-address';
 import { boardQuestionStatus } from './board-question-status';
 import { discussionQuery, discussionSort } from './discussion-filter-values';
 import { isPublicationScopeId } from './publication-scope';
@@ -21,9 +21,7 @@ export function admittedPublicationReturn(value: unknown): string | undefined {
   if (!supportedLocale.test(locale) || extra !== undefined) return undefined;
   if (section === 'realms' && isPublicationScopeId(id) && id !== PAGE_GLOBAL_CONTEXT) {
     if (child === undefined)
-      return !url.search || (url.searchParams.get('view') === 'classification' && managedAddress(url.searchParams))
-        ? `${url.pathname}${url.search}`
-        : undefined;
+      return url.search ? classificationDestination(url.pathname, url.searchParams) : url.pathname;
     if (child !== 'discussions') return undefined;
   } else if (section !== 'discussions' || id !== undefined) return undefined;
 

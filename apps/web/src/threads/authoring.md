@@ -56,6 +56,37 @@ with the current publication place selected for writing. The list still covers t
 authoring advice determines whether the reader can ask. Answer status filters remain specific to places
 that supply those statuses.
 
+## Classify a Realm discussion
+
+Start on a filtered Realm visit to keep that selection on return. Use the localized Realm ID even when
+the reader arrived by address. Keep cursors only within the signed-in visit. A different classification
+return starts a new [composer lifetime](thread-creation-lifetime.md) after the departure decision.
+
+The signed-in writer reads [discussionForm](discussion-form-transport.ts) for that public Realm.
+It supplies the current policy and permitted labels under posting authority, independently of access
+to the discussion directory. The [picker](../community/realm-community/discussion-choice-picker.tsx)
+shows at most eight fields and 64 options. A Subject choice retains its original type and identity.
+A local choice retains its option ID. Neither creates an opening reference. Classification does not
+apply to Global, reviews, replies or private draft saves.
+
+A direct managed intersection can propose an editable set of assignments. Treat a union, descendant
+match, unassigned filter, unreadable option, incomplete observation or prohibited combination as
+insufficient to choose. Never infer an approval from an opening being written. Review the destination
+and selected values before publishing. Refresh after a policy conflict without replacing the text.
+A failed form read blocks publication and leaves draft saving available.
+
+The [choice rules](../community/realm-community/discussion-choices.ts) check required fields,
+per-field maxima and the 32-choice total. For a published Thread compare the original and proposed
+paths, including ancestors. A non-manager must preserve protected choices and cannot enter or leave
+a combination containing all its restricted values. Managers can approve only a reference the
+current opening supplies. When new limits are lower, permit intermediate reductions and require
+every limit at submission.
+
+Submit the reviewed policy revision and exact option IDs in the publication command.
+The Kernel rechecks current grants and policy. An uncertain delivery keeps its immutable command
+and key. [Server drafts](own-drafts/README.md) and [Studio](../studio/drafts.md) collect choices
+when publishing the saved opening.
+
 ## Writing a work review
 
 [ReviewSection](../features/pages/review-section.tsx) links to the

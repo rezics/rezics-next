@@ -1,3 +1,5 @@
+import { useDiscussionForm } from './discussion-form';
+import type { OpeningClassification } from './opening-classification';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { stepAt } from '../subject/step-locator';
 import { browserPublicOrigin } from '../shell/origin';
@@ -56,6 +58,7 @@ import {
   observeThreadCreationReader,
   threadCreationReaderObservationMatches,
   ThreadCreationLifetimeProvider,
+  classificationReturn,
   threadCreationEditorKey,
   threadCreationNavigationContext,
   useThreadCreationLifetime,
@@ -97,6 +100,7 @@ export function NewThreadComposition(props: NewThreadCompositionProps) {
     subjectRoot,
     props.meeting?.id,
     stepAt(props.returnTo),
+    classificationReturn(props.returnTo),
   );
   const [editor, setEditor] = useState(() => ({ context, key: props.idempotencyKey }));
   if (editor.context !== context) {
@@ -225,6 +229,14 @@ function NewThreadEditor({
     [lifetime, ticket],
   );
   const { placeId, subjectId: primarySubject } = origin.publication;
+  const form = useDiscussionForm({
+    realmId:
+      current && bound && !review && board.realmId === placeId && board.visibility !== 'protected' ? placeId : null,
+    accountId: lifetime.accountId,
+    current: () => lifetime.isCurrent(ticket, false),
+    disabled: !editable,
+    returnTo: origin.returnTo,
+  });
   const discussionSubjectIds = discussionSubjects.map(({ id }) => id);
   const discussionTargets = primarySubject ? [primarySubject, ...discussionSubjectIds] : discussionSubjectIds;
   const publicationScope = { placeId, ...(primarySubject ? { subjectId: primarySubject } : {}) };
@@ -244,7 +256,11 @@ function NewThreadEditor({
       : {
           ...publicationScope,
           subjectIds: discussionSubjectIds,
-          ...(accountDraft ? { visibility: 'draft' as const } : {}),
+          ...(accountDraft
+            ? { visibility: 'draft' as const }
+            : form.classification
+              ? { classification: form.classification }
+              : {}),
           ...(question ? { question: true as const } : {}),
           ...(poll === null ? {} : { poll }),
         }
@@ -644,10 +660,18 @@ function NewThreadEditor({
                       recovery: publicationWritingScope(origin.publication, discussionSubjectIds),
                       admitted,
                       hasPollDraft: pollDraft !== null,
+                      classification: bound && !review && !accountDraft ? form.control : null,
+                      classificationChanged: !accountDraft && form.changed,
                       accountDraft,
                     }}
                     allowEmptyBody={!review && poll !== null}
-                    canSubmit={admitted && !choosingPlace && !ratingPending && (pollDraft === null || poll !== null)}
+                    canSubmit={
+                      admitted &&
+                      !choosingPlace &&
+                      !ratingPending &&
+                      (review || accountDraft || form.ready) &&
+                      (pollDraft === null || poll !== null)
+                    }
                     openingScope={publicationScope}
                     openingImages={!review}
                     slowModeScopeKey={JSON.stringify([
@@ -793,6 +817,8 @@ function CompositionReturn({ href, meeting, label }: { href: string; meeting: bo
         <bdi className="min-w-0 wrap-anywhere">{label}</bdi>
       ) : meeting ? (
         m.gapmeeting_return()
+      ) : classificationReturn(href) ? (
+        m.realm_view_classification()
       ) : realmReadingReturn(href) ? (
         m.realm_reading_return()
       ) : admittedPublicationReturn(href) ? (
@@ -817,6 +843,7 @@ type ThreadSubmissionContext =
       subjectIds: string[];
       question?: true;
       poll?: CommunityPollInput;
+      classification?: OpeningClassification;
       visibility?: 'draft';
     });
 
@@ -827,6 +854,9 @@ function cloneSubmissionContext(context: ThreadSubmissionContext | undefined): T
     return {
       ...context,
       subjectIds: [...context.subjectIds],
+      ...(context.classification
+        ? { classification: { ...context.classification, choices: [...context.classification.choices] } }
+        : {}),
       ...(poll ? { poll: { ...poll, options: poll.options.map((option) => ({ ...option })) } } : {}),
     };
   }

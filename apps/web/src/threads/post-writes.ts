@@ -1,3 +1,4 @@
+import type { OpeningClassification } from './opening-classification';
 import type { KernelClient, PublishingAs } from '@rezics/client';
 import { serializeDocument, type DocumentSnapshot } from '@rezics/document';
 import { isPlatformClosedError } from '../kernel/platform-closed.ts';
@@ -31,6 +32,7 @@ type ReviewFields = {
   voteCitations?: VoteCitation[];
 };
 type DiscussionFields = {
+  classification?: OpeningClassification;
   kind?: undefined;
   publishingAs?: PublishingAs;
   question?: true;
@@ -94,6 +96,7 @@ export async function startThreadRequest(
         ...(input.subjectId === undefined ? {} : { subjectId: input.subjectId }),
         ...(citations ?? (subjectIds?.length ? { subjectIds } : {})),
         ...poll,
+        ...(input.kind === undefined && input.classification ? { classification: input.classification } : {}),
         ...(input.kind === undefined && input.publishingAs ? { publishingAs: input.publishingAs } : {}),
         ...(input.question ? { question: true as const } : {}),
         title: input.title,
@@ -144,6 +147,7 @@ export type RevisePostInput = {
   boardId?: string;
   title?: string;
   visibility?: 'draft' | 'published';
+  classification?: OpeningClassification;
   readCurrentOpeningTitle?: 'review' | 'discussion';
 };
 
@@ -202,6 +206,7 @@ export async function revisePostRequest(
         ...(input.boardId === undefined ? {} : { boardId: input.boardId }),
         ...(input.title === undefined ? {} : { title: input.title }),
         ...(input.visibility === undefined ? {} : { visibility: input.visibility }),
+        ...(input.classification ? { classification: input.classification } : {}),
       },
       {
         headers: {
