@@ -165,6 +165,21 @@ test('public browsing requires an opening, keeps actual denials and reveals only
     expect((await guest(labels)).labels).toEqual([
       { choiceId: general.id, fieldName: 'Section', source: 'assignment', name: 'Questions' },
     ]);
+    // Even a manager cannot turn a partially disclosed list into a withdrawal.
+    const current = (await w.checked('GET', privateDirectory + '?threadId=' + thread.id, undefined, 200)).thread;
+    expect(current).toMatchObject({ canClassify: false, choices: [general.id] });
+    await w.checked(
+      'PUT',
+      privateDirectory + '/' + thread.id,
+      {
+        revision: current.revision,
+        policyRevision: 1,
+        asManager: true,
+        openingRevisionId: original.openingRevisionId,
+        choices: [general.id],
+      },
+      404,
+    );
     await guest(directory + '?emptyFieldId=' + fields[0].id, 404);
     await guest(directory + '?filters=' + child.id, 400);
     await w.checked('POST', gate + ':close', undefined, 200);

@@ -184,20 +184,36 @@ export async function classifyDiscussion(
     );
     const observed = await currentOpening(deps, readContext, realmId, policy.boardId, threadId);
     if (!observed) throw new ContentNotFoundError();
+    // A full replacement also removes every omitted choice. A partial read cannot authorize
+    // dropping an undisclosed choice or a child of an undisclosed Subject.
+    const before = currentChoices(
+      policy.fields,
+      observed.assignment.classification_choices.filter((id): id is string => id !== null),
+      observed.assignment.classification_opening,
+      observed.opening.revisionId,
+      observed.opening.subjectIds,
+    );
     const verify = await prepareClassificationTargets(
       deps,
       actor,
-      selectedSubjects(policy.fields, body.choices),
+      selectedSubjects(policy.fields, [...before, ...body.choices]),
       deadline,
       attempt,
     );
-    return { proof, access, verify, opening: observed.opening, policy };
+    return {
+      proof,
+      access,
+      verify,
+      opening: observed.opening,
+      revision: observed.assignment.classification_revision,
+      policy,
+    };
   };
   const authorization: CommandAuthorization = {
     ...authority,
     prepare,
     async authorize(tx, attempt, evidence) {
-      const { proof, access, verify, opening, policy } = evidence as Awaited<ReturnType<typeof prepare>>;
+      const { proof, access, verify, opening, revision, policy } = evidence as Awaited<ReturnType<typeof prepare>>;
       const home = await partitionReadClient(tx, partitionOf(realm.route));
       const mode = await authority.authorize(home, attempt, proof);
       const { canManage } = await access(home);
@@ -213,6 +229,7 @@ export async function classifyDiscussion(
         row.head_revision_id !== opening.revisionId
       )
         throw new ContentNotFoundError();
+      if (row.classification_revision !== revision) conflict();
       if (!body.asManager && row.author_account_id !== actor.accountId) throw new GrantDeniedError();
       await verify(tx);
       return mode;
