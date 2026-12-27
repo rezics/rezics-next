@@ -1,30 +1,22 @@
-/** One direct Collection read. The second observation repeats native admission and all negative
- * evidence, including occurrences that contributed no Search candidate. No retained permission. */
-import type { Pool } from 'pg';
-import { accessCheckout, EMPTY_ACCESS_WORK } from '../access/work.ts';
-import { systemClock } from '../clock.ts';
-import { mintReadTime, releaseOperationalTime, type AuthoritativeTime } from '../command/command.ts';
+/** Both paths start with the same current Collection authority. Small inputs repeat the complete
+ * observation at close. Only owner overflow can open an ordered request. */
+import type { AuthoritativeTime } from '../command/command.ts';
+import type { CollectionPopulation } from './contract/ordered-collection.ts';
+import { openOrderedSource } from './direct-collection-ordered.ts';
+import { observeAnchors, visitCollection, type CollectionInput as Input } from './direct-collection-read.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
-import { prepareReadDecisions, type Access } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { relatedReadDecisionEligibility } from '../semantic/eligibility.ts';
 import { readSelectedPublicIdentityOutput } from '../semantic/identity-public-output-capture.ts';
-import anchors from '../semantic/public-filter-identity-points.sql';
-import { accessRoot } from './access-port.ts';
 import { CollectionSourceLedger, NativeCollectionWork } from './collection-native-work.ts';
-import { withCollectionReadConnection, withCollectionReadSnapshot } from './collection-read-connection.ts';
+import { withCollectionReadConnection } from './collection-read-connection.ts';
 import { requireCanonicalGeneration } from './collection-source.ts';
 import {
   authorizeNativeCollectionMetadata,
   readNativeCollectionMetadata,
   type NativeCollectionMetadata,
 } from './collection-source-native.ts';
-import {
-  type CompleteCollectionPopulation,
-  type ReadCompleteCollection,
-  type WorkAllowance,
-} from './contract/index.ts';
+import { type CompleteCollectionPopulation, type WorkAllowance } from './contract/index.ts';
 import admission from './direct-collection-admission.sql';
 import supports from './direct-collection-supports.sql';
 import { requireLibraryDomain } from './domain-binding.ts';
@@ -36,11 +28,9 @@ import {
   digest,
   eligiblePopulation,
   unavailable,
-  type Observation,
-  type Anchor,
 } from './direct-collection-proof.ts';
 
-type Input = ReadCompleteCollection & { pool: Pool; access: Access; clock?: () => Date };
+export { guardOrderedCollectionSource } from './direct-collection-ordered.ts';
 
 async function curated(
   input: Input,
@@ -126,7 +116,8 @@ async function observeSource(
   input: Input,
   ledger: CollectionSourceLedger,
   at: AuthoritativeTime,
-): Promise<Observation> {
+  allowOrdered: boolean,
+) {
   const { pool, deadline, access, actor, collectionId, limit } = input;
   const route = routeOf(collectionId);
   if (route === null) throw new ProblemError('not_found');
@@ -156,7 +147,11 @@ async function observeSource(
       ),
   );
   if (!current) throw new ProblemError('stale_cursor');
-  const { manual, count } = admitPopulation(metadata, current, limit);
+  const owner = actor.kind === 'account' && actor.accountId === curator && routeOf(actor.accountId) === route;
+  const { manual, count, overflow } = admitPopulation(metadata, current, limit, allowOrdered && owner);
+  if (overflow && actor.kind === 'account') {
+    return { ordered: await openOrderedSource({ ...input, actor }, metadata, ledger) };
+  }
   const population = await (manual ? curated : published)(input, ledger, metadata, count);
   return {
     source: digest([
@@ -175,108 +170,30 @@ async function observeSource(
   };
 }
 
-/** Both ends share the same repeatable-read snapshot and the ordinary batch Access formula.
- * A denied key remains evidence. A missing decision, identity or home is inconclusive. */
-async function observeAnchors(input: Input, ledger: CollectionSourceLedger, at: AuthoritativeTime, ids: string[]) {
-  const { pool, deadline, actor } = input;
-  if (!ids.length) return new Map<string, Anchor>();
-  const routes = ids.map((id) => routeOf(id) ?? unavailable());
-  return ledger.authorize(async (work) => {
-    const checks = await prepareReadDecisions(accessRoot(input.access), {
-      actor,
-      actions: new Set(['subject:read']),
-      time: at,
-      context: { pool, deadline, work, time: at },
-    });
-    return accessCheckout(work, () =>
-      withCollectionReadSnapshot(pool, deadline, async (client) => {
-        // One home, privacy head, Subject, selection, redirect and revision point per unique key.
-        // Access accounts separately for the viewer formula and its public eligibility callback.
-        const bound = {
-          ...EMPTY_ACCESS_WORK,
-          points: 6 * ids.length,
-          rows: 8 + 18 * ids.length,
-          witnesses: ids.length,
-          bytes: 256 + 1024 * ids.length,
-          emptySeeks: 2 * ids.length,
-        };
-        const rows = await work.run(
-          'library.collection.anchor',
-          bound,
-          () =>
-            nativeSourceQuery(client, anchors, {
-              routes,
-              ids,
-              book_terms: false,
-              book_access_deadline: null,
-              verified_book_release: null,
-            }),
-          (rows) =>
-            rows.length !== ids.length
-              ? bound
-              : {
-                  ...bound,
-                  emptySeeks: rows.reduce(
-                    (n, row) => n + Number(row.redirect === null) + Number(!row.selection_ready),
-                    0,
-                  ),
-                },
-        );
-        if (rows.length !== ids.length) unavailable();
-        const decisions = await checks.decide(
-          client,
-          {
-            action: 'subject:read',
-            resourceType: 'semantic.subject',
-            ids,
-            eligibility: relatedReadDecisionEligibility(),
-          },
-          at,
-        );
-        const result = new Map<string, Anchor>();
-        for (const row of rows) {
-          const id = row.id;
-          if (
-            !id ||
-            row.route !== routeOf(id) ||
-            result.has(id) ||
-            row.current_revision === null ||
-            row.securityRevision === null ||
-            typeof decisions[id]?.allowed !== 'boolean'
-          )
-            unavailable();
-          result.set(id, {
-            // A privileged read cannot make a hidden original a public catalogue witness.
-            allowed: row.visibility === 'visible' && decisions[id]!.allowed,
-            redirect: row.redirect,
-            evidence: [row.epoch, row.securityRevision, row.visibility, row.current_revision, row.currentRelease],
-          });
-        }
-        return result;
-      }),
-    );
+async function observe(input: Input, allowance: WorkAllowance, allowOrdered: boolean) {
+  return visitCollection(input, allowance, async (ledger, at) => {
+    const observation = await observeSource(input, ledger, at, allowOrdered);
+    if (observation.ordered) return observation;
+    const ids = [...new Set(observation.supports.flatMap(({ original, terminal }) => [original, terminal]))];
+    const population = eligiblePopulation(observation, await observeAnchors(input, ledger, at, ids));
+    return { direct: { ...population, work: ledger.receipt() } };
   });
 }
 
-export async function readCompleteCollection(input: Input): Promise<CompleteCollectionPopulation> {
-  const { pool, clock = systemClock, deadline } = input;
-  return completeCollection(input.allowance, async (allowance: WorkAllowance) => {
-    const ledger = new CollectionSourceLedger(allowance, deadline);
-    try {
-      const at = await ledger.bounded({ nativePoints: 1, nativeRows: 1, statements: 1, bytes: 512 }, () =>
-        withCollectionReadConnection(pool, deadline, (client) => mintReadTime(client, clock)),
-      );
-      try {
-        const observation = await observeSource(input, ledger, at);
-        const ids = [...new Set(observation.supports.flatMap(({ original, terminal }) => [original, terminal]))];
-        const population = eligiblePopulation(observation, await observeAnchors(input, ledger, at, ids));
-        return { ...population, work: ledger.receipt() };
-      } finally {
-        releaseOperationalTime(at);
-      }
-    } catch (error) {
-      if (error instanceof Error) Object.defineProperty(error, 'work', { value: ledger.receipt(), configurable: true });
-      throw error;
-    }
-  });
+function repeat(input: Input) {
+  return async (allowance: WorkAllowance) => {
+    const result = await observe(input, allowance, false);
+    return 'direct' in result ? result.direct : unavailable();
+  };
+}
+
+export function readCompleteCollection(input: Input): Promise<CompleteCollectionPopulation> {
+  return completeCollection(input.allowance, repeat(input));
+}
+
+/** Only a count overflow on the authorized owner path can select derived work. */
+export async function readCollectionPopulation(input: Input): Promise<CollectionPopulation> {
+  const sample = await observe(input, input.allowance, true);
+  if ('ordered' in sample) return { kind: 'ordered', source: sample.ordered };
+  return { kind: 'direct', population: await completeCollection(input.allowance, repeat(input), sample.direct) };
 }

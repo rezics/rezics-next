@@ -20,6 +20,7 @@ export function admitPopulation(
   >,
   current: { lostCurator: boolean; memberCount: number },
   limit: number,
+  allowOwnerOverflow = false,
 ) {
   const { membershipKind, authority, visibility, curatorAccountId, outputPublication } = metadata;
   const lost = !curatorAccountId || current.lostCurator;
@@ -30,8 +31,12 @@ export function admitPopulation(
   // Charge non-Subject occurrences too. Reserve the extra raw key before either seek.
   const count = manual ? current.memberCount : Number(outputPublication?.members);
   if (!Number.isSafeInteger(count) || count < 0) unavailable();
-  if (!Number.isSafeInteger(limit) || limit > ORDINARY_COLLECTION_PAGE_LIMIT || count + 1 > limit)
+  if (!Number.isSafeInteger(limit) || limit < 1 || limit > ORDINARY_COLLECTION_PAGE_LIMIT)
     throw new ProblemError('unsupported_query');
+  if (count + 1 > limit) {
+    if (allowOwnerOverflow && manual && !lost) return { manual, count, overflow: true };
+    throw new ProblemError('unsupported_query');
+  }
   return { manual, count };
 }
 
@@ -56,25 +61,32 @@ export function curatedSupports(
   return result;
 }
 
+export function readableSupport({ original, terminal }: Support, anchors: ReadonlyMap<string, Anchor>) {
+  const from = anchors.get(original);
+  const to = anchors.get(terminal);
+  if (!from || !to || from.redirect !== (original === terminal ? null : terminal) || to.redirect !== null)
+    unavailable();
+  return from.allowed && to.allowed;
+}
+
 export function eligiblePopulation(observation: Observation, anchors: ReadonlyMap<string, Anchor>) {
   const eligible = new Set<string>();
   const evidence = observation.supports.map(({ occurrence, original, terminal }) => {
-    const from = anchors.get(original);
-    const to = anchors.get(terminal);
-    if (!from || !to || from.redirect !== (original === terminal ? null : terminal) || to.redirect !== null)
-      unavailable();
-    if (from.allowed && to.allowed) eligible.add(terminal);
-    return [occurrence, original, terminal, from, to];
+    if (readableSupport({ original, terminal, occurrence }, anchors)) eligible.add(terminal);
+    return [occurrence, original, terminal, anchors.get(original), anchors.get(terminal)];
   });
   return { subjectIds: Object.freeze([...eligible].sort()), digest: digest([observation.source, evidence]) };
 }
 
+type DirectObservation = ReturnType<typeof eligiblePopulation> & { work: WorkReceipt };
+
 /** The request owns the shrinking allowance. No prior receipt or cursor can authorize the repeat. */
 export async function completeCollection(
   allowance: WorkAllowance,
-  observe: (allowance: WorkAllowance) => Promise<ReturnType<typeof eligiblePopulation> & { work: WorkReceipt }>,
+  observe: (allowance: WorkAllowance) => Promise<DirectObservation>,
+  opened?: DirectObservation,
 ): Promise<CompleteCollectionPopulation> {
-  const first = await observe(allowance);
+  const first = opened ?? (await observe(allowance));
   return Object.freeze({
     ...first,
     async revalidate(remaining: WorkAllowance) {

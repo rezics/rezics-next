@@ -465,7 +465,7 @@ async function observe(pool: Pool, input: CanonicalCall, l: CollectionSourceLedg
   return { metadata, basis: observedBasis(metadata, observation), capture: observation };
 }
 
-function observedBasis(
+export function observedBasis(
   metadata: NativeCollectionMetadata,
   observation: LibrarySemanticScopeObservation,
 ): CanonicalBasis {
