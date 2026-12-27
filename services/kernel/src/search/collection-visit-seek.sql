@@ -9,7 +9,7 @@ WITH boundary AS MATERIALIZED (
   WHERE h.partition_no=0 AND h.episode=:episode::uuid AND h.binding=:binding::bytea
     AND h.version=:version::text::bigint AND h.complete AND NOT h.retired
     AND h.result_count=:count::integer AND h.watermark=:watermark::text
-    AND h.expires_at>clock_timestamp() AND (:after IS NULL OR a.terminal IS NOT NULL)
+    AND h.expires_at>clock_timestamp() AND (:after::nullable(uuid) IS NULL OR a.terminal IS NOT NULL)
 )
 SELECT page.terminal, page.original, page.occurrence, page.order_key AS key
 FROM boundary b LEFT JOIN LATERAL (
