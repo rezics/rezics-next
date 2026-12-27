@@ -91,9 +91,10 @@ type Props = {
   run: (work: (signal: AbortSignal) => Promise<void>) => void;
   replay: (report: PlaytestReport) => void;
   back: () => void;
+  edited: () => void;
 };
 
-export function ReportView({ binding, play, run, replay, back }: Props) {
+export function ReportView({ binding, play, run, replay, back, edited }: Props) {
   const { locale } = binding;
   const copy = reportCopy(locale);
   const trial = trialCopy(locale);
@@ -135,7 +136,11 @@ export function ReportView({ binding, play, run, replay, back }: Props) {
                 className="min-h-28"
                 maxLength={noteLimit}
                 value={note}
-                onChange={(event) => setNote(event.target.value)}
+                onChange={(event) => {
+                  edited();
+                  setFailed(false);
+                  setNote(event.target.value);
+                }}
               />
             </label>
           </>
@@ -149,6 +154,7 @@ export function ReportView({ binding, play, run, replay, back }: Props) {
                 accept=".json,application/json"
                 onChange={(event) => {
                   const file = event.target.files?.[0];
+                  edited();
                   setLoaded(undefined);
                   if (file)
                     run(async (signal) => {
@@ -209,13 +215,15 @@ export function ReportResult({ play, report }: { play: TrialPlay; report: Playte
   const { locale } = book.binding;
   const copy = reportCopy(locale);
   const trial = trialCopy(locale);
-  const expected = problem && report.route.steps[problem.step];
+  const expected = problem && problem.reason !== 'missing' ? report.route.steps[problem.step] : undefined;
+  const changed = changedSource(report, book.binding);
+  if (problem && !expected && !report.note && !changed) return null;
   const actual = play.currentOutcome;
   const places = [expected?.destinationId, actual?.destinationId].filter((id): id is string => !!id);
   return (
     <div className="grid gap-1 border-s-2 ps-3 text-sm wrap-anywhere">
       {!problem && <strong>{report.route.stop ? copy.match : copy.reached}</strong>}
-      {changedSource(report, book.binding) && <p className="text-muted-foreground">{copy.changed}</p>}
+      {changed && <p className="text-muted-foreground">{copy.changed}</p>}
       {expected && problem && (
         <p>
           {trial.original} · {trial.step} {problem.step + 1} · {outcome(expected, locale, places, book)}

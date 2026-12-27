@@ -361,6 +361,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
               play={play}
               run={run}
               replay={(report) => replay(report.route, report)}
+              edited={() => setFailure(undefined)}
               back={() => {
                 setFailure(undefined);
                 if (play) setReporting(false);
