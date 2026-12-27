@@ -518,8 +518,7 @@ export function useStudyCards({
                 {undo.imported && <span>{m.study_transfer_saved({ count: undo.imported })}</span>}
                 {previous && previous !== current && (
                   <span className="text-muted-foreground">
-                    <bdi>{previous.prompt}</bdi>
-                    {practice?.selection && <> · {studyReference(previous.target, cards)}</>} ·{' '}
+                    <bdi>{previous.prompt}</bdi> · {studyReference(previous.target, cards)} ·{' '}
                     {m.study_next({ date: date(previous.due) })}
                   </span>
                 )}
