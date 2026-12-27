@@ -12171,7 +12171,7 @@
   "literary_edition_online_contents": "Online-Inhaltsverzeichnis",
   "literary_edition_reading": "Leseoptionen",
   "literary_edition_search": "Ausgaben von „{title}“ suchen",
-  "literary_edition_search_scope": "Nach Sprache und Länge der Ausgabe filtern. Schlagwörter und Abschluss der Geschichte beim Werk prüfen.",
+  "literary_edition_search_scope": "Alle Seiten nach Sprache und Länge der Ausgabe durchsuchen. Schlagwörter und Abschluss der Geschichte beim Werk prüfen.",
   "literary_edition_unconfirmed": "Ob diese Ausgabe online lesbar ist, ist derzeit unklar.",
   "literary_grain": "Erfasse den Umfang des Werks, der Übersetzungen und der einzelnen Ausgaben jeweils getrennt. ISBN und Seitenzahl gehören zur jeweiligen Ausgabe.",
   "literary_grain_direction_forward": "Ausgehend",

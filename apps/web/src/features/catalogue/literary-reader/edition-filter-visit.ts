@@ -17,14 +17,15 @@ export function useEditionFilterVisit(visit: Visit | undefined) {
   const [arrival] = useState(() => {
     if (!router || !visit) return;
     const saved = pending.get(router);
-    if (saved?.destination === destination(visit.cursor, visit.focus)) return saved;
-    return;
+    return saved?.destination === destination(visit.cursor, visit.focus) ? saved.selection : undefined;
   });
+  const active = !!visit;
   useEffect(() => {
-    if (router && visit && pending.get(router) === arrival) pending.delete(router);
-  }, [arrival, router, visit]);
+    // Another Editions arrival also retires an interrupted handoff.
+    if (router && active) pending.delete(router);
+  }, [active, router]);
   return {
-    initial: arrival?.selection,
+    initial: arrival,
     next:
       router && visit
         ? (href: string, cursor: string, selection: EditionSelection) => {

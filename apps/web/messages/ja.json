@@ -12171,7 +12171,7 @@
   "literary_edition_online_contents": "サイトの目次",
   "literary_edition_reading": "読み方を選ぶ",
   "literary_edition_search": "『{title}』の各版を検索",
-  "literary_edition_search_scope": "版ごとに言語と長さで絞り込めます。タグと完結状況は作品の情報で別途ご確認ください。",
+  "literary_edition_search_scope": "全ページの版を言語と長さで絞り込めます。タグと完結状況は作品情報でご確認ください。",
   "literary_edition_unconfirmed": "この版をオンラインで読めるか確認できません。",
   "literary_grain": "文字数、単語数、章数は作品、訳本、各版ごとに入力します。ISBN とページ数は該当する版に記入してください。",
   "literary_grain_direction_forward": "順方向",
