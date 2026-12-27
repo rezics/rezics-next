@@ -5,7 +5,8 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ChevronRight, FileUp, LockKeyhole, Search } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
@@ -17,10 +18,12 @@ import { archiveReader } from './import-read';
 import { ImportReview, ImportWarnings, importDeparture } from './import-review';
 
 type Item = Extract<ArchiveResult, { kind: 'item' }>;
-type ImportProps = { start: (conversation: Conversation, warning: boolean) => void };
+type ImportProps =
+  | { start: (conversation: Conversation, warning: boolean) => void; visitor?: never }
+  | { visitor: { onActive: (active: boolean) => void; resume: ReactNode }; start?: never };
 const pasteLimit = 8 * 1024 * 1024;
 
-export function ImportForm({ start }: ImportProps) {
+export function ImportForm({ start, visitor }: ImportProps) {
   const [reader] = useState(archiveReader);
   const [mounted, setMounted] = useState(false);
   const [text, paste] = useState('');
@@ -33,12 +36,25 @@ export function ImportForm({ start }: ImportProps) {
   const [chosen, choose] = useState<Item>();
   const anchor = useRef<HTMLDivElement>(null);
   const returning = useRef<number | 'paste' | 'file' | 'top' | null>(null);
-  const { release, requestDiscard } = useAuthoringDeparture(
-    !!text || !!page || !!chosen || busy,
+  const reset = useCallback(() => {
+    reader.stop();
+    returning.current = 'file';
+    paste('');
+    attribute(false);
+    retain([]);
+    show(undefined);
+    choose(undefined);
+    report(undefined);
+    warn([]);
+    wait(false);
+  }, [reader]);
+  const active = !!text || !!page || !!chosen || busy;
+  const { release, requestDiscard, requestNavigation } = useAuthoringDeparture(
+    active,
     false,
     chosen ? 'review' : page ? 'archive' : busy ? 'loading' : text ? 'paste' : 'empty',
     reset,
-    reader.stop,
+    start ? reader.stop : reset,
     undefined,
     importDeparture(),
   );
@@ -47,6 +63,39 @@ export function ImportForm({ start }: ImportProps) {
     setMounted(true);
     return reader.stop;
   }, [reader]);
+  const onActive = visitor?.onActive;
+  useLayoutEffect(() => {
+    onActive?.(active);
+  }, [active, onActive]);
+  useLayoutEffect(() => {
+    if (!onActive) return;
+    // The browser can freeze the entire document, including a worker and its archive.
+    const retire = (event: PageTransitionEvent) => {
+      if (event.persisted) flushSync(reset);
+    };
+    window.addEventListener('pagehide', retire);
+    return () => {
+      window.removeEventListener('pagehide', retire);
+      onActive(false);
+    };
+  }, [reset, onActive]);
+  useLayoutEffect(() => {
+    if (!onActive || !active) return;
+    // Account links leave the document outside the router. Ask before releasing
+    // the review, preserving normal open-in-new-tab and download behavior.
+    const signIn = (event: MouseEvent) => {
+      if (event.defaultPrevented || event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
+        return;
+      const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('a[href]') : null;
+      if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return;
+      if (link.origin !== window.location.origin || link.pathname !== '/auth/sign-in') return;
+      const href = link.href;
+      event.preventDefault();
+      requestNavigation(() => window.location.assign(href));
+    };
+    document.addEventListener('click', signIn, true);
+    return () => document.removeEventListener('click', signIn, true);
+  }, [active, onActive, requestNavigation]);
   useLayoutEffect(() => {
     const target = returning.current;
     if (target === null || !anchor.current) return;
@@ -64,18 +113,6 @@ export function ImportForm({ start }: ImportProps) {
     element.scrollIntoView({ block: typeof target === 'number' ? 'center' : 'start' });
   }, [page, chosen, busy, problem, text]);
 
-  function reset() {
-    reader.stop();
-    returning.current = 'file';
-    paste('');
-    attribute(false);
-    retain([]);
-    show(undefined);
-    choose(undefined);
-    report(undefined);
-    warn([]);
-    wait(false);
-  }
   function back() {
     if (page) returning.current = chosen!.index;
     else {
@@ -145,11 +182,17 @@ export function ImportForm({ start }: ImportProps) {
           index={page ? chosen.index : undefined}
           warnings={warnings}
           back={back}
-          start={(copy, warning) => {
-            release();
-            reader.stop();
-            start(copy, warning);
-          }}
+          action={
+            start
+              ? {
+                  start(copy, warning) {
+                    release();
+                    reader.stop();
+                    start(copy, warning);
+                  },
+                }
+              : { clear: () => requestDiscard(reset), resume: visitor.resume }
+          }
         />
       ) : page ? (
         <ArchiveList
@@ -170,7 +213,10 @@ export function ImportForm({ start }: ImportProps) {
         <FormSection>
           <p className="flex items-start gap-2 text-sm leading-relaxed">
             <LockKeyhole aria-hidden className="mt-0.5 size-4 shrink-0" />
-            {m.conversation_import_help()}
+            <span>
+              {start ? m.conversation_import_help() : m.conversation_visitor_help()}
+              {!start && <span className={'mt-1 block ' + help}>{m.conversation_visitor_leave()}</span>}
+            </span>
           </p>
           {problem && (
             <div
@@ -207,7 +253,9 @@ export function ImportForm({ start }: ImportProps) {
                 className="h-auto min-h-11 scroll-mt-24 py-2"
                 multiple
                 disabled={!!text}
-                data-rezics-import={mounted && !text && !perplexity && !files.length && !problem ? 'ready' : undefined}
+                data-rezics-import={
+                  start && mounted && !text && !perplexity && !files.length && !problem ? 'ready' : undefined
+                }
                 accept={perplexity ? '.md,.markdown,.txt' : '.zip,.html,.htm,.json,.jsonl,.md,.markdown,.txt'}
                 onChange={(event) => {
                   const picked = event.currentTarget.files;
@@ -272,7 +320,7 @@ export function ImportForm({ start }: ImportProps) {
               }}
             >
               <FileUp aria-hidden />
-              {m.conversation_import()}
+              {visitor ? m.conversation_visitor_paste() : m.conversation_import()}
             </Button>
             {(!!text || !!problem) && !files.length && (
               <Button variant="outline" type="button" onClick={() => requestDiscard(reset)}>

@@ -1,17 +1,23 @@
-import { createFileRoute, Link, useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
+import { createFileRoute, isRedirect, Link, useLocation, useRouter, type AnyRouter } from '@tanstack/react-router';
+import { LogIn } from 'lucide-react';
 import { useLayoutEffect, useState } from 'react';
 import * as v from 'valibot';
 import { readDraft, readPublication, uuid, type Viewer } from '../conversations/actions';
-import { layout, Loading, Read, textLink } from '../conversations/common';
+import { studioHref } from '../conversations/addresses';
+import { layout, Loading, Read, row, textLink } from '../conversations/common';
 import { Drafts, newPosition } from '../conversations/discovery';
+import { ImportForm } from '../conversations/import-form';
+import { importDeparture } from '../conversations/import-review';
 import { Fork, Studio } from '../conversations/studio';
 import { m } from '../paraglide/messages.js';
-import { browserSessionOwner, type BrowserSessionOwnerSnapshot } from '../session/browser-state';
+import { getLocale } from '../paraglide/runtime.js';
+import { browserSessionOwner, cachedBrowserSession, type BrowserSessionOwnerSnapshot } from '../session/browser-state';
 import { requireSignedIn } from '../session/guard';
 import { useSession } from '../session/query';
 import { websiteEntryReturn, websiteSignInHref } from '../session/return-target';
 import { productHead } from '../shell/head';
 import { pageHeadContext } from '../shell/head-context';
+import { PageHeading } from '../shell/page-heading';
 import { hostedId } from '../studio/hosted-contract';
 import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 
@@ -31,7 +37,21 @@ export const Route = createFileRoute('/studio_/conversations')({
   staticData: { publicCache: false },
   staleTime: 0,
   gcTime: 0,
-  beforeLoad: requireSignedIn,
+  beforeLoad: async (args) => {
+    // Only a confirmed guest on the bare address can stay for a local review.
+    // Retain the private guard's session checks, errors and deep-link returns.
+    try {
+      await requireSignedIn(args);
+    } catch (error) {
+      if (
+        args.location.searchStr === '' &&
+        isRedirect(error) &&
+        cachedBrowserSession(args.context.queryClient).state === 'signed-out'
+      )
+        return;
+      throw error;
+    }
+  },
   onLeave: () => {
     finders.delete(browserSessionOwner.getSnapshot());
   },
@@ -43,6 +63,43 @@ export const Route = createFileRoute('/studio_/conversations')({
 function ConversationStudio() {
   const session = useSession();
   const current = useLocation({ select: (location) => location.publicHref });
+  const search = Route.useSearch();
+  // An account check in another tab must not take over an open local copy.
+  const [reviewing, setReviewing] = useState(false);
+  const guest = session.state === 'signed-out';
+  if (!Object.keys(search).length && (guest || reviewing)) {
+    const home = studioHref(getLocale());
+    return (
+      <AuthoringDepartureBoundary
+        sessionBound={false}
+        navigationMessages={{ ...importDeparture(), unsaved: m.conversation_visitor_leave() }}
+        navigationContext={({ pathname, search }) => JSON.stringify([pathname, search])}
+      >
+        <div className={layout}>
+          <header className={row + ' justify-between'}>
+            <PageHeading>{m.conversation_visitor_title()}</PageHeading>
+            {guest && (
+              <a className={textLink} href={websiteSignInHref(home)}>
+                <LogIn aria-hidden className="size-4" />
+                {m.conversation_visitor_drafts()}
+              </a>
+            )}
+          </header>
+          <ImportForm
+            visitor={{
+              onActive: setReviewing,
+              resume: guest ? (
+                <a className={textLink} href={websiteSignInHref(home + '?create=1')}>
+                  <LogIn aria-hidden className="size-4 shrink-0" />
+                  {m.conversation_visitor_sign_in()}
+                </a>
+              ) : null,
+            }}
+          />
+        </div>
+      </AuthoringDepartureBoundary>
+    );
+  }
   if (session.state === 'unknown')
     return (
       <div className={layout}>
