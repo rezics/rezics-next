@@ -37,17 +37,25 @@ export function ReadingQueue({ ids, authors, owner, resume, remember, initialFil
   const moving = useRef(false);
   const query = useUpdateRead(['queue', sources, position.cursor, filter], true, async (options) => {
     const { loadAuthorUpdates, updateAuthors } = await import('./actions');
-    // An old star can outlive the directory shown when the queue first opened.
-    const directory =
-      filter === 'starred' ? await updateAuthors({ ...options, data: { ...options.data, lookup: { ids } } }) : authors;
-    const writers = ids.filter((id) => directory.some((author) => author.id === id));
-    const page = await issueQueue(options.data.subject, writers, position.cursor, filter, (accountId, selection) => {
-      options.signal.throwIfAborted();
-      return loadAuthorUpdates({
-        ...options,
-        data: { ...options.data, accountId, selection },
-      });
-    });
+    const directory = await updateAuthors({ ...options, data: { ...options.data, lookup: { ids } } });
+    const available = new Set(directory.map((author) => author.id));
+    // Native cursors keep a slot per subscription even if its author disappears.
+    // Starred uses a single sequence across the currently available writers.
+    const writers = filter === 'starred' ? ids.filter((id) => available.has(id)) : ids;
+    const page = await issueQueue(
+      options.data.subject,
+      writers,
+      position.cursor,
+      filter,
+      async (accountId, selection) => {
+        options.signal.throwIfAborted();
+        if (!available.has(accountId)) return null;
+        return loadAuthorUpdates({
+          ...options,
+          data: { ...options.data, accountId, selection },
+        });
+      },
+    );
     return { page, directory };
   });
   const data = query.isError || query.isFetching ? undefined : query.data;

@@ -98,7 +98,7 @@ reloads and resubscription to the same account. Clearing site data loses them.
 A storage failure offers recovery without reporting an empty queue. No stored text,
 time, credential or authority travels with a mark.
 
-The third subscription can contain the oldest post. Resolve the directory once and
+The third subscription can contain the oldest post. Recheck the directory on each move and
 [merge](../apps/web/src/feeds/issue-queue.ts) the next matching openings across up to
 16 writers, two writers at a time. One move reads at most three pages of five per writer
 (48 requests and 240 read lookups). Compare creation times at millisecond precision,
