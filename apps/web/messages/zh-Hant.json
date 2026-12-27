@@ -14976,6 +14976,7 @@
   "software_file_description_edit": "編輯說明",
   "software_file_description_return": "儲存後，切回發行版分頁，選擇「重新整理檔案清單」。",
   "software_file_description_scope": "這份說明適用於列出此檔案的所有發行版。",
+  "software_file_description_und": "如要更正現有說明，請編輯「{language}」這一項。英語或其他語言的譯文會分開儲存。",
   "software_file_missing": "剛才開啟的檔案已不在本頁清單中。",
   "software_file_no_description": "未提供檔案說明。",
   "software_file_no_facts": "未列出技術資訊。",

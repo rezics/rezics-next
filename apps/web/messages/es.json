@@ -14976,6 +14976,7 @@
   "software_file_description_edit": "Editar descripción",
   "software_file_description_return": "Después de guardar, vuelve a la pestaña de la versión y elige «Actualizar archivos».",
   "software_file_description_scope": "Esta descripción se aplica a todas las versiones que incluyen este archivo.",
+  "software_file_description_und": "Para corregir el resumen actual, edita «{language}». El inglés y las demás traducciones se guardan por separado.",
   "software_file_missing": "El archivo que abriste ya no aparece en esta página.",
   "software_file_no_description": "Sin descripción.",
   "software_file_no_facts": "No hay datos técnicos.",

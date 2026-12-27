@@ -14976,6 +14976,7 @@
   "software_file_description_edit": "Modifier la description",
   "software_file_description_return": "Après avoir enregistré, revenez à l’onglet de la version et choisissez « Actualiser les fichiers ».",
   "software_file_description_scope": "Cette description s’applique à toutes les versions qui incluent ce fichier.",
+  "software_file_description_und": "Pour corriger le résumé actuel, modifiez « {language} ». Les traductions en anglais et dans les autres langues sont enregistrées séparément.",
   "software_file_missing": "Le fichier que vous avez ouvert ne figure plus sur cette page.",
   "software_file_no_description": "Aucune description fournie.",
   "software_file_no_facts": "Aucune donnée technique indiquée.",

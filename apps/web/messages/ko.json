@@ -14976,6 +14976,7 @@
   "software_file_description_edit": "설명 편집",
   "software_file_description_return": "저장한 후 릴리스 탭으로 돌아가서 ‘파일 목록 새로 고침’을 선택하세요.",
   "software_file_description_scope": "이 설명은 이 파일을 포함하는 모든 릴리스에 적용됩니다.",
+  "software_file_description_und": "기존 요약을 수정하려면 ‘{language}’ 항목을 편집하세요. 영어 등 다른 언어의 번역은 별도로 저장됩니다.",
   "software_file_missing": "열었던 파일이 이 페이지에 더 이상 표시되지 않습니다.",
   "software_file_no_description": "설명이 없습니다.",
   "software_file_no_facts": "기술 정보가 없습니다.",

@@ -14976,6 +14976,7 @@
   "software_file_description_edit": "编辑说明",
   "software_file_description_return": "保存后，切回发行版标签页，选择“刷新文件列表”。",
   "software_file_description_scope": "此说明适用于列出这个文件的所有发行版。",
+  "software_file_description_und": "要更正现有说明，请编辑“{language}”这一项。英语或其他语言的译文会单独保存。",
   "software_file_missing": "刚才打开的文件已不在本页列表中。",
   "software_file_no_description": "未提供文件说明。",
   "software_file_no_facts": "未列出技术信息。",

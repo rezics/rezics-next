@@ -14976,6 +14976,7 @@
   "software_file_description_edit": "Beschreibung bearbeiten",
   "software_file_description_return": "Wechsle nach dem Speichern zurück zum Tab der Veröffentlichung und wähle „Dateien aktualisieren“.",
   "software_file_description_scope": "Diese Beschreibung gilt für alle Veröffentlichungen, in denen diese Datei aufgeführt ist.",
+  "software_file_description_und": "Den bestehenden Text ändern Sie unter „{language}“. Englisch und andere Übersetzungen sind eigene Einträge.",
   "software_file_missing": "Die geöffnete Datei wird auf dieser Seite nicht mehr aufgeführt.",
   "software_file_no_description": "Keine Beschreibung vorhanden.",
   "software_file_no_facts": "Keine technischen Angaben vorhanden.",

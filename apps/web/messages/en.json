@@ -14976,6 +14976,7 @@
   "software_file_description_edit": "Edit description",
   "software_file_description_return": "After saving, switch back to the release tab and select “Refresh files”.",
   "software_file_description_scope": "This description applies to every release that lists this file.",
+  "software_file_description_und": "Edit “{language}” to correct the existing summary. English and other translations are separate entries.",
   "software_file_missing": "The file you opened is no longer listed on this page.",
   "software_file_no_description": "No description provided.",
   "software_file_no_facts": "No technical facts listed.",

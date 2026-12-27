@@ -14976,6 +14976,7 @@
   "software_file_description_edit": "説明を編集",
   "software_file_description_return": "保存後はリリースのタブに戻り、「ファイル一覧を更新」を選択してください。",
   "software_file_description_scope": "この説明は、このファイルを掲載しているすべてのリリースに反映されます。",
+  "software_file_description_und": "既存の概要を訂正するには「{language}」を編集します。英語などの翻訳は別に保存されます。",
   "software_file_missing": "開いたファイルはこのページに表示されなくなりました。",
   "software_file_no_description": "説明はありません。",
   "software_file_no_facts": "技術情報はありません。",
