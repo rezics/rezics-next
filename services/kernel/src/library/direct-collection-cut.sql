@@ -1,10 +1,7 @@
 -- The canonical producer and Semantic's current scoped observation must agree,
 -- including on an empty range. A request transaction also locks this exact cut.
 SELECT h.generation::text AS generation, COALESCE(g.serving_basis,g.basis) AS basis,
-       s.capture_id::text AS "captureId", s.committed_revision::text AS "committedRevision",
-       a.membership_inverse_complete AND NOT EXISTS (
-         SELECT 1 FROM access.membership_inverse m WHERE (m.route,m.account_id)=(a.route,a.account_id)
-       ) AS "emptyInverse"
+       s.capture_id::text AS "captureId", s.committed_revision::text AS "committedRevision"
 FROM library.collection c
 JOIN core.partition p ON p.partition_no=(c.route >> 4)
 JOIN access.account a ON (a.route,a.account_id)=(c.route,c.curator_account_id)

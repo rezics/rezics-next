@@ -3,8 +3,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
 import { ApprovalIdentityDeniedError, verifiedBearerExpiry } from '../access/approved-identity.ts';
-import { privateSubjectReader } from '../access/private-subject-reader.ts';
-import { commandTime, type AuthoritativeTime } from '../command/command.ts';
+import { collectionBatchProfile } from '../access/collection-reader-cut.ts';
+import { authoritativeTimeValue, commandTime, type AuthoritativeTime } from '../command/command.ts';
 import { currentOperationalResources, type OperationalTransaction } from '../command/operational.ts';
 import { jsonParameter } from '../database/json.ts';
 import { nativeQueryValues, nativeSourceQuery } from '../database/native-source-query.ts';
@@ -18,14 +18,19 @@ import { type CollectionSourceLedger, NativeCollectionWork } from './collection-
 import { withCollectionReadConnection } from './collection-read-connection.ts';
 import { authorizeNativeCollectionMetadata, type NativeCollectionMetadata } from './collection-source-native.ts';
 import type { LibraryAccountActor, WorkAllowance } from './contract/index.ts';
-import type { CollectionWitness, OrderedCollectionSource } from './contract/ordered-collection.ts';
+import type {
+  CollectionWitness,
+  OrderedCollectionReader,
+  OrderedCollectionSource,
+} from './contract/ordered-collection.ts';
+import { ORDINARY_COLLECTION_PAGE_LIMIT } from './contract/source.ts';
 import affected from './direct-collection-affected.sql';
 import cut from './direct-collection-cut.sql';
 import { collectionPoints, resumeCollection, settleCollection } from './direct-collection-groups.ts';
 import points from './direct-collection-points.sql';
-import { digest, readableSupport, unavailable } from './direct-collection-proof.ts';
+import { digest, unavailable } from './direct-collection-proof.ts';
 import range from './direct-collection-range.sql';
-import { type CollectionInput, observeAnchors, visitCollection } from './direct-collection-read.ts';
+import { type CollectionInput, visitCollection } from './direct-collection-read.ts';
 import { nativeSourceFence } from './native-source-fence.ts';
 
 type Owner = CollectionInput & { actor: LibraryAccountActor };
@@ -60,9 +65,8 @@ type Head = {
   basis: unknown;
   captureId: string;
   committedRevision: string;
-  emptyInverse: boolean;
 };
-const cutCost = { nativePoints: 9, nativeRows: 32, emptySeeks: 2, statements: 1, bytes: 12288 };
+const cutCost = { nativePoints: 8, nativeRows: 32, emptySeeks: 1, statements: 1, bytes: 12288 };
 const lockCut = cut.sql.trimEnd().replace(/;$/, '') + ' FOR SHARE OF c,p,a,h,g,s,i';
 
 async function readHead(
@@ -98,7 +102,6 @@ async function readHead(
   if (!isDeepStrictEqual(row.basis, basis)) unavailable();
   return {
     generation: row.generation,
-    emptyInverse: row.emptyInverse,
     digest: digest([
       metadata.collectionId,
       metadata.stamp.epoch,
@@ -120,28 +123,25 @@ async function disclosure(
   ledger: CollectionSourceLedger,
   at: AuthoritativeTime,
   rows: readonly CollectionWitness[],
-  emptyInverse: boolean,
+  reader: OrderedCollectionReader,
+  source: OrderedCollectionSource,
 ) {
   if (!rows.length) return [];
   const { pool, actor, deadline } = input;
   const access = accessRoot(input.access);
-  if (emptyInverse && privateSubjectReader(access, actor, pool)) {
-    const work = new NativeCollectionWork(ledger.allowance(), deadline);
-    try {
-      const result = await observePrivateSubjectDisclosure(
-        { pool, actor, ownerId: actor.accountId, access, deadline, work },
-        rows,
-        at,
-      );
-      if (result.status !== 'complete' || result.decisions.length !== rows.length) unavailable();
-      return result.decisions.map((decision) => decision.state === 'disclosed');
-    } finally {
-      ledger.take(work.receipt());
-    }
+  if (!reader) unavailable();
+  const work = new NativeCollectionWork(ledger.allowance(), deadline);
+  try {
+    const result = await observePrivateSubjectDisclosure(
+      { pool, actor, ownerId: actor.accountId, access, deadline, work, ordered: { reader, source } },
+      rows,
+      at,
+    );
+    if (result.status !== 'complete' || result.decisions.length !== rows.length) unavailable();
+    return result.decisions.map((decision) => decision.state === 'disclosed');
+  } finally {
+    ledger.take(work.receipt());
   }
-  const ids = [...new Set(rows.flatMap(({ original, terminal }) => [original, terminal]))];
-  const anchors = await observeAnchors(input, ledger, at, ids);
-  return rows.map((row) => readableSupport(row, anchors));
 }
 
 export async function openOrderedSource(
@@ -192,13 +192,44 @@ export async function openOrderedSource(
     });
   }
 
+  function profile(reader: OrderedCollectionReader, at: AuthoritativeTime) {
+    const roles = collectionBatchProfile(
+      reader,
+      source,
+      accessRoot(input.access),
+      actor,
+      pool,
+      Date.parse(authoritativeTimeValue(at)),
+    );
+    if (roles === undefined) unavailable();
+    return roles;
+  }
+
   const source: OrderedCollectionSource = {
     digest: pinned.digest,
     work: opening.receipt(),
-    async advance(after, limit, allowance) {
+    async advance(after, requested, allowance, reader) {
       const { result, work } = await visit(allowance, async (ledger, at) => {
-        if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) unavailable();
+        if (!Number.isSafeInteger(requested) || requested < 1 || requested > ORDINARY_COLLECTION_PAGE_LIMIT)
+          unavailable();
         const start = resumeCollection(after, pinned.digest, route);
+        const roles = profile(reader, at);
+        let limit = requested;
+        if (roles) {
+          // Size only the raw advance. Budget for prove and a late intersection at the
+          // observed authority price, two disclosures, closing coverage and owner commit.
+          // Every operation still charges actual work. A full funded range is never EOF.
+          const visitPoints = ledger.receipt().used.nativePoints + cutCost.nativePoints;
+          const closingReader = 9 + 3 + roles.work.nativePoints + 3 * roles.active.length;
+          const lateChanges = 12 + 8 + visitPoints + 2 * ORDINARY_COLLECTION_PAGE_LIMIT;
+          const commit = 13 + 12;
+          const observations = 2 * (7 + roles.work.nativePoints);
+          const fixed = 1 + cutCost.nativePoints + visitPoints + observations + closingReader + lateChanges + commit;
+          // Range, two support points, store and two endpoints in both observations.
+          const perPair = 1 + 2 + 7 + 4 * (6 + roles.probeCount);
+          limit = Math.min(requested, Math.floor((ledger.allowance().remaining.nativePoints - fixed) / perPair));
+          if (limit < 1) unavailable();
+        }
         const rows = await ledger.bounded(
           {
             candidateKeys: limit,
@@ -221,14 +252,15 @@ export async function openOrderedSource(
             ),
           (page) => ({ candidateKeys: page.length, witnessKeys: page.length, emptySeeks: Number(!page.length) }),
         );
-        const readable = await disclosure(input, ledger, at, rows, pinned.emptyInverse);
+        const readable = await disclosure(input, ledger, at, rows, reader, source);
         return settleCollection(pinned.digest, route, start, limit, rows, readable);
       });
       return { ...result, work };
     },
-    async prove(witnesses, allowance) {
+    async prove(witnesses, allowance, reader) {
       const { work } = await visit(allowance, async (ledger, at) => {
         const keys = collectionPoints(witnesses, route);
+        profile(reader, at);
         if (!keys.length) return;
         const n = keys.length;
         const present = await ledger.bounded(
@@ -253,7 +285,7 @@ export async function openOrderedSource(
         const supported = new Set(present.map((point) => point.terminal));
         if (supported.size !== n || keys.some((key) => !supported.has(key.terminal)))
           throw new ProblemError('stale_cursor');
-        const readable = await disclosure(input, ledger, at, keys, pinned.emptyInverse);
+        const readable = await disclosure(input, ledger, at, keys, reader, source);
         if (!readable.every(Boolean)) throw new ProblemError('stale_cursor');
       });
       return work;

@@ -22,7 +22,7 @@ The canonical producer indexes live Subject placements independently of Everythi
 toward admission and have no Subject reference.
 
 - Each visit borrows fresh Core time and checks Collection access. The [cut](direct-collection-cut.sql) costs
-  one statement, nine keyed points and 12 KiB. Match the complete serving basis against the current scoped
+  one statement, eight keyed points and 12 KiB. Match the complete serving basis against the current scoped
   capture and revision. A live owner command locks the same cut at claim and commit.
 - One [range](direct-collection-range.sql) consumes up to 100 strict successors in canonical, original,
   driver and occurrence order. Charge each raw key including repeats and denials, with one live membership
@@ -31,7 +31,14 @@ toward admission and have no Subject reference.
 - One [proof](direct-collection-points.sql) checks both primary keys for each of up to 100 supports.
   Range and proof both pay fresh disclosure of original and terminal. The ordinary empty-inverse profile
   pays one additional candidate per pair and six points per distinct Subject plus viewer and checkout.
-  Other profiles pay the batch Access formula and identity points. Never infer a grant from a saved support.
+  For G Realm keys the [reader cut](../access/collection-reader-cut.ts) adds three inverse points, one
+  Community dispatch plus four points per key and three frontier points per active member. Each disclosure
+  adds one more inverse range, the same Community and denial-prefix work and K × M exact denial points
+  for K distinct endpoints and M active recipients with any denial history. Only a same-snapshot indexed
+  prefix miss skips a recipient. A single Realm ACL hit adds three probes and the ordinary checkout.
+  Size the raw advance within the remaining point allowance, including proof and commit. The full funded
+  range retains its successor. The requested return page keeps its original bound. No other profile
+  falls through to generic disclosure. Never infer a grant from a saved support.
 - [Change detection](direct-collection-affected.sql) uses two indexed prefix probes per distinct changed ID
   (up to 100), covering denied and excluded supports too. Search owns complete change coverage, reader
   validity and order. Current page proofs alone cannot certify an unchanged result.

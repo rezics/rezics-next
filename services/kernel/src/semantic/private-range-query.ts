@@ -1,6 +1,6 @@
 import { bindSqlOperands, correlateSql } from '../database/pg-parameters.ts';
 import { memoizedValue } from '../memoized.ts';
-import disclosure from './private-subject-disclosure.sql';
+import disclosure from './private-subject-query.ts';
 import keys from './private-range-keys.sql';
 import candidate from './scope-leaf-selection-candidate.sql';
 import privacy from './scope-leaf-selection-privacy.sql';

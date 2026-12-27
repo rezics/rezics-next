@@ -116,7 +116,12 @@ function atTimeClient(client: AccessClient, at: string): AccessClient {
   return bounded;
 }
 
-type PrivateSubjectBearer = Readonly<{ deadline: number; accountVersion: string; floor: string }>;
+type PrivateSubjectBearer = Readonly<{
+  deadline: number;
+  accountVersion: string;
+  floor: string;
+  realmRoles: AccessConfig['realmRoleReader'];
+}>;
 type SubjectBearerReader = (actor: AccountActor, pool: AccessContext['pool']) => PrivateSubjectBearer | null;
 function subjectBearerReaders() {
   return memoizedValue(subjectBearerReaders, () => new WeakMap<Access, SubjectBearerReader>());
@@ -1027,6 +1032,7 @@ export function createAccess(config: AccessConfig): Access {
     );
   });
   installResourceRoleCatalogue(access, resourceRoleCatalogue(permissions)!);
+  const realmRoles = config.realmRoleReader;
   subjectBearerReaders().set(access, (actor, pool) => {
     const identity = authentication.identity(actor);
     if (
@@ -1046,6 +1052,7 @@ export function createAccess(config: AccessConfig): Access {
       deadline,
       accountVersion: identity.account.transactionId,
       floor: String(identity.account.minimumAuthnEpoch),
+      realmRoles,
     };
   });
   installSubjectPreparation(access, (actor, pool) => privateSubjectBearer(access, actor, pool) !== null);

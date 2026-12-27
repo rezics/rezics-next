@@ -97,7 +97,7 @@ async function intersects(source: OrderedCollectionSource, work: ScopeWork, ids:
  * Retain only an opening barrier. A visible maximum cannot fence a delayed writer. */
 export async function openCollectionCoverage(options: Options) {
   const { pool, actor, access, clock = systemClock, deadline, work, source, previous, rating } = options;
-  const context = { pool, deadline, charge: work.consume.bind(work) };
+  const context = { pool, deadline, source, charge: work.consume.bind(work) };
   const { statements, foreign } = dependencies(options.filter);
   requireAccessDeadline(deadline);
   const reader = (await readCollectionReaderCut(access, actor, context, clock)) ?? unavailable();
@@ -110,10 +110,11 @@ export async function openCollectionCoverage(options: Options) {
   if (old !== null && start < old) restart();
 
   let until = reader.validUntil;
+  let lastCut = reader;
   function requireLive() {
     requireAccessDeadline(deadline);
     const now = clock().getTime();
-    if (!Number.isFinite(until) || !Number.isFinite(now) || !(now < until)) unavailable();
+    if (!Number.isFinite(until) || !(lastCut.latest <= now && now < until)) unavailable();
   }
 
   async function check(from: bigint, opening: boolean) {
@@ -135,11 +136,13 @@ export async function openCollectionCoverage(options: Options) {
     await check(start, false);
     const current = (await readCollectionReaderCut(access, actor, context, clock)) ?? unavailable();
     if (current.basis !== reader.basis) restart();
+    if (current.latest < reader.latest) unavailable();
+    lastCut = current;
     until = Math.min(current.validUntil, reader.validUntil);
     requireLive();
     return token.encode(start);
   }
   // Realm closure, route reauthorization and the final owner command can still
   // cross a scheduled denial or credential boundary after the last native cut.
-  return { close, requireLive };
+  return { close, requireLive, reader };
 }

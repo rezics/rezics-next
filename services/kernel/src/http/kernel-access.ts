@@ -2,6 +2,7 @@ import { createContentEditionBuyerFactReader } from '../commerce/content-edition
 import { createContentPostBuyerFactReader } from '../commerce/content-post-buyer-fact.ts';
 import { createAccess } from '../access/factory.ts';
 import { createRealmMembership } from '../community/membership.ts';
+import { bindNativeRealmRoleReader } from '../community/native-realm-role-reader.ts';
 import type { Access, AccessConfig, AccessFactory, AccessRealmRoleReader } from '../request/access.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { Pool } from 'pg';
@@ -67,6 +68,7 @@ export function createKernelAccessResolver(options: {
       },
     );
   if (options.realmRoleReader === undefined) {
+    bindNativeRealmRoleReader(realmRoleReader, options.pool);
     // Forward the native invocation receipts with the reader. A callable proxy
     // alone loses the owner's work declaration and makes metered authority
     // unavailable even when the current membership itself is readable.
