@@ -6,7 +6,10 @@
 Choose a real operation, such as reading a discussion or recovering a private
 Collection. Follow the route through every producer that can inspect, reject,
 write or publish something on the caller’s behalf. A handler returning one
-page can still scan a tenant’s history.
+page can still scan a tenant’s history. Establish [who can finish](../../architecture.md#bounded-operations)
+before choosing a counter. For example, a visitor searching an unlisted Collection can be denied
+the curator's preparation path. Move the only match just beyond the direct budget. Identify the
+visitor's next authorized step and trace it to delivery. A cheap refusal would pass a cost-only check.
 
 ## Hot-path bounds
 
@@ -17,7 +20,9 @@ page can still scan a tenant’s history.
    rollback and subsequent projections.
 2. Derive the work **before** measurement using [architecture’s growth variables](../../architecture.md#first-release-growth).
    State what is constant, what requires index descent and what grows with
-   admitted input or changes. Include per-step and complete resumable job costs.
+   admitted input or changes. Include per-step and total costs. If every candidate needs inspection
+   and a step examines at most `b`, even an ideal visit takes at least `ceil(n / b)` steps. Check
+   that against round trips, expiry and storage. Include competing visits and pending cleanup.
 3. Link each operation to its native check and expected behavior. Exercise
    denial, genuine absence, hidden data, deep continuation, replay and
    interrupted recovery. Keep unmeasured paths explicit. Verify the same

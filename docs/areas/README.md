@@ -5,6 +5,11 @@ file records the cases used by a particular area. Some are consumed directly by 
 [Public scope](../scope.md) determines availability. See [how products fit together](../product-model.md)
 for journeys that use several areas.
 
+For any operation over growing data, use the [complete operation](../architecture.md#bounded-operations)
+as the unit of acceptance. Include the caller who loses the fast path. Link the owner's cost and
+record any unserved case here in the relevant brief. [Performance](performance.md#large-data-acceptance)
+owns deployment evidence.
+
 - [Accounts and platform gates](accounts.md)
 - [Vault](vault.md)
 - [Semantic catalogue and Zones](semantic.md)
@@ -22,7 +27,7 @@ for journeys that use several areas.
 - [REZICS Browser](rezics-browser.md)
 - [Web and Auth interfaces](web.md)
 - [Complete editor product](editor.md) — shared editor, reading, preferences and host integration
-- [Performance](performance.md)
+- [Performance outcomes and workloads](performance.md)
 - [Extensible desktop application workbench](launcher.md) · [Capability acceptance](launcher.capabilities.md)
 
 ## Maintaining a brief

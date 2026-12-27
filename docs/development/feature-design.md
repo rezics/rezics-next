@@ -84,10 +84,10 @@ Follow [reference selection](reference-audit.md#choose-comparisons) before commi
 - Show what the design renders and costs at realistic upper bounds. Include hundreds of Realms per person,
   200,000 kinds, thousands of follows, millions of Collection items and every applicable scoring Context. Use scalable
   navigation and ranking in place of a block, tab or section per Realm, kind or Context.
-- Before implementation, the product owner records cardinalities, product limits, step bounds and exact index keys
-  and ordering. State point/page cost and total preparation, maintenance, disclosure, migration and cleanup work.
-  Seed growth witnesses beyond one request's bounds, grow unrelated siblings and descendants, and
-  verify the ordinary journey and cost bounds. Follow the [architecture rules](../architecture.md).
+- Before implementation, name the actors, scope and product limits. Follow the
+  [first case beyond one step](../architecture.md#bounded-operations) for each distinct path.
+  Record index keys, order and [growth costs](../architecture.md#first-release-growth) at the owner.
+  Vary the selected set and unrelated siblings independently.
 
 ## Information placement
 

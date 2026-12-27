@@ -22,29 +22,52 @@ the versions defined by external standards or providers. Keep the legacy referen
 
 ## Bounded operations
 
-Every synchronous operation or resumable step addresses a bounded neighbourhood. State its anchors, examined keys,
-expansion limits and indexed cost. Bound reads, writes, authorization, validation, projections and cleanup. A response
-limit does not bound a scan, sort, join, history walk or dependency fanout.
+Start from the result a person must be able to obtain. Use the
+[growth scenarios](#first-release-growth) for the system and the [product cardinalities](development/feature-design.md#research-and-capacity)
+for one hot scope. A billion small lists and a single very large list stress different parts of a plan.
+
+### From a step to a complete result
+
+In the operation's existing Cost entry, distinguish the following quantities. Keep the product decision
+with the [scope owner](scope.md#what-a-release-promises). Derive the others from the implementation.
+
+| Question | Where a design can fail |
+| --- | --- |
+| Which actor can finish which operation, over what population? | A visitor lacks the owner's preparation rights. An owner benchmark says nothing about that visitor. |
+| How much does one page return and how much can one step examine or change? | A small page can hide a broad scan, sort, join, history walk or dependency fanout. A seek budget can run out before the first match. |
+| How does the caller finish after exhausting that step? | A worker cannot resume without a durable frontier. A retry that rereads the same prefix, a refusal or a permanent wait leaves a required case open. |
+| What is the total cost under demand? | A plan retaining every match for each of `v` readers can store `v × n` rows. A fixed pool bounds occupancy while new readers wait. Show admission, useful progress, expiry and drain together. |
+
+Follow the first input outside the fast path through the actual caller. Preserve the same scope,
+predicate, order and current authorization. A late winner must win, an empty answer needs complete
+coverage, and the next page needs a safe continuation. For a write, trace the last affected record
+through interruption and replay. If a lifetime, byte limit or retry limit stops a valid case, record
+the missing path in [area acceptance](areas/README.md) until the owner supplies it or changes the
+product promise. Never infer that promise from an implementation threshold.
+
+### Work per step
+
+Every synchronous operation or resumable step addresses a bounded neighbourhood. State its anchors,
+examined keys, expansion limits and indexed cost. Bound reads, writes, authorization, validation,
+projections and cleanup.
 
 The bound applies to the rows a design reads through its own keys, fanout and expansion limits. Physical work the
 database engine does for multiversion visibility, such as skipping versions from concurrent uncommitted transactions or
 versions not yet vacuumed, belongs to the engine and its maintenance. Do not build product-level budgets or custom
 primitives to meter it; use ordinary indexed SQL and keep the engine's maintenance healthy.
 
-A composed step's ceiling is the derived sum of its parts' finite bounds. Owners set and record the numbers. When an
-ordinary journey needs more input than one bounded request, provide an indexed point operation or a resumable staged
-path. Raising the constant or routing a full scan to the client does not supply that path.
+A composed step's ceiling is the sum of its parts' finite bounds, including repeated calls.
+Owners set and record the numbers. Use an indexed point or range for ordinary reads where possible.
+Otherwise provide resumable stages. Moving a scan to the client leaves its cost unchanged.
 
 Derive bounds on paper, enforce them with structural limits (full-key seeks, `LIMIT`, page and fan-out caps) and prove
 them with growth checks. Do not build runtime price protocols between owners: no pre-I/O quotes, prepaid funding,
 no-refill ledgers or per-profile dispatch allowances. When a contract needs a producer's cost, use the producer's
 documented static bound as a constant.
 
-Large jobs make bounded, resumable progress. Bound each step's examined work, expanded representation and output
-bytes independently of the total logical set. A page, batch, input envelope or synchronous work budget bounds a step,
-not the lifetime size of a logically unbounded collection, ordered structure or complete release. A step must not
-require rewriting the accumulated result. Partial evidence must not prove absence; an accelerator preserves the exact
-contract.
+Large jobs limit examined work, expanded representation and output bytes per step independently of
+the logical set. Keep the accumulated result across steps without rewriting it. An accelerator must
+preserve the exact contract, including negative answers.
 
 Indexed local edits must not grow linearly with unrelated siblings or descendants. Work that consumes all n items
 must take O(n) or O(n log n) total work in bounded steps, without repeated full-prefix scans. Exceptions require an
@@ -53,9 +76,9 @@ explicit product reason and measured proof.
 Share coverage, progress and byte-limit contracts across owners. Each domain keeps authority over its state,
 transaction, completion and effects. Reuse execution machinery only when those invariants and lifecycle agree.
 
-A cap on one operation bounds a step. It says nothing about how many steps a complete
-read, repair or withdrawal can require. Measure [total work and the delivered result](development/performance/README.md)
-with the requested population and unrelated data varied independently.
+Trace [one operation through its producers](areas/performance/operations.md) and measure
+[total work and the delivered result](development/performance/README.md). Vary the selected population
+and unrelated data independently. Separate logical growth from [physical qualification](areas/performance.md#large-data-acceptance).
 
 ## Shared capabilities
 
@@ -276,6 +299,9 @@ the existing deployment with the same durability, disclosure and operator worklo
 
 Design for several billion logical records. Use 1 billion and 3 billion as planning scenarios.
 They establish no fixed object mix, population cap, production measurement or permission to seed production.
+The [large-data acceptance criteria](areas/performance.md#large-data-acceptance) specify additional
+deployment workloads. Apply [complete-result reasoning](#from-a-step-to-a-complete-result) to each
+admitted actor and operation before estimating its cost.
 
 Use each owner's existing Cost entry, with distinct variables: global population `N`; largest relevant partition or
 hot key `H`; actually selected or changed population `n`; page count `k_rows` and admitted bytes `k_bytes` (the two
