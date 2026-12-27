@@ -178926,6 +178926,10 @@
                           "subject": {
                             "additionalProperties": false,
                             "properties": {
+                              "film": {
+                                "const": true,
+                                "type": "boolean"
+                              },
                               "id": {
                                 "format": "uuid",
                                 "type": "string"
@@ -178960,6 +178964,10 @@
                           "versionSubject": {
                             "additionalProperties": false,
                             "properties": {
+                              "film": {
+                                "const": true,
+                                "type": "boolean"
+                              },
                               "id": {
                                 "format": "uuid",
                                 "type": "string"
