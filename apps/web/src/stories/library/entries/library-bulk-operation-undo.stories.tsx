@@ -272,11 +272,48 @@ export const StaleAndExpiredReceipt = fixture({
   attempts: new Map([['1', attempt('finished', stale)]]),
 });
 
-export const UncertainSameCommandRetry = fixture({
-  label: 'uncertain same-command retry',
-  state: readyState({ outcomes: [outcome('0', subjectId)] }),
-  attempts: new Map([['0', attempt('uncertain')]]),
-});
+// The reader stayed on this page past the results cutoff. Both original receipts are still current.
+const earlierReceipt = { ...receipt, restoreUntil: atHour(720 - 48) };
+export const UncertainSameCommandRetry: Story = {
+  ...fixture({
+    label: 'retry the submitted restore after results expire',
+    state: {
+      read: 'ready',
+      operation: {
+        ...operation('remove_from_library', 2),
+        admittedAt: atHour(-49),
+        expiresAt: atHour(-25),
+        finishedAt: atHour(-48),
+        resultsExpireAt: atHour(-1),
+      },
+      page: {
+        outcomes: [
+          outcome('0', subjectId, earlierReceipt),
+          outcome('1', second, { ...secondReceipt, restoreUntil: earlierReceipt.restoreUntil }),
+        ],
+        next: null,
+      },
+    },
+    attempts: new Map([
+      [
+        '0',
+        attempt('uncertain', undefined, {
+          subjectId,
+          ...earlierReceipt,
+          idempotencyKey: '01b5b3de-6ad2-7fc8-a604-e058df922003',
+        }),
+      ],
+    ]),
+  }),
+  globals: { viewport: { value: 'phone390' } },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole('button', { name: m.library_entry_restore_retry_action() })).toBeEnabled();
+    await expect(canvas.getByText(m.library_bulk_undo_results_ended())).toBeVisible();
+    await expect(canvas.getByText(m.library_bulk_undo_available()).nextElementSibling).toHaveTextContent('0');
+    await expect(canvas.queryByRole('button', { name: m.editor_undo() })).toBeNull();
+  },
+};
 
 export const RetainedAttemptOnAnotherPage = fixture({
   label: 'uncertain restore after paging',

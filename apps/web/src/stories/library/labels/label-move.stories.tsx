@@ -48,6 +48,33 @@ export const CorrectDestination: StoryObj<typeof meta> = {
   render: () => <Move fullShelf />,
 };
 
+const moveThree: NonNullable<StoryObj<typeof meta>['play']> = async ({ canvas, canvasElement, userEvent }) => {
+  await userEvent.click(await canvas.findByRole('button', { name: m.library_consolidation_select() }));
+  for (const box of canvas.getAllByRole('checkbox').slice(0, 3)) await userEvent.click(box);
+  await userEvent.click(canvas.getAllByRole('button', { name: m.library_consolidation_open() })[0]!);
+  const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+  const press = async (name: string) => userEvent.click(await dialog.findByRole('button', { name }));
+  await press(m.library_consolidation_search());
+  await userEvent.click(await dialog.findByRole('radio', { name: target.name }));
+  await press(m.library_consolidation_review());
+  await press(m.library_consolidation_confirm());
+  for (let i = 0; i < 3; i++) await press(m.library_consolidation_apply());
+};
+
+export const PartialMoves: StoryObj<typeof meta> = {
+  globals: { viewport: { value: 'phone390' } },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Read the last two results with the shelf links scrolled out of view. Spring already had The Left Hand of Darkness and just received The Long Way. Neither move removed the work from Winter reading. Only Kokoro has a removal to undo.',
+      },
+    },
+  },
+  render: () => <Move allowRestore retainExisting />,
+  play: moveThree,
+};
+
 export const RestoreOneAssignment: StoryObj<typeof meta> = {
   globals: { viewport: { value: 'phone390' } },
   parameters: {
@@ -59,19 +86,12 @@ export const RestoreOneAssignment: StoryObj<typeof meta> = {
     },
   },
   render: () => <Move allowRestore />,
-  play: async ({ canvas, canvasElement, userEvent }) => {
-    await userEvent.click(await canvas.findByRole('button', { name: m.library_consolidation_select() }));
-    for (const box of canvas.getAllByRole('checkbox').slice(0, 3)) await userEvent.click(box);
-    await userEvent.click(canvas.getAllByRole('button', { name: m.library_consolidation_open() })[0]!);
+  play: async (context) => {
+    await moveThree(context);
+    const { canvas, canvasElement, userEvent } = context;
     const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
-    const press = async (name: string) => userEvent.click(await dialog.findByRole('button', { name }));
-    await press(m.library_consolidation_search());
-    await userEvent.click(await dialog.findByRole('radio', { name: target.name }));
-    await press(m.library_consolidation_review());
-    await press(m.library_consolidation_confirm());
-    for (let i = 0; i < 3; i++) await press(m.library_consolidation_apply());
     await userEvent.click(await dialog.findByRole('button', { name: /The Left Hand of Darkness/ }));
-    await press(m.library_selection_review_close());
+    await userEvent.click(await dialog.findByRole('button', { name: m.library_selection_review_close() }));
     const results = await canvas.findAllByRole('button', { name: m.library_archive_results_step() });
     await userEvent.click(results[0]!);
   },
@@ -118,7 +138,7 @@ const existing = (entry: LabelShelfEntry, labelId: string) => ({
   labelId,
 });
 
-function scenario(allowRestore: boolean) {
+function scenario(allowRestore: boolean, retainExisting: boolean) {
   const envelope: ConsolidationEnvelope = {
     capture: (operation) =>
       operation === 'restore' && !allowRestore ? null : { headers: { 'x-csrf-token': 'story' }, isCurrent: () => true },
@@ -184,7 +204,8 @@ function scenario(allowRestore: boolean) {
         next.targetAssignment = { id: existing(work, chosen.id).id, revision: 1 };
         next.targetUnchanged = destination.has(work.subjectId);
         destination.add(work.subjectId);
-        if (work === works[2]) next.status = 'target_applied_source_retained';
+        if (work === works[2] || (retainExisting && next.targetUnchanged))
+          next.status = 'target_applied_source_retained';
         else {
           next.status = 'moved';
           next.sourceUnassignRevision = next.selected.revision + 1;
@@ -218,10 +239,18 @@ function scenario(allowRestore: boolean) {
   return { transport, envelope, restoreSource, restored, items: () => items };
 }
 
-function Move({ allowRestore = false, fullShelf = false }: { allowRestore?: boolean; fullShelf?: boolean }) {
+function Move({
+  allowRestore = false,
+  fullShelf = false,
+  retainExisting = false,
+}: {
+  allowRestore?: boolean;
+  fullShelf?: boolean;
+  retainExisting?: boolean;
+}) {
   const [client] = useState(() => new QueryClient());
   const [ready, setReady] = useState(false);
-  const [visit] = useState(() => scenario(allowRestore));
+  const [visit] = useState(() => scenario(allowRestore, retainExisting));
   const [from, setFrom] = useState(() => (fullShelf ? works : works.slice(0, 5)));
   const [to, setTo] = useState([existing(works[1]!, target.id)]);
   const targets = fullShelf ? [target, summer] : [target];

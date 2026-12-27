@@ -75,6 +75,8 @@ export type OwnVoteEntry = {
   subject: SubjectSummary;
   subjectHref: string;
   question: RatingQuestionView;
+  /** Current admitted title of question.realmId, only in the owner inventory. */
+  realmTitle?: string;
   own: { audience: VoteAudience; units: number; revision: number; at: string };
   actions: OwnVoteActions;
 };
@@ -195,11 +197,10 @@ async function questions(
       )),
     );
   }
-  const readable = new Set<string>();
+  const realmTitles = new Map<string, string>();
   for (const realmId of new Set(rows.flatMap((row) => (row.realmId ? [row.realmId] : [])))) {
     try {
-      await requireRealmQuestionRead(deps, actor, realmId, deadline);
-      readable.add(realmId);
+      realmTitles.set(realmId, await requireRealmQuestionRead(deps, actor, realmId, deadline));
     } catch (error) {
       // A deliberate native denial suppresses metadata; failed authority remains retryable failure.
       if (!(error instanceof ProblemError && error.code === 'not_found')) throw error;
@@ -216,7 +217,13 @@ async function questions(
     }
   }
   return new Map(
-    rows.filter((row) => (row.realmId === null ? global : readable.has(row.realmId))).map((row) => [row.id, row]),
+    rows
+      .filter((row) => (row.realmId === null ? global : realmTitles.has(row.realmId)))
+      // Include the title in the owner's existing two-pass question comparison.
+      .map((row) => [
+        row.id,
+        { ...row, realmTitle: publicPage || row.realmId === null ? undefined : realmTitles.get(row.realmId) },
+      ]),
   );
 }
 
@@ -446,6 +453,7 @@ export function createOwnVotesReader(deps: Dependencies) {
         subject,
         subjectHref: `/v1/subjects/${latest.terminal}`,
         question: ratingQuestionView(question),
+        ...(question.realmTitle !== undefined && { realmTitle: question.realmTitle }),
         own: {
           audience: row.audience === 'public' ? 'public' : 'private',
           units: Number(row.units),
