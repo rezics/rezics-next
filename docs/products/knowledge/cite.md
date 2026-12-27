@@ -131,6 +131,36 @@ total page count describes that edition. Your page, chapter or timestamp belongs
 to the passage you cited. Keep the text or project to enter those locations when
 you cite the source in your document.
 
+### Write with Pandoc and BibLaTeX
+
+1. Choose **BibLaTeX** after **Check & export**. Review **Incomplete records**
+   if present. Use **Add author** to supply a book’s missing byline. Saving
+   checks the list again. **Sources** opens the selected record’s evidence.
+2. Under **Passage for Pandoc**, choose a location and check the printing.
+   **Copy citation** gives you a Markdown citation such as
+   `[@rz3czn5mtagzgxo6qn5dwhjbb7, p. 45]`. Paste it into your draft.
+   Choose another passage to cite it elsewhere. Two pages of one edition
+   share a key. A different edition has its own key even with the same ISBN.
+3. Choose **Download .bib**. **Copy BibLaTeX** gives you the same UTF-8
+   bibliography. If either fails, select the preview and copy it manually.
+   Save it as `bibliography.bib` beside `paper.md`. With Pandoc installed, try
+
+   ```sh
+   pandoc paper.md --citeproc --bibliography=bibliography.bib -o paper.html
+   ```
+
+4. Check the output against your copy. Pandoc interprets locations using
+   language and style rules. Review page ranges, timestamps and names.
+   A style can omit details. Some programs ignore the custom performer,
+   contributor and illustrator fields. Keep CSL-JSON for those roles.
+
+**Save project** keeps the editable list. Choose **Back to editing** to add
+another source. Reopening, reordering and correcting names leave keys intact.
+If you change a location or replace an edition, find every affected citation
+in your draft and paste the corrected one. Check for references to removed
+sources. Export again, replace the old file and render again. Keep separate
+copies of any manual changes. Cite cannot update your document.
+
 ### Resume in Cite
 
 Use **Save project** and keep `citations.rezics.json` private.
