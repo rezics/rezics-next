@@ -6,6 +6,24 @@ A fresh First must account for every possible entrant. A signed Next preserves i
 
 ## Pending Book publications and fresh ranks
 
+A first [Book copy intent](../discovery-copy-intent.ts) can prove the previous
+image absent from the original birth lineage, intact inventory and receiving
+state. Only a pending INSERT of a live Book with that explicit empty image,
+a write attempt, positive position and zero copy revision can defer its rank
+transition. Require a proposed word-count array and either a keyword array
+or the explicit JSON `null` that keeps the entire keyword range open.
+The repair revision and lane lock still apply at intent. At PIT opening,
+retention and FINAL the strict or scoped cut checks pending images first.
+Even with equal tips a possible match blocks the request.
+
+After physical visibility, settlement checks the exact position and attempt
+and stamps the copy from the last rank tip to the new repair revision.
+Two images already excluded by a missing facet still need no transition.
+A lost readback leaves the intent pending. Retries follow the ordinary update
+rules and a changed pending image loses proof of its predecessor. Removing
+the copy raises the lane loss floor.
+[Pending and settled openings](../../../test/search/book-pit-rank-copy-cut.test.ts)
+
 For a named Book request the writer and reader can sometimes prove that a copy with
 the requested tag and word range still cannot match. The [term bounds](../book-rank-terms.ts)
 count distinct terms produced by the installed `search_text` analyzer. One count covers
