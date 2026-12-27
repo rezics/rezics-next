@@ -2,7 +2,7 @@
  * Search fences changes to off-page disclosure and predicate/order inputs across requests. */
 import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
-import { ApprovalIdentityDeniedError, verifiedBearerExpiry } from '../access/approved-identity.ts';
+import { ApprovalIdentityDeniedError, verifiedBearerExpiry } from '../access/adapters/collection-reader.ts';
 import { collectionBatchProfile } from '../access/collection-reader-cut.ts';
 import { authoritativeTimeValue, commandTime, type AuthoritativeTime } from '../command/command.ts';
 import { currentOperationalResources, type OperationalTransaction } from '../command/operational.ts';
@@ -17,13 +17,14 @@ import { nativeSourceIdentity, observedBasis } from './canonical-source-store.ts
 import { type CollectionSourceLedger, NativeCollectionWork } from './collection-native-work.ts';
 import { withCollectionReadConnection } from './collection-read-connection.ts';
 import { authorizeNativeCollectionMetadata, type NativeCollectionMetadata } from './collection-source-native.ts';
-import type { LibraryAccountActor, WorkAllowance } from './contract/index.ts';
-import type {
-  CollectionWitness,
-  OrderedCollectionReader,
-  OrderedCollectionSource,
-} from './contract/ordered-collection.ts';
-import { ORDINARY_COLLECTION_PAGE_LIMIT } from './contract/source.ts';
+import {
+  ORDINARY_COLLECTION_PAGE_LIMIT,
+  type CollectionWitness,
+  type LibraryAccountActor,
+  type OrderedCollectionReader,
+  type OrderedCollectionSource,
+  type WorkAllowance,
+} from './contract/index.ts';
 import affected from './direct-collection-affected.sql';
 import cut from './direct-collection-cut.sql';
 import { collectionPoints, resumeCollection, settleCollection } from './direct-collection-groups.ts';
@@ -113,7 +114,7 @@ async function readHead(
       actor.clientId,
       actor.requestedBy,
       actor.authnEpoch,
-      actor.scopes,
+      [...new Set(actor.scopes)].sort(),
     ]),
   };
 }

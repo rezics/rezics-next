@@ -5,7 +5,7 @@ import { hasPretransactionReadSession, withBoundedReadConnection } from '../data
 import { statementBytes } from '../database/statement-bytes.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { WorkDimensions } from '../library/contract/work-dimensions.ts';
-import { routeOf } from '../route/contract.ts';
+import { routeOf } from '../route/route.ts';
 import barrier from './collection-barrier.sql';
 import changes from './collection-changes.sql';
 

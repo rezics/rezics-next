@@ -15,11 +15,7 @@ import { newId, partitionOf, routeOf } from '../route/route.ts';
 import type { WorkClient } from '../work/client.ts';
 import { withCollectionReadConnection } from './collection-read-connection.ts';
 import { collectionReadEligibility } from './collection-read-eligibility.ts';
-import type {
-  OrderedCollectionRequest,
-  OrderedCollectionRow,
-  OrderedCollectionTurn,
-} from './contract/ordered-collection.ts';
+import type { OrderedCollectionRequest, OrderedCollectionRow, OrderedCollectionTurn } from './contract/index.ts';
 import { guardOrderedCollectionSource } from './direct-collection.ts';
 import { requireLibraryDomain } from './domain-binding.ts';
 import {

@@ -2,13 +2,13 @@ import { createHash } from 'node:crypto';
 import type { Pool } from 'pg';
 import { accessEvidenceDeadline } from '../access/evidence-deadline.ts';
 import { collectionBatchProfile } from '../access/collection-reader-cut.ts';
-import { privateSubjectReader } from '../access/private-subject-reader.ts';
+import { privateSubjectReader } from '../access/adapters/collection-reader.ts';
 import { requireAccessDeadline } from '../access/unavailable.ts';
 import { authoritativeTimeValue, type AuthoritativeTime } from '../command/command.ts';
 import { withBoundedReadConnection } from '../database/pool.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
 import { instrumentNativeCollectionWork, type NativeCollectionWork } from '../library/collection-native-work.ts';
-import { LIBRARY_SUBJECT_PAGE_LIMIT } from '../library/contract/presentation.ts';
+import { LIBRARY_SUBJECT_PAGE_LIMIT } from '../library/contract/index.ts';
 import type { Access, AccountActor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
 import disclosure, { orderedMemberQuery } from './private-subject-query.ts';
@@ -207,7 +207,7 @@ export async function observePrivateSubjectDisclosure(
           ownerId,
           actor.clientId,
           actor.requestedBy,
-          actor.scopes,
+          [...new Set(actor.scopes)].sort(),
           actor.authnEpoch,
           reader.accountVersion,
           reader.floor,

@@ -1,5 +1,5 @@
 import { ProblemError } from '../http/problem-error.ts';
-import { routeOf } from '../route/contract.ts';
+import { routeOf } from '../route/route.ts';
 
 function unavailable(): never {
   throw new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });

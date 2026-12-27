@@ -1,6 +1,6 @@
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
-import type { CollectionWitness } from './contract/ordered-collection.ts';
+import type { CollectionWitness } from './contract/index.ts';
 import { unavailable } from './direct-collection-proof.ts';
 
 type Frontier = CollectionWitness & { emitted: boolean };

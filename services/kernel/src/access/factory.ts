@@ -1,5 +1,6 @@
 import { accessActionCatalogue } from './action-declarations.ts';
 export { INTERNAL_ACTIONS, accessActionCatalogue, assertInternalActionDeclarations } from './action-declarations.ts';
+export { supportsDefinitionPoint } from './permission-point.ts';
 import { installSubjectPreparation } from './subject-birth-admission.ts';
 import { directViewerReader, installDirectViewerReader } from './direct-viewer-policy.ts';
 import { bindPublicSubjectPolicy, forwardAnonymousSubjectRead } from './anonymous-subject-read.ts';

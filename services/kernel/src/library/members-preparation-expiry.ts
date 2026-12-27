@@ -1,4 +1,4 @@
-import type { PreparationLocator } from './contract/preparation-work.ts';
+import type { PreparationLocator } from './contract/index.ts';
 
 type OrderedDue = PreparationLocator & Readonly<{ epoch: number }>;
 

@@ -1,7 +1,6 @@
 /** Both paths start with the same current Collection authority. Direct reads repeat the complete
  * observation at close. Only owner overflow can open an ordered request. */
 import type { AuthoritativeTime } from '../command/command.ts';
-import type { CollectionPopulation } from './contract/ordered-collection.ts';
 import { visitorDisclosure } from './direct-collection-visitor.ts';
 import { openOrderedSource } from './direct-collection-ordered.ts';
 import { observeAnchors, visitCollection, type CollectionInput as Input } from './direct-collection-read.ts';
@@ -17,7 +16,7 @@ import {
   readNativeCollectionMetadata,
   type NativeCollectionMetadata,
 } from './collection-source-native.ts';
-import { type CompleteCollectionPopulation, type WorkAllowance } from './contract/index.ts';
+import type { CollectionPopulation, CompleteCollectionPopulation, WorkAllowance } from './contract/index.ts';
 import admission from './direct-collection-admission.sql';
 import supports from './direct-collection-supports.sql';
 import { requireLibraryDomain } from './domain-binding.ts';
@@ -197,7 +196,7 @@ async function observeSource(
     source: digest([
       collectionId,
       actor.kind === 'account'
-        ? [actor.accountId, actor.clientId, actor.requestedBy, actor.authnEpoch, actor.scopes]
+        ? [actor.accountId, actor.clientId, actor.requestedBy, actor.authnEpoch, [...new Set(actor.scopes)].sort()]
         : null,
       metadata.incarnation,
       metadata.stamp.epoch,

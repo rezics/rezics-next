@@ -2,7 +2,7 @@ import type { RatingVoteSemantic } from '../../rating/index.ts';
 import { readableSubjects, resolveSubject } from '../../library/subject-anchor.ts';
 import { withRequestDeadline } from '../../request/deadline.ts';
 import { globalReadEligibility, standardDefinitionEligibility } from '../eligibility.ts';
-import { supportsDefinitionPoint } from '../../access/permission-point.ts';
+import { supportsDefinitionPoint } from '../../access/factory.ts';
 import { withReadTransaction } from '../read.ts';
 import { readIdentityMappings } from '../identity-adapters/read.ts';
 import { readIdentityRatingReview } from '../identity-adapters/identity-epoch-read.ts';

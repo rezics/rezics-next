@@ -1,5 +1,4 @@
-import { preparePublicSubjectObservation } from '../access/anonymous-subject-read.ts';
-import { privateSubjectReader } from '../access/private-subject-reader.ts';
+import { preparePublicSubjectObservation, privateSubjectReader } from '../access/adapters/collection-reader.ts';
 import type { AuthoritativeTime } from '../command/command.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
@@ -9,7 +8,7 @@ import points from '../semantic/public-filter-identity-points.sql';
 import { accessRoot } from './access-port.ts';
 import { type CollectionSourceLedger, NativeCollectionWork } from './collection-native-work.ts';
 import { withCollectionReadConnection } from './collection-read-connection.ts';
-import { LIBRARY_SUBJECT_PAGE_LIMIT } from './contract/presentation.ts';
+import { LIBRARY_SUBJECT_PAGE_LIMIT } from './contract/index.ts';
 import { digest, readableSupport, unavailable, type Anchor, type Observation } from './direct-collection-proof.ts';
 import type { CollectionInput } from './direct-collection-read.ts';
 
