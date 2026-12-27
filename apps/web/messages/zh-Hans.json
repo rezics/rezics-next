@@ -7071,6 +7071,8 @@
   "knowledge_reference_note": "在私人笔记中引用",
   "knowledge_publication_details": "发布详情",
   "knowledge_reference_chapterHint": "粘贴已发布笔记的引用或段落链接，也可以粘贴阅读器中的章节链接。",
+  "knowledge_page_item_up": "上移列表项",
+  "knowledge_page_item_down": "下移列表项",
   "knowledge_page_sections_arrange": "整理章节",
   "knowledge_page_sections_description": "跳到标题，或将章节及其子章节一起移到同级标题之前或之后。",
   "knowledge_page_sections_find": "查找标题或块编号",

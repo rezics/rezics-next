@@ -7071,6 +7071,8 @@
   "knowledge_reference_note": "在私人筆記中引用",
   "knowledge_publication_details": "發佈詳情",
   "knowledge_reference_chapterHint": "貼上已發佈筆記的引用或段落連結，也可以貼上閱讀器中的章節連結。",
+  "knowledge_page_item_up": "上移清單項目",
+  "knowledge_page_item_down": "下移清單項目",
   "knowledge_page_sections_arrange": "整理章節",
   "knowledge_page_sections_description": "跳到標題，或將章節及其子章節一起移到同層級標題之前或之後。",
   "knowledge_page_sections_find": "尋找標題或區塊編號",

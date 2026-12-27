@@ -7071,6 +7071,8 @@
   "knowledge_reference_note": "Citer dans une note privée",
   "knowledge_publication_details": "Détails de la publication",
   "knowledge_reference_chapterHint": "Collez le lien d’une citation ou d’un passage d’une note publiée, ou celui d’un chapitre depuis la liseuse.",
+  "knowledge_page_item_up": "Monter l’élément de liste",
+  "knowledge_page_item_down": "Descendre l’élément de liste",
   "knowledge_page_sections_arrange": "Organiser les sections",
   "knowledge_page_sections_description": "Accédez à un titre ou déplacez-le avec ses sous-sections parmi les titres de même niveau.",
   "knowledge_page_sections_find": "Chercher un titre ou un numéro de bloc",

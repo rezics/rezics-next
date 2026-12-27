@@ -3561,6 +3561,10 @@ function DocumentDraftFields({
       <div className="min-w-0 space-y-2">
         <RichTextEditor
           preset="knowledge"
+          adjacentMoves={{
+            moveBlockUp: m.knowledge_page_item_up({}, options),
+            moveBlockDown: m.knowledge_page_item_down({}, options),
+          }}
           {...(personal ? { outlineSections: knowledgeSectionLabels() } : {})}
           key={editorVersion}
           {...(replaceBlock ? { replaceBlockRef: replaceBlock } : {})}

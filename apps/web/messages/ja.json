@@ -7071,6 +7071,8 @@
   "knowledge_reference_note": "非公開ノートに引用",
   "knowledge_publication_details": "公開情報の詳細",
   "knowledge_reference_chapterHint": "公開ノートの引用リンクや段落リンク、またはリーダーの章リンクを貼り付けてください。",
+  "knowledge_page_item_up": "リスト項目を上に移動",
+  "knowledge_page_item_down": "リスト項目を下に移動",
   "knowledge_page_sections_arrange": "セクションを整理",
   "knowledge_page_sections_description": "見出しに移動するか、下位のセクションごと同じ階層内で並べ替えます。",
   "knowledge_page_sections_find": "見出しまたはブロック番号を検索",
