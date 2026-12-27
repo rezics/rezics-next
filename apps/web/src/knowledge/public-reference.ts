@@ -82,6 +82,14 @@ export function citationSource(value: unknown, subjectId?: unknown) {
 export const sharedSourceLimit = 4;
 export const sharedAddressLimit = 6400;
 
+export function samePassage(left: KnowledgeReadRequest, right: KnowledgeReadRequest) {
+  return (
+    left.documentId === right.documentId &&
+    left.revisionId === right.revisionId &&
+    left.citation?.blockId === right.citation?.blockId
+  );
+}
+
 /** Research shares complete public citation sets. Reject truncation, repeated passages and workspace fields. */
 export function sharedPublicationSources(evidence: string, locale: string): KnowledgeReadRequest[] | null {
   if (evidence.length > sharedAddressLimit || new URLSearchParams({ evidence }).toString().length > sharedAddressLimit)
@@ -94,19 +102,14 @@ export function sharedPublicationSources(evidence: string, locale: string): Know
     const reference = parsePastedReference(link, 'https://rezics.invalid', 'revision');
     if (!reference?.publicationId || reference.target.kind !== 'revision') return null;
     const { documentId, revisionId, blockId, sha256 } = reference.target;
-    if (
-      sources.some(
-        (other) =>
-          other.documentId === documentId && other.revisionId === revisionId && other.citation?.blockId === blockId,
-      )
-    )
-      return null;
-    sources.push({
+    const request = {
       documentId,
       revisionId,
       locale,
       citation: { sha256, publicationId: reference.publicationId, ...(blockId ? { blockId } : {}) },
-    });
+    };
+    if (sources.some((other) => samePassage(other, request))) return null;
+    sources.push(request);
   }
   return sources;
 }

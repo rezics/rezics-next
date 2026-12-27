@@ -72,6 +72,19 @@ destination, then decide whether to insert the chapter link.
 
 ## Follow the evidence
 
+Open **Research** at `/knowledge/research` or choose **Compare sources** in a published
+note. Add up to four public documents or passages. For example, check an edition’s
+translator credit against a later correction. Choose **Recheck and review** to verify
+each publication again. The link includes only the selected public references.
+Readers check availability again when they open it.
+
+To keep your interpretation, sign in, state your claim and mark each source
+**Supports**, **Challenges** or **Inconclusive**. Write your conclusion and review the
+evidence. **Continue in a private note** opens a draft under the first source’s
+Subject. Choose an unshared notebook, check the title and references, then choose
+**Confirm location** and **Save**. Anyone you later share the notebook with can
+read the saved note.
+
 Organize documents under one another and cite a particular passage or [Conversation](conversations.md)
 answer. Moving a document changes where you find it. A cited revision still identifies the
 same text, subject to the reader's current access.

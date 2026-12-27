@@ -115,8 +115,9 @@ the passage clears that source’s assessment and keeps the explanation for revi
 **Continue in a private note** starts the existing new-note editor with the first source’s Subject.
 The claim becomes the title. Each assessment has a managed revision reference at its own paragraph.
 Only the researcher’s writing, the selected judgments and the managed citations enter the draft.
-Public text previews, resolved titles and the comparison link stay out of it. Choose a destination and
-save in the editor. Its normal review, command and readback rules apply. Unsaved writing stays in this
+Public text previews, resolved titles and the comparison link stay out of it. Choose an unshared
+notebook and confirm its location before saving. The first save checks the notebook again under
+the same lock as access changes. Its normal review, command and readback rules apply. Unsaved writing stays in this
 visit. Use **Saved notes** to reopen the notebook, revise an interpretation or review publication.
 
 [Installed examples](../stories/content/knowledge/research.stories.tsx) cover direct entry, a signed-in

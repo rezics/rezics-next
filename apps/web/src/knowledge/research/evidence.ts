@@ -10,10 +10,9 @@ import {
   type KnowledgeReadRequest,
 } from '../public-read';
 import { inspectedPassage, referenceAddressLimit, replacementLink } from '../reference-paste';
+import { samePassage, sharedAddressLimit, sharedPublicationSources, sharedSourceLimit } from '../public-reference';
 import { visitReferenceNodes, writeReference, type ReferenceDraft } from '../reference-model';
 
-export const sourceLimit = 4;
-const addressLimit = 6400;
 const localOrigin = 'https://rezics.invalid';
 export type Finding = 'supports' | 'challenges' | 'unclear';
 export type Source = {
@@ -27,7 +26,7 @@ export type Source = {
 export function researchSearch(input: Record<string, unknown>): { evidence?: string } {
   if (input.evidence === undefined) return {};
   const evidence = input.evidence;
-  return { evidence: typeof evidence === 'string' && evidence.length <= addressLimit ? evidence : '' };
+  return { evidence: typeof evidence === 'string' && evidence.length <= sharedAddressLimit ? evidence : '' };
 }
 
 export function publicSource(raw: string, origin: string, locale: string): KnowledgeReadRequest | null {
@@ -81,39 +80,23 @@ export function sourceHref({ locale, documentId, revisionId, citation }: Knowled
 export function researchHref(locale: string, requests: readonly KnowledgeReadRequest[]) {
   if (
     !requests.length ||
-    requests.length > sourceLimit ||
+    requests.length > sharedSourceLimit ||
     requests.some((row) => !row.revisionId || !row.citation?.publicationId)
   )
     return null;
-  const links = requests.map(sourceHref);
-  if (new Set(links).size !== links.length) return null;
-  const evidence = [requests.length, ...links].join('|');
+  const evidence = [requests.length, ...requests.map(sourceHref)].join('|');
+  if (!sharedPublicationSources(evidence, locale)) return null;
   const query = new URLSearchParams({ evidence }).toString();
-  if (query.length > addressLimit) return null;
   return '/' + locale + '/knowledge/research?' + query;
 }
 
-export function sharedSources(input: string | undefined, locale: string) {
+export function sharedSources(input: string | undefined, locale: string): Source[] | null {
   if (input === undefined) return [];
-  const [count, ...links] = input.split('|');
-  if (!links.length || links.length > sourceLimit || String(links.length) !== count) return null;
-  const sources: Source[] = [];
-  for (const link of links) {
-    if (!link.startsWith('/') || link.includes('&returnTo=')) return null;
-    const request = publicSource(link, localOrigin, locale);
-    if (!request?.revisionId || !request.citation?.publicationId || duplicate(sources, request)) return null;
-    sources.push({ request, comment: '' });
-  }
-  return sources;
+  return sharedPublicationSources(input, locale)?.map((request) => ({ request, comment: '' })) ?? null;
 }
 
 export function duplicate(sources: Source[], request: KnowledgeReadRequest) {
-  return sources.some(
-    ({ request: other }) =>
-      other.documentId === request.documentId &&
-      other.revisionId === request.revisionId &&
-      other.citation?.blockId === request.citation?.blockId,
-  );
+  return sources.some(({ request: other }) => samePassage(other, request));
 }
 
 export async function checkSource({ request, comment, finding }: Source): Promise<Source> {

@@ -16,6 +16,7 @@ import { KnowledgePrivatePage, type KnowledgeInitialDraft } from '../private-pag
 import { KnowledgeCitation } from '../page';
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { knowledgePublicDisclosure } from '../public-read';
+import { sharedSourceLimit } from '../public-reference';
 import {
   checkSource,
   duplicate,
@@ -24,7 +25,6 @@ import {
   researchDraft,
   researchHref,
   sharedSources,
-  sourceLimit,
   type Source,
 } from './evidence';
 import { SourceLookup } from './lookup';
@@ -101,7 +101,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
     removed?.source.finding,
   ];
   useAuthoringDeparture(writing.some(Boolean), false, JSON.stringify(writing));
-  const full = sources.length >= sourceLimit;
+  const full = sources.length >= sharedSourceLimit;
   const partial = sources.some((row) => !!row.failure);
   const checked = !busy && !!sources.length && sources.every((row) => !!row.document);
   const share = checked
@@ -341,7 +341,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
             <h2 className="text-base font-semibold">
               {m.research_sources()}{' '}
               <span className="text-sm font-normal tabular-nums text-muted-foreground">
-                {sources.length} / {sourceLimit}
+                {sources.length} / {sharedSourceLimit}
               </span>
             </h2>
             {removed && !full && (
