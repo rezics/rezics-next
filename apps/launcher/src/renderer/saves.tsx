@@ -6,6 +6,7 @@ import {
   type Instance,
   type AutomaticBackupStatus,
   type RestorePreview,
+  type SaveRestoreResult,
   type Snapshot,
   type VisualNovelRestoreChoice,
   type VisualNovelSaveRoot,
@@ -41,7 +42,8 @@ import { Identifier } from './identifier';
 import { MinecraftWorldTransfers } from './world-transfers';
 
 type BackupReference = ReturnType<typeof identifierPreview>;
-type LocalPreview = RestorePreview & { reference?: BackupReference | undefined };
+type LocalPreview = RestorePreview & { reference?: BackupReference | undefined; fromReceipt?: boolean };
+type RestoreReceipt = LocalPreview & SaveRestoreResult;
 
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 const integers = new Intl.NumberFormat();
@@ -167,11 +169,12 @@ export function Saves({
   const api = window.launcher;
   const labelId = useId();
   const scopeId = useId();
+  const recoveryButtonId = useId();
   const [label, setLabel] = useState('');
   const [world, setWorld] = useState(allWorlds);
   const [preview, setPreview] = useState<LocalPreview>();
   const [deleting, setDeleting] = useState<Snapshot>();
-  const [status, setStatus] = useState<string | LocalPreview>('');
+  const [status, setStatus] = useState<string | RestoreReceipt>('');
   const [failedRestore, setFailedRestore] = useState<{ id: string; message: string }>();
   const load = useCallback(() => api.readSnapshotHistory(instanceId), [api, instanceId]);
   const history = useRemote(load);
@@ -183,6 +186,8 @@ export function Saves({
   }, [snapshots]);
   const sourceReference =
     typeof status === 'string' ? undefined : (status.reference ?? references.get(status.snapshot.id));
+  const recoveryId = typeof status === 'string' ? null : status.recoverySnapshotId;
+  const recovery = recoveryId ? snapshots?.find(({ id }) => id === recoveryId) : undefined;
   const failedRow = snapshots?.find(({ id }) => id === failedRestore?.id);
   const worlds = useRemote(
     useCallback(
@@ -226,7 +231,9 @@ export function Saves({
     setStatus('');
     setFailedRestore({
       id: preview.snapshot.id,
-      message: 'This backup is no longer available. Choose another backup.',
+      message: preview.fromReceipt
+        ? 'The backup of your previous saves is unavailable. Choose another backup.'
+        : 'This backup is no longer available. Choose another backup.',
     });
   }, [preview, previewMissing, action.pending]);
 
@@ -235,14 +242,14 @@ export function Saves({
     return reference ? label + ' · ' + reference.text : undefined;
   }
 
-  function openPreview(snapshot: Snapshot) {
+  function openPreview(snapshot: Snapshot, fromReceipt = false) {
     const reference = references.get(snapshot.id);
     setFailedRestore(undefined);
     void action.run(async () => {
       if (typeof status === 'string') setStatus('');
       try {
         const result = await readRestorePreview(api, instanceId, snapshot.id);
-        setPreview({ ...result, reference });
+        setPreview({ ...result, reference, fromReceipt });
       } catch (error) {
         reloadHistory();
         throw error;
@@ -254,8 +261,8 @@ export function Saves({
     if (!from.review) return;
     setStatus('');
     try {
-      await api.restoreSnapshot(instanceId, from.snapshot.id, from.minecraftVersionRisk, from.review);
-      setStatus(from);
+      const result = await api.restoreSnapshot(instanceId, from.snapshot.id, from.minecraftVersionRisk, from.review);
+      setStatus({ ...from, ...result });
     } catch (error) {
       setFailedRestore({
         id: from.snapshot.id,
@@ -449,9 +456,30 @@ export function Saves({
                 {status.targets.some((target) => target.sharedWith?.length) && (
                   <p>The restore also changed saves used by other installations.</p>
                 )}
-                {status.targets.some(({ path }) => status.currentSaves[path]) && (
-                  <p>Launcher backed up the previous saves as “Before restore”.</p>
-                )}
+                {recoveryId &&
+                  (history.pending ? (
+                    <p>Checking the backup of your previous saves…</p>
+                  ) : history.error ? (
+                    <p>Refresh save history to check the backup of your previous saves.</p>
+                  ) : recovery ? (
+                    <div className="mt-1 flex flex-wrap items-center gap-2">
+                      <Button
+                        id={recoveryButtonId}
+                        className="text-foreground"
+                        variant="outline"
+                        size="sm"
+                        disabled={action.pending}
+                        onClick={() => openPreview(recovery, true)}
+                      >
+                        Preview replaced saves
+                      </Button>
+                      {references.has(recovery.id) && (
+                        <Identifier value={recovery.id} preview={references.get(recovery.id)} label="Replaced saves" />
+                      )}
+                    </div>
+                  ) : (
+                    <p>The backup of your previous saves is unavailable.</p>
+                  ))}
               </>
             )}
           </AlertDescription>
@@ -488,8 +516,11 @@ export function Saves({
           savesBusy={savesBusy || history.pending || !!history.error || !!previewMissing}
           action={action}
           setPreview={(value) => {
-            setPreview(value && { ...value, reference: preview.reference });
-            if (!value) requestAnimationFrame(() => document.getElementById(labelId + preview.snapshot.id)?.focus());
+            setPreview(value && { ...value, reference: preview.reference, fromReceipt: !!preview.fromReceipt });
+            if (!value) {
+              const trigger = preview.fromReceipt ? recoveryButtonId : labelId + preview.snapshot.id;
+              requestAnimationFrame(() => document.getElementById(trigger)?.focus());
+            }
           }}
           restore={(from) => (from.minecraftVersionRisk ? action.run(() => restore(from)) : restore(from))}
         />
@@ -661,7 +692,7 @@ export function RestoreReview({
       tabIndex={-1}
       ref={focusResult}
     >
-      <h3>Restore destinations</h3>
+      <h3>{preview.fromReceipt ? 'Saves replaced by the last restore' : 'Restore destinations'}</h3>
       <SnapshotDetails snapshot={preview.snapshot} reference={preview.reference} />
       {preview.snapshot.visualNovelSession && <RestoreSetup session={preview.snapshot.visualNovelSession} />}
       <p className="[overflow-wrap:anywhere]">

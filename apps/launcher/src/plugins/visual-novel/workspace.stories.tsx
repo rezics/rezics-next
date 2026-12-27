@@ -321,6 +321,7 @@ function sharedBackups(scenario: 'shared' | 'moved' | 'preset' | 'repeat' = 'sha
         });
         snapshots.sort((a, b) => b.createdAt.localeCompare(a.createdAt) || b.id.localeCompare(a.id));
         current = { files: snapshot.files, bytes: snapshot.bytes };
+        return { recoverySnapshotId: recoveryId };
       },
     };
   });
@@ -378,7 +379,7 @@ export const RepeatedRestore: Story = {
     await userEvent.click(within(copy.closest('li')!).getByRole('button', { name: 'Preview restore' }));
     await userEvent.click(await canvas.findByRole('checkbox', { name: /I understand/ }));
     await userEvent.click(canvas.getByRole('button', { name: 'Restore shared saves' }));
-    await expect(await canvas.findByText('Backup restored.')).toBeVisible();
+    await expect(await canvas.findByRole('button', { name: 'Preview replaced saves' })).toBeEnabled();
   },
 };
 
