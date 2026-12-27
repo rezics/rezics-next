@@ -71,6 +71,7 @@ function row(revisionId: string) {
     language: null,
     licence: 'CC-BY-4.0',
     sha256: 'a'.repeat(64),
+    savedBy: 'owner' as const,
     createdAt: '2026-11-01T12:00:00.000Z',
   };
 }
@@ -147,6 +148,7 @@ test('history and comparison refuse malformed external identities, bounds, diges
   for (const dto of [
     { documentId: input.notebookId, revisions: [], next: null },
     { documentId, revisions: Array.from({ length: 21 }, () => row(leftRevisionId)), next: null },
+    { documentId, revisions: [{ ...row(leftRevisionId), savedBy: input.accountId }], next: null },
     { documentId, revisions: [{ ...row(leftRevisionId), createdAt: 'today' }], next: null },
     { documentId, revisions: [], next: '' },
   ])

@@ -1,0 +1,107 @@
+import { fromPlainText, parseDocument, serializeDocument } from '@rezics/document';
+import type { KnowledgeHistoryRevision, KnowledgeHistoryRow } from '../../../knowledge/history';
+import type { KnowledgePrivateOperations } from '../../../knowledge/private-page';
+import type { KnowledgePrivateHead } from '../../../knowledge/private-knowledge';
+import { quotationSha256 } from '../../../knowledge/quotation-location';
+import { writeReference } from '../../../knowledge/reference-model';
+import { knowledgeOtherRevisionId, knowledgeSubjectId, knowledgePublicationId } from './knowledge-document-fixtures';
+
+export type RecoveryScenario = 'ParagraphRecovery' | 'ChangedHead' | 'InterruptedRecovery';
+
+export function paragraphFixture(
+  fixture: KnowledgePrivateOperations,
+  original: KnowledgePrivateHead,
+  scenario: RecoveryScenario,
+): KnowledgePrivateOperations {
+  const first = {
+    ...original,
+    title: 'Ferry instructions for both piers',
+    publicationId: knowledgePublicationId,
+    ...writeReference(
+      {
+        body: fromPlainText(
+          'North pier\nWait for the second bell.\nSouth pier\nWait for the second bell.\nCheck the tide table.',
+          'blocks',
+        ),
+        references: [],
+      },
+      { id: 'tides', role: 'about', target: { kind: 'subject', subjectId: knowledgeSubjectId } },
+      'Harbour tide table',
+    ),
+  };
+  const revised = structuredClone(first.body);
+  const blocks = revised.doc.content!;
+  blocks[1]!.content = [{ type: 'text', text: 'Wait for the green flag.' }];
+  blocks[3]!.content = [{ type: 'text', text: 'Wait for the first bell.' }];
+  blocks.splice(2, 0, fromPlainText('Use the new ramp at high tide.').doc.content![0]!);
+  const second = { ...first, revisionId: knowledgeOtherRevisionId, body: parseDocument(revised) };
+  const saves: KnowledgePrivateHead[] = [second, first];
+  const older = 'previous page';
+  let reads = 0;
+  async function exact(head: KnowledgePrivateHead): Promise<KnowledgeHistoryRevision> {
+    const source = serializeDocument(head.body);
+    return {
+      ...head,
+      references: head.references ?? [],
+      provenance: null,
+      source,
+      sha256: await quotationSha256(source),
+    };
+  }
+  return {
+    ...fixture,
+    read: async (address, expected) => {
+      if (++reads === 2) {
+        if (scenario === 'InterruptedRecovery') return { state: 'unavailable', status: 503 };
+        if (scenario === 'ChangedHead')
+          saves.unshift({ ...second, revisionId: crypto.randomUUID(), title: 'Ferry instructions after the storm' });
+      }
+      const session = await fixture.read(address, expected);
+      const head = saves[0]!;
+      return session.state === 'ready'
+        ? { ...session, head: { ...head, sha256: (await exact(head)).sha256 } }
+        : session;
+    },
+    history: {
+      read: async (_address, cursor) => {
+        const page = cursor === older ? [first] : saves.slice(0, -1);
+        const revisions = await Promise.all(
+          page.map(async (head): Promise<KnowledgeHistoryRow> => ({
+            revisionId: head.revisionId,
+            title: head.title,
+            language: head.language,
+            licence: head.licence,
+            savedBy: head === second ? 'collaborator' : 'owner',
+            sha256: (await exact(head)).sha256,
+            createdAt:
+              head === first
+                ? '2026-11-01T10:00:00Z'
+                : head === second
+                  ? '2026-11-02T10:00:00Z'
+                  : '2026-11-03T10:00:00Z',
+          })),
+        );
+        return {
+          state: 'ready',
+          page: { documentId: first.documentId, revisions, next: cursor === older ? null : older },
+        };
+      },
+      compare: async (_address, pair) => {
+        const left = saves.find((item) => item.revisionId === pair.leftRevisionId);
+        const right = saves.find((item) => item.revisionId === pair.rightRevisionId);
+        if (!left || !right) return { state: 'not-found', status: 404 };
+        return {
+          state: 'ready',
+          comparison: { documentId: first.documentId, left: await exact(left), right: await exact(right) },
+        };
+      },
+    },
+    revise: async ({ expectedHeadRevisionId, documentId, title, language, licence, references, body, subjectIds }) => {
+      if (expectedHeadRevisionId !== saves[0]?.revisionId || documentId !== first.documentId)
+        return { state: 'conflict', status: 412 };
+      const revisionId = crypto.randomUUID();
+      saves.unshift({ ...second, revisionId, title, language, licence, references, body, subjectIds });
+      return { state: 'acknowledged', receipt: { documentId, revisionId } };
+    },
+  };
+}
