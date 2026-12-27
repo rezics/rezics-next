@@ -51,7 +51,10 @@ export function useDiscoveryNavigation(
     const target = page.querySelector<HTMLElement>(`[data-discovery-heading="${intent.target}"]`);
     const destination = target ?? heading;
     destination?.focus();
-    if (transfer) destination?.scrollIntoView?.({ block: intent.target === 'results' ? 'start' : 'nearest' });
+    if (transfer)
+      destination?.scrollIntoView?.({
+        block: intent.target === 'results' || intent.target === 'fields' ? 'start' : 'nearest',
+      });
   });
 
   function guard(event: MouseEvent<HTMLElement>) {

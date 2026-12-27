@@ -7,6 +7,7 @@ import { ArrowLeft, ArrowRight, ChevronsLeft, Link2, Search } from 'lucide-react
 import { useId } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { type DirectoryFilter, useSubjectLookup } from './linked-subject-lookup';
+import { BrowseFieldsLink } from './field-directory';
 import { managedHref } from './managed-address';
 import { selectSubject, classificationHref, type LinkedSubjectAddress } from './linked-subject-address';
 
@@ -100,7 +101,12 @@ function DirectoryWindow({ page, typeLabels, path, address, locale, previous, cu
               </span>
             ) : null}
           </h2>
-          {!page.selection && <ManagedDirectoryLink path={path} subjectId={address.subjectId} />}
+          {!page.selection && (
+            <div className="flex min-w-0 flex-wrap items-center gap-x-4">
+              <ManagedDirectoryLink path={path} subjectId={address.subjectId} />
+              {!address.subjectId && <BrowseFieldsLink path={path} />}
+            </div>
+          )}
         </div>
         {page.selection ? (
           <p id={switchHint} className="max-w-prose text-sm leading-5 wrap-anywhere text-muted-foreground">

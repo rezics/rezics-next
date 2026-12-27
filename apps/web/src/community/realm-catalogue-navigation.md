@@ -143,6 +143,27 @@ follow action or copy action in the discussion pane.
 - The separate Realm catalogue retains its own search and return address. A hidden catalogue
   cannot take over the discussion directory's search field.
 
+## Browse discussion fields
+
+Choose **Browse fields** from Linked subjects or Realm classifications. On either localized
+Realm path, `?view=classification&source=fields` opens the available fields. Add
+`&field=<uuid>` for one field. The sidebar heading opens that same field. **Copy link**
+keeps the path and directory selection. Each recipient opens it with their own access.
+
+The [directory](realm-community/field-directory.tsx) requests only `fieldsOnly=yes` through
+the same audience as the managed list. Show only fields with at least one complete visible
+path. A missing or retired field offers an explicit return to the list. Reject repeated keys,
+result filters and cursors on these addresses. A field can be the return from writing a
+discussion. It supplies no initial option or Subject.
+
+Within a field, use the shared header to find a name, ancestor or instruction on this page.
+Keep the phrase in this reader's history entry. The choice opens a fresh first result page
+for that exact option. **Include child options** starts a separate search from a parent
+with visible children. In an approval field the results require a confirmed opening link.
+Offer **No value** only for a completely disclosed field. Public reads must additionally
+supply `canFilterEmpty`. A missing path or an incomplete result list cannot establish absence.
+Back rechecks access and returns focus to the original choice when it is still available.
+
 ## Realm classifications
 
 Choose **Realm classifications** for fields the community manages. The
