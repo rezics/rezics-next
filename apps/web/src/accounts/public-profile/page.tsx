@@ -11,6 +11,9 @@ import { SubjectPage } from '../../features/pages/subject';
 import { ContributionActionsPageScope } from './contribution-actions/host';
 import { ProfileReadingResponse, ProfileReadingStatus } from './reader-presentation/view';
 import type { ProfileReading } from './reader-presentation/adapter';
+import { AuthorBooksLink, BookDirectory, literaryOrigin, WorkReturn } from './book-directory';
+import { profileAuthor } from './book-credits';
+import type { BookCredits } from './book-credits-read';
 import { profileNavigation } from './navigation';
 import { AuthorSearch } from './activity-search/field';
 import { CopyLink } from '../../media/copy-link';
@@ -26,6 +29,7 @@ import { m } from '../../paraglide/messages.js';
 export function PublicProfilePage({
   publicRealms,
   overviewSearch = false,
+  bookVisit,
   overviewViews,
   reading,
   cursor = null,
@@ -36,6 +40,7 @@ export function PublicProfilePage({
 }: ComponentProps<typeof SubjectPage> & {
   publicRealms: boolean;
   overviewSearch?: boolean;
+  bookVisit?: { search: string; credits: BookCredits | undefined };
   overviewViews?: readonly string[] | undefined;
   cursor?: string | null;
   sourceQueryKey?: QueryKey | undefined;
@@ -51,6 +56,20 @@ export function PublicProfilePage({
   const resolved = pageProfile(props.page);
   const publicProfile = handle && resolved?.handle === handle && !resolved.movedTo ? resolved : undefined;
   const active = props.view ?? 'overview';
+  const params = bookVisit && active === 'overview' ? new URLSearchParams(bookVisit.search) : undefined;
+  const author = params && profileAuthor(props.page);
+  const via = params && literaryOrigin(params, props.locale);
+  if (author && bookVisit?.credits && params)
+    return (
+      <BookDirectory
+        key={bookVisit.search}
+        author={author}
+        locale={props.locale}
+        via={via}
+        credits={bookVisit.credits}
+        later={params.has('bookCursor')}
+      />
+    );
   const navigation = publicProfile
     ? profileNavigation({
         profile: publicProfile,
@@ -91,6 +110,12 @@ export function PublicProfilePage({
     : null;
   return (
     <AccountPageApplication profile={profile}>
+      {params && (params.get('viewUnavailable') === '1' || params.has('booksBy') || params.has('bookCursor')) && (
+        <p role="status" className="mb-4 text-sm text-muted-foreground">
+          {m.public_account_view_unavailable()}
+        </p>
+      )}
+      {via && <WorkReturn via={via} />}
       <ContributionWindowRouteScope route={windowRoute}>
         <ContributionActionsPageScope
           page={props.page}
@@ -119,6 +144,7 @@ export function PublicProfilePage({
               accountActions={
                 <>
                   {props.accountActions}
+                  {author && <AuthorBooksLink author={author} via={via} locale={props.locale} />}
                   {publicProfile && isCanonicalPublicHandle(handle) && active === 'overview' && (
                     <CopyLink
                       key={JSON.stringify([publicProfile.id, handle, props.locale])}
