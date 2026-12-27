@@ -52,6 +52,7 @@ import facetReceipt from './public-filter-facet-receipt.sql';
 import openLiteral from './public-filter-literal-open.sql';
 import appendLiteral from './public-filter-literal-append.sql';
 import readLiteral from './public-filter-literal-read.sql';
+import literalDelivery from './subject-literal-delivery.sql';
 import dueLiterals from './public-filter-literal-due.sql';
 import fenceLiteral from './public-filter-literal-fence.sql';
 import removeLiteral from './public-filter-literal-remove.sql';
@@ -628,7 +629,24 @@ async function read(
   check(context);
   if (!row) throw new Failure('observation_lost');
   if (row.failure) throw new Failure(row.failure);
-  const definition = decode<{ digest: string; data: CustodyRetainedDefinition }>(row.definition);
+  return {
+    status: 'found',
+    definition: await retainedDefinition(pool, context, meter, row.definition, verifiedDefinition),
+    queried: decode(row.queried),
+    covered: decode(row.covered),
+    execution: execution === undefined ? null : decode(row.execution),
+    cost: meter,
+  };
+}
+
+async function retainedDefinition(
+  pool: Queryable,
+  context: PublicFilterConsumerContext,
+  meter: Meter,
+  encoded: string,
+  verifiedDefinition?: CustodyRetainedDefinition,
+) {
+  const definition = decode<{ digest: string; data: CustodyRetainedDefinition }>(encoded);
   requireValue(definition.digest === digest(definition.data));
   if (isReleaseReference(definition.data.meaning.release)) {
     requireValue(definition.data.meaning.release.digest === definition.data.meaning.digest);
@@ -637,14 +655,52 @@ async function read(
     if (verifiedDefinition === undefined) await requireReleaseAuthority(pool, meter, definition.data.meaning.digest);
     check(context);
   }
-  return {
-    status: 'found',
-    definition: definition.data,
-    queried: decode(row.queried),
-    covered: decode(row.covered),
-    execution: execution === undefined ? null : decode(row.execution),
-    cost: meter,
-  };
+  return definition.data;
+}
+
+export async function readLiteralDelivery(
+  pool: Pool,
+  request: Readonly<{ queried: PublicFilterQueriedObservation; registration: string }>,
+  context: PublicFilterConsumerContext,
+): Promise<CustodyFound | CustodyFailure> {
+  context = requestContext(context);
+  const meter = operationCost(pool, context);
+  try {
+    check(context);
+    const q = request.queried;
+    queried(q);
+    const { snapshot, consumer } = q;
+    if (snapshot.kind !== 'prepared' || snapshot.generation !== 1n || partition(snapshot.observation) !== 0)
+      throw new Failure('binding_mismatch');
+    registration({ partition: 0, id: request.registration });
+    const values = nativeQueryValues(literalDelivery, {
+      observation: snapshot.observation,
+      queried: encode(q),
+      covered: encode({ observation: snapshot.build }),
+      build: snapshot.build,
+      registration: request.registration,
+      target: consumer.physicalTarget,
+      consumer: encode(consumer),
+      incarnation: consumer.incarnation,
+    });
+    const result = await sql(pool, meter, literalDelivery.sql, values, { points: 4, keys: 10, writes: 0 });
+    check(context);
+    const row = result.rows[0];
+    if (!row || result.rows.length !== 1 || !(Number(row.expires_at) > Date.now()))
+      throw new Failure('observation_lost');
+    literalPosition(row.source_cursor);
+    return {
+      status: 'found',
+      definition: await retainedDefinition(pool, context, meter, row.definition),
+      queried: decode(row.queried),
+      covered: decode(row.covered),
+      execution: null,
+      cost: meter,
+    };
+  } catch (error) {
+    if (error instanceof TypeError) return failure(new Failure('binding_mismatch'), meter);
+    return failure(error, meter);
+  }
 }
 
 function preparationKey(

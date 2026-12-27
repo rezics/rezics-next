@@ -1671,7 +1671,8 @@ export async function readPublicSearchPage<T>(options: {
         return options.check(hits, coverage.titleWorkCandidates, first);
       },
       canonicalId: options.canonicalId,
-      consume: ({ execution, consumed }) => coverage.consume(execution, consumed),
+      consume: ({ execution, consumed }, finalWindow) =>
+        coverage.consume(execution, consumed, scoredLiteral && finalWindow),
     });
     if (page.status === 'preparing') {
       // This unserved root owns every attempted child. Preparation cannot replace
