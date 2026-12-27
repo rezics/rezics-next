@@ -218,8 +218,17 @@ It never sends a cursor, unsubmitted filters or a private reply search. Opening 
 fresh directory read. The ordinary selection link carries no private name, view ID or subscription.
 
 To revise the view, apply the desired filters, choose **Update view** on its row and confirm the
-name and replacement. Each save turns alerts off. **Start alerts** requests Inbox notices for new
-matching publications. Include subcategories, require an empty assignment field, limit the view to
+name and replacement. Each save leaves the view unsubscribed. **Subscribe** enrolls that view
+for new matching publications. **Unsubscribe** keeps the saved view. Neither changes your
+account's notification settings.
+
+If you subscribe while saved view notifications are off, the dialog confirms **Subscribed**.
+The view stays subscribed and matching publications do not reach your Inbox through that
+subscription. Choose **Notification settings** in the dialog to check the
+[account switch](../settings/notification-target.ts) for all subscribed views. Switching it on
+allows future matches. It does not replay earlier refusals.
+
+Include subcategories, require an empty assignment field, limit the view to
 questions or require a phrase in the title or opening. Filters for approvals, answer status or
 reply status are for reading only.
 The [native rules](../../../../services/kernel/src/content/discussion-views.md#new-publication-alerts)
@@ -228,7 +237,7 @@ determine which selections support alerts. Keep all filters when a view is avail
 
 The [account request](realm-community/discussion-view-transport.ts) reads up to 20 private views on
 open. The directory shows only this Realm. Settings → Watches → Saved views covers all Realms.
-A reader can still stop alerts and remove a view after losing directory access. Confirm removal first.
+A reader can still unsubscribe and remove a view after losing directory access. Confirm removal first.
 An uncertain command keeps its exact operands and key across dialog dismissal in the same visit.
 Retry it or check current state. A successful command rereads the inventory and shows the affected
 view first. A later change or a conflicting revision requires a new decision.

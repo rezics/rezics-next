@@ -7,7 +7,7 @@ unread positions, Favorites, [watches](watches-contract.md) or notification pref
 
 Open **Saved views** beside the list heading. Choose a private name and save. To revise it,
 set the desired filters and order first, then update the named view. Every replacement starts
-with alerts off. Opening a view starts a fresh directory visit. Share the ordinary selection
+unsubscribed. Opening a view starts a fresh directory visit. Share the ordinary selection
 link to invite another visitor to run it with their own access. The private name, view ID,
 subscription, result cursor and reply search phrase stay out of that link.
 
@@ -20,7 +20,7 @@ key for each decision and reuse it with exactly the same command after an uncert
 - `GET /v1/accounts/{accountId}/discussion-views` requires current self `account:read`.
   It returns up to 20 private records, including the original user-entered selections.
   These are personal inputs. There are no current Realm titles, labels, results, internal
-  Board IDs or other readers' names. A reader who leaves can still stop or delete a view
+  Board IDs or other readers' names. A reader who leaves can still unsubscribe or delete a view
   through Settings. A live directory read decides what they can open now.
 - `PUT` at the same path requires self `account:update`. The [closed command](discussion-view-schemas.ts)
   returns `viewId` and `revision`. Check current state after a successful receipt. A conflict
@@ -45,8 +45,13 @@ rows, dependent keys and enrolled History artifacts.
 
 ## New publication alerts
 
-A reader can separately enable Inbox alerts for the whole saved selection. For example,
-select **Bugs**, include child sections, require **Translation** and an opening reference
+A subscription covers the whole saved selection. The returned `subscribed` flag records
+enrollment only. Delivery also requires the account's `discussion_view` notification
+preference. The [dialog](../../../../apps/web/src/community/realm-community/discussion-views.tsx)
+links to that switch and never changes it. If the switch is off, the subscription remains
+active and the finalizer records a refusal. Turning the switch on cannot replay a refusal.
+
+For example, select **Bugs**, include child sections, require **Translation** and an opening reference
 to a model, and ask for questions that mention “freeze” in the title or opening. Choose
 all or any assignment choices. The Subject, question, empty assignment field and text
 conditions always intersect with that choice test. Order only affects the visit.

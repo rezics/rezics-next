@@ -12,6 +12,7 @@ import { linkedModel } from '../../../kernel/fake/realm-discovery';
 import { interfaceRealmId, interfaceRealmDiscussionThreads } from '../../../kernel/fake/realm-home-interface';
 import { realmSettingsOwnerId } from '../../../kernel/fake/realm-home-interface-settings';
 import { m } from '../../../paraglide/messages.js';
+import { notificationPreferenceTarget } from '../../../settings/notification-target';
 import { managedHref, type ManagedFilters } from '../../../community/realm-community/managed-address';
 import { threadHref } from '../../../threads/thread-href';
 import { PageStory, pageReady } from '../../page';
@@ -174,6 +175,9 @@ export const RetrySavedView: Story = {
     await userEvent.click(row().getByRole('button', { name: m.rcv_start() }));
     await waitFor(() => expect(retry.getByText(m.rcv_started())).toBeVisible());
     await expect(row().getByRole('button', { name: m.rcv_stop() })).toBeVisible();
+    await expect(retry.getByText(m.rcv_alerts(), { exact: false })).toBeVisible();
+    const settings = retry.getByRole('link', { name: m.thread_watch_preferences() });
+    await expect(notificationPreferenceTarget(settings.getAttribute('href')!)).toBe('discussion_view');
   },
 };
 export const FullViewList: Story = { render: render(combined, 'current', realmSettingsOwnerId, 'full') };

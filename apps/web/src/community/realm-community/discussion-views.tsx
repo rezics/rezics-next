@@ -6,10 +6,11 @@ import { Label } from '@rezics/ui/shadcn/label';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from '@tanstack/react-router';
 import { Bookmark, Bell, BellOff } from 'lucide-react';
-import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { localizeHref } from '../../paraglide/runtime.js';
 import { browserObservation, readerSessionSource } from '../../reader/lifetime';
+import { notificationPreferenceHref } from '../../settings/notification-target';
 import { useWatchChoiceAdmission } from '../../threads/board-watch/choice-admission';
 import { realmHomePath } from '../realm-destination';
 import { validPolicyText } from './discussion-policy-schema';
@@ -217,6 +218,22 @@ function ViewDialog({ accountId, current, scope, csrfToken }: Props & { csrfToke
     );
   }
 
+  function visit(href: string, submit?: Scope['submit']) {
+    return (event: MouseEvent<HTMLAnchorElement>) => {
+      if (!current()) return event.preventDefault();
+      if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      setOpen(false);
+      if (submit) {
+        event.preventDefault();
+        submit(href, event.currentTarget.ownerDocument);
+      } else if (router) {
+        event.preventDefault();
+        void router.navigate({ href });
+      }
+    };
+  }
+
+  const preferences = notificationPreferenceHref('discussion_view');
   function renderRow(row: DiscussionView) {
     const { name, selection, subscribed, viewId, revision: expectedRevision } = row;
     const href = managedHref(scope?.path ?? localizeHref(realmHomePath(row.realmId)), selection);
@@ -226,15 +243,7 @@ function ViewDialog({ accountId, current, scope, csrfToken }: Props & { csrfToke
           <a
             href={href}
             className="inline-flex ui-control-sm max-w-full items-center font-semibold underline underline-offset-4"
-            onClick={(event) => {
-              if (!current()) return event.preventDefault();
-              if (event.button || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-              event.preventDefault();
-              setOpen(false);
-              if (scope) scope.submit(href, event.currentTarget.ownerDocument);
-              else if (router) void router.navigate({ href });
-              else window.location.assign(href);
-            }}
+            onClick={visit(href, scope?.submit)}
           >
             <bdi className="min-w-0">{name}</bdi>
           </a>
@@ -382,8 +391,18 @@ function ViewDialog({ accountId, current, scope, csrfToken }: Props & { csrfToke
               ) : null}
               {!editor ? (
                 <>
-                  {!rows.length || canOpen ? (
-                    <p className="text-muted-foreground">{rows.length ? m.rcv_alerts() : m.rcv_empty()}</p>
+                  {!rows.length ? <p className="text-muted-foreground">{m.rcv_empty()}</p> : null}
+                  {canOpen && rows.some((row) => row.supportsAlerts) ? (
+                    <p className="text-muted-foreground">
+                      {m.rcv_alerts()}{' '}
+                      <a
+                        className="text-foreground underline underline-offset-4"
+                        href={preferences}
+                        onClick={visit(preferences)}
+                      >
+                        {m.thread_watch_preferences()}
+                      </a>
+                    </p>
                   ) : null}
                   <ul ref={list} className="divide-y divide-border">
                     {rows.map(renderRow)}
