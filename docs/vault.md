@@ -49,40 +49,36 @@ uses independent protection and its own OpenID Connect provider.
 
 A device commits an encrypted operation locally before reporting success. An interrupted upload
 retries the same operation identity.
-Each vault orders accepted batches independently. A delayed edit joins the timeline when accepted.
-Keep every conflicting head until an explicit merge names the parents it replaces. A page of changes
-ends at a whole commit. A locked client can receive ciphertext. A local unlock method works offline.
+Each vault orders batches by acceptance, including delayed edits. Keep conflicting heads until a
+merge names the parents it replaces. Page at commit boundaries. A locked client can receive
+ciphertext. Local unlock works offline.
 
-Native and browser SQLite and the IndexedDB fallback store one encrypted record per batch. Each
-transaction checks the prior manifest before updating the changed records and cursor together.
-On a new browser installation, missing file system APIs or an inaccessible origin directory
-can select IndexedDB. Persist the first choice across tabs. A subsequent storage failure
-must surface an error and leave the original database selected.
-A download saves encrypted pages with a separate cursor. Previously synchronized data stays available
-while the transfer is incomplete. The incoming history stays out of all views and portable backups until
-the final transaction installs the complete result. On restart, recheck the profile, server, owner and
-access epoch before resuming. A changed grant or erasure starts a new scan. Disconnecting the profile
-clears its download progress.
+Native and browser SQLite and the IndexedDB fallback store one encrypted record per batch.
+Check the prior manifest and commit changed records and cursor together. On first use, browsers
+can choose IndexedDB if file system APIs or the origin directory are unavailable. Persist that
+choice across tabs. Report later failures without switching databases.
 
-A stale writer reloads the winning version and must review its edit. Sequence gaps can represent
-hidden commits. Missing canonical rows stop loading. Verify record counts against the manifest on
-open. Keep separate indexes for delivered history and unpublished edits, including offline-only vaults.
-Store each verified summary under a local profile key bound to its log and revision. A local edit
-commits the batch, index changes and manifest together. After a download, verify new revisions
-in pages on unlock and checkpoint the derived index. Rebuild a missing, incomplete or incompatible
-index from the encrypted log. Exclude indexes from exports.
+Stage encrypted downloads with their own cursor. Until the final transaction installs the complete
+result, show and export only previously synchronized data and local edits. On restart recheck
+profile, server, owner and access epoch. A changed grant or erasure requires a new scan.
+Disconnecting clears progress.
 
-When reading authenticated history or importing an archive, validate the passkey fields and the
-original binding between the relying party and its canonical HTTPS origin. A change to the public
-suffix list must preserve the revision, its parents and its original relying party. Keep eligibility
-out of the index. Apply the current public and private suffix rules to new passkey writes, provider
-matching, registration and assertion. A stored summary alone grants no permission to sign.
+A stale writer reloads the winning version for review. Hidden commits can leave sequence gaps.
+Stop on missing canonical rows. On open check counts against the manifest. Even for offline-only vaults, index
+delivered and unpublished revisions separately. Bind each verified summary to its log and revision
+under a local profile key. Commit local batches, indexes and manifest together. After download,
+verify new revisions in pages on unlock and checkpoint the derived index. Rebuild absent, partial
+or incompatible indexes from the encrypted log. Exclude indexes from exports.
 
-Keep current titles, usernames, URLs, relationships and code settings available for offline search.
-Opening a previously indexed vault reads those summaries without opening historical batches or
-attachment bodies. Memory for browsing grows with current items and unresolved branches. Load full
-values for selected versions and visible codes on demand. Locking discards the summaries and open
-views and invalidates outstanding reads.
+For authenticated history and imports, validate passkey fields and the original relying party’s
+binding to its canonical HTTPS origin. Suffix changes preserve the revision, parents and relying
+party. Never index eligibility or authorize signing from a summary. Check current public and
+private suffix rules on new passkey writes, provider matching, registration and assertion.
+
+Search current titles, usernames, URLs, relationships and code settings offline from summaries.
+Opening an indexed vault reads no historical batches or attachment bodies. Browsing memory scales
+with current items and unresolved branches. Load selected versions and visible codes on demand.
+Locking discards summaries and open views and invalidates outstanding reads.
 
 ### Local profile identity
 
