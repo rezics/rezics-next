@@ -5,6 +5,21 @@ import type { SelectionEvidence } from '../../src/rating/realm-rank-observation.
 import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 
+function fixtureSource(io: Omit<Parameters<typeof createFigureSource>[0], 'scopeSelection'>) {
+  return createFigureSource({
+    ...io,
+    async scopeSelection(...args) {
+      const live = await io.selection(...args);
+      return {
+        live,
+        publication: 'caption',
+        questionHome: { partition: 0, epoch: 1 },
+        rawPrior: { present: true, epoch: live.priorEpoch ?? 0, active: live.priorActive },
+      };
+    },
+  });
+}
+
 const actor = Object.freeze({
   kind: 'account' as const,
   accountId: '018f0000-0000-7000-8000-00a000000800',
@@ -101,7 +116,7 @@ const orchards = {
 test('one exact Realm read preserves zero, missing, stale and four-vote answers across two homes', async () => {
   let rows: FigureRow[] = [eric, orchards, siege, mira];
   const calls: number[] = [];
-  const source = createFigureSource({
+  const source = fixtureSource({
     async selection(reader, _selected, deadline) {
       if (reader !== actor) throw new ProblemError('not_found');
       calls.push(deadline);
@@ -147,7 +162,7 @@ test('one exact Realm read preserves zero, missing, stale and four-vote answers 
 test('a foreign key, inconsistent tuple or unavailable home withholds the complete batch', async () => {
   const input = { ...selected, subjectIds: [mira.subjectId, eric.subjectId] };
   let rows: readonly FigureRow[] = [mira, eric];
-  const source = createFigureSource({ selection: async () => scope, read: async () => rows });
+  const source = fixtureSource({ selection: async () => scope, read: async () => rows });
   const read = () => source.proveFigureBatch(actor, input, scope, context);
   const original = await read();
   for (const mismatch of [
@@ -181,7 +196,7 @@ test('selection changes or withdrawal at close refuse even an empty keyed proof'
     for (const deny of [true, false]) {
       let checks = 0;
       let reads = 0;
-      const source = createFigureSource({
+      const source = fixtureSource({
         async selection() {
           if (++checks === 1) return scope;
           if (deny) throw new ProblemError('not_found');
@@ -202,7 +217,7 @@ test('selection changes or withdrawal at close refuse even an empty keyed proof'
 
 test('one finite scope brackets projection and two complete proofs with the original reader', async () => {
   const events: string[] = [];
-  const source = createFigureSource({
+  const source = fixtureSource({
     async selection(reader) {
       if (reader !== actor) throw new ProblemError('not_found');
       events.push('selection');
@@ -232,7 +247,7 @@ test('a lost closing grant withholds a staged result and supersedes a private ca
   for (const fail of [false, true]) {
     let granted = true;
     let checks = 0;
-    const source = createFigureSource({
+    const source = fixtureSource({
       async selection(reader) {
         checks++;
         if (reader !== actor || !granted) throw new ProblemError('not_found');
@@ -256,7 +271,7 @@ test('a lost closing grant withholds a staged result and supersedes a private ca
 
 test('finite reads cannot be skipped, replayed outside the operation or replaced after failure', async () => {
   const deadline = Date.now() + 5000;
-  const source = createFigureSource({
+  const source = fixtureSource({
     async selection() {
       return scope;
     },
@@ -285,4 +300,37 @@ test('finite reads cannot be skipped, replayed outside the operation or replaced
       code: mode === 'change' ? 'search_restart_required' : 'index_not_ready',
     });
   }
+});
+
+test('prepared equality keeps a raw prior change even if both live selections are inactive', async () => {
+  const live = { ...scope, priorActive: false, priorEpoch: null, priorIdentity: 'other' };
+  let rawPrior = { present: true, epoch: 2, active: false };
+  const source = createFigureSource({
+    async selection() {
+      return live;
+    },
+    async scopeSelection() {
+      return { live, publication: 'caption', questionHome: { partition: 0, epoch: 1 }, rawPrior };
+    },
+    async read() {
+      throw new Error('Empty scope must not fetch keys');
+    },
+  });
+  const observe = (change?: () => void) =>
+    source.withFigureScope(actor, selected, { deadline: Date.now() + 5000 }, async ({ basis, durableBasis, read }) => {
+      await read([]);
+      change?.();
+      await read([]);
+      return { basis, durableBasis };
+    });
+  const inactive = await observe();
+  rawPrior = { ...rawPrior, epoch: 3 };
+  const replaced = await observe();
+  expect(replaced.basis).toBe(inactive.basis);
+  expect(replaced.durableBasis).not.toBe(inactive.durableBasis);
+  await expect(
+    observe(() => {
+      rawPrior = { ...rawPrior, active: true };
+    }),
+  ).rejects.toMatchObject({ code: 'search_restart_required' });
 });
