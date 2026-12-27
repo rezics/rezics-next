@@ -110,6 +110,7 @@ export function StudioEditor({
   const [problem, report] = useState<StudioIssue | null>(null);
   const previewButton = useRef<HTMLButtonElement>(null);
   const returning = useRef(false);
+  const repair = useRef<StudioSelection | undefined>(undefined);
   const editingPeer = useRef(false);
   const fields = useRef<HTMLFieldSetElement>(null);
   const failure = useRef<HTMLDivElement>(null);
@@ -117,7 +118,20 @@ export function StudioEditor({
   useEffect(() => {
     if (preview || !returning.current) return;
     returning.current = false;
-    const input = fields.current?.querySelector<HTMLInputElement>('[data-studio="event"] input[aria-required]');
+    const place = repair.current;
+    repair.current = undefined;
+    const target =
+      place && !place.event
+        ? fields.current?.querySelector<HTMLElement>(place.marker ? '[data-studio="marker"]' : '[data-studio="sheet"]')
+        : undefined;
+    if (target instanceof HTMLDetailsElement) target.open = true;
+    const rule = target?.querySelector<HTMLDetailsElement>('details[data-window]');
+    if (rule) rule.open = true;
+    const input =
+      place && !place.event
+        ? (rule?.querySelector('summary') ??
+          fields.current?.querySelector<HTMLElement>('[data-studio="sheet"] summary'))
+        : fields.current?.querySelector<HTMLInputElement>('[data-studio="event"] input[aria-required]');
     if (input) {
       input.focus({ preventScroll: true });
       input.scrollIntoView({ block: 'center' });
@@ -439,6 +453,7 @@ export function StudioEditor({
           entry={view}
           close={(next) => {
             returning.current = true;
+            repair.current = next;
             if (next) select(next);
             show(null);
           }}
