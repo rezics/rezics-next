@@ -232,10 +232,10 @@ export function ApplicationJump({ toolCount, gameCount }: { toolCount: number; g
   }
   return (
     <nav className="app-jump" aria-label="Jump to applications">
-      <Button variant="ghost" size="sm" onClick={() => jump('creative-tools-title')}>
+      <Button className="ui-control-sm" variant="ghost" size="sm" onClick={() => jump('creative-tools-title')}>
         <AppWindow /> Tools · {toolCount}
       </Button>
-      <Button variant="ghost" size="sm" onClick={() => jump('app-games')}>
+      <Button className="ui-control-sm" variant="ghost" size="sm" onClick={() => jump('app-games')}>
         <Gamepad2 /> Games · {gameCount}
       </Button>
     </nav>
@@ -282,7 +282,7 @@ export function ApplicationShelf({
         view={<LibraryLayoutSwitch application layout={active.layout} onLayoutChange={state.setLayout} />}
         actions={
           <DropdownMenu>
-            <DropdownMenuTrigger render={<Button size="sm" className="app-add" />}>
+            <DropdownMenuTrigger render={<Button size="sm" className="ui-control-sm" />}>
               <Plus /> Add
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
@@ -314,7 +314,7 @@ export function ApplicationShelf({
               }
               role="status"
               actions={
-                <Button variant="outline" onClick={() => library.browse()}>
+                <Button className="ui-control" variant="outline" onClick={() => library.browse()}>
                   Clear search
                 </Button>
               }
@@ -334,15 +334,20 @@ export function ApplicationShelf({
               actions={
                 <>
                   {chooseExisting && (
-                    <Button onClick={chooseExisting}>
+                    <Button className="ui-control" onClick={chooseExisting}>
                       <LibraryBig /> Add existing
                     </Button>
                   )}
-                  <Button variant={chooseExisting ? 'outline' : 'default'} disabled={!canAdd} onClick={addTool}>
+                  <Button
+                    className="ui-control"
+                    variant={chooseExisting ? 'outline' : 'default'}
+                    disabled={!canAdd}
+                    onClick={addTool}
+                  >
                     <Plus /> Add tool
                   </Button>
                   {(hasGames || active.rule === 'manual') && (
-                    <Button variant="outline" onClick={addGame}>
+                    <Button className="ui-control" variant="outline" onClick={addGame}>
                       Import a game
                     </Button>
                   )}

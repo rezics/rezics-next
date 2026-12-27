@@ -104,6 +104,25 @@ unreadable, show an error and retry control. Never classify a failed read as an 
 Only status, route counts, rating and timestamp enter the local list. Private notes and route names stay
 out of library preferences. The [command reference](commands.md#organize-local-installations) covers agent edits.
 
+## Controls and appearance
+
+The shelf and [installed tools](creative-tools.md) use the same grid and list controls.
+The [workspace accent](workspaces.md#customize-a-workspace) identifies the current workspace and
+navigation. Entry, Library and dialogs follow the shared [Neutral theme](../../packages/ui/docs/controls.md#theme).
+A workspace theme can override the device default. Cover artwork, running status and Play retain
+their own colours.
+
+[Playnite Desktop](https://api.playnite.link/docs/manual/gettingStarted/playniteDesktopMode.html)
+places view choices above the library and exposes details on hover over a cover.
+Its [theme guide](https://api.playnite.link/docs/tutorials/themes/introduction.html) distinguishes
+standard controls from game-specific ones. Its [desktop button style](https://github.com/JosefNemec/Playnite/blob/4bd8314f74b8cf9a4fb2001263e7629b93cd6169/source/Playnite.DesktopApp/Themes/Desktop/Default/DefaultControls/Button.xaml)
+gives keyboard focus a visible border.
+
+Launcher keeps view choices above the results and uses the shared [control sizes](../../packages/ui/README.md#control-sizes).
+Selecting the cover opens the installation directly. Requiring hover to inspect a game would exclude
+touch and keyboard users. Tab reveals Favorite and Game options over the artwork. On touch screens without hover
+both stay visible, with 44 px targets around smaller icons so the cover stays recognizable.
+
 ## Local storage and cost
 
 The profile stores preferences separately from the installation folders. Membership is keyed by collection
