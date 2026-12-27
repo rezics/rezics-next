@@ -2,8 +2,8 @@ import { literaryReaderType } from '@rezics/composition';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import { BookOpen, NotebookPen } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { BookOpen, ExternalLink } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
 import { collectionViewerActionHref } from '../../../../subject/collection-return';
@@ -58,6 +58,9 @@ export function SessionPreparation({
       {contents && (
         <a
           href={contents}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={m.guide_new_tab()}
           className={buttonVariants({
             variant: 'outline',
             className: 'ui-control max-w-full h-auto whitespace-normal',
@@ -65,13 +68,12 @@ export function SessionPreparation({
         >
           <BookOpen aria-hidden />
           {m.collection_session_contents()}
+          <ExternalLink aria-hidden />
+          <span className="sr-only">{m.guide_new_tab()}</span>
         </a>
       )}
       <details onToggle={(event) => setOpen(event.currentTarget.open)}>
-        <LibraryDisclosureSummary className="font-medium">
-          <NotebookPen aria-hidden className="size-4" />
-          {m.collection_session_prepare()}
-        </LibraryDisclosureSummary>
+        <LibraryDisclosureSummary className="font-medium">{m.collection_session_prepare()}</LibraryDisclosureSummary>
         {(open || dirty) && (
           <Preparation key={JSON.stringify(session)} session={session} open={open} setDirty={setDirty} />
         )}
@@ -118,6 +120,7 @@ function Preparation({
   open: boolean;
   setDirty: (dirty: boolean) => void;
 }) {
+  const input = useRef<HTMLTextAreaElement>(null);
   const [previous, setPrevious] = useState(() =>
     savedSessions()?.find((row) => sessionKey(row) === sessionKey(session)),
   );
@@ -125,6 +128,10 @@ function Preparation({
   const [finished, setFinished] = useState(!changed && !!previous?.finished);
   const [question, setQuestion] = useState(previous?.question ?? '');
   const [result, setResult] = useState<ReturnType<typeof changeSession>>();
+  const feedback = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (result) feedback.current?.scrollIntoView({ block: 'nearest' });
+  }, [result]);
   const moved = previous && (changed || previous.day !== session.day || previous.title !== session.title);
   const retargeted = previous && previous.target !== session.target;
   const dirty = question !== (previous?.question ?? '') || finished !== (!changed && !!previous?.finished);
@@ -164,6 +171,7 @@ function Preparation({
       <label className="grid gap-1">
         {m.collection_session_question()}
         <Textarea
+          ref={input}
           value={question}
           maxLength={questionLimit}
           autoComplete="off"
@@ -206,6 +214,7 @@ function Preparation({
           <ForgetSession
             row={previous}
             forgotten={() => {
+              input.current?.focus();
               setPrevious(undefined);
               setQuestion('');
               setFinished(false);
@@ -214,9 +223,15 @@ function Preparation({
           />
         )}
       </div>
-      {result === 'saved' && <p role="status">{m.collection_session_saved()}</p>}
+      {result === 'saved' && (
+        <p ref={feedback} role="status">
+          {m.collection_session_saved()}
+        </p>
+      )}
       {result && result !== 'saved' && (
-        <p role="alert">{result === 'full' ? m.collection_session_full() : m.collection_session_error()}</p>
+        <p ref={feedback} role="alert">
+          {result === 'full' ? m.collection_session_full() : m.collection_session_error()}
+        </p>
       )}
     </div>
   );

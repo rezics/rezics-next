@@ -58,6 +58,22 @@ To start an independent guide, copy selected public entries to a private list. T
 order and repeated books. You supply new dates and prompts. Following a guide leaves personal
 reading progress unchanged.
 
+## Prepare for a meeting
+
+Open a chapter in **Reading dates**. **Open book contents** opens a new
+tab. Pick the right text when available. Switch back to the first tab to
+return to the same assignment and your question.
+
+In **My progress and question**, jot down where you stopped or what you want
+to ask. Check **Finished this reading** when ready. Choose **Save in this browser**
+before you leave. Anyone using this browser can see saved readings, even after
+you sign out. Your question stays out of the club schedule and calendar files.
+
+Return to **Saved readings** in Lists or in the guide’s **Reading dates**.
+Check the current reading before the meeting. If it moved, open it and save
+again to keep the new date. If the host removed it, you can still read your
+question or forget the saved reading. You can keep up to 12 across all guides.
+
 ## Choose a list that updates itself
 
 Built-in Library views follow your records. A manual syllabus keeps the order you gave it.

@@ -1,6 +1,6 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers } from '@rezics/ui/short-identifier';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
 import { ResourceIdentifier } from '../../../../resource-identifier';
@@ -15,6 +15,8 @@ import { savedSessions, sessionKey, type SessionNote } from './session-notes';
 export function SavedReadings({ collectionId }: { collectionId?: string }) {
   const [rows, setRows] = useState<SessionNote[]>([]);
   const [open, setOpen] = useState(false);
+  const [selected, setSelected] = useState<string>();
+  const heading = useRef<HTMLElement>(null);
   useEffect(() => {
     function read() {
       setRows(
@@ -41,9 +43,13 @@ export function SavedReadings({ collectionId }: { collectionId?: string }) {
     <details
       className="min-w-0 max-w-prose text-sm"
       data-saved-readings
-      onToggle={(event) => setOpen(event.currentTarget.open)}
+      onToggle={(event) => {
+        if (event.currentTarget !== event.target) return;
+        setOpen(event.currentTarget.open);
+        setSelected(undefined);
+      }}
     >
-      <LibraryDisclosureSummary className="font-medium">
+      <LibraryDisclosureSummary ref={heading} className="font-medium">
         {m.collection_session_list({ count: rows.length })}
       </LibraryDisclosureSummary>
       {open && (
@@ -52,7 +58,14 @@ export function SavedReadings({ collectionId }: { collectionId?: string }) {
           <ol className="divide-y border-y">
             {rows.map((row) => (
               <li key={sessionKey(row)} className="py-2 wrap-anywhere">
-                <details name="saved-reading">
+                <details
+                  name="saved-reading"
+                  onToggle={(event) => {
+                    const key = sessionKey(row);
+                    if (event.currentTarget.open) setSelected(key);
+                    else setSelected((current) => (current === key ? undefined : current));
+                  }}
+                >
                   <LibraryDisclosureSummary>
                     <span className="grid min-w-0 gap-1 text-start">
                       <span className="font-semibold">
@@ -66,7 +79,15 @@ export function SavedReadings({ collectionId }: { collectionId?: string }) {
                       </span>
                     </span>
                   </LibraryDisclosureSummary>
-                  <ReadingCheck row={row} forgotten={() => setRows(rows.filter((item) => item !== row))} />
+                  {selected === sessionKey(row) && (
+                    <ReadingCheck
+                      row={row}
+                      forgotten={() => {
+                        heading.current?.focus();
+                        setRows(rows.filter((item) => item !== row));
+                      }}
+                    />
+                  )}
                 </details>
                 {peers.has(row.id) && <ResourceIdentifier value={row.id} peers={peers.get(row.id)} />}
               </li>
@@ -79,32 +100,42 @@ export function SavedReadings({ collectionId }: { collectionId?: string }) {
 }
 
 function ReadingCheck({ row, forgotten }: { row: SessionNote; forgotten: () => void }) {
-  const [active, setActive] = useState(false);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const link = useRef<HTMLAnchorElement>(null);
+  const moveFocus = useRef(false);
   const [result, setResult] = useState<Deadline | null | 'error'>();
   const [retry, setRetry] = useState(0);
   const { collectionId, id } = row;
   useEffect(() => {
-    if (!active) return;
+    if (!retry) return;
     const request = new AbortController();
     readGuideDeadline({ data: { collectionId, memberId: id }, signal: request.signal }).then(
       (value) => {
-        if (!request.signal.aborted) setResult(value);
+        if (request.signal.aborted) return;
+        moveFocus.current = trigger.current === document.activeElement;
+        setResult(value);
       },
       () => {
         if (!request.signal.aborted) setResult('error');
       },
     );
     return () => request.abort();
-  }, [collectionId, id, active, retry]);
+  }, [collectionId, id, retry]);
+  useEffect(() => {
+    if (moveFocus.current && result && result !== 'error') link.current?.focus();
+    moveFocus.current = false;
+  }, [result]);
+  const pending = retry > 0 && result === undefined;
   return (
     <div className="space-y-2 py-2">
       {row.question && <p className="border-s-2 ps-3 whitespace-pre-wrap">{row.question}</p>}
       {result === null && <p role="status">{m.collection_session_missing()}</p>}
       {result === 'error' && <p role="alert">{m.collection_lists_agenda_error()}</p>}
-      {active && result === undefined && <p role="status">{m.collection_lists_agenda_loading()}</p>}
+      {pending && <p role="status">{m.collection_lists_agenda_loading()}</p>}
       <div className="flex flex-wrap items-center gap-2">
         {result && result !== 'error' ? (
           <a
+            ref={link}
             href={collectionSharedMemberAddress('/' + getLocale() + '/collections/' + collectionId, id)}
             className="ui-control inline-flex min-w-0 items-center font-medium text-primary underline underline-offset-4"
           >
@@ -116,10 +147,11 @@ function ReadingCheck({ row, forgotten }: { row: SessionNote; forgotten: () => v
           <Button
             type="button"
             className="ui-control h-auto whitespace-normal"
-            disabled={active && result === undefined}
+            ref={trigger}
+            aria-disabled={pending}
             variant="outline"
             onClick={() => {
-              setActive(true);
+              if (pending) return;
               setResult(undefined);
               setRetry(retry + 1);
             }}
