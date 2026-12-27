@@ -16,6 +16,7 @@ import { ResourceVisual } from './collection-resource-visual';
 import { coverSrc } from '../media/cover-src';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
+import { collectionSharedMemberAddress } from '../subject/collection-return';
 import { collectionComparisonHref, type CollectionComparisonDefinitions } from './collection-comparison/model';
 import { useCollectionComparisonReturn } from './collection-comparison/return';
 import {
@@ -76,6 +77,23 @@ export function CollectionReadActions({
     >
       {details}
     </ResourceDetails>
+  );
+}
+
+/** Only a canonical public occurrence address can open the surrounding reading order. */
+export function CollectionContextLink({ entryHref }: { entryHref: string }) {
+  const address = entryHref.split('#')[0]!;
+  return (
+    <a
+      href={address + (address.includes('?') ? '&' : '?') + 'view=context'}
+      className={buttonVariants({
+        variant: 'link',
+        className: 'ui-control max-w-full py-1.5 text-start whitespace-normal wrap-anywhere has-[>svg]:px-0',
+      })}
+    >
+      {m.collection_reading_find_in_collection()}
+      <ArrowRight aria-hidden className="rtl:rotate-180" />
+    </a>
   );
 }
 
@@ -167,7 +185,12 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
     returnSource,
     admitInitialReturn,
     pageReady,
+    !!shareMembers && !exactOccurrence,
   );
+  const missingEntryHref =
+    missingOccurrence && pageReady && shareMembers && !exactOccurrence
+      ? collectionSharedMemberAddress(shareMembers.pageHref, missingOccurrence)
+      : undefined;
   const detailId = useId();
   const finishedFilterId = useId();
   const [selection, setSelection] = useState<{
@@ -517,9 +540,12 @@ export function CollectionReadMembers<Member extends CollectionReadMember>({
         </p>
       ) : null}
       {missingOccurrence ? (
-        <p role="status" data-collection-return="missing-occurrence" className="text-sm text-muted-foreground">
-          {m.library_collection_return_missing_occurrence()}
-        </p>
+        <div className="flex min-w-0 flex-wrap items-center gap-x-4">
+          <p role="status" data-collection-return="missing-occurrence" className="text-sm text-muted-foreground">
+            {m.library_collection_return_missing_occurrence()}
+          </p>
+          {missingEntryHref && <CollectionContextLink entryHref={missingEntryHref} />}
+        </div>
       ) : null}
       {(visibleMemberCount > 0 || !!pageType) && !exactOccurrence && positionScope ? (
         <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 has-[>.sr-only:only-child]:contents">

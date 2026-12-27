@@ -1,4 +1,5 @@
 import { CollectionPageTrail, memberPageLabel, useCollectionPages } from './collection-page-trail';
+import { usePublicCollectionRestore } from './collection-public-reading/document';
 import { LibraryDisclosureSummary } from './disclosure-summary';
 import { CollectionApplicationFilter, SubjectApplicationsEditor } from './collection-applications';
 import { cn } from '@rezics/ui/utils';
@@ -333,6 +334,7 @@ function CollectionPageLifetime({
   const progressAvailable = useLibraryProgressNavigation();
   const mounted = useRef(false);
   const article = useRef<HTMLElement>(null);
+  usePublicCollectionRestore(article, page.provenance?.mode === 'anonymous');
   const returnToMember = useRef<string | null>(null);
   const editOrigin = useRef<string | null>(null);
   const [editedMember, setEditedMember] = useState<string | null>(null);

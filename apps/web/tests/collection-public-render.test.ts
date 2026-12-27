@@ -262,15 +262,16 @@ test('unlisted, later, filtered, preparing and unavailable results cannot export
 
 test('the public route loader stays anonymous and cache promotion needs a disclosed public result', async () => {
   const loader = Route.options.loader;
-  if (typeof loader !== 'function') throw new Error('Collection route has no loader');
+  if (!loader || typeof loader !== 'object') throw new Error('Expected a blocking Collection loader');
+  expect(loader.staleReloadMode).toBe('blocking');
   const queryClient = new QueryClient();
   const fetchQuery = spyOn(queryClient, 'fetchQuery').mockResolvedValue({ id: header.id });
   try {
-    await loader({
+    await loader.handler({
       params: { id: header.id },
       deps: {},
       context: { queryClient, credentialMode: 'session' },
-    } as Parameters<typeof loader>[0]);
+    } as Parameters<typeof loader.handler>[0]);
     expect(fetchQuery).toHaveBeenCalledTimes(1);
     expect(fetchQuery.mock.calls[0]![0]).toMatchObject({
       queryKey: ['collection-page', header.id, null, null, 'anonymous'],

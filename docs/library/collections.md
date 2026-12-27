@@ -145,10 +145,20 @@ Unlisting, withdrawal, deletion or lost source disclosure conceals the exact lan
 policy for every reader. The response is private and no-store. A restored document repeats admission before showing
 the occurrence again.
 
-An explicit return to the shared occurrence reads
+When opening a work from an unfiltered public guide, **Back to collection** and browser Back
+return to the original page and focus the same occurrence after a fresh read. A curator may
+have moved it while the reader was away. If that page no longer contains the occurrence,
+including after a cursor restart, **Find this entry in the Collection** opens its current
+surroundings. Keep the supplied page links usable even on an empty page. Never select another
+copy of the work or search successive pages for the missing one.
+
+That action and the same link on the exact landing each request
 `GET /v1/collections/:collectionId/members/:memberId/context` under the same anonymous public admission.
+Only the Collection ID, occurrence ID and optional display layout go into the localized Web link.
+The request runs on activation. The missing-entry message alone establishes no visibility.
 The ordered window contains the exact occurrence and up to four live positions on each side, using the existing
-curated order index. Current source admission can omit neighbors. The read releases its Collection snapshot
+curated order index. Current source admission can omit neighbors. When only the requested entry
+remains visible, show its complete note without assigning it first place. The read releases its Collection snapshot
 before resolving targets, then revalidates the Collection, order and exact bounded rows. A missing or
 undisclosed anchor conceals the whole window. Any ranked publication reader needs the exact occurrence in its
 currently selected complete publication. The installed dynamic publication reader exposes Subjects and has no
