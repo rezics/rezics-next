@@ -42,7 +42,9 @@ export type SubjectPublicationPageResult = {
   readerSubject: string;
   destination: ThreadComposerDestination;
   publication: ThreadPublication & { subjectId: string };
-  subject: Pick<ThreadSubject, 'id' | 'label' | 'labels'> & { artwork?: Pick<ThreadSubject, 'id' | 'cover' | 'types'> };
+  subject: Pick<ThreadSubject, 'id' | 'type' | 'label' | 'labels'> & {
+    artwork?: Pick<ThreadSubject, 'id' | 'cover' | 'types'>;
+  };
   place: CommunityDisplayContext['place'];
   existingReview?: OwnWorkReview;
 };
@@ -119,6 +121,7 @@ export async function loadSubjectPublicationPage(
       id: region.context.subjectId,
       label: region.context.subjectLabel,
       labels: work?.id === subjectId ? work.labels : {},
+      ...(work?.id === subjectId && work.type ? { type: work.type } : {}),
       ...(work?.id === subjectId && work.cover
         ? { artwork: { id: work.id, cover: work.cover, types: work.types } }
         : {}),

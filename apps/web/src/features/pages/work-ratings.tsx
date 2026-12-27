@@ -1,3 +1,4 @@
+import { ratingTargetGrain } from '@rezics/definitions/rating-target';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { releaseRatingType } from '../../ratings/work-sources-config';
@@ -112,9 +113,11 @@ export function WorkRatings({
   const publicAggregate = sources?.global.kind === 'ready' ? sources.global.value : undefined;
   const currentControl = control?.subjectId === subjectId && control.locale === locale ? control : null;
   const release = releaseRatingType(page?.subjectType);
-  const personal = !release && !overallOnCover && !realmPage ? currentControl : null;
+  const work = page?.subject === subjectId && ratingTargetGrain(page.subjectType) === 'work';
+  const evidenceControl = !release && !overallOnCover && !realmPage ? currentControl : null;
+  const personal = work && (!question || question.grain === 'work') ? evidenceControl : null;
   const { retryHref } = useRatingNavigation(subjectId);
-  const owned = featured?.subjectId === subjectId ? (release ? { ...featured, questions: [] } : featured) : undefined;
+  const owned = featured?.subjectId === subjectId ? (work ? featured : { ...featured, questions: [] }) : undefined;
   const press = owned?.press;
   const members = [...(owned?.realms ?? []), ...(press ? [press] : [])];
   const questions = owned?.questions ?? [];
@@ -206,7 +209,7 @@ export function WorkRatings({
             data={data}
             subject={subjectId}
             locale={locale}
-            control={personal}
+            control={evidenceControl}
           />
         </div>
       )}

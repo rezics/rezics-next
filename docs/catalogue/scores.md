@@ -34,7 +34,9 @@ Arrow keys move one quarter-star at a time. Select the number to type a score. E
 field accepts the nearest half point in range, rounding ties up. Escape or invalid input restores the
 previous draft. Only Clear removes the answer. Zero is a valid vote. Custom questions retain their own scales.
 
-In a book’s rating dialog, open **My questions**. Choose a saved criterion or **Add a question**.
+Open the individual book to rate it. Book series, comic series, manga volumes and editions have
+their own pages. In the book’s rating dialog, open **My questions** and choose a saved criterion or
+**Add a question**.
 For example, give *Characterization* the meaning “Do the characters’ decisions make sense as they change?”
 Save a whole number from 0 to 10. The question is available across books and each book has its own answer.
 Open it again to change or clear just that score. **Back to overall rating** returns to the separate star draft.

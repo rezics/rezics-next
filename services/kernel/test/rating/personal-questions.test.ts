@@ -41,7 +41,7 @@ test('a personal criterion keeps its meaning and independent, uncounted answers 
       expect(response.headers.get('cache-control')).toContain('no-store');
       const page = await json(response);
       expect(page.questions).toMatchObject([
-        { id, ...definition, grain: 'work', scale: { min: 0, max: 10, displayStep: 1 } },
+        { id, ...definition, grain: 'work', targetChanged: false, scale: { min: 0, max: 10, displayStep: 1 } },
       ]);
       return page.questions[0].answer;
     };
@@ -80,8 +80,13 @@ test('a personal criterion keeps its meaning and independent, uncounted answers 
         )
       ).subject.id;
     const second = await createSubject('schema:Book');
-    const edition = await createSubject('bf:Instance');
-    expect((await call('PUT', `${path}/${id}/answers/${edition}`, member, zero)).status).toBe(400);
+    for (const type of ['bf:Instance', 'schema:BookSeries', 'schema:ComicSeries', 'schema:PublicationVolume']) {
+      const target = await createSubject(type);
+      const directory = `${path}?targetId=${target}`;
+      expect((await call('GET', directory, member)).status).toBe(404);
+      expect((await call('GET', `${directory}&questionId=${id}`, member)).status).toBe(404);
+      expect((await call('PUT', `${path}/${id}/answers/${target}`, member, zero)).status).toBe(400);
+    }
     expect(
       (await json(await call('GET', `${path}?targetId=${second}&questionId=${id}`, member))).questions,
     ).toMatchObject([{ ...definition, answer: null }]);
@@ -131,6 +136,30 @@ test('a personal criterion keeps its meaning and independent, uncounted answers 
     const last = await json(await call('GET', prefix + suffix, member));
     expect(last.next).toBeNull();
     expect(new Set([...page.questions, ...last.questions].map((q) => q.id)).size).toBe(21);
+
+    // A type correction between visits leaves only the exact saved slot available to its owner.
+    const slot = `${path}/${id}/answers/${second}`;
+    const exact = `${prefix}&questionId=${id}`;
+    expect(await json(await call('PUT', slot, member, zero))).toEqual({ revision: 1 });
+    await system.database.admin.query(
+      `UPDATE semantic.subject SET type='schema:BookSeries', security_revision=security_revision+1
+       WHERE route=$1 AND subject_id=$2`,
+      [routeOf(second), second],
+    );
+    expect((await call('GET', prefix + suffix, member)).status).toBe(404);
+    expect((await call('GET', prefix + '&state=retired', member)).status).toBe(404);
+    expect((await call('GET', exact, outsider)).status).toBe(404);
+    expect((await json(await call('GET', exact, member))).questions).toMatchObject([
+      { id, targetChanged: true, answer: { units: 0, revision: 1 } },
+    ]);
+    const current = { expectedLifecycleRevision: 1, expectedRevision: 1 };
+    expect((await call('PUT', slot, member, { ...current, units: 6 })).status).toBe(400);
+    expect((await call('PUT', slot, outsider, { ...current, units: null })).status).toBe(404);
+    expect(await json(await call('PUT', slot, member, { ...current, units: null }))).toEqual({ revision: 2 });
+    expect((await json(await call('GET', exact, member))).questions).toMatchObject([
+      { id, targetChanged: true, answer: { units: null, revision: 2 } },
+    ]);
+    expect(await read()).toEqual({ units: 5, revision: 4 });
   } finally {
     await driver.close();
     await closeCommunityDrivers();

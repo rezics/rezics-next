@@ -1,3 +1,4 @@
+import { ratingTargetGrain } from '@rezics/definitions/rating-target';
 import type { Pool } from 'pg';
 import { authoritativeTimeValue, commandAttemptDeadline } from '../command/command.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
@@ -132,6 +133,9 @@ export function personalQuestions(deps: Dependencies) {
             resolvedTargetId: terminal,
           });
           if (admission.status === 'pending') throw new IdentityRatingAdmissionPendingError(targetId, admission.reason);
+          // Only an existing answer on the original key survives a redirect or a change of grain.
+          const targetChanged = terminal !== targetId || ratingTargetGrain(admission.subjectType) !== 'work';
+          if (targetChanged && questionId === undefined) throw new ProblemError('not_found');
           const rows = await selectQuestions.run(client, {
             route,
             owner_id: accountId,
@@ -140,13 +144,15 @@ export function personalQuestions(deps: Dependencies) {
             question_id: questionId ?? null,
             state: selectedState,
           });
-          if (questionId !== undefined && !rows.length) throw new ProblemError('not_found');
+          if (questionId !== undefined && (!rows.length || (targetChanged && rows[0]!.revision === null)))
+            throw new ProblemError('not_found');
           const questions = rows.slice(0, 20).map((row) => ({
             id: row.id,
             label: row.label,
             meaning: row.meaning!,
             lifecycle: { state: row.state as QuestionLifecycleState, revision: row.lifecycleRevision! },
             grain: 'work' as const,
+            targetChanged,
             scale: { min: 0, max: 10, displayStep: 1 } as const,
             answer: row.revision === null ? null : { units: row.units, revision: row.revision },
           }));

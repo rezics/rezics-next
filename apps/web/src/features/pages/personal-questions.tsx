@@ -179,7 +179,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
     void send({ kind: 'read', state, ...(next && { cursor: next }) });
   }
   function save(units: number | null) {
-    if (!question) return;
+    if (!question || (question.targetChanged && units !== null)) return;
     void send({
       kind: 'answer',
       questionId: question.id,
@@ -210,7 +210,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
   const answer = question?.answer;
   const retired = question?.lifecycle.state === 'retired';
   const retiredList = section === 'retired';
-  const backToOverall = denied || (step === 'list' && !retiredList);
+  const backToOverall = denied || question?.targetChanged || (step === 'list' && !retiredList);
   const sameName = page?.questions.filter((item) => item.label === question?.label).map((item) => item.id) ?? [];
   return (
     <>
@@ -459,11 +459,21 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                 question && (
                   <>
                     <div hidden={confirm !== null} className="min-w-0 space-y-2">
-                      {retired ? (
+                      {retired || question.targetChanged ? (
                         <>
-                          <p role="status" className="text-sm">
-                            {m.rating_personal_retired_detail({}, options)}
-                          </p>
+                          {question.targetChanged ? (
+                            answer?.units != null && (
+                              <p role="status" className="text-sm">
+                                {edit === 'available'
+                                  ? m.library_my_ratings_clear_only({}, options)
+                                  : m.subject_rating_control_unavailable({}, options)}
+                              </p>
+                            )
+                          ) : (
+                            <p role="status" className="text-sm">
+                              {m.rating_personal_retired_detail({}, options)}
+                            </p>
+                          )}
                           <p className="font-medium tabular-nums">
                             {m.rating_personal_heading({}, options)} ·{' '}
                             {answer?.units == null
@@ -471,7 +481,7 @@ function Visit({ binding, returnTo, retry, disabled, children, credential }: Pro
                               : answer.units + ' / 10'}
                           </p>
                           <div className="flex flex-wrap gap-2">
-                            {manage === 'available' && (
+                            {!question.targetChanged && manage === 'available' && (
                               <Button
                                 className="ui-control min-h-11"
                                 type="button"

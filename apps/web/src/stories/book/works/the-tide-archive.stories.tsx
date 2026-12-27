@@ -29,6 +29,19 @@ export const Home: Story = {
   },
 };
 
+export const SignedInSeries: Story = {
+  name: 'Signed-in reader · Global series',
+  render: () => <BookStory subject="series" />,
+  play: async (context) => {
+    await atView(context, 'overview');
+    await expect(
+      await within(context.canvasElement).findByRole('heading', { level: 1, name: bookSeries.label }),
+    ).toBeVisible();
+    await expect(context.canvasElement.querySelector('[data-slot="rating-control-reserved"]')).toBeNull();
+    await expect(context.canvasElement.querySelector('[data-slot="book-rating-personal"]')).toBeNull();
+  },
+};
+
 export const Contents: Story = {
   render: () => <BookStory subject="series" view="contents" realm />,
   play: async (context) => {

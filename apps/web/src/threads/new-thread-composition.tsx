@@ -84,6 +84,7 @@ type NewThreadCompositionProps = {
   meeting?: DiscussionMeeting & { readId: string };
   presetSubject?: string;
   presetSubjectTitle?: string;
+  presetSubjectType?: string | undefined;
   reviewArtwork?: SubjectPublicationPageResult['subject']['artwork'];
   existingReview?: SubjectPublicationPageResult['existingReview'];
   publication: ThreadPublication;
@@ -123,6 +124,7 @@ function NewThreadEditor({
   meeting,
   presetSubject,
   presetSubjectTitle,
+  presetSubjectType,
   reviewArtwork,
   existingReview,
   subjectRoot,
@@ -537,6 +539,7 @@ function NewThreadEditor({
                 standard={
                   <ReviewRating
                     subjectId={subjectId}
+                    subjectType={presetSubject === subjectId ? presetSubjectType : undefined}
                     disabled={!editable}
                     citation={standard}
                     onChange={setStandard}

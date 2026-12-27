@@ -1,3 +1,4 @@
+import { ratingTargetGrain } from '@rezics/definitions/rating-target';
 import { identityPeers } from '@rezics/ui/short-identifier';
 import { IdentifierDetail, ResourceIdentifier } from '../../resource-identifier';
 import { ResourceDetails } from '../../resource-details';
@@ -224,6 +225,7 @@ export function RatingsView({
 }) {
   const options = { locale: locale as never };
   const recovery = useContext(RatingsRecoveryContext);
+  const page = useContext(OverviewContext);
   const title = m.subject_ratings({}, options);
   const { reviewsHref } = useRatingNavigation(subject);
   if (!data) return <RatingsFailure id={id} subject={subject} locale={locale} />;
@@ -253,7 +255,11 @@ export function RatingsView({
     </RatingSourceStatus>
   );
   const threshold = question && ['episode', 'character'].includes(question.grain) ? 10 : 5;
-  const hasPersonalAnswer = !control && supplied && supplied.own !== null && question;
+  // Standalone previews supply their own control. A mounted page must match the current target and grain.
+  const showAnswer = control
+    ? control.subjectId === subject &&
+      (!page || (page.subject === subject && ratingTargetGrain(page.subjectType) === question?.grain))
+    : supplied && supplied.own !== null;
 
   const displayNumber = question ? voteDisplayNumber(locale, question) : null;
   return (
@@ -270,7 +276,7 @@ export function RatingsView({
           </p>
         ) : undefined,
       )}
-      <div className={`grid min-w-0 gap-5 ${question && (control || hasPersonalAnswer) ? 'lg:grid-cols-2' : ''}`}>
+      <div className={`grid min-w-0 gap-5 ${question && showAnswer ? 'lg:grid-cols-2' : ''}`}>
         <section aria-labelledby={`${id}-public`} data-slot="rating-public" className="min-w-0 space-y-4 border-y py-5">
           <h3 id={`${id}-public`} data-slot="rating-global" className="text-sm font-medium text-muted-foreground">
             {m.rating_population_source_global({}, options)}
@@ -307,7 +313,7 @@ export function RatingsView({
             <RatingDistribution figure={globalFigure} headline={headline} question={question} locale={locale} />
           )}
         </section>
-        {question && (control || hasPersonalAnswer) ? (
+        {question && showAnswer ? (
           <section
             aria-labelledby={`${id}-personal`}
             data-slot="rating-personal"

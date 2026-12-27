@@ -37,7 +37,9 @@ owns what appears and what survives a change.
   the dedicated page's rating queries. A private author subset changes rows without changing the public score.
   Return focus only after the mounted reading becomes current. Keep the active control visible as the Post loads.
 - One `BookRatingProvider` owns the standard vote, pending state and recovery with the Subject actions,
-  including the Game lead. The section binds one `WriteReviewLink` to the Subject, place and reading.
+  including the Game lead. Match the exact Subject against the [rating grains](../../../../../services/kernel/src/rating/docs/votes.md#target-types).
+  A series can share the book layout without a work editor. Only the bound Book opens **My questions**.
+  The section binds one `WriteReviewLink` to the Subject, place and reading.
   An absent personal rating control leaves valid sign-in advice usable.
 
 A public Global read can supply sign-in advice for a signed-in visitor. The browser session determines

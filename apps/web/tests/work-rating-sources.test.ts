@@ -20,6 +20,7 @@ function kernel({
   grain = 'work',
   target = work,
   type = 'schema:Book',
+  types = [type],
   denied = false,
 } = {}) {
   const calls: Request[] = [];
@@ -58,7 +59,7 @@ function kernel({
       if (url.pathname === `/v1/subjects/${work}`)
         return Response.json({
           subject: { id: target, type },
-          summary: { id: target, type, types: [type], creativeWork: type !== 'rezics:SoftwareRelease' },
+          summary: { id: target, type, types, creativeWork: type !== 'rezics:SoftwareRelease' },
         });
       if (url.pathname.startsWith('/v1/realms/')) {
         const realm = url.pathname.split('/').pop();
@@ -219,6 +220,7 @@ test('withdrawal, stale definitions, releases and redirects stop the custom comm
     { target: other },
     { type: 'bf:Instance' },
     { type: 'schema:Episode' },
+    { type: 'schema:PublicationVolume', types: ['schema:PublicationVolume', 'schema:Book'] },
     { questionRealm: other },
   ]) {
     const { native, calls } = kernel(flags);

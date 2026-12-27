@@ -1,4 +1,5 @@
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { ratingTargetGrain } from '@rezics/definitions/rating-target';
 import { saveLinkFacts } from '../../library/save-link-target';
 import { SubjectConnections } from '../../features/pages/subject-connections-view';
 import { contextHref } from '../../features/pages/context-navigation';
@@ -106,7 +107,7 @@ export function SubjectOverview({
     view: 'overview',
     session: browserSession,
     enabled: currentReader,
-    includeOwnRating: ratingAdmission === 'available',
+    includeOwnRating: ratingAdmission === 'available' && ratingTargetGrain(coverRead?.subject.type) === 'work',
   });
   const reader = personal.reader;
   const ownRating =

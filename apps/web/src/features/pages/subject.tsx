@@ -1768,6 +1768,7 @@ export function SubjectPage({
     (readingOverview || (overview && !framed && !page.account && typeof reviewNode === 'string')) && read
       ? {
           subjectId: read.subject.id,
+          subjectType: read.subject.type,
           locale,
           returnTo:
             currentHref ??
@@ -3379,10 +3380,7 @@ export function SubjectPage({
   return (
     <ReviewSummarySelection.Provider value={reviewSummary}>
       <AboutPostProvider value={introduction}>
-        {workVisit &&
-        !bookEdition &&
-        read?.subject.type !== 'rezics:SoftwareRelease' &&
-        page.context?.population.kind !== 'realm' ? (
+        {workVisit && !bookEdition && page.context?.population.kind !== 'realm' ? (
           <BookRatingProvider {...workVisit}>{scopedSurface}</BookRatingProvider>
         ) : (
           scopedSurface

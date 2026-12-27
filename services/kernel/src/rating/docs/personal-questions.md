@@ -14,8 +14,10 @@ question has a reader-home ID, `personal = true`, that reader as owner and no Re
 meaning, work grain, revision 1 and literal 0–10 integer scale fixed. Two labels can be identical.
 Reuse a definition by ID after reading its meaning. Create another definition to change the criterion.
 A score stays on the exact original Subject. A redirect never silently moves it onto another book.
-A readable old key can still be cleared by revision. New scores require a current
-[work target](votes.md#target-types).
+New scores and directory pages require the requested ID to be its own live
+[work target](votes.md#target-types). A shared page layout or an absent standard vote establishes
+no eligibility. The [book dialog](../../../../../apps/web/src/features/pages/cover-rating.tsx) opens
+**My questions** only for its bound `schema:Book`.
 
 The [database](../../../db/rating/migrations/20261225185306_rating_baseline.sql) pairs votes with the
 question’s personal flag, checks the owner, forces a private audience and forbids a counted target.
@@ -39,6 +41,13 @@ body on uncertain retries. A fresh edit takes a fresh key.
 | GET `/v1/me/rating-questions` | Required `targetId`. List by `state` (default `active`) and optional `cursor`, or read exactly one `questionId` in either state. Returns definitions and current answers for that Subject. | [One owner keyset](../personal-question-page.sql) reads at most 21 definitions and 21 indexed answer probes including misses. Return 20 and bind the continuation to the last returned ID, account, credential scope, Subject, state and partition epoch. An exact ID reads at most one. |
 | PUT `/v1/me/rating-questions/{questionId}/lifecycle` | Required destination `state` and `expectedLifecycleRevision`. Returns the question ID and lifecycle. | One [conditional definition update](../personal-question-transition.sql), one receipt and one account event. A miss does one exact owner check for 404 or 409. No answer scans or population jobs. |
 | PUT `/v1/me/rating-questions/{questionId}/answers/{targetId}` | Required `units`, `expectedRevision` and `expectedLifecycleRevision`. Returns the committed revision. | One question lock, an exact revision probe when supplied, one [conditional upsert](../personal-answer-set.sql), owner and foreign-key checks, one receipt and one account event. No Realm enumeration. |
+
+Check the live target again on every page, including continuations and retired questions. If it
+redirects or changes to an unsupported grain, return 404 before scanning the directory. An exact
+`questionId` read can still return the owner's recorded answer on the original Subject, including
+a cleared revision. Set `targetChanged: true` on that result and offer only a confirmed clear of
+the existing score. An unanswered pair returns 404. Both reads and clears still require current
+account and Subject access. All applicable results carry `targetChanged: false`.
 
 Absent answers use `answer: null` and take `expectedRevision: null` on first save. Zero is an
 answer. To clear, send null units with the observed revision. Retain that tombstone and require

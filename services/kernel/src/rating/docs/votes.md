@@ -56,9 +56,10 @@ can recount them; one vote never becomes two.
 
 ## Target types
 
-Use the [exact type map](../question-target.ts). The type comes from Semantic’s live terminal row during
-admission, including guarded writes, reapplying a value and changing visibility. No caller supplies the
-type. A non-null score on the wrong grain fails with an invalid target before any vote or counting effect.
+Web and Kernel use the same [exact type map](../../../../../packages/definitions/src/rating-target.ts).
+The [Kernel check](../question-target.ts) uses Semantic’s live terminal row during admission, including
+guarded writes, reapplying a value and changing visibility. No caller supplies the type.
+A non-null score on the wrong grain fails with an invalid target before any vote or counting effect.
 This includes zero. An exact receipt remains a replay of the original decision. A clear still requires
 the ordinary authority, target identity and applicable revision checks.
 
@@ -70,6 +71,9 @@ the ordinary authority, target identity and applicable revision checks.
 | Episode | [Episode](../../../../../packages/definitions/catalogue/anime.yaml) | Only `schema:Episode`. A chapter, scene or season is a different unit. |
 | Character | [Fictional character](../../../../../packages/definitions/catalogue/character.yaml) | Only `wd:Q95074`. Characterization of a book answers a work question. A score for one named character answers a character question. |
 
+The [book series](../../../../../packages/definitions/catalogue/series.yaml) and
+[manga](../../../../../packages/definitions/catalogue/manga.yaml) readers share the book layout.
+`schema:BookSeries`, `schema:ComicSeries` and `schema:PublicationVolume` have no work rating grain.
 Broad CreativeWork inheritance, labels and URL shape cannot distinguish those grains. Other types are
 unsupported until their catalogue semantics warrant a decision. [Repair](identity-repair.md) checks the
 destination again before placing a count. A terminal clear can still win over an older redirected vote.
