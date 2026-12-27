@@ -51,44 +51,53 @@ export function catalogueIndexZoneConfiguration({
     const ranked = sort === 'collections';
     const sortRoute = ranked ? (recentOnly ? 'recent' : 'titles') : recentOnly ? 'recent/popular' : 'popular';
     const yearRoute = recentOnly ? (ranked ? 'popular' : 'titles') : ranked ? 'recent/popular' : 'recent';
+    const list = (node: string, order: 'name' | 'collections'): CompositionNode => ({
+      type: 'TypeList',
+      props: {
+        id: node,
+        title: order === 'collections' ? byCollections : byName,
+        types: [source.type],
+        filter: recentOnly ? { and: [condition, published] } : condition,
+        sort: order,
+        limit: route ? 24 : 6,
+        paged: true,
+      },
+    });
+    const tabs = route === 'titles';
+    const order = tabs ? undefined : option('order', ranked ? byName : byCollections, sortRoute);
+    const year = recent && option('year', recentOnly ? allYears : recent, yearRoute);
     const content: CompositionNode[] = [
       { type: 'Heading', props: { id: 'title', level: 1, text: recentOnly && recent ? recent : labels } },
-      base
+    ];
+    if (base) {
+      content.push({
+        type: 'LinkGrid',
+        props: {
+          id: 'browse',
+          links: [
+            ...(order ? [{ label: order.props.title, href: base + '/' + sortRoute }] : []),
+            ...(year ? [{ label: year.props.title, href: base + '/' + yearRoute }] : []),
+            { label: about, href: '/subjects/' + encodeURIComponent(source.subjectId) },
+          ],
+        },
+      });
+    } else if (order && year) {
+      content.push({ type: 'Columns', props: { id: 'browse', split: 'even', start: [order], end: [year] } });
+    } else if (order) content.push(order);
+    else if (year) content.push(year);
+    content.push(
+      tabs
         ? {
-            type: 'LinkGrid',
+            type: 'ListTabs',
             props: {
-              id: 'browse',
-              links: [
-                { label: ranked ? byName : byCollections, href: base + '/' + sortRoute },
-                ...(recent ? [{ label: recentOnly ? allYears : recent, href: base + '/' + yearRoute }] : []),
-                { label: about, href: '/subjects/' + encodeURIComponent(source.subjectId) },
-              ],
+              id: 'order',
+              title: allTitles,
+              active: 'titles',
+              children: [list('titles', 'name'), list('popular', 'collections')],
             },
           }
-        : !recent
-          ? option('order', ranked ? byName : byCollections, sortRoute)
-          : {
-              type: 'Columns',
-              props: {
-                id: 'browse',
-                split: 'even',
-                start: [option('order', ranked ? byName : byCollections, sortRoute)],
-                end: [option('year', recentOnly ? allYears : recent, yearRoute)],
-              },
-            },
-      {
-        type: 'TypeList',
-        props: {
-          id: 'titles',
-          title: ranked ? byCollections : byName,
-          types: [source.type],
-          filter: recentOnly ? { and: [condition, published] } : condition,
-          sort,
-          limit: route ? 24 : 6,
-          paged: true,
-        },
-      },
-    ];
+        : list('titles', sort),
+    );
     if (!route) {
       content.push(option('catalogue', recent ? allYears : allTitles, 'titles'));
       if (features.length)

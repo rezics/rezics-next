@@ -33,6 +33,11 @@ async fn open_manuscript(
 }
 
 #[tauri::command]
+fn release_manuscript(files: State<'_, ManuscriptFiles>, handle: String) -> FileResult<()> {
+    files.release(&handle)
+}
+
+#[tauri::command]
 async fn save_manuscript(
     files: State<'_, ManuscriptFiles>,
     handle: String,
@@ -99,6 +104,7 @@ fn main() {
         )
         .invoke_handler(tauri::generate_handler![
             open_manuscript,
+            release_manuscript,
             save_manuscript,
             save_manuscript_as
         ])

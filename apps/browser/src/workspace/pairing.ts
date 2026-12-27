@@ -5,7 +5,7 @@ import { edit, readLibrary, workspace, type Item, type Layout, type Library, typ
 import { assertWorkspaceTab, createWorkspaceTab, TabAlreadyOpened } from './tabMembership';
 
 type Tab = chrome.tabs.Tab;
-type NoteLink = Pick<ResearchNote, 'id' | 'name' | 'updated'> & { kind: 'note' };
+type NoteLink = Pick<ResearchNote, 'id' | 'name' | 'body' | 'updated'> & { kind: 'note' };
 export type LayoutItem = Item | NoteLink;
 export type Target = LayoutItem | Tab;
 export const layoutLimit = 16;
@@ -53,7 +53,7 @@ export function layoutItems(space: Workspace) {
       items.set(item.id, item);
   }
   for (const item of space.items) add(item);
-  for (const { id, name, updated } of space.notes ?? []) add({ id, name, updated, kind: 'note' });
+  for (const { id, name, body, updated } of space.notes ?? []) add({ id, name, body, updated, kind: 'note' });
   return items;
 }
 

@@ -1909,6 +1909,7 @@
         "apps/web/src/community/index.ts",
         "apps/web/src/community/realm-catalogue-entry.ts",
         "apps/web/src/community/realm-reading-return.ts",
+        "apps/web/src/media/copy-link.tsx",
         "apps/web/src/media/share-link-field.tsx",
         "apps/web/src/media/cover-src.ts",
         "apps/web/src/media/summary.ts",

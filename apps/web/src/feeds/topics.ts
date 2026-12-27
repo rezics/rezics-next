@@ -1,5 +1,5 @@
 import type { SidebarSettings } from '@rezics/client';
-import type { BookSelection } from '@rezics/composition';
+import type { ListSelection as PageSelection } from '@rezics/composition';
 import type { SubjectSummary } from '../media/summary';
 import type { SearchLoaderDeps } from '../search/search-params';
 
@@ -56,11 +56,11 @@ export function topicQuery({ terms, zone }: Topic): TopicQuery {
   };
 }
 
-export function zoneListSelection(zone: TopicZone): BookSelection | undefined {
+export function zoneListSelection(zone: TopicZone): PageSelection | undefined {
   return zone.group ? { tabs: { [zone.group]: zone.node } } : undefined;
 }
 
-export function topicSelection(zone: TopicZone, terms: Predicate[]): BookSelection {
+export function topicSelection(zone: TopicZone, terms: Predicate[]): PageSelection {
   return {
     ...zoneListSelection(zone),
     filters: terms.map(({ property, scheme, concept }) => ({ property, scheme, concept, node: zone.node })),

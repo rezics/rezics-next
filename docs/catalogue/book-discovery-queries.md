@@ -9,8 +9,9 @@ Use the list’s [published meaning](../book-discovery.md#what-each-list-measure
 Keep the configured page on `POST /v1/zones/{id}:readPage`. Evolve the shared registry, validation,
 planner, Zone reader, generated client and [visit parser](../../apps/web/src/zones/visit.ts) together.
 The [request contract](../../services/kernel/src/zones/contract.ts) accepts a
-[selection](../../packages/composition/src/book-selection.ts) with up to 16 group choices and
-16 filters. Each choice names a declared child by ID. Each filter names an active Book list,
+[selection](../../packages/composition/src/list-selection.ts) with up to 16 group choices and
+16 filters. Each choice names a declared [list or feed](../../packages/composition/reads.md#list-tabs-and-work-filters)
+by ID. Each filter names an active non-geographic Work-only list,
 a keyword or genre property, a scheme and a Concept. Combine the filters with the list's
 fixed predicate. Keep order and source in the saved configuration. Each property has eight shortcuts.
 Reserve places for selected terms that still have an eligible Work in that list. Match the exact
@@ -115,7 +116,10 @@ The [read planner](../../packages/composition/src/reads.ts) allows 16 distinct r
 slots. It walks the selected child of each tab group. A feed references a Book TypeList outside
 the tabs and accepts 1–12 rows. New Serials, Updated, Latest Chapters and Recent Reviews each charge two slots
 per row. The [Zone reader](../../services/kernel/src/zones/page-runtime.ts) also reserves 16 slots for
-the count-free classification menu when a catalogue is present.
+the count-free classification menu when a catalogue is present. Among active non-geographic
+Work-only lists, prefer `works`, then a paged list, then the first tab, selected filter target
+or active feed source in document order. Switching Game tabs beside an ordinary Work preview
+leaves that preview without a classification menu.
 
 This example uses a six-work source and the most expensive active tab in each group. The menu
 adds one request-local read to the nine Composition reads, for ten reads in total. The table

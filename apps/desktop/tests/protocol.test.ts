@@ -6,8 +6,10 @@ import {
   isTrustedNavigation,
   launchLinkFromArguments,
   parseBookChapterLink,
+  parseLaunchLink,
   parseSubjectLink,
 } from '../src/protocol';
+import { workspaces, workspaceUrl } from '../src/workspace-menu';
 
 const webOrigin = 'https://rezics.com';
 const authOrigin = 'https://auth.rezics.com';
@@ -28,6 +30,23 @@ test('keeps each development origin pair in its own persistent profile', () => {
   expect(developmentProfileName(web, auth)).toBe(profile);
   expect(developmentProfileName('http://127.0.0.1:3001', auth)).not.toBe(profile);
   expect(developmentProfileName(web, 'http://127.0.0.1:4201')).not.toBe(profile);
+});
+
+test('workspace commands carry only a supported locale from the current Website', () => {
+  const web = 'http://127.0.0.1:3000';
+  const page = `${web}/zh-Hant${overview}?cursor=private#reply`;
+  expect(workspaceUrl(web, '/studio/conversations', page)).toBe(`${web}/zh-Hant/studio/conversations`);
+  for (const source of [undefined, web + '/zz/drafts', web + '/subjects/ja', authOrigin + '/fr/login']) {
+    expect(workspaceUrl(web, '/knowledge', source)).toBe(web + '/knowledge');
+  }
+});
+
+test('workspace destinations stay outside pasted and registered links', () => {
+  for (const { path } of workspaces) {
+    for (const link of [webOrigin + path, app + '/fr' + path]) {
+      expect(parseLaunchLink(link, webOrigin)).toBeUndefined();
+    }
+  }
 });
 
 describe('Desktop Subject links', () => {

@@ -54,7 +54,7 @@ It opens the private naming step. **Create Zone** still offers every starter.
 The starter picker is available before sign-in. Only a known starter ID can be carried through login
 in the creation URL. Names stay out of URLs and can be entered after sign-in. Returning selects the
 starter without submitting anything. The list and existing-site editor require sign-in before loading.
-Show Simple page separately from catalogue starters and list each starter’s pages before selection.
+Group Simple page and Two-page guide separately from catalogue starters. List each starter’s pages before selection.
 Distinguish catalogue pages with a configured list from those that start with introductory text alone.
 A saved scope does not imply that every page contains a list.
 Before the name fields, the starter picker announces Home and the selected starter’s exact page paths
@@ -65,11 +65,25 @@ owned layout keeps its source revision and starts with empty names, without a st
 
 Simple page starts with an empty Home, no mounts and no saved scopes. Owners can write a plain title
 and text directly on an empty or simple page. These fields edit ordinary Heading and Text blocks.
+Opening **Edit blocks** keeps each untagged title or paragraph in its original text field. Choose its
+original language to add translations. Changing the interface or site name language never tags existing text.
+
+**Two-page guide** starts with Home and `/guide`. A local Section on Home links to the second page.
+Write the introduction and the reading order in **Writing language**. Switching languages opens the
+selected translation or blank fields. Clearing a translation leaves other languages intact. Saved reader
+links use the interface language. Renaming the second page also updates the local link when saved.
+
+Each creation makes an independent private Zone with its own ID and ordinary creator grants.
+Two teachers can choose this starter and use the same paths. One teacher’s edits and access grants
+stay on that teacher’s site. Publishing applies to both pages. Check guest access separately on each
+saved page you intend to share. Choosing a starter never reads or copies another author’s site.
+
 Check every page of the admitted configuration, up to 16, when deciding whether to start with writing.
-When all pages fit these fields and the site has no mounts or saved scopes, read just the configuration
-and viewer actions. **More site settings** opens paths, names, appearance, blocks and source choices.
-Keep the selected page and unsaved text across that same-revision read. Other layouts and multilingual
-blocks start with the full editor. Choosing a starter supplies no persistent editing mode.
+For plain sites and linked guides with compatible translations, read just the configuration and viewer
+actions. A guide can end Home with a local Section link with no child blocks. Other layouts, saved
+scopes and Collection mounts open the full editor. **More site settings** opens paths, names,
+appearance, blocks and source choices. Keep the selected page and unsaved text across that
+same-revision read. Choosing a starter supplies no persistent editing mode.
 
 Catalogue starters copy `packages/definitions/presentation/*/zone.json` into an ordinary
 private create with saved pages, saved scopes and empty mounts. Later releases leave the
@@ -160,6 +174,13 @@ Replace and Remove affect one direct, single-item condition at a time. Groups, m
 and other expressions remain in the advanced filter. A malformed expression must be corrected there
 before adding a condition. Each choice is one undoable field edit. Save the configuration before
 previewing it. Under **Saved lists and filters**, Edit returns to that block’s list conditions.
+
+Add **List tabs** to offer [two to eight choices](../../packages/composition/reads.md#list-tabs-and-work-filters)
+in one place. The initial pair copies the types and conditions of the first standalone list without
+a location filter and orders them by name and public Collection count. With no such list, the editor
+starts with the first type shortcut. Edit each child independently, name the group and choose its
+default. Readers load one child at a time. Keep geographic lists outside tabs. A book feed still
+needs a separate Work-only source on this page.
 
 The complete saved definition contains at most 16 pages including Home, 16 saved scopes and
 16 distinct Collection mounts. Each document admits 65,536 canonical UTF-8 bytes, 256 nodes,

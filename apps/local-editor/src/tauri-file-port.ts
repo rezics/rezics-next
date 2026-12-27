@@ -3,6 +3,7 @@ import type { LocalFile, LocalFilePort, OpenedManuscript, SaveManuscript } from 
 
 export const tauriFiles: LocalFilePort = {
   open: () => invoke<OpenedManuscript | null>('open_manuscript'),
+  release: (handle) => invoke<void>('release_manuscript', { handle }),
   save: (handle, source) => invoke<SaveManuscript>('save_manuscript', { handle, source }),
   saveAs: (suggestedName, source) => invoke<LocalFile | null>('save_manuscript_as', { suggestedName, source }),
 };

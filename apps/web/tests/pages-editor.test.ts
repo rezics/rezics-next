@@ -4,6 +4,8 @@ import {
   editorConfig,
   fromComposition,
   listOrderLabels,
+  listTabChoices,
+  bookSources,
   publishErrors,
   toComposition,
 } from '../src/features/pages/editor-config.ts';
@@ -96,8 +98,8 @@ test('publishing refuses a document the platform would refuse', () => {
   expect(errors.length).toBeGreaterThanOrEqual(2);
 });
 
-test('inserting Books groups gives each group its own active list and preserves the selected order through reload', () => {
-  const insert = (id: string) => ({ type: 'BookTabs', props: { id, ...config.components.BookTabs!.defaultProps } });
+test('inserting list groups gives each group its own active list and preserves the selected order through reload', () => {
+  const insert = (id: string) => ({ type: 'ListTabs', props: { id, ...config.components.ListTabs!.defaultProps } });
   const data = fromComposition(sourcePage);
   data.content.push(insert('one'), insert('two'));
   const page = toComposition(data);
@@ -126,6 +128,25 @@ test('inserting Books groups gives each group its own active list and preserves 
     pointer: '/content/1/props/active',
     code: 'invalid',
   });
+});
+
+test('a new group keeps the draft list type and predicate while the picker excludes geographic children', () => {
+  const filter = { statement: { property: 'rezics:distributedOn', in: ['0193cb00-0001-7000-8000-000000000001'] } };
+  const types = ['schema:VideoGame', 'schema:SoftwareApplication'];
+  const source = { type: 'TypeList', props: { id: 'store', title: 'Store', types, filter, sort: 'name', limit: 6 } };
+  const page = { root: { props: {} }, content: [source] };
+  const editor = editorConfig(platformRegistry, { locale: 'en', currentDocument: () => page });
+  const draft = fromComposition(page);
+  const props = { ...editor.components.ListTabs!.defaultProps, id: 'order' };
+  draft.content.push({ type: 'ListTabs', props });
+  const saved = toComposition(draft);
+  expect(validateComposition(platformRegistry, saved)).toEqual([]);
+  expect(bookSources(platformRegistry, saved, 'en')).toEqual([]);
+  expect(saved.content[1]!.props.children).toMatchObject([{ props: { types, filter } }, { props: { types, filter } }]);
+  const children = fromComposition(saved).content[1]!.props.children as { props: Record<string, unknown> }[];
+  expect(listTabChoices(children, 'en').map(({ value }) => value)).toEqual(children.map(({ props }) => props.id));
+  children[0]!.props.geo = JSON.stringify({ window: { kind: 'radius', center: [0, 0], radiusMeters: 500 } });
+  expect(listTabChoices(children, 'en').map(({ value }) => value)).toEqual([children[1]!.props.id]);
 });
 
 test('a Book feed binds a live independent source at insertion and never substitutes a removed source on reload', () => {

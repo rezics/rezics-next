@@ -67,6 +67,7 @@ test.each([
   'apps/browser-scripts/src/scripts-manager.tsx',
   'apps/browser-scripts/examples/quotation.user.js',
   'scripts/storybook/toolbar.ts',
+  'apps/web/scripts/browser-chunks.ts',
   'apps/web/scripts/storybook-publication.ts',
   'apps/web/scripts/storybook-metadata.ts',
 ])('%s invalidates only the Storybook artifacts that use it', async (input) => {
@@ -74,6 +75,7 @@ test.each([
   try {
     for (const path of [
       'apps/web/scripts/screenshots.ts',
+      'apps/web/scripts/browser-chunks.ts',
       'apps/web/scripts/message-imports.ts',
       'apps/web/scripts/paraglide-vite.ts',
       'apps/web/scripts/storybook-artifact.ts',

@@ -3,6 +3,8 @@ import { ResourceIdentifier } from '../resource-identifier';
 import type { MenuEntry } from '@rezics/ui/menu';
 import { ResourceMoreActions } from '../report/content-actions';
 import { PreviewImages } from '../editor/preview-images';
+import { BoardArrival } from './subject-boards/board-arrival';
+import { boardReturnHref, type BoardCitation } from './subject-boards/board-source';
 import { PreviewScope } from './subject-boards/preview-scope';
 import { renderSubjectExtension } from './subject-boards/reader';
 import { PostImageSources } from './document-image-credit';
@@ -39,6 +41,7 @@ export function ExactRevisionView({
   identity,
   page,
   historyReturn,
+  board,
   comparison = false,
   onRetry,
   readingIdentity,
@@ -48,6 +51,7 @@ export function ExactRevisionView({
   page: ExactRevisionState;
   /** Omitted for direct entry, null when the incoming selection could not be restored. */
   historyReturn?: HistoryReturnTarget | null;
+  board?: BoardCitation | undefined;
   comparison?: boolean;
   onRetry?: () => void;
   readingIdentity?: unknown;
@@ -69,8 +73,10 @@ export function ExactRevisionView({
           .map(standardBookReviewRating)
           .find((value) => value !== undefined)
       : undefined;
-  const returnHref =
+  const intent = board ? { occurrenceId: board.occurrenceId, revisionId: identity.revisionId } : undefined;
+  const postHref =
     page.state === 'ready' ? threadLocation(locale, page.thread, undefined, page.revision.id) : undefined;
+  const returnHref = postHref && intent ? boardReturnHref(postHref, intent) : postHref;
   const verification = page.state === 'ready' ? page.verification : undefined;
   const realm = page.state === 'ready' ? page.rulesRealm : undefined;
   const realmHref = realm ? `/${locale}${realmHomePath(realm.id)}` : undefined;
@@ -131,9 +137,17 @@ export function ExactRevisionView({
       </header>
       {page.state === 'loading' ? <p role="status">{m.exact_revision_loading()}</p> : null}
       {page.state === 'unavailable' ? (
-        <p role="status" aria-label={m.exact_revision_unavailable()}>
-          {m.exact_revision_unavailable()}
-        </p>
+        <>
+          <p role="status" aria-label={m.exact_revision_unavailable()}>
+            {m.exact_revision_unavailable()}
+          </p>
+          {board && !comparison && !historyReturn ? (
+            <a className={returnLink} href={threadLocation(locale, { id: board.threadId }, undefined, identity.postId)}>
+              <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+              {m.exact_revision_back()}
+            </a>
+          ) : null}
+        </>
       ) : null}
       {page.state === 'problem' ? (
         <div className="space-y-3">
@@ -147,14 +161,16 @@ export function ExactRevisionView({
       ) : null}
       {page.state === 'ready' ? (
         <section className="exact-revision-reading min-w-0 space-y-5" aria-label={m.exact_revision_heading()}>
-          <RevisionArticle
-            inlineOutline={comparison}
-            onCitation={setCitation}
-            page={page}
-            identity={identity}
-            readingIdentity={readingIdentity}
-            isReadingCurrent={isReadingCurrent}
-          />
+          <BoardArrival {...identity} threadId={page.thread.id} historical intent={intent}>
+            <RevisionArticle
+              inlineOutline={comparison}
+              onCitation={setCitation}
+              page={page}
+              identity={identity}
+              readingIdentity={readingIdentity}
+              isReadingCurrent={isReadingCurrent}
+            />
+          </BoardArrival>
           <footer className="space-y-1 border-t pt-3 text-sm">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               {!comparison && (
@@ -301,7 +317,9 @@ export function RevisionArticle({
             <PostImageSources locale={locale} enabled={page.revision.mediaIds.length > 0} headingLevel={2}>
               <PostReadingBody
                 inlineOutline={inlineOutline}
-                renderExtension={(occurrence) => renderSubjectExtension(occurrence, { ...identity, immutable: true })}
+                renderExtension={(occurrence) =>
+                  renderSubjectExtension(occurrence, { ...identity, threadId: page.thread.id, immutable: true })
+                }
                 key={`${page.revision.id}:${page.revision.revisionId}`}
                 readerIdentity={readingIdentity ?? page.revision}
                 {...(isReadingCurrent ? { isReaderCurrent: isReadingCurrent } : {})}

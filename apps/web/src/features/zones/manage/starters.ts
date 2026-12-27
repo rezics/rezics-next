@@ -24,6 +24,49 @@ const definitions: Readonly<Record<string, ZoneStarter>> = {
     pages: [{ id: '9ba29021-f190-4f7f-8e75-1d03ff47234d', route: '', document: { root: { props: {} }, content: [] } }],
     scope: [],
   },
+  guide: {
+    labels: {
+      en: 'Two-page guide',
+      ja: '2ページのガイド',
+      ko: '두 페이지 안내서',
+      de: 'Zweiseitiger Leitfaden',
+      es: 'Guía de dos páginas',
+      fr: 'Guide en deux pages',
+      'zh-Hans': '双页指南',
+      'zh-Hant': '雙頁指南',
+    },
+    pages: [
+      {
+        id: '33c92746-96b2-4c73-b2a2-69b57bcb3b1d',
+        route: '',
+        document: {
+          root: { props: {} },
+          content: [
+            {
+              type: 'Section',
+              props: {
+                id: 'next',
+                title: {
+                  en: 'Next step',
+                  ja: '次のステップ',
+                  ko: '다음 단계',
+                  de: 'Nächster Schritt',
+                  es: 'Siguiente paso',
+                  fr: 'Étape suivante',
+                  'zh-Hans': '下一步',
+                  'zh-Hant': '下一步',
+                },
+                moreRoute: 'guide',
+                children: [],
+              },
+            },
+          ],
+        },
+      },
+      { id: '49671e3a-545f-42e1-aa7b-bf0ed66170aa', route: 'guide', document: { root: { props: {} }, content: [] } },
+    ],
+    scope: [],
+  },
   anime,
   book,
   character,

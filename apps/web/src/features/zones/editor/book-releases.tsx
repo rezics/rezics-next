@@ -24,7 +24,7 @@ function localized(label: (locale: ZoneLanguage) => string) {
 
 function existingReleaseGroup(document: CompositionDocument, source: string) {
   for (const { type, props } of walkStructuralContent(platformRegistry, document.content)) {
-    if (type !== 'BookTabs' || !Array.isArray(props.children)) continue;
+    if (type !== 'ListTabs' || !Array.isArray(props.children)) continue;
     const children = props.children;
     if (
       orders.every((order) =>
@@ -54,7 +54,7 @@ export function planReleaseTabs(document: CompositionDocument, source: string) {
     },
   }));
   const group = {
-    type: 'BookTabs',
+    type: 'ListTabs',
     props: {
       id: crypto.randomUUID(),
       title: localized((locale) => m.bd_quick_title({}, { locale })),
@@ -81,13 +81,13 @@ export function BookReleases({ language, select }: { language: string; select: (
   const existing = selected && existingReleaseGroup(document, source);
   const labels = bookOrderLabels(locale);
   const allowed = useEditor(
-    (state) => state.getPermissions({ type: 'BookTabs' }).insert && state.getPermissions({ type: 'BookFeed' }).insert,
+    (state) => state.getPermissions({ type: 'ListTabs' }).insert && state.getPermissions({ type: 'BookFeed' }).insert,
   );
   if (!allowed || (!sources.length && !source)) return null;
 
   function apply() {
     const editor = getPuck();
-    if (!editor.getPermissions({ type: 'BookTabs' }).insert || !editor.getPermissions({ type: 'BookFeed' }).insert)
+    if (!editor.getPermissions({ type: 'ListTabs' }).insert || !editor.getPermissions({ type: 'BookFeed' }).insert)
       return;
     const page = editor.appState.data;
     const plan = planReleaseTabs(toComposition(page as PageEditorData), source);
@@ -140,13 +140,7 @@ export function BookReleases({ language, select }: { language: string; select: (
               items={[{ value: '', label: m.bd_order_choose_source({}, options), disabled: true }, ...sources]}
             />
           </div>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!selected}
-            className="ui-control"
-            onClick={apply}
-          >
+          <Button type="button" variant="outline" disabled={!selected} className="ui-control" onClick={apply}>
             {existing ? m.bd_quick_existing({}, options) : m.bd_quick_add({}, options)}
           </Button>
         </div>

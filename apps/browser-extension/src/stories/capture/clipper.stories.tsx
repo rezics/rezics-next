@@ -3,18 +3,35 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { ConnectStory } from '../connect-story';
 import { useRecord } from '../record';
-import { annotated, fieldJournal } from './fixtures';
+import { annotated, fieldJournal, sets, interrupted } from './fixtures';
 import { createCapture } from './runtime';
+import { createConversations } from '../conversations/runtime';
 
-function Clipper({ view }: { view: 'saved' | 'annotation' | 'article' | 'empty' | 'subjects' | 'journal' }) {
+const views = ['saved', 'annotation', 'article', 'empty', 'subjects', 'journal', 'tab', 'interrupted'] as const;
+
+function Clipper({ view }: { view: (typeof views)[number] }) {
   const record = useRecord();
   const [services] = useState(() =>
-    createCapture(record, view === 'empty' ? { clips: [] } : view === 'journal' ? { clips: fieldJournal } : {}),
+    createCapture(record, {
+      clips: view === 'empty' ? [] : view === 'journal' ? fieldJournal : undefined,
+      sets: view === 'empty' ? [] : view === 'interrupted' ? interrupted : sets,
+      failReadOnce: view === 'interrupted',
+    }),
   );
-  const initialAction = view === 'empty' || view === 'annotation' || view === 'journal' ? 'saved' : view;
+  const [conversations] = useState(() => {
+    const device = createConversations(record);
+    if (view === 'interrupted')
+      device.copy = async () => {
+        throw Error('Clipboard unavailable.');
+      };
+    return device;
+  });
+  const initialAction = view === 'article' || view === 'subjects' ? view : 'saved';
   return (
     <ConnectStory
       section="clip"
+      clipLibrary={view === 'tab'}
+      conversations={conversations}
       captureServices={services}
       capture={{ initialAction, initialClip: view === 'annotation' ? annotated : undefined }}
     />
@@ -27,7 +44,7 @@ const meta = {
   args: { view: 'saved' },
   render: (args) => <Clipper key={args.view} {...args} />,
   argTypes: {
-    view: { control: 'select', options: ['saved', 'annotation', 'article', 'empty', 'subjects', 'journal'] },
+    view: { control: 'select', options: views },
   },
   parameters: {
     docs: {
@@ -42,7 +59,48 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const SavedResearch: Story = { name: 'Saved research' };
+export const LibraryTab: Story = { args: { view: 'tab' } };
+export const InterruptedReview: Story = {
+  args: { view: 'interrupted' },
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Open Pier survey in Research sets. Retry the failed read, remove the missing entry and try copying without clipboard access.',
+      },
+    },
+  },
+};
 export const PrivateAnnotation: Story = { args: { view: 'annotation' } };
+
+export const ReviewAnotherClip: Story = {
+  tags: ['!dev'],
+  args: { view: 'annotation' },
+  play: async ({ canvas, userEvent }) => {
+    const review = async () => userEvent.click(await canvas.findByText(/^Copy for Notes/));
+    const note = () => canvas.getByRole('link', { name: /^New (private memo|notebook note)$/ });
+    const annotation = () => canvas.getByRole('checkbox', { name: /Include my annotation/ });
+    const destination = import.meta.env.REZICS_WEB_ORIGIN + '/en/knowledge/new';
+    await review();
+    await expect(note()).toHaveAttribute('href', destination + '?subjectId=' + annotated.subjectId);
+    await userEvent.click(annotation());
+    await userEvent.click(canvas.getByRole('button', { name: 'Copy Markdown' }));
+    await canvas.findByText('Markdown copied.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Dismiss preview action' }));
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Saved clips' }));
+    await userEvent.click(await canvas.findByRole('button', { name: /Two ports.*Ferry times/ }));
+    await review();
+    await expect(note()).toHaveAttribute('href', destination);
+    await expect(annotation()).not.toBeChecked();
+    await expect(canvas.queryByText('Markdown copied.')).not.toBeInTheDocument();
+    const preview = canvas.getByRole('textbox', { name: 'Markdown preview' }) as HTMLTextAreaElement;
+    await expect(preview.value).not.toMatch(/harbor-club|My note/);
+    await userEvent.click(canvas.getByRole('checkbox', { name: /source URL/ }));
+    await expect(preview.value).toContain('reader=harbor-club');
+  },
+};
+
 export const ArticlePreview: Story = {
   name: 'Preview an article clip',
   args: { view: 'article' },
@@ -76,5 +134,33 @@ export const ReturnToSearch: Story = {
     await expect(canvas.getByRole('searchbox', { name: 'Search saved clips' })).toHaveValue('Field notes');
     await expect(canvas.queryByText('Tides on Steam')).not.toBeInTheDocument();
     await expect(canvas.getByText('Page 2')).toBeVisible();
+  },
+};
+
+// The same quotation from two sites must keep the right disclosure choices after reordering.
+export const ReviewAcrossFilters: Story = {
+  tags: ['!dev'],
+  play: async ({ canvas, userEvent }) => {
+    const search = canvas.getByRole('searchbox', { name: 'Search saved clips' });
+    await userEvent.click(await canvas.findByRole('checkbox', { name: /Select Tides · en.wikipedia/ }));
+    await userEvent.type(search, 'survey.example');
+    await canvas.findByText('1 selected elsewhere');
+    await userEvent.click(canvas.getByRole('checkbox', { name: /Select Tides · survey/ }));
+    await userEvent.click(canvas.getByRole('button', { name: 'Review' }));
+    const preview = (await canvas.findByRole('textbox', { name: 'Markdown preview' })) as HTMLTextAreaElement;
+    await expect(preview.value).toContain('Wikipedia contributors');
+    await expect(preview.value).toContain('Mina Park');
+    await expect(preview.value).not.toMatch(/harbor-club|field-trip|My note|Tides on Steam/);
+    await userEvent.click(canvas.getAllByRole('checkbox', { name: /Include my annotation/ })[1]!);
+    await userEvent.click(canvas.getByRole('button', { name: 'Move clip 2 up' }));
+    await expect(preview.value.indexOf('return ferry')).toBeLessThan(preview.value.indexOf('Wikipedia contributors'));
+    await expect(preview.value).toContain('return ferry');
+    await expect(preview.value).not.toMatch(/harbor clocks|harbor-club/);
+    await userEvent.click(canvas.getByRole('button', { name: 'Remove clip 1 from selection' }));
+    await expect(preview.value).not.toMatch(/Mina Park|return ferry/);
+    await expect(canvas.getByRole('link', { name: 'New notebook note' })).toHaveAttribute(
+      'href',
+      import.meta.env.REZICS_WEB_ORIGIN + '/en/knowledge/new?subjectId=' + annotated.subjectId,
+    );
   },
 };

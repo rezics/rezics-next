@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 import type { BookFeedRead } from './book-feed-component.ts';
 import { typeListFilter } from './filter.ts';
+import { isBookList } from './list-selection.ts';
 import {
   type CompositionDocument,
   type CompositionNode,
@@ -16,21 +17,13 @@ function feedBindings(document: CompositionDocument) {
   const feeds: { source: string; pointer: string }[] = [];
   const slots = new Map(platformRegistry.components.map((component) => [component.type, component.slots]));
   function visit(nodes: CompositionNode[], path: string, inTabs: boolean) {
-    nodes.forEach(({ type, props }, index) => {
+    nodes.forEach((node, index) => {
+      const { type, props } = node;
       const pointer = `${path}/${index}/props`;
       if (type === 'BookFeed') feeds.push({ source: props.source as string, pointer: pointer + '/source' });
-      if (
-        type === 'TypeList' &&
-        !inTabs &&
-        Array.isArray(props.types) &&
-        props.types.length === 1 &&
-        props.types[0] === 'schema:Book' &&
-        props.geo === undefined
-      ) {
-        lists.set(props.id, { type, props });
-      }
+      if (!inTabs && isBookList(node)) lists.set(props.id, node);
       for (const key of slots.get(type) ?? []) {
-        visit(props[key] as CompositionNode[], `${pointer}/${key}`, inTabs || type === 'BookTabs');
+        visit(props[key] as CompositionNode[], `${pointer}/${key}`, inTabs || type === 'ListTabs');
       }
     });
   }

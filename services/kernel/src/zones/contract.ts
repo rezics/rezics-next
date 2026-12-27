@@ -3,7 +3,7 @@ import { memoizedValue } from '../memoized.ts';
 import {
   APPEARANCE,
   MAX_BOOK_FILTERS,
-  MAX_BOOK_GROUPS,
+  MAX_LIST_GROUPS,
   MAX_ZONE_PAGES,
   MAX_ZONE_SCOPE,
   MAX_ZONE_DIRECTORY_SECTIONS,
@@ -172,17 +172,17 @@ const pageLanguagesSchema = t.Array(
 );
 
 export const BOOK_CLASSIFICATION_LIMIT = 16;
-const bookKey = t.String({ pattern: '^[A-Za-z0-9_-]{1,64}(?![\\s\\S])' });
+const nodeKey = t.String({ pattern: '^[A-Za-z0-9_-]{1,64}(?![\\s\\S])' });
 const bookId = t.String({ pattern: '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(?![\\s\\S])' });
 const bookFilter = {
-  node: bookKey,
+  node: nodeKey,
   property: t.Union([t.Literal('schema:keywords'), t.Literal('schema:genre')]),
   scheme: bookId,
   concept: bookId,
 };
-const bookSelection = t.Object(
+const listSelection = t.Object(
   {
-    tabs: t.Optional(t.Record(bookKey, bookKey, { ...closed, maxProperties: MAX_BOOK_GROUPS })),
+    tabs: t.Optional(t.Record(nodeKey, nodeKey, { ...closed, maxProperties: MAX_LIST_GROUPS })),
     filters: t.Optional(t.Array(t.Object(bookFilter, closed), { maxItems: MAX_BOOK_FILTERS, uniqueItems: true })),
   },
   closed,
@@ -194,7 +194,7 @@ export function ZonePageRequestSchema() {
       {
         target: pageTargetSchema(),
         languages: t.Optional(pageLanguagesSchema),
-        selection: t.Optional(bookSelection),
+        selection: t.Optional(listSelection),
         geoClusters: t.Optional(geoScopedClusterRequestSchema),
       },
       {

@@ -6,7 +6,7 @@ import { ChoiceField } from '@rezics/ui/choice-field';
 import { ArrowUpRight, PanelsTopLeft, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import { openReaderTab } from '../agent/reader-tabs';
-import { matches } from './CommandBar';
+import { matchingCommands } from './CommandBar';
 import { destinations } from './destinations';
 import { errorText, selectSpace, type Run, type Workspace } from './library';
 import { Reader } from './Reader';
@@ -24,7 +24,7 @@ function PanelIndex({ space, tabs, run }: { space: Workspace; tabs: ReturnType<t
     { title: 'Notes', entries: notes },
     { title: 'Saved resources', entries: links },
   ]
-    .map(({ title, entries }) => ({ title, entries: entries.filter((entry) => matches(entry, needle)) }))
+    .map(({ title, entries }) => ({ title, entries: matchingCommands(entries, needle) }))
     .filter(({ entries }) => entries.length);
   return (
     <div className="pt-3">

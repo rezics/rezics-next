@@ -41,7 +41,8 @@ preserves the fixed filters and checks the list revision and destination on each
 The Zone configuration, shared presentation and authored order stay unchanged.
 
 Signed-in readers can [save a complete list](../apps/web/src/zones/list-feed.tsx) from a Zone.
-The feed reopens the native TypeList by Zone, configured route, node and active tab. The same
+The feed reopens the native TypeList by Zone, configured route, node and
+[active tab](../packages/composition/reads.md#list-tabs-and-work-filters). The same
 action works for film, mixed and Book lists. A filtered Book selection keeps its own topic action.
 Editor previews, personal slots and geographic lists with separate map admission offer no list feed.
 The [reader](../apps/web/src/feeds/topic-read.ts) checks the current page and native descriptor again

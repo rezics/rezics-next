@@ -1,4 +1,5 @@
-import { pickZoneName } from '@rezics/composition';
+import { pickZoneName, type CompositionDocument } from '@rezics/composition';
+import { pageText } from '../features/pages/shared';
 import { m } from '../paraglide/messages.js';
 import type { ZonePublic } from './appearance';
 
@@ -8,17 +9,30 @@ export function zoneLabel(zone: ZonePublic, locale: string): { text: string; lan
   return { text: label.text, ...(label.lang ? { lang: label.lang } : {}) };
 }
 
-function navigationLabel(route: string, locale: string): string {
+export function zoneRouteHeading(route: string, locale: string): string {
   if (!route) return m.zone_home();
   const segment = route.split('/').at(-1) ?? route;
   return segment.replaceAll('-', ' ').replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase(locale));
 }
 
-export function zoneRouteHeading(route: string, locale: string): string {
-  return navigationLabel(route, locale);
+// Only the current document is disclosed. Keep path context for links outside their parent menu.
+export function zonePathLabel(route: string, locale: string) {
+  return route
+    .split('/')
+    .map((part) => zoneRouteHeading(part, locale))
+    .join(' / ');
 }
 
-export function zonePageTitle(zone: ZonePublic, route: string, locale: string): string {
+export function zoneHeadline(document: CompositionDocument, locale: string) {
+  const first = document.content[0];
+  if (first?.type !== 'Heading' || first.props?.level !== 1) return;
+  const heading = pageText(first.props.text, locale);
+  const text = heading.text.trim();
+  if (text) return { text, ...(heading.lang ? { lang: heading.lang } : {}) };
+}
+
+export function zonePageTitle(zone: ZonePublic, route: string, locale: string, headline?: string): string {
   const title = zoneLabel(zone, locale)?.text ?? m.zone_home();
-  return route ? `${navigationLabel(route, locale)} · ${title}` : title;
+  if (!route) return title;
+  return `${headline && headline !== title ? headline : zonePathLabel(route, locale)} · ${title}`;
 }

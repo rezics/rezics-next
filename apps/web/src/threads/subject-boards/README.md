@@ -68,10 +68,23 @@ image sharing. [Template creation](https://tiermaker.com/create/new/) also separ
 from publishing a template in a directory. REZICS starts with the discussion itself as the place to find and reuse
 a board. There is no automatic listing outside the discussion.
 
-- **Rank my own** puts candidates back in the pool, preserving labels, identities, appearance and layout.
-  It clears individual notes. **Edit a copy** preserves the author's order, placements and notes. Both append an
-  independent board and the original revision link to the live reply draft. Neither action submits a reply,
-  overwrites existing writing or redirects a reply already aimed at a different parent.
+- A guest can read the board directly. Choosing **Rank my own** or **Edit a copy** offers sign-in where
+  replies are available. The return uses the existing Post locator plus the chosen action, revision and block
+  ID. The locator finds the current page even after a rename or move. Arrival only focuses the disclosed
+  occurrence. A changed Post offers a read-only link to the original revision. A hidden or missing board
+  never selects a substitute or reveals a spoiler.
+- **Rank my own** starts an unsent working copy with every candidate unplaced. It keeps labels, identities,
+  artwork choices and layout, clears notes and removes Post uploads. Move the same candidates and undo up to
+  50 steps. **Compare with original** uses the same matching and filtering as published boards, limited to
+  the two local boards of up to 200 items each. The draft never registers as a published comparison choice.
+  **Keep ranking** returns to placement. Discarding the working copy leaves the reply untouched.
+- **Add to reply** appends an independent board and **View original board** citation to the live reply draft.
+  The citation identifies the block within the exact revision. If the revision is withdrawn, its discussion ID
+  still offers a link back through the ordinary Post locator. A successful exact read uses the current discussion.
+  **Edit a copy** appends directly and retains the original order, placements and notes. Both preserve
+  existing writing and any other reply parent.
+  A refused insertion keeps the working copy available for retry while the source is disclosed.
+  Ordinary reply recovery starts after insertion. Only sending the reply publishes it.
 - A downloadable blank JSON template can start a different Post. Import validates it again, strips uploads and
   starts in the workshop. Unavailable user uploads cannot travel as attachment capabilities. A PNG is a visual
   export of the currently displayed layout, with visible credits and bounded pages for long boards.
@@ -81,6 +94,10 @@ a board. There is no automatic listing outside the discussion.
   removes that version from consideration. No platform-wide vote or ranking is inferred from a partial page.
 
 ## Acceptance
+
+Start as a guest on the second of two same-titled boards in a later reply. Cancel sign-in, return signed in,
+compare before writing, then add to an existing reply aimed at another Post. Check focus and the exact source
+link after a title change, a new revision and withdrawal. Repeat from an opening Post on phone and desktop.
 
 Exercise a mixed character and game board on phone and desktop. Change the group frame, duplicate a character,
 override one crop and rank both forms. Reopen the Post, compare a reader's reranking with the original, filter

@@ -1,16 +1,24 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
-import { ArrowRight, RefreshCw, Search } from 'lucide-react';
-import { clipPageSize, type Entry, type SavedClip } from './saved';
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { ArrowRight, Expand, Folders, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
+import { Check } from '../controls';
+import { type ClipCursor, type ClipFilters, type Entry, type SavedClip, setLimit } from './saved';
+import { SetList, SetReview, unchanged, type Selection } from './sets';
 import { useCapture } from './services';
 
 const labels = { selection: 'Passage', article: 'Article', citation: 'Citation', template: 'Template' };
+const kinds = [
+  { value: '', label: 'All types' },
+  ...Object.entries(labels).map(([value, label]) => ({ value, label })),
+];
 
 export function ClipSummary({ item }: { item: Entry }) {
   return (
     <span className="clip-summary min-w-0">
       <strong dir="auto">{item.title.trim() || 'Untitled clip'}</strong>
+      {item.originalTitle && <small dir="auto">Originally “{item.originalTitle}”</small>}
       <small>
         {item.site} · {labels[item.mode]} · {new Date(item.captured).toLocaleDateString()}
       </small>
@@ -27,166 +35,398 @@ export function ClipSummary({ item }: { item: Entry }) {
 }
 
 type Props = {
+  active: boolean;
   editing: boolean;
   open: (item: SavedClip) => void;
+  openReviewClip: (item: SavedClip) => void;
   returnId?: string;
+  webOrigin: string;
+  libraryOnly?: boolean;
 };
 
-export function Saved({ open, editing, returnId }: Props) {
+export function Saved({ open, active, editing, openReviewClip, returnId, webOrigin, libraryOnly }: Props) {
   const { listClips, getClip } = useCapture();
+  const [selection, change] = useState<Selection>({ ids: [] });
+  const [resume, resumeAt] = useState<string>();
+  const [review, reviewing] = useState(false);
+  const [sets, browse] = useState(false);
   const [query, setQuery] = useState('');
+  const [filters, setFilters] = useState<ClipFilters>({});
+  const [expanded, expand] = useState(false);
   const [version, refresh] = useState(0);
-  const [start, setStart] = useState(0);
+  const [history, page] = useState<ClipCursor[]>([]);
   const [result, setResult] = useState<Awaited<ReturnType<typeof listClips>>>();
+  const [outside, markOutside] = useState(false);
   const [error, fail] = useState('');
   const [loading, wait] = useState(true);
   const [opening, select] = useState('');
   const search = useRef<HTMLInputElement>(null);
   const target = useRef<HTMLButtonElement>(null);
   const results = useRef<HTMLDivElement>(null);
-  const focus = useRef<'return' | 'page' | undefined>(returnId ? 'return' : undefined);
+  const reviewButton = useRef<HTMLButtonElement>(null);
+  const focus = useRef<'return' | 'page' | 'review' | undefined>(returnId ? 'return' : undefined);
+  const { ids, set } = selection;
+  const selected = new Set(ids);
+  const filtered = !!(filters.mode || filters.annotated || filters.tag?.trim());
+  const entries = result?.entries ?? [];
+  const visible = entries.filter(({ id }) => selected.has(id)).length;
+  const hidden = ids.length - visible;
+  const combined = ids.length + entries.length - visible;
 
   useEffect(() => {
-    if (editing) {
-      focus.current = 'return';
+    if (!active || review || editing) {
+      if (!active) reviewing(false);
+      select('');
+      if (!review) focus.current = 'return';
       setResult(undefined);
       wait(true);
       return;
     }
-    let active = true;
+    const controller = new AbortController();
+    const { signal } = controller;
     fail('');
     wait(true);
     const timer = setTimeout(
       () => {
-        void listClips(query, start)
+        void listClips(query, history.at(-1), filters, signal)
           .then((next) => {
-            if (!active) return;
-            setResult(next);
+            if (!signal.aborted) setResult(next);
           })
           .catch((error) => {
-            if (active) fail(error.message);
+            if (!signal.aborted) fail(error.message);
           })
           .finally(() => {
-            if (active) wait(false);
+            if (!signal.aborted) wait(false);
           });
       },
-      query && !focus.current ? 150 : 0,
+      (query || filters.tag) && !focus.current ? 150 : 0,
     );
     return () => {
-      active = false;
+      controller.abort();
       clearTimeout(timer);
     };
-  }, [editing, listClips, query, start, version, returnId]);
+  }, [active, editing, listClips, query, filters, history, version, returnId, review]);
 
   useLayoutEffect(() => {
-    if (!focus.current || loading || editing || !result) return;
+    if (!focus.current || loading || !active || editing || !result) return;
+    markOutside(focus.current === 'return' && !!returnId && !target.current);
     const row =
-      (focus.current === 'page' ? results.current?.querySelector('button') : target.current) ?? search.current;
+      (focus.current === 'page'
+        ? results.current?.querySelector('button')
+        : focus.current === 'review'
+          ? reviewButton.current
+          : target.current) ?? search.current;
     row?.focus();
     row?.scrollIntoView({ block: focus.current === 'page' ? 'start' : 'nearest' });
     focus.current = undefined;
-  }, [editing, loading, result]);
+  }, [active, editing, loading, result, returnId]);
 
-  function turn(offset: number) {
+  function turn(next: ClipCursor[]) {
+    markOutside(false);
     focus.current = 'page';
-    setStart(offset);
+    page(next);
+    wait(true);
+  }
+
+  function filter(next: ClipFilters, text = query) {
+    select('');
+    markOutside(false);
+    focus.current = undefined;
+    setQuery(text);
+    setFilters(next);
+    page([]);
     wait(true);
   }
 
   useEffect(() => {
-    if (!opening) return;
-    let active = true;
+    if (!opening || !active) return;
+    let current = true;
     void getClip(opening).then(
       (value) => {
-        if (!active) return;
+        if (!current) return;
         select('');
         open(value);
         window.scrollTo({ top: 0 });
       },
       (error) => {
-        if (!active) return;
+        if (!current) return;
         select('');
         fail(error.message);
       },
     );
     return () => {
-      active = false;
+      current = false;
     };
-  }, [opening, getClip, open]);
+  }, [active, opening, getClip, open]);
+
+  function choose(next: string[]) {
+    change({ ids: next, set: next.length ? set : undefined });
+  }
+
+  function start(next: Selection) {
+    select('');
+    resumeAt(undefined);
+    change(next);
+    browse(false);
+    focus.current = undefined;
+    reviewing(true);
+    window.scrollTo({ top: 0 });
+  }
+
+  if (!active || editing) return null;
+  if (review)
+    return (
+      <SetReview
+        selection={selection}
+        change={change}
+        webOrigin={webOrigin}
+        open={(clip) => {
+          resumeAt(clip.id);
+          openReviewClip(clip);
+        }}
+        returnId={resume}
+        back={() => {
+          focus.current = 'review';
+          reviewing(false);
+        }}
+      />
+    );
 
   return (
-    <section className="stack">
+    <section className="stack clip-library">
       <div className="row justify-between">
-        <h1>On this device</h1>
-        <Button size="icon-sm" variant="ghost" aria-label="Refresh saved clips" onClick={() => refresh(version + 1)}>
-          <RefreshCw />
-        </Button>
+        <h1>Clip library</h1>
+        <div className="row">
+          {!libraryOnly && (
+            <a href="./index.html?clips" target="_blank" rel="noreferrer noopener" className="clip-expand">
+              <Expand aria-hidden /> Open in tab
+            </a>
+          )}
+          <Button size="icon-sm" variant="ghost" aria-label="Refresh saved clips" onClick={() => refresh(version + 1)}>
+            <RefreshCw />
+          </Button>
+        </div>
       </div>
-      <div className="search">
-        <Search size={16} aria-hidden />
-        <Input
-          ref={search}
-          type="search"
-          aria-label="Search saved clips"
-          placeholder="Clips, notes, tags or Subjects"
-          value={query}
-          onChange={(e) => {
-            select('');
-            focus.current = undefined;
-            setQuery(e.currentTarget.value);
-            setStart(0);
-          }}
-        />
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {loading && (
-        <p role="status" className={result ? 'sr-only' : undefined}>
-          Loading clips…
-        </p>
-      )}
-      {result && !loading && !error && !result.entries.length && (
-        <p role="status">
-          {start
-            ? 'No more saved clips.'
-            : query.trim()
-              ? 'No saved clips match. Try another title, note or tag.'
-              : 'Choose New clip to save a passage, article or citation here.'}
-        </p>
-      )}
-      {result && !editing && (
-        <div ref={results} aria-busy={loading}>
-          {result.entries.map((item) => (
-            <div key={item.id} className="listing">
-              <Button
-                variant="ghost"
-                className="entry"
-                ref={returnId === item.id ? target : undefined}
-                disabled={!!opening || loading || !!error}
-                onClick={() => select(item.id)}
-              >
-                <ClipSummary item={item} />
-                <ArrowRight aria-hidden />
+      <div className="clip-shelf">
+        <div className="stack">
+          <div className="row clip-tools">
+            <div className="search">
+              <Search size={16} aria-hidden />
+              <Input
+                ref={search}
+                type="search"
+                aria-label="Search saved clips"
+                placeholder="Search clips"
+                maxLength={4096}
+                value={query}
+                onChange={(e) => filter(filters, e.currentTarget.value)}
+              />
+            </div>
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              aria-label="Filters"
+              title="Filters"
+              aria-expanded={expanded}
+              aria-pressed={filtered}
+              onClick={() => expand(!expanded)}
+            >
+              <SlidersHorizontal />
+            </Button>
+            <Button
+              className="clip-set-toggle"
+              size="sm"
+              variant="ghost"
+              aria-label="Research sets"
+              title="Research sets"
+              aria-expanded={sets}
+              aria-pressed={sets}
+              onClick={() => browse(!sets)}
+            >
+              <Folders aria-hidden /> Sets
+            </Button>
+          </div>
+          {expanded && (
+            <div className="clip-filters">
+              <ChoiceField
+                aria-label="Clip type"
+                value={filters.mode ?? ''}
+                items={kinds}
+                onValueChange={(value) => filter({ ...filters, mode: (value || undefined) as ClipFilters['mode'] })}
+              />
+              <Input
+                aria-label="Exact tag"
+                placeholder="Exact tag"
+                maxLength={256}
+                value={filters.tag ?? ''}
+                onChange={(e) => filter({ ...filters, tag: e.currentTarget.value })}
+              />
+              <Check checked={!!filters.annotated} set={(annotated) => filter({ ...filters, annotated })}>
+                Has annotation
+              </Check>
+              {filtered && (
+                <Button variant="ghost" size="sm" onClick={() => filter({})}>
+                  Clear filters
+                </Button>
+              )}
+            </div>
+          )}
+          {!expanded && filtered && (
+            <div className="row justify-between">
+              <small>
+                {[filters.mode && labels[filters.mode], filters.tag?.trim(), filters.annotated && 'Has annotation']
+                  .filter(Boolean)
+                  .join(' · ')}
+              </small>
+              <Button variant="ghost" size="sm" onClick={() => filter({})}>
+                Clear filters
               </Button>
             </div>
-          ))}
+          )}
         </div>
-      )}
-      {(start > 0 || result?.more) && (
-        <div className="row justify-between">
-          <Button variant="outline" size="sm" disabled={!start || loading} onClick={() => turn(start - clipPageSize)}>
-            Previous
-          </Button>
-          <span>Page {start / clipPageSize + 1}</span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={!result?.more || loading}
-            onClick={() => turn(start + clipPageSize)}
-          >
-            Next
-          </Button>
+        <div className="clip-sets-rail" data-open={sets}>
+          <SetList
+            replace={!!ids.length && !unchanged(selection)}
+            select={(set) => start({ set, ids: set.ids })}
+            removed={(deleted) => {
+              if (set?.key === deleted.key) change({ ids });
+            }}
+          />
         </div>
-      )}
+        <div className="stack clip-results">
+          {!!ids.length && (
+            <div className="clip-status">
+              {set && (
+                <strong dir="auto">
+                  {set.name}
+                  {!unchanged(selection) && ' · Unsaved changes'}
+                </strong>
+              )}
+              <div className="row justify-between">
+                <span role="status">{ids.length} selected</span>
+                <div className="row">
+                  <Button size="sm" variant="ghost" onClick={() => choose([])}>
+                    Clear
+                  </Button>
+                  <Button size="sm" ref={reviewButton} onClick={() => start(selection)}>
+                    Review <ArrowRight aria-hidden />
+                  </Button>
+                </div>
+              </div>
+              {!!hidden && !loading && <small>{hidden} selected elsewhere</small>}
+              {ids.length === setLimit && <small>Selection full. Remove a clip to add another.</small>}
+            </div>
+          )}
+          {outside && !loading && !!entries.length && !error && (
+            <div className="row">
+              <p role="status">That clip is outside the current results.</p>
+              {(history.length > 0 || filtered || query) && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    filter({}, '');
+                    focus.current = 'return';
+                  }}
+                >
+                  Show all clips
+                </Button>
+              )}
+            </div>
+          )}
+          {error && <p role="alert">{error}</p>}
+          {loading && (
+            <p role="status" className={result ? 'sr-only' : undefined}>
+              Loading clips…
+            </p>
+          )}
+          {result && !loading && !error && !entries.length && (
+            <div className="stack">
+              <p role="status">
+                {history.length
+                  ? 'No more saved clips.'
+                  : query.trim() || filtered
+                    ? 'No saved clips match. Try another title, source, passage or tag.'
+                    : libraryOnly
+                      ? 'Highlight text on a page, open Connect in the side panel and choose New clip. Refresh here after saving.'
+                      : 'Choose New clip to save a passage, article or citation here.'}
+              </p>
+              {(query || filtered) && (
+                <Button variant="outline" size="sm" onClick={() => filter({}, '')}>
+                  Show all clips
+                </Button>
+              )}
+            </div>
+          )}
+          {result && !!entries.length && (
+            <div>
+              <div className="row justify-between clip-page">
+                <Check
+                  checked={visible === entries.length}
+                  disabled={loading || !!error || combined > setLimit}
+                  set={(all) =>
+                    choose(
+                      all
+                        ? [...new Set([...ids, ...entries.map((entry) => entry.id)])]
+                        : ids.filter((id) => !entries.some((entry) => entry.id === id)),
+                    )
+                  }
+                >
+                  Select page
+                </Check>
+                <small>{combined > setLimit ? 'Up to ' + setLimit + ' per set' : 'On this device'}</small>
+              </div>
+              <div ref={results} aria-busy={loading}>
+                {entries.map((item) => (
+                  <div key={item.id} className="listing clip-row" data-selected={selected.has(item.id)}>
+                    <Check
+                      checked={selected.has(item.id)}
+                      disabled={loading || !!error || (!selected.has(item.id) && ids.length >= setLimit)}
+                      set={(add) => choose(add ? [...ids, item.id] : ids.filter((id) => id !== item.id))}
+                    >
+                      <span className="sr-only">
+                        Select {item.title} · {item.host} · {labels[item.mode]} ·{' '}
+                        {new Date(item.captured).toLocaleString()} · {item.passage}
+                      </span>
+                    </Check>
+                    <Button
+                      variant="ghost"
+                      className="entry"
+                      ref={returnId === item.id ? target : undefined}
+                      disabled={!!opening || loading}
+                      onClick={() => select(item.id)}
+                    >
+                      <ClipSummary item={item} />
+                      <ArrowRight aria-hidden />
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+          {(!!history.length || result?.next) && (
+            <div className="row justify-between">
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!history.length || loading}
+                onClick={() => turn(history.slice(0, -1))}
+              >
+                Previous
+              </Button>
+              <span>Page {history.length + 1}</span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!result?.next || loading}
+                onClick={() => turn([...history, result!.next!])}
+              >
+                Next
+              </Button>
+            </div>
+          )}
+        </div>
+      </div>
     </section>
   );
 }

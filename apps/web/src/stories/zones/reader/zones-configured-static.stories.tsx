@@ -166,6 +166,159 @@ export const ConfiguredHeaderMode: Story = {
   },
 };
 
+const club = '0192f3a0-6c1e-7b2a-9d4e-1a2b3c4d5e65';
+const clubName = 'West Hill School Garden Club';
+const pages = [
+  {
+    route: '',
+    title: clubName,
+    text: 'Grow a garden with us. We meet after school on Fridays from 3 to 4. Drop in any week, even if you’ve never planted a seed.',
+  },
+  {
+    route: 'directions',
+    title: 'Finding our garden',
+    text: 'Take the library stairs down to the courtyard or use the ramp beside the music room. Look for the blue gate opposite the bike racks.',
+  },
+  {
+    route: 'first-visit',
+    title: 'Your first Friday',
+    text: 'Sign in at the potting shed and choose a partner. Gloves and tools are on the shelf inside the door.',
+  },
+  {
+    route: 'seed-swap',
+    title: 'What to bring to the seed swap',
+    text: 'Label each packet with the plant name and harvest year. We’ll have extra packets to share.',
+  },
+];
+
+function gardenVisit(chapters = pages.slice(0, 2), withdraw = false) {
+  return zoneReadVisit(club, (target, index) => {
+    if (!('route' in target)) return;
+    const route = target.route === 'meet' ? 'directions' : target.route;
+    const chapter = chapters.find((page) => page.route === route);
+    if (!chapter || (withdraw && index > 0)) return Response.json({ code: 'not_found' }, { status: 404 });
+    return Response.json({
+      ...siteHome,
+      zone: {
+        ...siteHome.zone,
+        id: club,
+        labels: { en: clubName },
+        primaryLanguage: 'en',
+        navigation: chapters.map(({ route }) => ({ route })),
+      },
+      template: { scope: 'route', key: route },
+      ...(route !== target.route ? { alias: target.route } : {}),
+      document: {
+        root: { props: {} },
+        content: [
+          { type: 'Heading', props: { id: 'headline', level: 1, text: { en: chapter.title } } },
+          { type: 'Text', props: { id: 'intro', text: { en: chapter.text } } },
+        ],
+      },
+    });
+  });
+}
+
+const clubVisit = gardenVisit();
+const chapterVisit = gardenVisit(pages);
+const closedClub = gardenVisit(undefined, true);
+const singlePage = gardenVisit(pages.slice(1, 2));
+
+export const ClubDirections: Story = {
+  name: 'A guest opens the club’s original directions link',
+  render: () => <PageStory visitor="Signed Out" path={`/zones/${club}/meet`} prepareFixture={clubVisit.prepare} />,
+};
+
+export const ClubHome: Story = {
+  name: 'Club home with one next page',
+  render: () => <PageStory visitor="Signed Out" path={`/zones/${club}`} prepareFixture={clubVisit.prepare} />,
+};
+
+export const ClubChapters: Story = {
+  name: 'A guest joins the expanded guide partway through',
+  render: () => (
+    <PageStory visitor="Signed Out" path={`/zones/${club}/first-visit`} prepareFixture={chapterVisit.prepare} />
+  ),
+};
+
+export const ClubWithoutHome: Story = {
+  name: 'Directions stay public while Home is withheld',
+  render: () => <PageStory visitor="Signed Out" path={`/zones/${club}/meet`} prepareFixture={singlePage.prepare} />,
+  async play({ canvasElement, canvas }) {
+    await canvas.findByRole('heading', { name: 'Finding our garden' });
+    await expect(canvas.getByRole('button', { name: m.report_copy() })).toBeVisible();
+    expect(canvasElement.querySelector('[data-zone-toolbar]')).toBeNull();
+    expect(canvasElement.querySelector(`a[href="${localizedZonePath(club)}"]`)).toBeNull();
+    expect(singlePage.reads).toEqual([{ target: { route: 'meet' }, signedIn: false, status: 200 }]);
+  },
+};
+
+export const CopyClubDirections: Story = {
+  ...ClubDirections,
+  name: 'Recover a blocked copy and reopen the current page from Home',
+  tags: ['!dev', 'interaction'],
+  async play({ canvasElement, canvas }) {
+    const primary = localizedZonePath(club, 'directions');
+    const title = `Finding our garden · ${clubName}`;
+    const more = () => canvas.getByRole('button', { name: `${m.report_more()}: ${title}` });
+    await waitFor(() => expect(more()).toBeEnabled());
+    const screen = within(canvasElement.ownerDocument.body);
+    const sheet = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches;
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    try {
+      Object.defineProperty(navigator, 'clipboard', { configurable: true, value: undefined });
+      await userEvent.click(more());
+      // The public footer has its own Copy link button behind the phone sheet.
+      const menu = sheet ? within(await screen.findByRole('dialog', { name: m.report_more() })) : screen;
+      await userEvent.click(await menu.findByRole(sheet ? 'button' : 'menuitem', { name: m.report_copy() }));
+      const field = await canvas.findByRole('textbox', { name: m.report_copy_recovery_link_label() });
+      expect(field).toHaveValue(new URL(primary, location.origin).href);
+      expect(field.getBoundingClientRect().right).toBeLessThanOrEqual(canvasElement.clientWidth);
+      field.focus();
+      await userEvent.keyboard('{Escape}');
+      // The responsive trigger can remount as the phone sheet closes.
+      await waitFor(() => {
+        expect(field).not.toBeInTheDocument();
+        expect(more()).toHaveFocus();
+      });
+    } finally {
+      if (clipboard) Object.defineProperty(navigator, 'clipboard', clipboard);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
+    expect(clubVisit.reads).toEqual([{ target: { route: 'meet' }, signedIn: false, status: 200 }]);
+    await openByKeyboard(localizedZonePath(club))(canvas.getByRole('link', { name: `${m.zone_home()} ${clubName}` }));
+    await canvas.findByRole('heading', { name: clubName });
+    await followZoneMenu(canvasElement, 'Directions', openByKeyboard(primary));
+    await canvas.findByRole('heading', { name: 'Finding our garden' });
+    expect(clubVisit.reads.map(({ target }) => target)).toEqual([
+      { route: 'meet' },
+      { route: '' },
+      { route: 'directions' },
+    ]);
+    expect(clubVisit.globalReads).toEqual([]);
+  },
+};
+
+export const ClubWithdrawn: Story = {
+  name: 'The owner withdraws the guide before the next visit',
+  tags: ['!dev', 'interaction'],
+  render: () => (
+    <PageStory visitor="Signed Out" path={`/zones/${club}/directions`} prepareFixture={closedClub.prepare} />
+  ),
+  async play({ canvasElement, canvas }) {
+    await canvas.findByRole('heading', { name: 'Finding our garden' });
+    await followZoneHome(canvasElement);
+    await canvas.findByRole('heading', { name: m.not_found_heading() });
+    expect(canvasElement.querySelector('[data-zone-masthead]')).toBeNull();
+    expect(canvasElement).not.toHaveTextContent(clubName);
+    expect(canvasElement).not.toHaveTextContent('Finding our garden');
+    expect(canvas.getByRole('link', { name: m.zone_directory_heading() })).toHaveAttribute(
+      'href',
+      `/${getLocale()}/zones?view=all`,
+    );
+  },
+};
+
 export const EmptyDocument: Story = {
   name: 'Admitted empty document',
   play: emptyDocumentReady,
@@ -210,7 +363,13 @@ export const SourceReadUnavailable: Story = {
   render: () => <PageStory visitor="Signed Out" path={`/zones/${unavailableZone}`} />,
 };
 
-const guide = zoneReadVisit(siteGuide.zone.id, true);
+const guide = zoneReadVisit(siteGuide.zone.id, (target, index) => {
+  if ('route' in target && target.route === 'guide' && !index)
+    return Response.json(
+      { code: 'presentation_not_ready', retryable: true },
+      { status: 503, headers: { 'cache-control': 'no-store', 'retry-after': '1' } },
+    );
+});
 
 export const GuideUnavailable: Story = {
   name: 'A temporary interruption on the saved guide',

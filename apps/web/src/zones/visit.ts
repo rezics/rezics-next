@@ -2,12 +2,13 @@ import {
   isView,
   isZoneRoute,
   UI_LOCALES,
-  parseBookSelection,
+  parseListSelection,
   type PageFilter,
   type BookFilter,
-  type BookSelection,
+  type ListSelection,
   type View,
 } from '@rezics/composition';
+import type { ZonePublic } from './appearance';
 
 const origin = 'https://rezics.invalid';
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -22,7 +23,7 @@ export type ZoneVisit = {
   zoneId: string;
   target: ZoneVisitTarget;
   cursor?: string;
-  selection?: BookSelection;
+  selection?: ListSelection;
   focus?: string;
 };
 
@@ -54,7 +55,7 @@ export function validZoneFocus(value: unknown): value is string {
   );
 }
 
-/** selectBookPage appends the canonical choices after the list's mandatory restrictions. */
+/** selectListPage appends the canonical choices after the list's mandatory restrictions. */
 export function appliesBookFilters(filter: PageFilter, selected: BookFilter[]) {
   if (!selected.length || !('and' in filter) || filter.and.length < selected.length) return false;
   return filter.and.slice(-selected.length).every((clause, index) => {
@@ -74,18 +75,18 @@ export function appliesBookFilters(filter: PageFilter, selected: BookFilter[]) {
   });
 }
 
-export function readBookSelection(value: unknown): BookSelection | undefined {
+export function readListSelection(value: unknown): ListSelection | undefined {
   try {
-    return parseBookSelection(value);
+    return parseListSelection(value);
   } catch {
     return;
   }
 }
 
-function parseSelection(value: unknown): BookSelection | undefined {
+function parseSelection(value: unknown): ListSelection | undefined {
   if (typeof value !== 'string' || value.length > 8192) return;
   try {
-    return readBookSelection(JSON.parse(value));
+    return readListSelection(JSON.parse(value));
   } catch {
     return;
   }
@@ -114,7 +115,7 @@ export function zoneVisitFromRequest(
   zoneId: string,
   target: { route: string } | { subject: string; view?: View },
   cursor?: string,
-  selection?: BookSelection,
+  selection?: ListSelection,
 ): ZoneVisit {
   const visitTarget: ZoneVisitTarget =
     'route' in target
@@ -163,13 +164,13 @@ export function zoneRouteHref(
   zoneId: string,
   route = '',
   cursor?: string,
-  selection?: BookSelection,
+  selection?: ListSelection,
   focus?: string,
 ): string {
   const suffix = route ? `/${route.split('/').map(encodeSegment).join('/')}` : '';
   const href = `${zoneHomeHref(locale, zoneId)}${suffix}`;
   const params = new URLSearchParams();
-  if (selection) params.set('selection', JSON.stringify(parseBookSelection(selection)));
+  if (selection) params.set('selection', JSON.stringify(parseListSelection(selection)));
   if (cursor) params.set('cursor', cursor);
   if (focus) params.set('focus', focus);
   return params.size ? `${href}?${params}` : href;
@@ -209,6 +210,22 @@ export function zoneLocationSearch(search: unknown): ZonePageSearch {
 
 export function zoneMemberHref(visit: ZoneVisit, subject: { id: string }): string {
   return zoneSubjectHref(visit.locale, visit.zoneId, subject.id);
+}
+
+export function zoneListMemberHref(
+  { visit, page }: { visit: ZoneVisit; page: { zone: ZonePublic } },
+  node: string,
+  id: string,
+  row?: string,
+) {
+  const href = zoneMemberHref(visit, { id });
+  if (visit.target.kind !== 'route') return href;
+  const route = visit.target.route;
+  if (!page.zone.navigation.some((entry) => entry.route === route)) return href;
+  const focus = [node, id, row].filter(Boolean).join('.');
+  // History keeps the full row. A partial URL locator could select another occurrence of the same Subject.
+  const via = zoneVisitHref({ ...visit, focus: validZoneFocus(focus) ? focus : node });
+  return href + '?' + new URLSearchParams({ via });
 }
 
 function decodeSegment(value: string): string | undefined {
@@ -357,8 +374,8 @@ export function retainZoneCursor(visit: ZoneVisit, identity: string, revision?: 
   return zoneVisitIdentity(visit, revision) === identity ? visit.cursor : undefined;
 }
 
-function refinedVisit(visit: ZoneVisit, focus: string, tabs: BookSelection['tabs'], filters: readonly BookFilter[]) {
-  const selection: BookSelection = {
+function refinedVisit(visit: ZoneVisit, focus: string, tabs: ListSelection['tabs'], filters: readonly BookFilter[]) {
+  const selection: ListSelection = {
     ...(tabs ? { tabs } : {}),
     ...(filters.length ? { filters: [...filters] } : {}),
   };
@@ -372,7 +389,7 @@ function refinedVisit(visit: ZoneVisit, focus: string, tabs: BookSelection['tabs
 }
 
 /** A replacement discards the departing list's filters, retaining independent groups. */
-export function bookTabHref(visit: ZoneVisit, group: string, active: string, next: string) {
+export function listTabHref(visit: ZoneVisit, group: string, active: string, next: string) {
   if (active === next) return zoneVisitHref(visit);
   const tabs = { ...visit.selection?.tabs, [group]: next };
   const filters = (visit.selection?.filters ?? []).filter(({ node }) => node !== active);

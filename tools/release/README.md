@@ -208,6 +208,25 @@ Use a private `main-web.json` with AUTH_ISSUER, API_RESOURCE, WEBSITE_CLIENT_ID,
 The tool supplies the registered WEBSITE_SCOPES. Provision the Worker storage in the intended account.
 The standalone Account build omits optional links to an unlaunched Website.
 
+### Optional Zone homes
+
+By default, `main-web.json` leaves [the four shortcuts](../../docs/zones.md#public-directory) on their
+built-in destinations. To select published Zone homes, supply distinct native Zone UUID strings in any
+of `BOOKS_ZONE_ID`, `CATALOGUE_ZONE_ID`, `ZONES_DIRECTORY_ZONE_ID` and `REALMS_DIRECTORY_ZONE_ID`.
+Use `GUEST_SIDEBAR_ZONE_IDS` for an ordered comma-separated list of up to nine extra homes within
+4,096 characters. Three shortcuts already occupy the twelve-place sidebar. Omit unused keys. Preparation
+rejects blanks, invalid IDs, conflicting shortcuts and any list that would drop a requested row.
+Web still checks public Home availability on each visit. These settings add no hosts or grants.
+
+The [Main Web archive](build.ts) records support for these settings. If the current build predates
+support, first deploy a compatible build with all five keys absent. Plan checks the candidate.
+Deploy also prepares the current build for automatic recovery. Every prepared archive, including a
+manual rollback target, must support the selected settings. To withdraw a selection, remove its key
+or list item. Increment `configRevision` and redeploy Main Web after each profile change.
+Rollback uses the current profile. Verify the affected shortcuts and guest list after each change,
+even when the build digest stays the same. [Dedicated origins](../../apps/web/docs/public-pages.md#product-addresses)
+remain disabled.
+
 ## Recovery and compatibility
 
 The operator directory records installed digests, previous artifacts, pending changes and history. Keep

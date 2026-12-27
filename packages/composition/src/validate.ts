@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: Apache-2.0
 import canonicalize from 'canonicalize';
 import { FilterError } from '@rezics/filter';
-import { isBookTab, MAX_BOOK_GROUPS } from './book-selection.ts';
+import { isListTab, MAX_LIST_GROUPS } from './list-selection.ts';
 import { validateBookEditorial } from './book-editorial.ts';
 import { validateBookFeedSources } from './book-feed.ts';
 import { publicFilterProp, parseConfiguredPageFilter, typeListFilter } from './filter.ts';
 import { geoTypeListProp, typeListSearchOptions } from './geo-type-list.ts';
 import {
-  MAX_BOOK_TABS,
+  MAX_LIST_TABS,
   MAX_COMPOSITION_BYTES,
   MAX_COMPOSITION_DEPTH,
   MAX_COMPOSITION_NODES,
@@ -260,7 +260,7 @@ interface PageState {
   /** Pointers to the `level` of every level-1 `Heading`, in walk order. */
   headings: string[];
   subjectHeaders: number;
-  bookGroups: number;
+  listGroups: number;
   editorialDays: Set<string>;
   hasBookFeeds: boolean;
 }
@@ -302,13 +302,13 @@ function validateProps(
   }
   if (component.type === 'BookEditorial') validateBookEditorial(props, pointer, add, page.editorialDays);
   if (component.type === 'BookFeed') page.hasBookFeeds = true;
-  if (component.type === 'BookTabs' && Array.isArray(props.children)) {
-    if (++page.bookGroups > MAX_BOOK_GROUPS) add(pointer, 'limit');
+  if (component.type === 'ListTabs' && Array.isArray(props.children)) {
+    if (++page.listGroups > MAX_LIST_GROUPS) add(pointer, 'limit');
     const children = join(pointer, 'children');
-    if (props.children.length < 2 || props.children.length > MAX_BOOK_TABS) add(children, 'limit');
+    if (props.children.length < 2 || props.children.length > MAX_LIST_TABS) add(children, 'limit');
     let declared = false;
     for (const [index, child] of props.children.entries()) {
-      if (!isBookTab(child)) add(join(children, index), 'invalid');
+      if (!isListTab(child)) add(join(children, index), 'invalid');
       else if (child.props.id === props.active) declared = true;
     }
     if (!declared || typeof props.active !== 'string' || !NODE_ID.test(props.active))
@@ -390,7 +390,7 @@ function validateDocument(registry: CompositionRegistry, value: unknown, add: Ad
     ids: new Set(),
     headings: [],
     subjectHeaders: 0,
-    bookGroups: 0,
+    listGroups: 0,
     editorialDays: new Set(),
     hasBookFeeds: false,
   };

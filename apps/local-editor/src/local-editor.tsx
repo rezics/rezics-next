@@ -8,6 +8,9 @@ import { SourceEditor } from './source-editor.tsx';
 import { EditorDialog } from './editor-dialog.tsx';
 
 function describeFailure({ operation, reason }: LocalFailure): string {
+  if (operation === 'new') {
+    return 'Could not start a new manuscript. Your current manuscript is still open.';
+  }
   if (operation === 'open' && (reason === 'file-unavailable' || reason === 'io')) {
     return 'Could not open the selected file. Check its location and read permission, then try Open again.';
   }
@@ -31,7 +34,8 @@ function describeFailure({ operation, reason }: LocalFailure): string {
   }
 }
 
-type Dialog = 'open' | 'close' | 'compare';
+type Dialog = 'new' | 'open' | 'close' | 'compare';
+const isMac = navigator.platform.startsWith('Mac');
 
 export function LocalEditor({ files }: { files: LocalFilePort }) {
   const [session] = useState(() => new LocalSession(files));
@@ -48,9 +52,14 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
     void settled.then(render);
   }
 
-  function open() {
-    if (session.dirty) setDialog('open');
-    else run(() => session.open(), true);
+  function replaceManuscript(action: 'new' | 'open', discardConfirmed = false) {
+    if (session.pending) return;
+    if (session.dirty && !discardConfirmed) {
+      setDialog(action);
+      return;
+    }
+    setDialog(null);
+    run(() => (action === 'new' ? session.newManuscript(discardConfirmed) : session.open(discardConfirmed)), true);
   }
 
   function close() {
@@ -62,17 +71,18 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
 
   useEffect(() => {
     function onKeyDown(event: KeyboardEvent) {
-      if ((!event.ctrlKey && !event.metaKey) || event.altKey) return;
+      if (event.defaultPrevented || event.isComposing || event.altKey || (!event.ctrlKey && !event.metaKey)) return;
       const { dialog, session } = state.current;
-      if (dialog || session.pending) return;
-      if (event.key.toLowerCase() === 's') {
-        event.preventDefault();
-        run(() => (event.shiftKey ? session.saveAs() : session.save()));
+      const key = event.key.toLowerCase();
+      if (key !== 'n' && key !== 's' && key !== 'o') return;
+      if (key === 'n') {
+        const modifier = isMac ? event.metaKey && !event.ctrlKey : event.ctrlKey && !event.metaKey;
+        if (!modifier || event.shiftKey) return;
       }
-      if (event.key.toLowerCase() === 'o') {
-        event.preventDefault();
-        open();
-      }
+      event.preventDefault();
+      if (event.repeat || dialog || session.pending) return;
+      if (key === 's') run(() => (event.shiftKey ? session.saveAs() : session.save()));
+      else replaceManuscript(key === 'n' ? 'new' : 'open');
     }
     function protectUnload(event: BeforeUnloadEvent) {
       if (session.dirty && !isTauri()) event.preventDefault();
@@ -87,7 +97,7 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
         .onCloseRequested((event) => {
           if (session.pending || session.dirty) {
             event.preventDefault();
-            if (!session.pending) setDialog('close');
+            if (!session.pending && !state.current.dialog) setDialog('close');
           }
         })
         .then((cleanup) => {
@@ -142,7 +152,16 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
           </button>
         </div>
         <div className="file-actions" role="group" aria-label="File actions">
-          <button disabled={busy} type="button" onClick={open}>
+          <button
+            disabled={busy}
+            type="button"
+            title={isMac ? 'New manuscript (⌘N)' : 'New manuscript (Ctrl+N)'}
+            aria-keyshortcuts={isMac ? 'Meta+N' : 'Control+N'}
+            onClick={() => replaceManuscript('new')}
+          >
+            New
+          </button>
+          <button disabled={busy} type="button" onClick={() => replaceManuscript('open')}>
             Open…
           </button>
           <button disabled={busy} type="button" onClick={() => run(() => session.saveAs())}>
@@ -201,7 +220,7 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
         <SourceEditor
           key={'source-' + session.visit}
           initialSource={session.source}
-          reading={session.pending === 'open'}
+          replacing={session.replacing}
           onChange={(source) => {
             session.edit(source);
             render();
@@ -212,27 +231,24 @@ export function LocalEditor({ files }: { files: LocalFilePort }) {
         ) : null}
       </div>
 
-      {dialog === 'open' ? (
-        <EditorDialog title="Open another manuscript?" onCancel={() => setDialog(null)}>
+      {dialog === 'new' || dialog === 'open' ? (
+        <EditorDialog
+          title={dialog === 'new' ? 'Start a new manuscript?' : 'Open another manuscript?'}
+          onCancel={() => setDialog(null)}
+        >
           <p>
-            If another file opens, you’ll lose your unsaved changes to{' '}
+            {dialog === 'new' ? 'Unsaved changes to' : 'If another file opens, unsaved changes to'}{' '}
             <strong>
               <bdi>{session.name}</bdi>
-            </strong>
-            .
+            </strong>{' '}
+            will be lost.
           </p>
           <div className="dialog-actions">
             <button autoFocus className="primary" type="button" onClick={() => setDialog(null)}>
               Cancel
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                setDialog(null);
-                run(() => session.open(true), true);
-              }}
-            >
-              Choose File…
+            <button type="button" onClick={() => replaceManuscript(dialog, true)}>
+              {dialog === 'new' ? 'Discard and Start New' : 'Choose File…'}
             </button>
           </div>
         </EditorDialog>

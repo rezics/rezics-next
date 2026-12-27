@@ -2,7 +2,7 @@ import { NotebookPen, PanelsTopLeft } from 'lucide-react';
 import type { Command } from './CommandBar';
 import { folderPath } from './folders';
 import { describeLink, openItem, siteLabel, type Run, type Workspace } from './library';
-import { openNote } from './note-library';
+import { noteDisplay, noteMatch, openNote } from './note-library';
 import { resourceIcon } from './Resources';
 import { tabSite, type useTabs } from './Tabs';
 
@@ -23,9 +23,9 @@ export function destinations(space: Workspace, tabs: ReturnType<typeof useTabs>[
   const notes: Command[] = (space.notes ?? [])
     .toSorted((a, b) => b.updated - a.updated)
     .map((note) => ({
-      title: note.name,
+      ...noteDisplay(note),
       effect: 'Open note',
-      detail: note.body.trimStart().slice(0, 100) || 'Research note',
+      matchDetail: (needle: string) => noteMatch(note, needle),
       icon: NotebookPen,
       action: () => run(() => openNote(space.id, note.id)),
     }));

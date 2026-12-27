@@ -9,6 +9,8 @@ import { mountedReplyEditor, replyParentLink } from './reply-editor-interaction'
 import {
   concludeDiscussion,
   prepareReplyAccess,
+  prepareSharedRanking,
+  sharedRanking,
   prepareDiscussionPosition,
   conversationDiscussion,
   conversationDiscussionReplies,
@@ -32,6 +34,7 @@ import {
   resetQuestionExamples,
   seedAcceptedQuestionAnswer,
 } from '../../../kernel/fake/board-conversation';
+import { boardReturnHref, boardFragment } from '../../../threads/subject-boards/board-source';
 import { threadHref, threadLocation } from '../../../threads/thread-href';
 import { websiteSignInHref } from '../../../session/return-target';
 import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
@@ -509,6 +512,107 @@ export const ReplyAfterSignIn: Story = {
     const editor = await mountedReplyEditor(canvas);
     await waitFor(() => expect(editor).toHaveFocus());
     await expect(within(composer).getByRole('button', { name: m.thread_write_send() })).toBeDisabled();
+  },
+};
+
+const rankingPost = `${threadHref(largeConversationThread)}?post=${sharedRanking.postId}#post-${sharedRanking.postId}`;
+const rankingReturn = boardReturnHref(rankingPost, { ...sharedRanking, action: 'rank' });
+const rankingEntry = {
+  ...participant,
+  path: rankingReturn,
+  prepareFixture: () => prepareSharedRanking('current'),
+};
+export const SharedRanking: Story = {
+  args: { ...rankingEntry, path: rankingPost, visitor: 'Signed Out', credentialMode: 'anonymous' },
+};
+export const GuestRankSignIn: Story = {
+  ...SharedRanking,
+  tags: ['!dev', 'interaction'],
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const buttons = await canvas.findAllByRole('button', { name: m.board_preview_remake() }, { timeout: 15_000 });
+    await expect(buttons).toHaveLength(2);
+    const rank = buttons[1]!;
+    rank.focus();
+    await userEvent.keyboard('{Enter}');
+    const dialog = await page.findByRole('dialog', { name: m.board_preview_remake() });
+    const login = within(dialog).getByRole('link', { name: m.account_sign_in() });
+    const href = new URL(login.getAttribute('href')!, window.location.href);
+    await expect(href.searchParams.get('return_to')).toBe(`/${getLocale()}${rankingReturn}`);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(rank).toHaveFocus());
+    await expect(canvas.queryByRole('textbox', { name: m.thread_reply_label() })).toBeNull();
+  },
+};
+export const OpeningRankings: Story = {
+  args: {
+    visitor: 'Signed Out',
+    credentialMode: 'anonymous',
+    path: threadHref(largeConversationThread),
+    prepareFixture: () => prepareSharedRanking('opening'),
+  },
+};
+export const RankAfterSignIn: Story = { args: rankingEntry };
+export const RankingRevised: Story = {
+  args: { ...rankingEntry, prepareFixture: () => prepareSharedRanking('revised') },
+};
+export const RankingWithdrawn: Story = {
+  args: { ...rankingEntry, prepareFixture: () => prepareSharedRanking('withdrawn') },
+};
+export const LongRanking: Story = {
+  args: { ...rankingEntry, prepareFixture: () => prepareSharedRanking('long') },
+};
+
+export const RankAndCompare: Story = {
+  tags: ['!dev', 'interaction'],
+  args: rankingEntry,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const buttons = await canvas.findAllByRole('button', { name: m.board_preview_remake() }, { timeout: 15_000 });
+    await expect(buttons).toHaveLength(2);
+    await expect(canvas.queryByRole('textbox', { name: m.thread_reply_label() })).toBeNull();
+    await waitFor(() => expect(canvas.getAllByRole('button', { name: m.board_preview_remake() })[1]).toHaveFocus());
+    const previous = canvasElement.querySelector<HTMLElement>('[data-reply-id]')!;
+    await userEvent.click(within(previous).getByRole('button', { name: m.thread_reply_to_post() }));
+    const draft = await mountedReplyEditor(canvas);
+    await waitFor(() => expect(draft).toHaveFocus());
+    const text = 'I kept the library copy.';
+    await userEvent.keyboard(text);
+    const destination = '#post-' + previous.dataset.replyId;
+    await waitFor(() => expect(draft).toHaveTextContent(text));
+    if (draft.closest('[data-reply-dock]')) {
+      await userEvent.click(canvas.getByRole('button', { name: m.thread_reply_minimize(), exact: true }));
+    }
+    const rank = canvas.getAllByRole('button', { name: m.board_preview_remake() })[1]!;
+    rank.scrollIntoView({ block: 'center' });
+    await userEvent.click(rank);
+    const work = within(
+      await page.findByRole('dialog', { name: 'Which translation would you read aloud?' }, { timeout: 10_000 }),
+    );
+    await expect(work.queryByText('I like the short sentences.')).toBeNull();
+    const candidate = m.board_layout_select({ cell: m.board_layout_pool(), number: 2, name: 'The Ferryman' });
+    await userEvent.click(await work.findByRole('button', { name: candidate }));
+    await userEvent.click(work.getByRole('button', { name: m.board_layout_place({ name: m.board_layout_ranked() }) }));
+    await userEvent.click(work.getByRole('button', { name: m.board_rerank_compare() }));
+    const comparison = await work.findByRole('table', { name: m.board_compare_title() });
+    await expect(comparison).toHaveTextContent(m.board_rerank_yours());
+    await expect(comparison).toHaveTextContent(m.board_compare_up({ count: 1 }));
+    await userEvent.click(work.getByRole('button', { name: m.board_compare_differences() }));
+    await expect(comparison).not.toHaveTextContent('Going Home');
+    await expect(draft).toHaveTextContent(text);
+    await expect(draft).not.toHaveTextContent('The Ferryman');
+    await userEvent.click(work.getByRole('button', { name: m.board_rerank_add() }));
+    const editor = await mountedReplyEditor(canvas);
+    const href =
+      window.location.origin +
+      exactRevisionHref(sharedRanking, getLocale()) +
+      boardFragment({ ...sharedRanking, threadId: largeConversationThread.id });
+    await expect(editor).toHaveTextContent(text);
+    const composer = canvas.getByRole('region', { name: m.thread_reply_label() });
+    await expect(within(composer).getByRole('link', { name: replyParentLink })).toHaveAttribute('href', destination);
+    await expect(editor.querySelector('a[href]')).toHaveAttribute('href', href);
+    await expect(editor).toHaveTextContent('The Ferryman');
+    await expect(editor).not.toHaveTextContent('I like the short sentences.');
   },
 };
 

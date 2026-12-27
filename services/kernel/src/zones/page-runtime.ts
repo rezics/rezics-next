@@ -1,17 +1,19 @@
 import {
-  BookSelectionError,
+  ListSelectionError,
   bookFeedFilter,
   documentRead,
+  isBookList,
   PageReadLimitError,
   planReads,
   platformRegistry,
   readCost,
-  selectBookPage,
+  selectListPage,
   typeListFilter,
   zoneStatisticSource,
   walkStructuralContent,
   type BookEditorialEntry,
   type CompositionDocument,
+  type CompositionNode,
   type GeoTypeListRead,
   type PageRead as CompositionPageRead,
   type PageReadPlan,
@@ -71,7 +73,7 @@ import { readZoneBookReviews } from './book-reviews.ts';
 
 type SelectedZonePage = Awaited<ReturnType<ReturnType<typeof requireZoneResourceRuntime>['reads']['page']>>;
 
-function invalidSelection(field: BookSelectionError['field'] = 'selection'): never {
+function invalidSelection(field: ListSelectionError['field'] = 'selection'): never {
   const pointer = field === 'selection' ? '/selection' : `/selection/${field}`;
   throw new ProblemError('invalid_request', { errors: [{ pointer, code: 'invalid_format' }] });
 }
@@ -83,26 +85,25 @@ function configuredPage(saved: SelectedZonePage['document'], selection: ZonePage
     return { document: null, plan: null };
   }
   try {
-    const document = selection ? selectBookPage(saved, selection) : saved;
+    const document = selection ? selectListPage(saved, selection) : saved;
     const plan = planReads(platformRegistry, document, { subject: null });
     const nodes = [...walkStructuralContent(platformRegistry, saved.content)];
-    const lists = nodes.filter(
-      ({ type, props }) =>
-        type === 'TypeList' &&
-        Array.isArray(props.types) &&
-        props.types.length === 1 &&
-        props.types[0] === 'schema:Book' &&
-        props.geo === undefined &&
-        Object.hasOwn(plan.nodes, props.id),
-    );
+    const lists = nodes.filter((node) => isBookList(node) && Object.hasOwn(plan.nodes, node.props.id));
     const works = lists.find(({ props }) => props.id === 'works');
-    // Ordinary mixed pages can contain Book previews without configuring a discovery menu.
-    const discovery = selection || nodes.some(({ type }) => type === 'BookTabs' || type === 'BookFeed');
-    const catalogue = works ?? lists.find(({ props }) => props.paged === true) ?? (discovery ? lists[0] : undefined);
-    if (selection && !catalogue) return invalidSelection();
+    // A tab switch elsewhere on the page cannot turn a standalone Work preview into a catalogue.
+    const discovery = new Set(selection?.filters?.map(({ node }) => node));
+    for (const { type, props } of nodes) {
+      if (type !== 'ListTabs') continue;
+      for (const child of props.children as CompositionNode[])
+        if (Object.hasOwn(plan.nodes, child.props.id)) discovery.add(child.props.id);
+    }
+    for (const read of Object.values(plan.reads)) if (read.kind === 'bookFeed') discovery.add(read.source);
+    const catalogue =
+      works ?? lists.find(({ props }) => props.paged === true) ?? lists.find(({ props }) => discovery.has(props.id));
+    if (selection && !catalogue && !Object.keys(selection.tabs ?? {}).length) return invalidSelection();
     return { document, plan, catalogue, works, statistic: zoneStatisticSource(nodes, plan) };
   } catch (error) {
-    if (error instanceof BookSelectionError) return invalidSelection(error.field);
+    if (error instanceof ListSelectionError) return invalidSelection(error.field);
     if (error instanceof PageReadLimitError) return invalidSelection();
     throw error;
   }

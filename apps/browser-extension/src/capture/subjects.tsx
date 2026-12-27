@@ -10,7 +10,7 @@ import type { Candidate } from './lookup';
 import { Related } from './related';
 
 import { uuid, publicationId } from './lookup';
-import { Choices, Open, Reference, resource } from './choice';
+import { Choices, Open, Reference, resource, NewKnowledgeNote } from './choice';
 import { DiscussionDestination } from './discussion-destination';
 
 function Destinations({ origin, id, clip }: { origin: string; id: string; clip?: SavedClip }) {
@@ -19,7 +19,7 @@ function Destinations({ origin, id, clip }: { origin: string; id: string; clip?:
     <section className="stack">
       <div className="clip-destinations">
         <Open href={subject}>Open Subject</Open>
-        <Open href={origin + '/en/knowledge/new?subjectId=' + id}>New Knowledge note</Open>
+        {!clip && <NewKnowledgeNote origin={origin} id={id} />}
         <Open href={subject + '?slot=save'}>Add to Library</Open>
         <Open href={origin + '/en/library/entries/' + id}>Open Library entry</Open>
       </div>
@@ -32,7 +32,7 @@ function Destinations({ origin, id, clip }: { origin: string; id: string; clip?:
       </NativeDisclosure>
       <p className="clip-subtle">
         {clip
-          ? 'These links open REZICS without your clip. Paste a citation or Markdown to include it.'
+          ? 'These links open REZICS without your clip. For a note, use Copy for Notes below.'
           : 'These links open REZICS in a new tab.'}
       </p>
     </section>

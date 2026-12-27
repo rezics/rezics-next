@@ -9,15 +9,29 @@ no connection to the [REZICS website](web.md). For clipping a page or running a
 user script in an existing browser, [Connect](connect.md) and [Scripts](scripts.md)
 are independent extensions.
 
+## Save a thought offline
+
+On a new tab, choose **Knowledge → New note**. Write an observation and choose
+**Create and open**. You can start with just a title, too.
+
+When you leave the title empty, Workspace shows up to 32 characters from the
+first nonblank line as a label. The title field stays empty and the note keeps
+the full text. Find it in **Recent notes** or search **Knowledge** for words
+in the text. To name it, fill in **Title** and choose **Save** or press
+**Ctrl+S**. If another tab changed the note, **Save a copy** keeps your draft
+separately.
+
 ## Return to a comparison
 
-1. Create a workspace on a new tab. Save two reference sites, add a local file
-   or save a server address. Group links in folders without moving files on disk.
-2. Choose **Knowledge → New note**. Save your observations and use **Add links**
-   to reference the sources. **Split tabs** can put a source beside the note.
+1. In the same workspace, save a reference site, add a local file or save a
+   server address. Group links in folders without moving files on disk.
+2. Open your note, choose **Add links**, select the sources and save.
+   **Split tabs** can put a source beside the note. If you remove a saved link,
+   the note shows **Removed link** until you detach it.
 3. Under **Layouts**, choose **New layout**. Select 2 to 16 saved links or notes
-   in opening order and save. Next time, review the destinations before opening.
-   Files wait for read access and servers wait for a connection.
+   in opening order and save. Renaming a note keeps it in the layout. Next time,
+   review the destinations before opening. Files wait for read access and servers
+   wait for a connection.
 
 Workspaces in one browser profile share site sign-ins. Anyone using the profile
 can read its notes. Removing a workspace deletes them. The shortcut to

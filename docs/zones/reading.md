@@ -26,18 +26,64 @@ under the shallowest visible configured parent without inventing missing ancesto
 same destinations in the script-free menu. An empty document has its own empty state.
 Discard the old document and navigation on a missing, denied or unavailable read.
 
-Keep authored headings and paragraphs in a single reading column. On a brief Home introduction, the
-masthead can carry the visible heading when its name and language match the authored heading exactly.
-Keep the heading in the document. When Home has just one other disclosed destination, place that link
-after the introduction. A static subpage ends with a return to the named Zone only when its navigation
-discloses Home.
+### Reading a site
+
+A club can share its directions page directly. A guest sees the same localized site name, artwork
+and scoped search there as on Home. A leading level-one heading names the current subpage in the
+browser and share menu. The name and heading come from this read. Navigation contains paths only.
+Use those paths to label other pages, keeping parent segments when a link stands on its own. Never
+fetch sibling documents to build a menu. The REZICS mark and platform navigation remain available.
+
+Keep a prose guide, its section index and its page links in one reading column. On a brief Home
+introduction the masthead can carry the visible heading when its name and language match the authored
+heading exactly. Keep the heading in the document. With just one other page, place the link after
+the introduction. On longer sites, the [page links](../../apps/web/src/zones/zone-page-navigation.tsx)
+follow the disclosed page order, even across menu groups. A named Home link requires a disclosed
+Home. List cursors, filters and reading positions stay with their own page.
+
+The public **Copy link** action uses the localized primary address, even when the reader opened a
+retained alias. It belongs to the disclosed page and remains available if Home is withheld. A blocked
+clipboard leaves a selectable link. Private and unlisted pages keep their audience in **More actions**
+when the site toolbar is available. For a shared path to survive a rename, keep the old path as an
+alias. For identity across path changes see [named paths](../paths.md).
+
+A restored browser document must reread before showing the site again. If the current read is
+missing, offer the full Zone directory and the usual access recovery without showing the old
+site name or trying a guessed Home.
+
+## Return within a mixed page
+
+A guide can contain prose, a list of novels, a list of games and a closing section. Give the
+reader one **On this page** index in document order. Keep the ordinary heading anchors. Include
+the mounted list and editorial headings once, including one destination for an active tab group.
+A folded preview shares its displayed heading. Skip hidden slots and unavailable list results.
+
+The shared Zone reader owns `ListTabs`. Show the active list and one group title in the index.
+Use the selected list as the origin of each row, even on Home. If a person switches from a
+list of novels to a list of games, the inactive novels supply no reads, classification controls
+or personal reading actions. [Book discovery](../book-discovery.md) can contribute the rendering
+of an active Work, edition or feed within that same group.
+
+A list selection changes the named list and its dependent blocks. It leaves the guide and other
+headings in place. A fresh selection starts the shared page window again. On a page with several
+lists, keep the issuing node in the next link and the Subject return even when two lists share a
+read. The same-Zone return retains the disclosed route, locale, selection, actual cursor and a
+focus locator. The reader checks the route and reopens the page under current authority.
+
+On Back, prefer the link or heading the reader just left over an older focus in the address.
+Resolve a row only in its own mounted section. Repeated editorial items also require the
+[exact occurrence](../catalogue/book-discovery-queries.md#a-bounded-native-page). A missing item
+in a completed window falls back to its section or the page. A failed read keeps its retry.
+A focus locator alone never selects a layout, starts a read or grants a link. Leave keyboard
+focus in place if the reader has already moved it.
 
 ## Shared page response and no-leak reads
 
 Send `POST /v1/zones/{id}:readPage` with either `{"target":{"route":"guide/start"}}`
 or a `target` containing `subject` and optional `view`. Home uses an empty route.
 Optional `languages` supplies an ordered reader preference of one to eight unique tags.
-Book tab and filter `selection` requires a route and excludes `geoClusters`. Check the
+[List tab and Work filter](../../packages/composition/reads.md#list-tabs-and-work-filters) `selection`
+requires a route and excludes `geoClusters`. Check the
 [closed schema](../../services/kernel/src/zones/contract.ts). Invalid targets, extra keys
 and reserved configured routes fail with 400. An undefined valid Subject view returns 404.
 

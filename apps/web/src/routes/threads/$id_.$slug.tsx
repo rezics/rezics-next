@@ -64,6 +64,7 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
           deps.pollReturn,
           deps.subjectReturn,
           deps.sort,
+          deps.board,
         );
         caller.assertReadCurrent();
         caller.retireFromRouteChange();
@@ -91,6 +92,7 @@ export const Route = createFileRoute('/threads/$id_/$slug')({
           deps.pollReturn,
           deps.subjectReturn,
           deps.sort,
+          deps.board,
         );
         caller.assertReadCurrent();
         caller.retireFromRouteChange();

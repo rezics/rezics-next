@@ -52,7 +52,7 @@ Works via `schema:exampleOfWork`. Format uses `wdt:P7937`. Author searches follo
 
 **Configured Zone.** Reuse one paged works route for every tag within the
 [16-page configuration](zones/configuration.md#configuration-publication-and-access).
-The [selection](../packages/composition/src/book-selection.ts) names node, property, scheme
+The [selection](../packages/composition/src/list-selection.ts) names node, property, scheme
 and Concept. A Search [Zone condition](search/conditions.md#conditions-and-resource-meaning)
 alone cannot reconstruct B.
 
@@ -356,7 +356,8 @@ one layout. Use the linked cases to plan checks on a saved Zone. They establish 
   selection. A [guide](../packages/composition/src/book-editorial.ts) allows four chapters and
   three classics separately. An incomplete chapter pair stays editable until completed or cleared.
 - The [canvas](../apps/web/src/features/pages/book-canvas.tsx) and picker share eligible lists.
-  Choose Work or Edition per Types row, or enter a type. A feed requires a standalone Work-only
+  Use a type shortcut or enter a type in each row. [List tabs](packages/composition/reads.md#list-tabs-and-work-filters)
+  also accept lists of other types. A feed requires a standalone Work-only
   list without location filters. Renaming preserves the binding. Moving it into tabs disqualifies
   it. Replace a lost reference explicitly. Choose a default child. The initial list tabs use
   name and public Collection count. Collection count measures public inclusion only.
@@ -370,7 +371,7 @@ one layout. Use the linked cases to plan checks on a saved Zone. They establish 
 
 ### Navigate a configured selection
 
-[On this page](../apps/web/src/zones/book-index.tsx) lists multiple mounted sections in order.
+[On this page](../apps/web/src/zones/reading-index.ts) lists multiple mounted sections in order.
 A tab group counts once. Jump locally or open the named section in a new tab with visit filters,
 tabs and continuation for a fresh read. A [filtered list link](../apps/web/src/zones/book-filter-share.tsx)
 requires a disclosed public route and all selected terms for that list. It carries locale, that
@@ -379,7 +380,7 @@ list's filters and containing tab. The recipient starts on page one under their 
 When source and feed agree, the feed links to its filter controls. Clearing there keeps other
 choices and focuses the feed on page one. At the page limit of 16 filters, each group points to the next
 selected list with current controls and explains removal. Offer an explicit visit reset if a list
-disappears, concealing its former name. [Return hints](../apps/web/src/zones/book-origin.ts)
+disappears, concealing its former name. [Return hints](../apps/web/src/zones/reading-origin.ts)
 locate fresh links only. A copied link or stale cursor grants no access.
 
 ### Journeys shared by the nine regions
@@ -461,7 +462,7 @@ establish dynamic behavior.
 [Reference layouts](../ref/zone/books/reference-structure.md) and the [return study](research/reading-and-writing/book-discovery.md)
 inform navigation only. The [Edition return story](../apps/web/src/stories/discover/search/book-results.stories.tsx)
 models duplicate titles. The [daily index case](../services/kernel/test/search/growth-type-collection-rank.test.ts)
-isolates wrap, lookahead and publication changes. A [composition plan](../packages/composition/test/book-selection.test.ts)
+isolates wrap, lookahead and publication changes. A [composition plan](../packages/composition/test/list-selection.test.ts)
 and [native selection case](../services/kernel/test/zones/book-page.test.ts) cover separate steps.
 The [independent visitor check](development/tasks/books.md) remains open for live Editions,
 filtered return and withdrawal. None of these examples establishes whole-visit cost at scale.

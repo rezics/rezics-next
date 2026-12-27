@@ -1,6 +1,7 @@
 import { boardItemLimit, type BoardItem, type BoardLayoutKind, type SubjectBoard } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { cn } from '@rezics/ui/utils';
 import { CheckIcon, CornerDownLeftIcon, PlusIcon } from 'lucide-react';
 import { useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -59,6 +60,8 @@ type LayoutProps = {
   renderItem: (item: BoardItem) => ReactNode;
   itemName?: (item: BoardItem) => string;
   onChange?: (board: SubjectBoard) => void;
+  placementOnly?: boolean;
+  actions?: ReactNode;
   selected?: readonly string[];
   onSelect?: (keys: string[]) => void;
   onAdd?: (cell: number) => void;
@@ -79,6 +82,8 @@ export function BoardLayout({
   board,
   onChange,
   selected,
+  placementOnly,
+  actions,
   onSelect,
   onAdd,
   onImage,
@@ -125,6 +130,7 @@ export function BoardLayout({
 
   function entry(item: BoardItem, index: number, ranking: boolean) {
     const active = selection.has(item.key);
+    const choice = placementOnly && (item.cell === -1 || ranking);
     const title = itemName?.(item) || item.label || m.board_layout_item({ number: index + 1 });
     const marker =
       hover?.anchor === item.key
@@ -140,7 +146,14 @@ export function BoardLayout({
       <div
         key={item.key}
         data-board-key={onChange ? item.key : undefined}
-        className={`relative flex min-w-0 max-w-full ${onChange ? 'min-h-8 min-w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11' : ''} items-center gap-2 border-primary ${marker} ${ranking ? 'w-full py-1' : ''}`}
+        className={cn(
+          'relative flex min-w-0 max-w-full items-center gap-2',
+          onChange && 'min-h-8 min-w-8 pointer-coarse:min-h-11 pointer-coarse:min-w-11',
+          ranking && 'w-full py-1',
+          choice && 'min-h-11 min-w-11 rounded-md border border-border py-1 ps-2 pe-7',
+          marker && 'border-primary',
+          marker,
+        )}
       >
         {ranking ? <span className="min-w-8 text-center text-lg font-bold tabular-nums">{index + 1}</span> : null}
         <div
@@ -201,7 +214,7 @@ export function BoardLayout({
             {active ? (
               <CheckIcon
                 aria-hidden="true"
-                className="absolute end-0 top-0 size-5 rounded-full bg-primary p-0.5 text-primary-foreground"
+                className={`absolute size-5 rounded-full bg-primary p-0.5 text-primary-foreground ${choice ? 'end-1 top-1/2 -translate-y-1/2' : 'end-0 top-0'}`}
               />
             ) : null}
           </Button>
@@ -214,7 +227,9 @@ export function BoardLayout({
     const items = cell < 0 ? pool : cells[cell]!;
     const ranking = cell === 0 && board.kind === 'ranking';
     const target = destinationName(board, cell);
-    const place = selection.size > 0;
+    const place =
+      selection.size > 0 &&
+      (!placementOnly || cell !== -1 || board.items.some((item) => selection.has(item.key) && item.cell >= 0));
     const action = place ? m.board_layout_place({ name: target }) : m.board_layout_add({ name: target });
     const highlight = hover?.cell === cell ? 'bg-primary/10 ring-2 ring-inset ring-primary' : '';
     return (
@@ -222,7 +237,14 @@ export function BoardLayout({
         role="group"
         aria-label={target}
         data-board-cell={cell}
-        className={`flex min-h-14 min-w-0 flex-1 items-center p-2 ${highlight} ${ranking ? 'flex-col divide-y' : 'flex-wrap'} ${matrix || grid ? 'justify-center' : ''}`}
+        className={cn(
+          'flex min-h-14 min-w-0 flex-1 items-center p-2',
+          highlight,
+          ranking ? 'flex-col' : 'flex-wrap',
+          ranking && !placementOnly && 'divide-y',
+          ranking && placementOnly && !items.length && !place && 'rounded-md border border-dashed border-input',
+          (matrix || grid) && 'justify-center',
+        )}
         style={{ gap: board.gap }}
         onDragOver={(event) => {
           if (!dragging.current) return;
@@ -255,14 +277,20 @@ export function BoardLayout({
         {onChange && (place || (onAdd && !full)) ? (
           <Button
             type="button"
-            size="icon"
+            size={placementOnly && ranking ? 'sm' : 'icon'}
             variant={place ? 'secondary' : 'ghost'}
             aria-label={action}
             title={action}
-            className={`border border-dashed border-input ui-touch-target ${items.length ? '' : 'w-full max-w-32'}`}
+            className={cn(
+              'border border-dashed border-input',
+              placementOnly && ranking
+                ? 'ui-control-sm w-full'
+                : ['ui-touch-target', !items.length && 'w-full max-w-32'],
+            )}
             onClick={() => (place ? move({ cell }) : onAdd?.(cell))}
           >
             {place ? <CornerDownLeftIcon aria-hidden="true" /> : <PlusIcon aria-hidden="true" />}
+            {placementOnly && ranking ? action : null}
           </Button>
         ) : items.length === 0 ? (
           <span aria-hidden="true" className="mx-auto text-muted-foreground">
@@ -274,26 +302,40 @@ export function BoardLayout({
   }
 
   const header = (kind: 'rows' | 'columns' | 'slots', index: number) => (
-    <BoardLabel board={board} kind={kind} index={index} update={onChange} />
+    <BoardLabel board={board} kind={kind} index={index} update={placementOnly ? undefined : onChange} />
   );
   const columns = `${matrix ? 'minmax(4rem, 18%) ' : ''}repeat(${span}, minmax(4.5rem, 1fr))`;
+  const unplaced =
+    onChange || pool.length ? (
+      <div className="space-y-2 border-t pt-3">
+        <div className="font-medium">
+          {m.board_layout_pool()} <span className="ms-1 text-muted-foreground tabular-nums">{pool.length}</span>
+        </div>
+        {cellItems(-1)}
+        {onChange && !placementOnly ? <TextCandidate board={board} update={onChange} /> : null}
+      </div>
+    ) : null;
   return (
-    <section
+    <div
+      role="group"
       data-board-layout={board.kind}
       aria-label={name}
       className="min-w-0 max-w-full space-y-2 text-sm leading-snug wrap-anywhere"
     >
       {onChange ? (
         <>
-          <Input
-            maxLength={160}
-            aria-label={m.board_layout_title()}
-            placeholder={m.board_layout_title()}
-            className="font-semibold"
-            value={board.title}
-            onChange={(event) => onChange({ ...board, title: event.currentTarget.value })}
-          />
+          {!placementOnly ? (
+            <Input
+              maxLength={160}
+              aria-label={m.board_layout_title()}
+              placeholder={m.board_layout_title()}
+              className="font-semibold"
+              value={board.title}
+              onChange={(event) => onChange({ ...board, title: event.currentTarget.value })}
+            />
+          ) : null}
           <PlacementTools
+            placementOnly={placementOnly}
             board={board}
             selected={selection}
             select={select}
@@ -301,8 +343,19 @@ export function BoardLayout({
             update={onChange}
           />
         </>
+      ) : actions ? (
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
+          <div className="me-auto text-base font-bold">{name}</div>
+          {actions}
+        </div>
       ) : board.title.trim() ? (
         <div className="text-base font-bold">{board.title}</div>
+      ) : null}
+      {placementOnly ? unplaced : null}
+      {placementOnly && board.kind === 'ranking' ? (
+        <div className="border-t pt-3 font-medium">
+          {m.board_layout_ranked()} <span className="ms-1 text-muted-foreground tabular-nums">{cells[0]!.length}</span>
+        </div>
       ) : null}
       {matrix || grid ? (
         <div
@@ -359,16 +412,8 @@ export function BoardLayout({
       ) : (
         cellItems(0)
       )}
-      {onChange ? <Dimensions board={board} update={onChange} /> : null}
-      {onChange || pool.length ? (
-        <div className="space-y-2 border-t pt-3">
-          <div className="font-medium">
-            {m.board_layout_pool()} <span className="ms-1 text-muted-foreground tabular-nums">{pool.length}</span>
-          </div>
-          {cellItems(-1)}
-          {onChange ? <TextCandidate board={board} update={onChange} /> : null}
-        </div>
-      ) : null}
-    </section>
+      {onChange && !placementOnly ? <Dimensions board={board} update={onChange} /> : null}
+      {!placementOnly ? unplaced : null}
+    </div>
   );
 }

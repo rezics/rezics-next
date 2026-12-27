@@ -8,6 +8,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
 import { Dialog, field } from './common';
 import { describeLink, isLocal, isServer, siteLabel } from './library';
+import { noteDisplay } from './note-library';
 import {
   canSplit,
   compatible,
@@ -41,17 +42,18 @@ function useOpenTargets() {
   return { open, partial };
 }
 
-function detail(item: LayoutItem) {
-  if (item.kind === 'note') return 'Research note';
-  return item.kind === 'site' ? item.url : describeLink(item);
+function itemDisplay(item: LayoutItem) {
+  if (item.kind === 'note') return item.name ? { title: item.name, detail: 'Research note' } : noteDisplay(item);
+  return { title: item.name, detail: item.kind === 'site' ? item.url : describeLink(item) };
 }
 
 function ItemLabel({ item, pair }: { item: LayoutItem; pair?: boolean }) {
+  const { title, detail } = itemDisplay(item);
   return (
     <span className="min-w-0">
-      <bdi className="block font-medium wrap-anywhere">{item.name}</bdi>
+      <bdi className="block font-medium wrap-anywhere">{title}</bdi>
       <small className="block wrap-anywhere" dir="ltr">
-        {detail(item)}
+        {detail}
         {pair && item.kind === 'note' && ' · Saved version'}
       </small>
     </span>
@@ -140,8 +142,11 @@ function Choices<T extends Target>({
     : targets.filter((item) => {
         if (!pair && selected.some((target) => target.id === item.id)) return false;
         if (!term) return true;
-        const label = 'kind' in item ? item.name + ' ' + detail(item) : item.title + ' ' + tabDetail(item);
-        return label.toLowerCase().includes(term);
+        const { title, detail } = 'kind' in item ? itemDisplay(item) : { title: item.title, detail: tabDetail(item) };
+        return (
+          (title + ' ' + detail).toLowerCase().includes(term) ||
+          ('kind' in item && item.kind === 'note' && item.body.toLowerCase().includes(term))
+        );
       });
   return (
     <>

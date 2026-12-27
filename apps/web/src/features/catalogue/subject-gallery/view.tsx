@@ -6,7 +6,7 @@ import { galleryItemHref, useGallerySelection } from './return';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { StatementCorrectionLink } from '../statement-editor-link';
-import { GalleryCopyLink } from './copy-link';
+import { CopyLink } from '../../../media/copy-link';
 import { canonicalMediaId } from '../subject-artwork/read';
 import { m } from '../../../paraglide/messages.js';
 import type { Related, Subject } from '../../../subject/read-contract';
@@ -227,7 +227,7 @@ function GalleryVisit({
       entryAction={
         current && galleryHref && canonicalMediaId(current.id) ? (
           <div className="flex min-w-0 flex-wrap items-start gap-x-4 gap-y-1 md:flex-col">
-            <GalleryCopyLink key={current.id} href={galleryItemHref(galleryHref, current.id)} />
+            <CopyLink key={current.id} href={galleryItemHref(galleryHref, current.id)} />
             {current.kind === 'image' && (
               <StatementCorrectionLink
                 gallery

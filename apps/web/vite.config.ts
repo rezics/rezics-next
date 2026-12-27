@@ -1,4 +1,5 @@
 import { brandAssets } from '@rezics/brand-tools/web';
+import { browserChunkName, browserRouteGroups } from './scripts/browser-chunks.ts';
 import { immutableAssets } from './scripts/immutable-assets.ts';
 import { startupGraph } from './scripts/startup-graph.ts';
 import { viteNonceMarker } from './src/security/headers.ts';
@@ -472,8 +473,7 @@ export default defineConfig((context) => {
               codeSplitting: {
                 groups: [{ name: 'shell', test: /[/\\]apps[/\\]web[/\\]src[/\\]client\.tsx$/ }],
               },
-              // Cloudflare redirects non-canonical asset paths, including chunks named after the @handle routes.
-              sanitizeFileName: (name) => name.replace(/[^a-zA-Z0-9._-]/g, '_'),
+              sanitizeFileName: browserChunkName,
             },
           },
         },
@@ -615,15 +615,7 @@ export default defineConfig((context) => {
       tanstackStart({
         ...(previewRoot ? { srcDirectory: relative(previewRoot, join(appRoot, 'src')) } : {}),
         router: {
-          codeSplittingOptions: {
-            defaultBehavior: [
-              ['loader'],
-              ['component'],
-              ['pendingComponent'],
-              ['errorComponent'],
-              ['notFoundComponent'],
-            ],
-          },
+          codeSplittingOptions: { defaultBehavior: browserRouteGroups },
         },
       }),
       react(),

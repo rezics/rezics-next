@@ -14,6 +14,7 @@ import './styles.css';
 type View = 'new' | 'saved' | 'subjects';
 type Props = {
   webOrigin: string;
+  libraryOnly?: boolean;
   initialAction?: CaptureMode | 'saved' | 'subjects';
   initialClip?: SavedClip;
   request?: Intent;
@@ -27,14 +28,15 @@ const choices = [
   { mode: 'template', icon: PanelsTopLeft, label: 'Site template', hint: 'Choose which parts of a site to capture.' },
 ] as const;
 
-export function Capture({ webOrigin, initialAction, initialClip, request, onHandled }: Props) {
+export function Capture({ webOrigin, libraryOnly, initialAction, initialClip, request, onHandled }: Props) {
   const { readPage } = useCapture();
   const [view, show] = useState<View>(
-    initialAction === 'saved' || initialAction === 'subjects' ? initialAction : 'new',
+    libraryOnly ? 'saved' : initialAction === 'saved' || initialAction === 'subjects' ? initialAction : 'new',
   );
   const [preferred, prefer] = useState(initialAction);
   const [tabId, target] = useState<number>();
   const [current, open] = useState(initialClip);
+  const [fromReview, setFromReview] = useState(false);
   const [returnId, setReturnId] = useState(initialClip?.id);
   const opener = useRef<HTMLButtonElement | null>(null);
   const [error, fail] = useState('');
@@ -87,116 +89,135 @@ export function Capture({ webOrigin, initialAction, initialClip, request, onHand
         </div>
       )}
       <div hidden={!!current} className="stack">
-        <nav className="row justify-between" aria-label="Clipper tools">
-          {(['new', 'saved', 'subjects'] as const).map((id) => (
-            <Button
-              key={id}
-              size="sm"
-              variant="ghost"
-              disabled={busy}
-              aria-pressed={view === id}
-              onClick={() => {
-                show(id);
-                setReturnId(undefined);
-                target(undefined);
-                prefer(undefined);
-                if (template) configure(false);
-                fail('');
-              }}
-            >
-              {id === 'new' ? 'New clip' : id === 'saved' ? 'Saved' : 'Subjects'}
-            </Button>
-          ))}
-        </nav>
-
-        <section className="stack" hidden={view !== 'new'}>
-          {template !== undefined && (
-            <div className="stack" hidden={!template}>
-              <div className="row justify-between">
-                <h1 ref={templateHeading} tabIndex={-1}>
-                  Site template
-                </h1>
+        {!libraryOnly && (
+          <>
+            <nav className="row justify-between" aria-label="Clipper tools">
+              {(['new', 'saved', 'subjects'] as const).map((id) => (
                 <Button
-                  variant="ghost"
+                  key={id}
                   size="sm"
+                  variant="ghost"
                   disabled={busy}
+                  aria-pressed={view === id}
                   onClick={() => {
-                    configure(false);
+                    show(id);
+                    setReturnId(undefined);
+                    target(undefined);
+                    prefer(undefined);
+                    if (template) configure(false);
                     fail('');
                   }}
                 >
-                  All options
+                  {id === 'new' ? 'New clip' : id === 'saved' ? 'Saved' : 'Subjects'}
                 </Button>
-              </div>
-              <Templates tabId={tabId} preview={(value) => preview({ kind: 'template', template: value })} />
-              {template && error && (
-                <div ref={warning} role="alert">
-                  {error}
+              ))}
+            </nav>
+
+            <section className="stack" hidden={view !== 'new'}>
+              {template !== undefined && (
+                <div className="stack" hidden={!template}>
+                  <div className="row justify-between">
+                    <h1 ref={templateHeading} tabIndex={-1}>
+                      Site template
+                    </h1>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      disabled={busy}
+                      onClick={() => {
+                        configure(false);
+                        fail('');
+                      }}
+                    >
+                      All options
+                    </Button>
+                  </div>
+                  <Templates tabId={tabId} preview={(value) => preview({ kind: 'template', template: value })} />
+                  {template && error && (
+                    <div ref={warning} role="alert">
+                      {error}
+                    </div>
+                  )}
                 </div>
               )}
-            </div>
-          )}
-          {!template && (
-            <>
-              <div>
-                <h1>Preview a clip</h1>
-                <p>Review the source before saving on this device.</p>
-              </div>
-              <div>
-                {choices.map(({ mode, icon: Icon, label, hint }) => (
-                  <div key={mode}>
-                    <div className="listing">
-                      <Button
-                        className="entry clip-action"
-                        variant="ghost"
-                        disabled={busy}
-                        data-preferred={preferred === mode}
-                        onClick={() => {
-                          prefer(mode);
-                          if (mode === 'template') {
-                            configure(true);
-                            requestAnimationFrame(() => templateHeading.current?.focus());
-                            fail('');
-                          } else void preview({ kind: mode });
-                        }}
-                      >
-                        <Icon aria-hidden />
-                        <span className="flex-1">
-                          <strong>{label}</strong>
-                          <small>{hint}</small>
-                        </span>
-                        <ArrowRight aria-hidden />
-                      </Button>
-                    </div>
-                    {preferred === mode && error && (
-                      <div ref={warning} role="alert">
-                        {error}
-                      </div>
-                    )}
+              {!template && (
+                <>
+                  <div>
+                    <h1>Preview a clip</h1>
+                    <p>Review the source before saving on this device.</p>
                   </div>
-                ))}
-              </div>
-              {busy && <p role="status">Reading page…</p>}
-            </>
-          )}
-          <small>Connect reads the active page only when you request it.</small>
-        </section>
+                  <div>
+                    {choices.map(({ mode, icon: Icon, label, hint }) => (
+                      <div key={mode}>
+                        <div className="listing">
+                          <Button
+                            className="entry clip-action"
+                            variant="ghost"
+                            disabled={busy}
+                            data-preferred={preferred === mode}
+                            onClick={() => {
+                              prefer(mode);
+                              if (mode === 'template') {
+                                configure(true);
+                                requestAnimationFrame(() => templateHeading.current?.focus());
+                                fail('');
+                              } else void preview({ kind: mode });
+                            }}
+                          >
+                            <Icon aria-hidden />
+                            <span className="flex-1">
+                              <strong>{label}</strong>
+                              <small>{hint}</small>
+                            </span>
+                            <ArrowRight aria-hidden />
+                          </Button>
+                        </div>
+                        {preferred === mode && error && (
+                          <div ref={warning} role="alert">
+                            {error}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                  {busy && <p role="status">Reading page…</p>}
+                </>
+              )}
+              <small>Connect reads the active page only when you request it.</small>
+            </section>
 
-        {view === 'saved' && <Saved editing={!!current} returnId={returnId} open={open} />}
-        <section className="stack" hidden={view !== 'subjects'}>
-          <h1>Find a Subject</h1>
-          <Subjects webOrigin={webOrigin} />
-        </section>
+            <section className="stack" hidden={view !== 'subjects'}>
+              <h1>Find a Subject</h1>
+              <Subjects webOrigin={webOrigin} />
+            </section>
+          </>
+        )}
+        <Saved
+          active={view === 'saved'}
+          editing={!!current}
+          returnId={returnId}
+          open={open}
+          openReviewClip={(clip) => {
+            setFromReview(true);
+            open(clip);
+          }}
+          webOrigin={webOrigin}
+          libraryOnly={libraryOnly}
+        />
       </div>
       {current && (
         <Editor
           key={current.id}
           initial={current}
+          fromReview={fromReview}
+          libraryOnly={libraryOnly}
+          openSaved={open}
           webOrigin={webOrigin}
-          close={(saved) => {
+          close={(saved, deleted) => {
             open(undefined);
+            setFromReview(false);
             if (saved) {
-              setReturnId(saved.id);
+              setReturnId(deleted ? undefined : saved.id);
               show('saved');
             } else if (!request) {
               requestAnimationFrame(() => opener.current?.focus());

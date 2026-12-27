@@ -64,6 +64,17 @@ one-shot extraction. On Linux, recursive docgen watchers can exhaust inotify whi
 The same patch uses Storybook's on-demand import and tsconfig checks there. Vite still watches for preview edits.
 Restart the dev server after adding a tsconfig or files discovered only through its include patterns.
 
+Published Web stories use the [client route split](../../../apps/web/scripts/browser-chunks.ts).
+Loaders and views load with the visited route. The [preview build](../../../apps/web/.storybook/main.ts)
+groups the iframe runtime, page harness and recorded HTTP handlers separately. Keep that order so
+the runtime can start without importing the page harness. Keep the `iframe-` prefix on runtime chunks
+so publication and preview recovery can check them. Put display fixtures alongside their stories.
+The recorded handler registry imports every module in `src/kernel/fake/` when a page makes its first request.
+
+If a stylesheet fails on a repeat visit, compare the cold and cached preview requests. A successful
+stylesheet response alongside hundreds of requests with no response can indicate a burst of module
+preloads. Check the selected route and its dependencies before changing cache or recovery policy.
+
 The Web and composed UI builds give content-hashed assets a one-year immutable browser cache. The Storybook
 [static headers](../../../apps/web/.storybook/public/_headers) apply only to the Vite asset and manager chunk
 directories. Keep mutable output such as entry HTML, catalogue indexes and build metadata under the default

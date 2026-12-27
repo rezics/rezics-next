@@ -8,7 +8,8 @@ const { mountAuthoringFixture, setAuthoringFixtureLocale } = await import('./hel
 const { getByRole, queryByRole, waitFor } = await import('@testing-library/dom');
 const { serializeDocument } = await import('@rezics/document');
 const { StudioWorkbench } = await import('../src/studio/workspace');
-const { studioWorkbenchFixture, studioWorkingPreviewBody } = await import('../src/kernel/fake/studio-workbench');
+const { studioWorkbenchFixture, studioWorkingPreviewBody } =
+  await import('../src/stories/content/studio/studio-workbench-fixture');
 const { m } = await import('../src/paraglide/messages.js');
 afterAll(async () => {
   setAuthoringFixtureLocale('en');

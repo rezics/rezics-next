@@ -3,6 +3,7 @@ import {
   ChefHat,
   Clapperboard,
   FilePenLine,
+  Files,
   Gamepad2,
   LibraryBig,
   MessagesSquare,
@@ -15,6 +16,7 @@ import { starterChoices } from './starters';
 
 // Only describe the paths in the bundled starters. These labels never enter the saved configuration.
 export const starterPageLabels = new Map<string, typeof m.zone_home>([
+  ['guide', m.zones_guide_path],
   ['editions', m.subject_editions],
   ['works', m.subject_works],
   ['add-ons', m.zones_create_addons],
@@ -28,6 +30,7 @@ export const starterPageLabels = new Map<string, typeof m.zone_home>([
 
 const starterIcons: Record<string, LucideIcon> = {
   simple: FilePenLine,
+  guide: Files,
   anime: Clapperboard,
   book: BookOpen,
   character: UsersRound,
@@ -39,12 +42,19 @@ const starterIcons: Record<string, LucideIcon> = {
 };
 
 const outlineHints: Record<string, Record<string, typeof m.zone_home>> = {
+  guide: { '': m.zones_guide_start, guide: m.zones_guide_steps },
   book: { '': m.zones_create_book_home, editions: m.zones_create_book_editions, works: m.zones_create_book_works },
+};
+
+const writingStarters: Record<string, typeof m.zone_home> = {
+  simple: m.zones_create_simple_help,
+  guide: m.zones_guide_help,
 };
 
 export const starterOptions = starterChoices.map(({ id, labels, pages }) => ({
   id,
   labels,
+  writingHelp: writingStarters[id],
   icon: starterIcons[id] ?? PanelsTopLeft,
   pages: pages.map((page) => ({ ...page, hint: outlineHints[id]?.[page.route] })),
 }));

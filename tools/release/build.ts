@@ -22,7 +22,14 @@ if (component === 'account-web' || component === 'main-web') {
     env: { ...process.env, BUILD_ID: GITHUB_SHA, ...(component === 'account-web' ? { PUBLIC_ORIGIN: '' } : {}) },
   });
   const archive = output + '/worker.tar';
-  run('tar', '-cf', archive, '-C', app, '.cloudflare/output/v1');
+  const files = ['.cloudflare/output/v1'];
+  if (component === 'main-web') {
+    // Keep support for optional settings with the archived code, including on rollback.
+    const contract = '.cloudflare/site-zones.json';
+    writeFileSync(app + '/' + contract, JSON.stringify({ version: 1 }));
+    files.push(contract);
+  }
+  run('tar', '-cf', archive, '-C', app, ...files);
   digest = 'sha256:' + createHash('sha256').update(readFileSync(archive)).digest('hex');
 } else {
   if (component === 'vault-web') run('bun', 'run', '--cwd', 'apps/vault', 'build');

@@ -144,6 +144,15 @@ impl ActiveManuscript {
 pub(crate) struct ManuscriptFiles(Mutex<Option<ActiveManuscript>>);
 
 impl ManuscriptFiles {
+    pub(crate) fn release(&self, handle: &str) -> FileResult<()> {
+        let mut active = self.0.lock().map_err(|_| FileError::Io)?;
+        if !active.as_ref().is_some_and(|file| file.handle == handle) {
+            return Err(FileError::FileUnavailable);
+        }
+        *active = None;
+        Ok(())
+    }
+
     pub(crate) fn open(&self, path: PathBuf) -> FileResult<OpenedManuscript> {
         let mut active = self.0.lock().map_err(|_| FileError::Io)?;
         let path = selected_path(&path)?;
@@ -489,6 +498,11 @@ mod tests {
         let retry = editor.save(&opened.file.handle, mine).unwrap();
         assert!(
             matches!(retry, SaveManuscript::Conflict { recovery_name: Some(name), .. } if name == recovery_name)
+        );
+        editor.release(&opened.file.handle).unwrap();
+        assert_eq!(
+            editor.save(&opened.file.handle, mine).unwrap_err(),
+            FileError::FileUnavailable
         );
         assert_eq!(fs::read(&retained).unwrap(), external.as_bytes());
         assert_eq!(fs::read(&original).unwrap(), b"Another writer\n");
