@@ -12,11 +12,12 @@ import { Field, FieldDescription, FieldError, FieldLabel } from '@rezics/ui/shad
 import { Input } from '@rezics/ui/shadcn/input';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { UserRound, UserRoundPlus } from 'lucide-react';
-import { useEffect, useId, useState, type FormEvent } from 'react';
+import { createContext, useContext, useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Failure, Pending, useAction, useRemote } from '../../renderer/actions';
 import { ConfirmAction } from '../../renderer/confirm-action';
 import { useConnection } from '../../renderer/launcher-mode';
 import type { DesktopApi } from '../../shared/desktop';
+import type { LaunchSetupProps } from '../builtin-plugins';
 
 export type MinecraftAccountApi = Pick<
   DesktopApi,
@@ -32,7 +33,11 @@ export type MinecraftAccountApi = Pick<
   | 'openMicrosoftSignIn'
 >;
 
-function useAccounts(api: Pick<MinecraftAccountApi, 'minecraftAccounts' | 'onMinecraftSignInChanged'>) {
+type AccountApi = Pick<MinecraftAccountApi, 'minecraftAccounts' | 'onMinecraftSignInChanged'>;
+type AccountRead = ReturnType<typeof useAccounts>;
+const InstanceAccounts = createContext<AccountRead | null>(null);
+
+function useAccounts(api: AccountApi) {
   const remote = useRemote(api.minecraftAccounts);
   const reload = remote.reload;
   useEffect(() => api.onMinecraftSignInChanged(reload), [api, reload]);
@@ -44,6 +49,61 @@ function useAccounts(api: Pick<MinecraftAccountApi, 'minecraftAccounts' | 'onMin
     return () => clearTimeout(timer);
   }, [remote.data, remote.pending, remote.error, reload]);
   return remote;
+}
+
+type AccountSourceProps = { api: AccountApi; children: (accounts: AccountRead) => ReactNode };
+
+function StandaloneAccounts({ api, children }: AccountSourceProps) {
+  return children(useAccounts(api));
+}
+
+function AccountSource(props: AccountSourceProps) {
+  const accounts = useContext(InstanceAccounts);
+  return accounts ? props.children(accounts) : <StandaloneAccounts {...props} />;
+}
+
+function effectivePlayer(data: MinecraftAccounts, override?: string) {
+  return data.profiles.find((profile) => profile.id === (override ?? data.activeId));
+}
+
+function requiredPlayer(accounts: AccountRead, override?: string) {
+  const { data, pending, error } = accounts;
+  if (pending || error || !data || data.offlineError || effectivePlayer(data, override)) return;
+  if (override && data.profiles.length) {
+    const fallback = effectivePlayer(data);
+    return {
+      label: 'Choose player',
+      panel: 'settings',
+      focusId: 'minecraft-instance-player',
+      message: fallback
+        ? `Instance player removed. Choose a replacement or use the default (${label(fallback)}).`
+        : 'Instance player removed. Choose a saved player for this instance.',
+    };
+  }
+  return {
+    label: 'Choose player',
+    panel: 'overview',
+    focusId: 'minecraft-account',
+    message: override
+      ? 'Instance player removed. Add a player, then select them in Settings.'
+      : 'No default player selected for Minecraft.',
+  };
+}
+
+export function MinecraftLaunchSetup({ api, instance, instanceUnavailable, children }: LaunchSetupProps) {
+  const accounts = useAccounts(api);
+  const choice = instanceUnavailable ? undefined : requiredPlayer(accounts, instance.minecraft?.settings?.accountId);
+  return (
+    <InstanceAccounts value={accounts}>
+      {children({
+        requiredChoice: choice,
+        playLabel: accounts.pending ? 'Checking player…' : undefined,
+        blocked: accounts.pending || !!choice,
+        revision: undefined,
+        refresh: accounts.reload,
+      })}
+    </InstanceAccounts>
+  );
 }
 
 function label(profile: Pick<MinecraftSavedAccount, 'name' | 'kind'>) {
@@ -64,9 +124,16 @@ function description(player: MinecraftSavedAccount, profiles: MinecraftSavedAcco
   return `Single-player with ${owner?.name ?? 'the linked owner'} verified until ${new Date(player.validUntil!).toLocaleString()}.`;
 }
 
-function NextPlayer({ data, override }: { data: MinecraftAccounts; override?: string | undefined }) {
-  const id = override ?? data.activeId;
-  const player = data.profiles.find((row) => row.id === id);
+function NextPlayer({
+  data,
+  override,
+  settings,
+}: {
+  data: MinecraftAccounts;
+  override?: string | undefined;
+  settings?: boolean;
+}) {
+  const player = effectivePlayer(data, override);
   return (
     <div className="grid gap-1 text-sm" role="status">
       {data.playing && (
@@ -82,9 +149,23 @@ function NextPlayer({ data, override }: { data: MinecraftAccounts; override?: st
           <p className="muted">{description(player, data.profiles)}</p>
         </>
       ) : data.offlineError ? null : override ? (
-        <p>The saved account was removed. Choose another account or use the default in Settings.</p>
+        <p>
+          The saved account was removed.{' '}
+          {!data.profiles.length
+            ? 'Add a player on Overview, then select them in Settings.'
+            : settings
+              ? 'Select a player for this instance above.'
+              : 'Choose a replacement in Settings → Instance account.'}
+        </p>
       ) : (
-        <p className="muted">No default player. Choose a saved player or add an account.</p>
+        <p className="muted">
+          No default player.{' '}
+          {!data.profiles.length
+            ? 'Add an account to get started.'
+            : settings
+              ? 'Select a player above to use them for this instance only.'
+              : 'Select “Use as default” next to a saved player or add an account.'}
+        </p>
       )}
     </div>
   );
@@ -201,9 +282,16 @@ function OfflineForm({
   );
 }
 
-export function MinecraftAccount({ api, instance }: { api: MinecraftAccountApi; instance?: Instance }) {
+type AccountProps = { api: MinecraftAccountApi; instance?: Instance };
+
+export function MinecraftAccount(props: AccountProps) {
+  return (
+    <AccountSource api={props.api}>{(accounts) => <AccountManager {...props} accounts={accounts} />}</AccountSource>
+  );
+}
+
+function AccountManager({ api, instance, accounts }: AccountProps & { accounts: AccountRead }) {
   const online = useConnection();
-  const accounts = useAccounts(api);
   const data = accounts.data;
   const offlineError = data?.offlineError;
   const signIn = useRemote(api.readMinecraftSignIn);
@@ -246,7 +334,9 @@ export function MinecraftAccount({ api, instance }: { api: MinecraftAccountApi; 
       </div>
       {accounts.pending && !data && <Pending>Checking accounts…</Pending>}
       <Failure error={accounts.error ?? offlineError} retry={accounts.reload} />
-      {data && <NextPlayer data={data} override={instance?.minecraft?.settings?.accountId} />}
+      {data && !accounts.pending && !accounts.error && (
+        <NextPlayer data={data} override={instance?.minecraft?.settings?.accountId} />
+      )}
       {!online && !offlineError && (
         <p className="muted">Microsoft sign-in needs a connection. Offline players can be managed on this device.</p>
       )}
@@ -391,28 +481,33 @@ export function MinecraftAccount({ api, instance }: { api: MinecraftAccountApi; 
   );
 }
 
-export function MinecraftInstanceAccount({
-  api,
-  instance,
-  running,
-  refresh,
-}: {
-  api: Pick<DesktopApi, 'minecraftAccounts' | 'onMinecraftSignInChanged' | 'setMinecraftSettings'>;
+type InstanceAccountProps = {
+  api: AccountApi & Pick<DesktopApi, 'setMinecraftSettings'>;
   instance: Instance;
   running: boolean;
   refresh: () => void;
-}) {
-  const id = useId();
+};
+
+export function MinecraftInstanceAccount(props: InstanceAccountProps) {
+  return <AccountSource api={props.api}>{(remote) => <InstanceAccount {...props} remote={remote} />}</AccountSource>;
+}
+
+function InstanceAccount({ api, instance, running, refresh, remote }: InstanceAccountProps & { remote: AccountRead }) {
+  const id = 'minecraft-instance-player';
   const action = useAction();
-  const remote = useAccounts(api);
   const offlineError = remote.data?.offlineError;
   const selected = instance.minecraft?.settings?.accountId;
   const profiles = remote.data?.profiles ?? [];
-  const current = profiles.find((profile) => profile.id === remote.data?.activeId);
-  const missing = !!selected && !!remote.data && !profiles.some((profile) => profile.id === selected);
+  const current = remote.data && effectivePlayer(remote.data);
+  const missing = !!selected && !!remote.data && !effectivePlayer(remote.data, selected);
   const defaultAccount = 'default';
+  const defaultLabel = current
+    ? `Default (${label(current)})`
+    : remote.data && !remote.pending && !remote.error && !offlineError
+      ? 'Default (none selected)'
+      : 'Default account';
   const items = [
-    { value: defaultAccount, label: current ? `Default (${label(current)})` : 'Default account' },
+    { value: defaultAccount, label: defaultLabel },
     ...profiles.map((profile) => ({ value: `profile:${profile.id}`, label: label(profile) })),
   ];
   return (
@@ -452,7 +547,9 @@ export function MinecraftInstanceAccount({
           </SelectContent>
         </Select>
       </Field>
-      {remote.data && <NextPlayer data={remote.data} override={selected} />}
+      {remote.data && !remote.pending && !remote.error && (
+        <NextPlayer data={remote.data} override={selected} settings />
+      )}
       <Failure error={remote.error ?? offlineError} retry={remote.reload} />
       <Failure error={action.error} />
     </section>

@@ -255,6 +255,8 @@ export const SeparateScales: Story = {
 };
 
 const contributions = () => prepareBenchmarks('reports');
+const samePublisher = () => prepareBenchmarks('samePublisher');
+const repeatedEvidence = () => prepareBenchmarks('repeatedEvidence');
 const retryReport = () => prepareBenchmarks('reportRetry');
 const expiredReports = () => prepareBenchmarks('expiredReports');
 const sparseReports = () => prepareBenchmarks('sparseReports');
@@ -300,13 +302,17 @@ export const ComparedReports: Story = {
   name: 'Compare results across publications',
   render: () => <PageStory visitor="Signed Out" path={reportComparison('comparable')} prepareFixture={prepare} />,
 };
+export const SamePublisher: Story = {
+  name: 'Compare close scores from the same publisher',
+  render: () => <PageStory visitor="Signed Out" path={reportComparison('comparable')} prepareFixture={samePublisher} />,
+};
 export const ComparedReleases: Story = {
   name: 'Compare two single-release reports',
   render: () => <PageStory visitor="Signed Out" path={releaseComparison} prepareFixture={prepare} />,
 };
 export const RepeatedEvidence: Story = {
   name: 'Inspect repeated and conflicting evidence',
-  render: () => <PageStory visitor="Signed Out" path={reportComparison('conflict')} prepareFixture={prepare} />,
+  render: () => <PageStory visitor="Signed Out" path={reportComparison('conflict')} prepareFixture={repeatedEvidence} />,
 };
 export const MissingConditions: Story = {
   name: 'Compare a paper with a declaration in other units',
