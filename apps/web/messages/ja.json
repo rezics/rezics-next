@@ -14467,6 +14467,7 @@
   "rank_history_compare": "以前のバージョンと比較",
   "rank_history_earlier": "以前",
   "rank_history_filter": "比較を絞り込む",
+  "rank_history_hidden": "確認した項目は現在の絞り込み条件に一致しません。",
   "rank_history_method": "項目のキー、名前、対象 ID で照合します。共通の項目の順序が同じでも順位が変わることがあります。",
   "rank_history_missing": "片方のみ",
   "rank_history_moved": "順位変動",

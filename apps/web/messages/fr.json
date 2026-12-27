@@ -14467,6 +14467,7 @@
   "rank_history_compare": "Comparer une version antérieure",
   "rank_history_earlier": "Avant",
   "rank_history_filter": "Filtrer la comparaison",
+  "rank_history_hidden": "Ce filtre masque l’entrée que vous venez de vérifier.",
   "rank_history_method": "La clé, le nom et l’identifiant du sujet doivent correspondre. Les places peuvent changer même si les entrées communes gardent le même ordre.",
   "rank_history_missing": "Sur un seul tableau",
   "rank_history_moved": "Place modifiée",

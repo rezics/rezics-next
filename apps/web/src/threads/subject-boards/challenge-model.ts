@@ -72,6 +72,22 @@ export function repeated(board: SubjectBoard) {
   return new Set(board.items.map(identity)).size !== board.items.length;
 }
 
+// Number local copies once per visit. Reordering must not relabel the two choices mid-decision.
+export function copyNumbers(board: SubjectBoard) {
+  const groups = new Map<string, BoardItem[]>();
+  for (const { item } of standings(board)) {
+    const key = identity(item);
+    const entries = groups.get(key) ?? [];
+    entries.push(item);
+    groups.set(key, entries);
+  }
+  const numbers = new Map<string, string>();
+  for (const entries of groups.values()) {
+    if (entries.length > 1) entries.forEach((item, i) => numbers.set(item.key, i + 1 + '/' + entries.length));
+  }
+  return numbers;
+}
+
 export type Standing = { item: BoardItem; level: number | null };
 export function standings(board: SubjectBoard): Standing[] {
   const { pool, cells } = groupedItems(board);

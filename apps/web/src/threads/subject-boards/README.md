@@ -95,7 +95,7 @@ Skip leaves it in the pool. Each step scans at most 200 entries. Retain the last
 steps until closing. Adoption is one edit. Save or download retains finished placements
 and unplaced items. Partly narrowed ranges and skip decisions stay in the dialog.
 
-For local comparison, match trimmed NFC labels and Subject IDs together. Block duplicate
+For independent answers, match trimmed NFC labels and Subject IDs together. Block duplicate
 identities on download and exclude ambiguous groups in imported files. Only the current
 board requests previews. Show absences separately from unplaced candidates. Within
 a tier, display order has no weight. Compare each pair placed on both sides once,
@@ -107,6 +107,34 @@ Open `pages-rank--challenge` and reverse a choice, skip, review and adopt. Undo 
 the board. In `pages-rank--challenge-disagreements`, inspect Cove and Rowan in turn.
 Check a missing item, an unplaced one and a tier tie. Reopen a partial answer and
 finish it. Retry a malformed comparison file without replacing the local answer.
+
+### Comparing versions
+
+An [earlier editable file](../../../../../docs/research/product-visits/rankhistory.md)
+retains occurrence keys even after edits. Require an explicit choice of comparison
+mode. For versions, match the key **and** the independent answer identity. A changed
+label or Subject counts as a different entry. Refuse a file with no shared occurrences.
+The reader supplies the direction of time. The file cannot authenticate its origin.
+
+The [comparison](challenge-comparison.tsx) shows absolute movement from the file
+to the current answer on numbered lists and identical tier scales. Inserting one
+book first can shift every rank without reversing a single pair. Filter movement,
+pair disputes, one-sided membership and unplaced entries independently across
+the union. Show ties on both sides when inspecting a choice. Reuse the pair pass
+above. An edit rebuilds it once. Search and filter changes take linear work.
+
+Only a current entry can move. Reuse [Find rank](rank-finder.tsx) or choose a
+local tier. A correction invalidates an unfinished range but retains skipped
+entries still in the pool. Undo restores the previous step. The selected key
+survives reordering. Number repeated local entries in their opening order for
+this visit only. Keep all corrections in the Challenge draft until adoption.
+Read notes only from the current board for display. No other file supplies a
+preview request, new item, note or style.
+
+In `pages-rank--earlier-version`, find Linen under **Moved** and check its
+disputes. Choose the large print copy of Hollow. Cancel an attempt, move it
+to fifth, inspect the new pairs and undo. Compare an independent answer with
+the same names and confirm ambiguous entries remain excluded.
 
 ### Group comparison
 

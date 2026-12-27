@@ -14467,6 +14467,7 @@
   "rank_history_compare": "比较早期版本",
   "rank_history_earlier": "之前",
   "rank_history_filter": "筛选比较结果",
+  "rank_history_hidden": "刚才查看的项目不在当前筛选结果中。",
   "rank_history_method": "按项目键、名称和条目 ID 匹配。即使共同项目的顺序不变，名次也可能变化。",
   "rank_history_missing": "仅一方有",
   "rank_history_moved": "名次变化",

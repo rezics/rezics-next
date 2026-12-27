@@ -14467,6 +14467,7 @@
   "rank_history_compare": "Comparar versión anterior",
   "rank_history_earlier": "Antes",
   "rank_history_filter": "Filtrar comparación",
+  "rank_history_hidden": "La entrada que acabas de revisar ya no aparece con este filtro.",
   "rank_history_method": "Se cotejan la clave, el nombre y el ID del elemento del catálogo. Las posiciones pueden variar aunque se mantenga el orden de las entradas comunes.",
   "rank_history_missing": "En un solo tablero",
   "rank_history_moved": "Cambio de puesto",

@@ -14467,6 +14467,7 @@
   "rank_history_compare": "Compare earlier version",
   "rank_history_earlier": "Earlier",
   "rank_history_filter": "Filter comparison",
+  "rank_history_hidden": "The entry you just reviewed is outside this filter.",
   "rank_history_method": "Match by entry key, name and Subject ID. Positions can shift without changing the order of shared entries.",
   "rank_history_missing": "On one board",
   "rank_history_moved": "Moved",

@@ -14467,6 +14467,7 @@
   "rank_history_compare": "比較先前版本",
   "rank_history_earlier": "先前",
   "rank_history_filter": "篩選比較結果",
+  "rank_history_hidden": "剛才查看的項目不在目前的篩選結果中。",
   "rank_history_method": "依項目鍵、名稱和條目 ID 比對。即使共同項目的順序不變，名次也可能改變。",
   "rank_history_missing": "僅一方有",
   "rank_history_moved": "名次變動",
