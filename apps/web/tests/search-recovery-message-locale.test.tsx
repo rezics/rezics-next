@@ -26,14 +26,14 @@ test('search recovery messages and actions follow the owning locale against the 
     const waiting = { status: 'index-not-ready' as const, retryAt: Date.now() + 60_000 };
     const english = recoveryMarkup('en', waiting);
     const chinese = recoveryMarkup('zh-Hans', waiting);
-    expect(english).toContain(m.search_reader_results_unavailable({}, options.en));
+    expect(english).toContain(m.search_reader_results_not_ready({}, options.en));
     expect(english).toContain(m.search_facet_retry({}, options.en));
     expect(english).toContain(m.search_recovery_wait({}, options.en));
-    expect(english).not.toContain(m.search_reader_results_unavailable({}, options.ja));
-    expect(chinese).toContain(m.search_reader_results_unavailable({}, options['zh-Hans']));
+    expect(english).not.toContain(m.search_reader_results_not_ready({}, options.ja));
+    expect(chinese).toContain(m.search_reader_results_not_ready({}, options['zh-Hans']));
     expect(chinese).toContain(m.search_facet_retry({}, options['zh-Hans']));
     expect(chinese).toContain(m.search_recovery_wait({}, options['zh-Hans']));
-    expect(chinese).not.toContain(m.search_reader_results_unavailable({}, options.ja));
+    expect(chinese).not.toContain(m.search_reader_results_not_ready({}, options.ja));
 
     const both = renderToStaticMarkup(
       createElement(
@@ -133,8 +133,8 @@ test('Retry-After expiry during hydration preserves localized recovery and settl
     });
     expect(errors).toEqual([]);
     expect(host.querySelector('button')!.disabled).toBe(false);
-    expect(host.textContent).toContain(m.search_reader_results_unavailable({}, options['zh-Hans']));
-    expect(host.textContent).not.toContain(m.search_reader_results_unavailable({}, options.ja));
+    expect(host.textContent).toContain(m.search_reader_results_not_ready({}, options['zh-Hans']));
+    expect(host.textContent).not.toContain(m.search_reader_results_not_ready({}, options.ja));
     expect(requests).toBe(0);
     await act(async () => host.querySelector('button')!.click());
     expect(requests).toBe(1);

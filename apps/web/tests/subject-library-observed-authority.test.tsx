@@ -611,9 +611,11 @@ test('Healthy rotation and equivalent refresh preserve independent uncertain ent
   expect(labels).toHaveLength(1);
   const retries = () =>
     [...window.document.querySelectorAll('button')].filter((node) =>
-      [m.library_selection_retry(), m.library_entry_review_retry(), m.library_subject_label_retry_original()].includes(
-        node.textContent?.trim() ?? '',
-      ),
+      [
+        m.library_subject_retry_add(),
+        m.library_entry_review_retry(),
+        m.library_subject_label_retry_original(),
+      ].includes(node.textContent?.trim() ?? ''),
     );
   expect(retries()).toHaveLength(3);
   await act(async () => {

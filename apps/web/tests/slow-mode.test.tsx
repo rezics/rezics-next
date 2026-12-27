@@ -267,7 +267,7 @@ test('setting and composer keep drafts through cooldown, update policy, omit mis
                   slowModeSource={slowModeSource}
                   slowModeSelection={slowModeSelection}
                   onPendingChange={() => undefined}
-                  onCancel={() => undefined}
+                  onReplyToThread={() => undefined}
                   onSubmit={async ({ idempotencyKey, parentId: selectedParent }) => {
                     replySubmits.push({ key: idempotencyKey, ...(selectedParent ? { parentId: selectedParent } : {}) });
                     replyAttempts++;

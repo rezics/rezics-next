@@ -8,6 +8,7 @@ import { EditionReadRetry } from '../../library/subject-entry-state-review/editi
 import { subjectSlotReturnTo } from '../../library/subject-slot-return-context';
 import type { SubjectLibrarySlotData } from '../../library/subject-slot';
 import { SubjectLibrarySlot, subjectSlotName } from '../../library/subject-slot-view';
+import { entryTargetScope } from '../../library/entry-title';
 import { RichPrivateEntry } from '../../library/rich-private-entry/view';
 import { useSubjectLibraryObservation } from '../../library/subject-library-current-origin';
 import { ConfiguredProfileControls } from '../../library/configured-profile-controls';
@@ -239,17 +240,20 @@ export function SubjectLibraryLeaf({
       />
     );
   }
+  const target = { id: frame.id, type: frame.type, ...subjectSlotName(frame, locale) };
+  const privateLabel = [target.label, entryTargetScope(target) ?? target.detail].filter(Boolean).join(' · ');
   return (
     <div className="min-h-9">
       <SubjectLibrarySlot
         allowLike={!!frame.allowLike}
         presentation={frame.type === 'schema:Book' || frame.type === 'schema:BookSeries' ? 'book' : 'detail'}
-        subject={{ id: frame.id, type: frame.type, ...subjectSlotName(frame, locale) }}
+        subject={target}
         locale={locale}
         data={current}
       />
       <RichPrivateEntry
-        subject={{ id: frame.id, label: frame.title.text }}
+        subject={{ id: frame.id, label: privateLabel }}
+        targetShown={!!current.entry && frame.type === 'schema:Book'}
         session={session}
         admitted={entryReady && query.enabled === true}
         returnTo={returnTo}
@@ -301,7 +305,7 @@ export function SubjectLibraryLeaf({
             if (isCurrent()) void refetch();
           }}
         >
-          {m.library_selection_retry()}
+          {m.library_subject_reload()}
         </Button>
       ) : null}
     </div>

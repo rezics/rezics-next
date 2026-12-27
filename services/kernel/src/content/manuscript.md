@@ -21,6 +21,42 @@ The result is private and cannot be cached. An admitted publication metadata req
 `includeTitle=1` can advertise the current opening revision in `rezics-manuscript-opening`.
 The header is a navigation hint. Reading the opening always performs its own current access check.
 
+## Find an independent opening by full title
+
+The author can offer a separate way to find one published introduction before linking it to
+the catalogue. Publication alone never enrolls it. The complete published reference list must
+be empty, regardless of which references are visible to a visitor. The working title and
+chapter selections have no part in this decision.
+
+- `GET /v1/manuscripts/{catalogueId}/discovery` returns the current published revision,
+  `independent`, `enabled`, the guest-readable title or null, and a decision ETag. The original
+  author must act directly with both owner actions. An editor or a publication delegate cannot opt in.
+- `PUT` at the same address requires `If-Match`, an idempotency key and `{ revisionId, enabled }`.
+  Enabling requires the current anonymous opening check. Disabling is independent of public
+  disclosure. Each accepted choice advances the validator, including an explicit off while
+  already off. Read again after the receipt to see the current state.
+- `GET /v1/hostedCatalogues/openings?title=…` accepts one complete title and an optional
+  opaque cursor. Trim outer whitespace and compare NFC text exactly. Each item includes only
+  `catalogueId`, `revisionId` and `title`. Use the Book key for the normal public opening read.
+  A chapter needs independent admission. The response is private and never cached.
+
+The decision shares the opening's writer lock. Each enable creates a fresh decision ID routed
+by a keyed digest of the public title. The [effect](manuscript-discovery-index.ts) verifies
+the committed ID-only event and reads the exact decision before releasing the source writer.
+It touches one target partition. Retirement clears the Book and digest from that candidate.
+Only its opaque decision ID and route remain to reject late delivery. A later consent has
+a different ID. Replacement, withdrawal, Book erasure and removal of the published title
+retire the source decision. A private save leaves it alone.
+
+Each page seeks one exact key, checks at most four candidates and reads one more key for
+continuation. A candidate supplies no authority. The [reader](manuscript-discovery.ts)
+retains the live opening, closes the public and caller checks, and verifies the same decision
+and empty reference set at the source. A restriction can suppress a still-consented revision.
+The session includes the lookup partition and each disclosed source. Pages may be sparse
+or empty. Continue only with the returned cursor for the same viewer, title and partition
+epoch within fifteen minutes. The lookup reads no manuscript body and changes no Wiki entry,
+search counts, ranking or catalogue pagination.
+
 ## Hand off the draft title
 
 In Studio, choose a title editor from the original Book's row. Resolve one existing personal account or

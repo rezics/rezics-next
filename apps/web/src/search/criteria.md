@@ -70,10 +70,14 @@ words (`schema:wordCount`) and published chapters (`rezics:chapterCount`). A cha
 unavailable for reading here. Each total can be an estimate. Never borrow a translation's
 count, sum Editions or convert between characters, words, chapters and pages.
 
-Both bounds are inclusive whole counts in unit `1`. In the character row, entering `1000000`
-or pasting `100 万字` as the minimum sends the same exact lower bound. Only the character
-row accepts that abbreviation. Zero is a value. An unknown count fails its bound. Every
-selected range must match on the same record. Clearing one row keeps all other criteria.
+Both bounds are inclusive whole counts in unit `1`. In a Chinese interface the character
+row starts in 字. Select 万字 or 萬字 and enter `80` to `120.5` for 800,000 to 1,205,000
+characters. A pasted `120.5 万字` has the same value in either mode. Switching converts
+both bounds exactly, down to `0.0001` 万字 for one character. Finish a partial decimal
+before switching or applying. Correct a reversed pair or choose to swap it.
+The draft keeps the display scale. URLs and requests keep only the absolute integers.
+Zero is a value. An unknown count fails its bound. Every selected range must match on
+the same record. Clearing one row keeps all other criteria.
 
 For an unscoped Book, [direct tags](book-criteria-model.ts) are single-Concept
 `schema:keywords` statements. Preserve each scheme and opt into narrower tags separately.
@@ -81,6 +85,15 @@ Require A and B and exclude C and D as `A AND B AND NOT C AND NOT D`. A repeated
 admits alternatives. A minus in a text expression excludes text. Only the native
 [negative evidence rules](../../../../docs/search/conditions.md) can establish absence.
 Keep other clauses and saved references intact when removing one tag, including on an empty page.
+
+Typing in **Find a tag** only searches for suggestions. A [picked tag](book-tag-draft.tsx) stays
+with the current filter draft across surfaces. Until the reader chooses **Require**, **Exclude**
+or **Cancel tag**, submission returns to that choice and preview stays unavailable. A single
+scheme can be selected automatically. Multiple schemes require a choice. The check mark shows
+the direction already in the draft for that exact Concept, scheme and match mode. Changing it
+replaces just that clause. Cancel tag drops only the pending choice. Revert edits restores
+the submitted search. The [Concept works editor](../features/catalogue/concept-works/conditions.tsx)
+shares the picker and keeps its fixed source Concept separate.
 
 Released fields describe the request. Adding a range or Concept requires advanced search
 access. If the service reports closed and only these additions separate the request from a
@@ -93,6 +106,13 @@ operators, saved conditions and other refinements to their existing controls.
 [Browse](../discovery/browse.tsx) submits CreativeAsset and AssetVersion together in one
 Type alternative. Keep that group editable in the released picker. Every selected statement
 and the text constrain the hit itself. A parent cannot supply a version's missing property.
+
+While loading or waiting to retry, keep the explicit type pair together as one removable
+choice. Check the selected kind against the released field's finite string choices. When
+definitions are missing, only the [fixed Browse choices](../features/catalogue/asset-codes.ts)
+have known names, even after removing the type pair. A package code pasted as an asset kind
+has no such label. Keep its exact value in technical details. These names establish no result
+or filter availability.
 
 [Asset criteria](asset-criteria.tsx) promote the returned format and declared licence values
 for a single model or sprite kind. Share the Filters draft, option recovery and submission.

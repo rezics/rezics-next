@@ -38,7 +38,7 @@ export function searchRecoveryMessage(state: SearchRecoveryState, locale?: strin
       return m.discovery_restart({}, options);
     case 'index-not-ready':
     case 'source-not-ready':
-      return m.search_reader_results_unavailable({}, options);
+      return m.search_reader_results_not_ready({}, options);
     default:
       return m.search_reader_results_unavailable({}, options);
   }
