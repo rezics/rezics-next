@@ -27,14 +27,14 @@ function excerpt(block: HTMLElement) {
 /** Only the primary reading body supplies targets. Inspected references have their own document identities. */
 export function blockCitationOptions(region: HTMLElement, document: KnowledgePublicDocument) {
   const body = region.querySelector<HTMLElement>('[data-slot="document-body"]');
-  const options: { id: string; label: string; text: string }[] = [];
+  const options: { id: string; label: string; text: string; heading: boolean }[] = [];
   if (!body) return options;
   const admitted = new Set(referenceBlocks(document.body));
   for (const block of body.querySelectorAll<HTMLElement>(':is(p,h1,h2,h3,h4,h5,h6,pre)[data-block-id]')) {
     const id = block.dataset.blockId;
     if (!id || id.length > 256 || !admitted.has(id) || block.closest(excluded)) continue;
     const text = excerpt(block);
-    if (text) options.push({ id, text, label: passageLabel(text) });
+    if (text) options.push({ id, text, label: passageLabel(text), heading: block.tagName.startsWith('H') });
   }
   return options;
 }

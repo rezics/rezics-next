@@ -4,6 +4,9 @@ import { ArrowLeft, ArrowRight, ListOrdered } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { PageHeading } from '../../shell/page-heading';
+import { blockCitationOptions } from '../block-citation-options';
+import { focusPassage } from '../scroll-to-passage';
+import { PassageNavigation } from './passages';
 import { KnowledgeCitation } from '../page';
 import type { KnowledgeReadRequest } from '../public-address';
 import { KnowledgeReferenceBody } from '../reference-view';
@@ -49,18 +52,24 @@ export function SeriesReading({
   request,
   index,
   count,
+  block,
+  preview,
   navigate,
 }: {
   request: KnowledgeReadRequest;
   index: number;
   count: number;
-  navigate: (index: number | null) => void;
+  block: string | undefined;
+  preview: boolean;
+  navigate: (index: number | null, block?: string) => void;
 }) {
   const [read, setRead] = useState<Source | null>(null);
   const [attempt, setAttempt] = useState(0);
   const panel = useRef<HTMLElement>(null);
   const resume = useRef<number | string | null>(null);
   const note = read?.document;
+  const bar = useRef<HTMLDivElement>(null);
+  const [selected, setSelected] = useState(-1);
   const last = index === count - 1;
 
   function retry() {
@@ -94,38 +103,68 @@ export function SeriesReading({
     const position = resume.current;
     if (position !== null && !read) return;
     resume.current = null;
-    if (read && document.activeElement !== document.body && document.activeElement !== heading) return;
+    // Locators belong to the rendered public body, never to an inspected source or the private outline.
+    const index =
+      target && note && block ? blockCitationOptions(target, note).findIndex((item) => item.id === block) : -1;
+    setSelected(index);
+    const marker =
+      index >= 0 && block ? target?.querySelector<HTMLElement>(`[data-block-id="${CSS.escape(block)}"]`) : null;
+    if (marker) marker.dataset.seriesPassage = '';
+    function clear() {
+      if (marker) delete marker.dataset.seriesPassage;
+    }
     if (read?.document && typeof position === 'number') {
       window.scrollTo({ top: position, behavior: 'instant' });
-      return;
+      return clear;
     }
     if (read?.document && typeof position === 'string') {
       const row = target?.querySelector<HTMLElement>(`[data-reference-id="${CSS.escape(position)}"]`);
       if (row) {
         row.focus({ preventScroll: true });
         row.scrollIntoView({ block: 'center' });
-        return;
+        return clear;
       }
     }
+    if (target && block && marker && focusPassage(target, block, bar.current)) return clear;
     target?.scrollIntoView({ block: 'start' });
     heading?.focus({ preventScroll: true });
-  }, [read]);
+    return clear;
+  }, [read, note, block]);
 
   return (
     <article
       ref={panel}
-      className="mx-auto w-full min-w-0 max-w-2xl scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-6 [overflow-wrap:anywhere]"
+      className="mx-auto w-full min-w-0 max-w-2xl scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] space-y-5 [overflow-wrap:anywhere] [&_[data-series-passage]]:bg-accent [&_[data-series-passage]]:ring-2 [&_[data-series-passage]]:ring-ring [&_[data-series-passage]]:ring-offset-2 [&_[data-series-passage]]:ring-offset-background"
     >
+      <div
+        ref={bar}
+        className="sticky top-(--shell-header-height) z-10 flex flex-wrap items-center gap-x-1 gap-y-1 border-b border-border bg-background py-1"
+      >
+        <Button type="button" variant="ghost" className={knowledgeControl} onClick={() => navigate(null)}>
+          <ListOrdered aria-hidden />
+          {m.knowledge_series_contents()}
+        </Button>
+        <span className="me-auto text-sm tabular-nums text-muted-foreground">
+          {m.knowledge_series_position({ current: index + 1, count })}
+        </span>
+        {note && (
+          <PassageNavigation
+            key={block}
+            note={note}
+            locale={request.locale}
+            preview={preview}
+            selected={selected}
+            block={block}
+            collect={() => (panel.current ? blockCitationOptions(panel.current, note) : [])}
+            jump={(id) => {
+              if (block !== id) navigate(index, id);
+              else if (panel.current) focusPassage(panel.current, id, bar.current);
+            }}
+          />
+        )}
+      </div>
       <header className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-x-4 border-b border-border pb-2">
-          <Button type="button" variant="ghost" className={knowledgeControl} onClick={() => navigate(null)}>
-            <ListOrdered aria-hidden />
-            {m.knowledge_series_contents()}
-          </Button>
-          <span className="text-sm tabular-nums text-muted-foreground">
-            {m.knowledge_series_position({ current: index + 1, count })}
-          </span>
-        </div>
+        {note && block && selected < 0 && <p role="status">{m.knowledge_backlinks_missing()}</p>}
         <PageHeading
           tabIndex={-1}
           className="rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-4 focus-visible:ring-offset-background"

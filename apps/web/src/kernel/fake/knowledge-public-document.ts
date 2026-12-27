@@ -39,7 +39,7 @@ type ReportVisit = {
   reads: string[];
   withheld: boolean;
   restored: boolean;
-  research?: 'steady' | 'withdrawn' | 'interrupt' | 'paper' | 'offline' | 'withdrawCorrection';
+  research?: 'steady' | 'withdrawn' | 'interrupt' | 'paper' | 'offline' | 'withdrawCorrection' | 'stations';
 };
 export const researchReports = reports.map((row, i) => ({
   ...row,
@@ -182,6 +182,13 @@ export const routes: FakeRoute[] = [
           ...Array.from({ length: 42 }, (_, i) =>
             paragraph('station-' + i, 'Station ' + (i + 1) + ' recorded ' + (18 + (i % 6)) + ' storms.'),
           ),
+          ...(visit.research === 'stations'
+            ? ['upper', 'lower'].flatMap((site) => [
+                { type: 'heading', attrs: { id: site, level: 2 }, content: [{ type: 'text', text: 'Calibration' }] },
+                paragraph('gauge-' + site, 'We checked the ' + site + ' gauge after the storm.'),
+                paragraph('record-' + site, 'The recorder stopped at midnight.'),
+              ])
+            : []),
           ...(corrected ? [] : [paragraph('model', 'The preliminary model includes all recorded storms.')]),
           paragraph(
             'result',

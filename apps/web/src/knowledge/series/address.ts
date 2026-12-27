@@ -42,3 +42,40 @@ export function seriesHref(locale: string, requests: readonly KnowledgeReadReque
   if (!seriesEntries({ notes }, locale)) return null;
   return '/' + locale + '/knowledge/series?' + new URLSearchParams({ notes });
 }
+
+export type ReadingPosition = { index: number; block?: string };
+
+// The query still selects whole publications. A bookmark within one cannot follow a
+// replacement that reuses the same block ID. Include length to reject a truncated ID.
+export function readingHash(index: number, request: KnowledgeReadRequest, block?: string) {
+  const note = 'note-' + (index + 1);
+  if (!block) return note;
+  const token = btoa(String.fromCharCode(...new TextEncoder().encode(block)))
+    .replaceAll('+', '-')
+    .replaceAll('/', '_')
+    .replace(/=+$/, '');
+  return [note, request.citation!.publicationId, request.revisionId, block.length, token].join('/');
+}
+
+export function readingPosition(
+  hash: string,
+  notes: readonly { request: KnowledgeReadRequest }[],
+): ReadingPosition | null {
+  // At most 256 UTF-16 units encoded as UTF-8, then base64url, plus the two UUIDs.
+  if (hash.length > 1120) return null;
+  const parts = hash.split('/');
+  const index = notes.findIndex((_, i) => parts[0] === 'note-' + (i + 1));
+  if (index === -1) return null;
+  if (parts.length === 1) return { index };
+  if (parts.length !== 5 || !parts[4]) return null;
+  try {
+    const bytes = atob(parts[4].replaceAll('-', '+').replaceAll('_', '/'));
+    const block = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(
+      Uint8Array.from(bytes, (char) => char.charCodeAt(0)),
+    );
+    if (block.length <= 256 && readingHash(index, notes[index]!.request, block) === hash) return { index, block };
+  } catch {
+    return null;
+  }
+  return null;
+}
