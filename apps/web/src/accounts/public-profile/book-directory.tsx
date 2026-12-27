@@ -22,7 +22,7 @@ export function literaryOrigin(params: URLSearchParams, locale: string) {
     : undefined;
 }
 
-function WorkReturn({ via }: { via: string }) {
+export function WorkReturn({ via }: { via: string }) {
   return (
     <a className={linkStyle} href={via}>
       <ArrowLeft aria-hidden className="size-4 shrink-0" />
@@ -39,32 +39,28 @@ export function AuthorBooksLink({ author, locale, via }: Visit) {
   const href = authorHref(locale, author.handle, via, author.id);
   useEffect(() => {
     if (origin.current)
-      restoreHistoryReturnFocus(
-        router,
-        'book-relations',
-        origin.current,
-        author.account,
-        () => origin.current ?? undefined,
+      restoreHistoryReturnFocus(router, 'book-relations', origin.current, author.account, (key) =>
+        key === author.id ? (origin.current ?? undefined) : undefined,
       );
-  }, [router, author.account]);
+  }, [router, author.account, author.id]);
   return (
-    <>
-      {via && <WorkReturn via={via} />}
-      <a
-        ref={origin}
-        className={linkStyle}
-        href={href}
-        data-history-return-key={author.id}
-        onClick={(event) => {
-          if (!rememberHistoryReturnFocus(router, 'book-relations', event, author.account)) return;
-          event.preventDefault();
-          void router.navigate({ href });
-        }}
-      >
-        <BookOpen aria-hidden className="size-4 shrink-0" />
-        {m.profile_books_by({ name: author.label })}
-      </a>
-    </>
+    <a
+      ref={origin}
+      className={buttonVariants({
+        variant: 'outline',
+        className: 'ui-control h-auto max-w-full whitespace-normal wrap-anywhere',
+      })}
+      href={href}
+      data-history-return-key={author.id}
+      onClick={(event) => {
+        if (!rememberHistoryReturnFocus(router, 'book-relations', event, author.account)) return;
+        event.preventDefault();
+        void router.navigate({ href });
+      }}
+    >
+      <BookOpen aria-hidden className="size-4 shrink-0" />
+      {m.profile_books_by({ name: author.label })}
+    </a>
   );
 }
 
@@ -90,7 +86,7 @@ export function BookDirectory({
         (link) => link.dataset.historyReturnKey === key,
       );
       if (match) return match;
-      if (credits.state === 'ready') setWithdrawn(true);
+      if (credits.state === 'ready' && !key.startsWith('next/')) setWithdrawn(true);
       return section.querySelector('h1') ?? undefined;
     });
   }, [router, owner, credits]);
@@ -129,7 +125,7 @@ export function BookDirectory({
           {!credits.books.length ? (
             <p role="status">{credits.next ? m.public_read_sparse() : m.subject_relation_empty_page()}</p>
           ) : (
-            <ol className="divide-y divide-border">
+            <ol className="-mx-2 divide-y divide-border">
               {credits.books.map((book) => {
                 const title = book.label || m.subject_value_unlabelled();
                 const same = credits.books.filter((row) => row.label === book.label);
@@ -149,13 +145,21 @@ export function BookDirectory({
                 return (
                   <li key={book.statement}>
                     <a
-                      className="group flex min-h-14 items-center gap-3 rounded-sm py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      className="group flex min-h-14 items-center gap-3 rounded-sm px-2 py-3 hover:bg-accent focus:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                       data-history-return-key={book.statement + '/' + book.id}
                       href={href}
                       onClick={navigate}
                     >
                       <span className="min-w-0 flex-1 wrap-anywhere">
                         <bdi className="font-medium underline-offset-4 group-hover:underline">{title}</bdi>
+                        {book.description && (
+                          <span
+                            lang={book.description.language}
+                            className="mt-0.5 line-clamp-2 text-sm text-muted-foreground"
+                          >
+                            {book.description.value}
+                          </span>
+                        )}
                         {detail && <bdi className="block text-sm text-muted-foreground">{detail}</bdi>}
                       </span>
                       {book.year && <span className="text-sm text-muted-foreground tabular-nums">{book.year}</span>}

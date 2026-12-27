@@ -1,7 +1,14 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
-import { book, bookAuthor, bookSubjectRead, bookSummary, bookSubjectMap } from '../../../kernel/fixtures/book-showcase';
+import {
+  atlasBiographyDocument,
+  book,
+  bookAuthor,
+  bookSubjectRead,
+  bookSummary,
+  bookSubjectMap,
+} from '../../../kernel/fixtures/book-showcase';
 import { collectionStoryPaths } from '../../../kernel/fake/collection-stories';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { subjectViewHref } from '../../../subject/subject-href';
@@ -43,7 +50,11 @@ function prepare(scenario: Scenario) {
   });
   if (verified) {
     profile.subject = person.id;
-    profile.reads.r0!.body = bookSubjectRead(person.id, locale);
+    const biography = atlasBiographyDocument();
+    profile.reads.r0!.body = {
+      ...bookSubjectRead(person.id, locale),
+      documents: { [biography.candidateId]: biography },
+    };
     for (const [id, read] of Object.entries(profile.reads))
       if (/^r([2-9]|10)$/.test(id)) read.body = { links: [], next: null, count: { value: 0, exact: true } };
     const links = [...bookSubjectMap.values()].flatMap((work) => {
