@@ -2,6 +2,7 @@ import { ABOUT_POST } from '@rezics/definitions/about-post';
 import { isDeepStrictEqual } from 'node:util';
 import {
   parseDiscoveryFilter,
+  relationFacetProperty,
   admitDiscoveryFilter,
   type DiscoveryFilterDocument,
   type FilterDocument,
@@ -261,7 +262,7 @@ export function compileDiscoveryConsumerCapture(
     { kind: 'order', order: 'id' },
   ];
   // The shared background enrollment must cover Home's placement predicate without applying it to Book searches.
-  if (input.feedIntroductions || input.populationCoverage === 'intrinsic-v1')
+  if (input.feedIntroductions || input.populationCoverage === 'intrinsic-v2')
     keys.push({ kind: 'property', property: ABOUT_POST });
   const kinds = new Set<string>();
   function visit(node: DiscoveryFilterDocument, dependencies: boolean): void {
@@ -320,11 +321,11 @@ export function compileDiscoveryConsumerCapture(
       { kind: 'field', field: 'aliases' },
       { kind: 'field', field: 'descriptions' },
     );
-  // The worker captures the complete mixed source stream. Enroll name order on
-  // that population once. Each visitor still compiles and executes its own root.
+  // The worker covers the complete mixed source stream. Name order and genre
+  // are publication dependencies, never extra predicates on the ranked Book query.
   if (input.populationCoverage !== undefined) {
     if (
-      input.populationCoverage !== 'intrinsic-v1' ||
+      input.populationCoverage !== 'intrinsic-v2' ||
       input.sort !== 'relevance' ||
       input.text === undefined ||
       input.textField !== undefined ||
@@ -333,6 +334,11 @@ export function compileDiscoveryConsumerCapture(
     )
       throw new TypeError('Invalid mixed population coverage');
     keys.push({ kind: 'order', order: 'name' }, { kind: 'field', field: 'name_sort' });
+    if (
+      meaning.release.properties['schema:genre']?.datatype === 'wikibase-item' &&
+      relationFacetProperty(meaning.release, 'schema:genre')
+    )
+      keys.push({ kind: 'property', property: 'schema:genre' });
   }
   const credited = input.textField === 'credited_creator';
   // Credit names and creator statements decide credited matches, so their releases must invalidate the capture.

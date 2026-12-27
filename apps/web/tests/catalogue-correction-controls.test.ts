@@ -81,14 +81,15 @@ test('A contributor can choose the exact current value and open its correction w
     const add = button(field, m.facts_add_value());
     expect(edit.disabled).toBe(true);
     expect(add.disabled).toBe(false);
-    await chooseSelect(select, m.facts_selected_value({ number: 2 }));
+    await chooseSelect(select, chosen.id);
+    expect(select.textContent).toContain('language=ja&record=second');
     expect(selectValue(select)).toBe(chosen.id);
     expect(edit.disabled).toBe(false);
     await act(async () => edit.click());
     expect(inputs(field)).toContain(exactUrl);
     expect(inputs(field)).toContain(citation);
     expect(inputs(field)).not.toContain(identifiersCitation);
-    expect(field.textContent).toContain(m.facts_selected_value({ number: 2 }));
+    expect(field.querySelector('[data-fact-holder]')?.textContent).toContain('language=ja&record=second');
     expect(facts.publicRead.subject.statements[property]).toEqual([first, chosen]);
 
     const recipe = recipeFixture();

@@ -1,11 +1,18 @@
 import {
   advance,
+  choiceMemoryKey,
   compileChapter,
   decision,
   firstOnPage,
+  hasTrialProgress,
+  isChoiceHint,
   InvalidMove,
   passage,
   saveLimits,
+  reviseStory,
+  SaveRejected,
+  type GuestRoute,
+  type SaveChange,
   start,
   type Chapter,
   type ChoiceOption,
@@ -24,8 +31,11 @@ export type Stop = { step: number; visit: Visit };
 export type Reading = Stop & {
   chapter: ChapterRead;
   passage: Passage;
-  /** Null means that the preceding chapter denied access. An empty array needs no caption. */
+  /** Null withholds a previous choice. An empty array needs no caption. */
   selection: ChoiceOption[] | null;
+  /** Only the last confirmed fork travels through forced steps in this reading session. */
+  forkAnswer?: { step: number; selected: readonly string[] } | undefined;
+  replyUnavailable?: true;
   timeline: Timeline;
   preference: Preference;
 };
@@ -36,6 +46,8 @@ export type ReaderState = {
   busy?: 'loading' | 'saving';
   problem?: ReaderFailure['kind'];
   refresh?: boolean;
+  retrySelection?: readonly string[];
+  conflict?: { server: SavePage; local: number };
 };
 const empty: SavePage = {
   count: 0,
@@ -54,7 +66,7 @@ export class Timeline {
   private pages = new Map<number, Promise<SavePage>>();
   constructor(
     readonly page: SavePage,
-    private readonly source: Pick<GamebookSource, 'read'>,
+    private readonly source: Pick<GamebookSource, 'read' | 'hints'>,
     private readonly entryId: string,
   ) {
     this.pages.set(page.first, Promise.resolve(page));
@@ -90,14 +102,43 @@ export class Timeline {
     return visit;
   }
 
-  async *path(limit = saveLimits.visits + 1): AsyncGenerator<Stop> {
-    let step = this.page.cursor;
+  async *path(limit = saveLimits.visits + 1, fromStep = this.page.cursor): AsyncGenerator<Stop> {
+    let step = fromStep;
     for (let index = 0; index < limit; index++) {
       const visit = await this.at(step);
       yield { step, visit };
       if (!step) break;
       step = visit.parent;
     }
+  }
+
+  async confirmed(keys: ReadonlySet<string>, signal: AbortSignal) {
+    const selected = new Set<string>();
+    const { cursor, first, revision, generation } = this.page;
+    if (!cursor || !keys.size || signal.aborted) return selected;
+    const missing = new Set(keys);
+    let step = cursor;
+    while (step && !signal.aborted && missing.size) {
+      if (this.source.hints && step < first) {
+        const query = [...missing].filter(isChoiceHint);
+        for (let i = 0; i < query.length && !signal.aborted; i += 24) {
+          const ask = query.slice(i, i + 24);
+          const chosen = await this.source.hints(ask, generation, revision, signal);
+          for (const key of chosen) if (ask.includes(key)) selected.add(key);
+        }
+        break;
+      }
+      const visit = await this.at(step);
+      for (const id of visit.selected) {
+        if (missing.delete(id)) selected.add(id);
+        if (visit.chosenAt) {
+          const exact = choiceMemoryKey(visit.chosenAt, id);
+          if (missing.delete(exact)) selected.add(exact);
+        }
+      }
+      step = visit.parent;
+    }
+    return signal.aborted ? new Set<string>() : selected;
   }
 
   async history(last: number): Promise<Stop[]> {
@@ -136,15 +177,25 @@ export function chapterReader(source: GamebookSource, preference: Preference, in
 /** Replies and labels always come from an admitted parent in the current reading language. */
 export async function selectedOptions(
   read: ReturnType<typeof chapterReader>,
-  parent: Visit,
+  parent: Visit | undefined,
   visit: Visit,
 ): Promise<ChoiceOption[] | null> {
   if (!visit.selected.length) return [];
-  const previous = await read(parent.position.occurrenceId).catch((error) =>
-    problem(error) === 'denied' ? null : undefined,
-  );
+  const occurrence = parent?.position.occurrenceId ?? visit.chosenAt;
+  if (!occurrence) return [];
+  const previous = await read(occurrence).catch((error) => {
+    if (problem(error) === 'denied') return null;
+    throw error;
+  });
   if (previous === null) return null;
-  const options = previous?.program.choices[parent.position.point]?.options;
+  // Option IDs are unique within a compiled chapter. A bookmark does not need to page
+  // through unrelated history to find its label, even when the parent was a long way back.
+  const choices = previous.program.choices;
+  const options = (
+    parent
+      ? choices[parent.position.point]
+      : choices.find((choice) => choice.options.some((option) => option.id === visit.selected[0]))
+  )?.options;
   return options?.filter((option) => visit.selected.includes(option.id)) ?? [];
 }
 
@@ -159,21 +210,41 @@ async function readStop(
   const chapter = await read(visit.position.occurrenceId, play);
   const view =
     chapter.document !== null ? passage(chapter.program, visit) : { ...decision(chapter.program, visit), blocks: [] };
-  const selection =
-    play && step && visit.selected.length ? await selectedOptions(read, await timeline.at(visit.parent), visit) : [];
-  return { timeline, step, visit, chapter, passage: view, selection, preference };
+  const reading: Reading = { timeline, step, visit, chapter, passage: view, selection: [], preference };
+  if (!play || !step || !visit.selected.length) return reading;
+  const parent = visit.chosenAt ? undefined : await timeline.at(visit.parent);
+  try {
+    reading.selection = await selectedOptions(read, parent, visit);
+  } catch (error) {
+    if (problem(error) !== 'unavailable') throw error;
+    // The destination is already admitted and the choice has been saved.
+    // Keep that visit on screen while the previous chapter is temporarily unavailable.
+    return { ...reading, selection: null, replyUnavailable: true };
+  }
+  return reading;
+}
+
+function confirmedFork(origin: Reading, next: Reading, kind: SaveChange['change']['kind']) {
+  const prior = origin.forkAnswer;
+  if (kind === 'revisit') return prior?.step === next.step ? prior : undefined;
+  const { parent, lastFork, chosenAt, selected } = next.visit;
+  if (kind !== 'visit' || parent !== origin.step) return;
+  if (lastFork !== parent) return prior?.step === lastFork ? prior : undefined;
+  if (chosenAt === origin.chapter.occurrenceId) return { step: parent, selected };
 }
 
 function problem(error: unknown): ReaderFailure['kind'] {
   if (error instanceof ReaderFailure) return error.kind;
   if (error instanceof InvalidMove && error.reason === 'limit') return 'limit';
+  if (error instanceof SaveRejected) return error.reason === 'invalid' ? 'unavailable' : error.reason;
   return 'unavailable';
 }
 
 export class GamebookSession {
   private state: ReaderState = { busy: 'loading' };
   private listeners = new Set<() => void>();
-  private pending: SaveRequest | undefined;
+  // Restoring this device's step uses the latest account head while the older visit stays on screen.
+  private pending: { origin: Reading | UnavailableStep; request: SaveRequest } | undefined;
   private disposed = false;
   private opening = 0;
   constructor(
@@ -181,6 +252,12 @@ export class GamebookSession {
     readonly source: GamebookSource,
     private readonly mode: 'play' | 'contents' | 'guest' = 'play',
   ) {}
+  get anchorKey() {
+    return this.source.anchorKey;
+  }
+  get pendingKind() {
+    return this.pending?.request.input.change.kind;
+  }
   snapshot = () => this.state;
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -212,6 +289,7 @@ export class GamebookSession {
     try {
       const page = this.mode === 'guest' ? empty : await this.source.read();
       if (this.opening !== opening) return;
+      if (!preference && page.language) preference = { language: page.language, preferredLanguages: [] };
       const timeline = new Timeline(page, this.source, this.scope.gamebookEntryId);
       const current = page.cursor > 0 && page.visits[page.cursor - page.first];
       if (current && page.writable) unavailableStep = { timeline, preference, parent: current.parent };
@@ -257,45 +335,177 @@ export class GamebookSession {
     if (!origin.timeline.page.writable) return false;
     return this.commit(origin, { kind: 'revisit', step });
   }
+  async rename(step: number, name: string | null) {
+    const { reading, busy, refresh } = this.state;
+    if (this.disposed || !reading?.timeline.page.writable || busy || refresh || this.pending) return false;
+    if (name !== null && (name.trim().length > saveLimits.name || /[\u0000-\u001f\u007f]/.test(name))) return false;
+    return this.commit(reading, { kind: 'marker', step, name: name?.trim() ?? null });
+  }
+  async importTrial(trial: GuestRoute) {
+    const { reading, busy, refresh } = this.state;
+    if (
+      this.disposed ||
+      !reading?.timeline.page.writable ||
+      busy ||
+      refresh ||
+      this.pending ||
+      !hasTrialProgress(trial)
+    )
+      return false;
+    return this.commit(reading, { kind: 'import', trial }, this.source.offer?.pending);
+  }
+  async restoreLocal() {
+    const { reading, busy, conflict } = this.state;
+    if (!reading || busy || !conflict || this.disposed) return false;
+    const { local, server } = conflict;
+    if (!server.writable || server.generation !== reading.timeline.page.generation || local > server.count)
+      return false;
+    const timeline = new Timeline(server, this.source, this.scope.gamebookEntryId);
+    return this.commit({ timeline, preference: reading.preference, parent: local }, { kind: 'revisit', step: local });
+  }
   async retry() {
-    const { reading, unavailableStep, busy } = this.state;
-    const origin = reading ?? unavailableStep;
-    if (this.disposed || !origin || busy || !this.pending) return false;
-    return this.commit(origin, this.pending.input.change, this.pending);
+    if (this.disposed || this.state.busy || !this.pending) return false;
+    const { origin, request } = this.pending;
+    return this.commit(origin, request.input.change, request);
   }
 
   private async commit(origin: Reading | UnavailableStep, change: SaveRequest['input']['change'], retry?: SaveRequest) {
-    const { generation, revision, count } = origin.timeline.page;
-    const command = retry ?? { key: crypto.randomUUID(), input: { generation, expectedRevision: revision, change } };
-    const prior = 'chapter' in origin ? { reading: origin } : { unavailableStep: origin };
+    const { generation, revision } = origin.timeline.page;
+    const prior =
+      'chapter' in origin
+        ? { reading: origin }
+        : this.state.reading
+          ? { reading: this.state.reading }
+          : { unavailableStep: origin };
     this.show({ ...prior, busy: 'saving' });
     let acknowledged = false;
+    let verifyingTarget: string | undefined;
     try {
-      const read = chapterReader(this.source, origin.preference);
-      if (!retry) {
-        const visit = change.kind === 'visit' ? change.visit : await origin.timeline.at(change.step);
-        const target = await read(visit.position.occurrenceId, this.mode === 'play');
-        decision(target.program, visit);
+      const preference =
+        change.kind === 'import' && change.trial.language
+          ? { language: change.trial.language, preferredLanguages: [] }
+          : origin.preference;
+      const read = chapterReader(this.source, preference);
+      const input: SaveChange = retry?.input ?? { generation, expectedRevision: revision, change };
+      if (
+        !retry &&
+        change.kind === 'marker' &&
+        'chapter' in origin &&
+        !origin.timeline.page.language &&
+        origin.chapter.language
+      )
+        input.language = origin.chapter.language;
+      // A lost request may never have reached the server. Recheck live disclosure on
+      // every attempt that could still advance this head. An older import receipt
+      // can only confirm an existing write or report a conflict.
+      const mayAdvance = input.expectedRevision === revision && input.generation === generation;
+      if (mayAdvance && change.kind !== 'marker') {
+        if (change.kind === 'erase') throw new ReaderFailure('unavailable');
+        const visit =
+          change.kind === 'visit'
+            ? change.visit
+            : change.kind === 'import'
+              ? change.trial.cursor === 0
+                ? start(this.scope.gamebookEntryId)
+                : change.trial.visits[change.trial.cursor - 1]!
+              : await origin.timeline.at(change.step);
+        verifyingTarget = visit.position.occurrenceId;
+        const target = await read(verifyingTarget, this.mode === 'play');
+        const view = decision(target.program, visit);
+        if (!retry) {
+          if (change.kind === 'visit' && view.status === 'finished') change.ending = true;
+          if (target.language) input.language = target.language;
+        }
+        verifyingTarget = undefined;
       }
+      const expected = mayAdvance ? reviseStory(origin.timeline.page, input).head : undefined;
       if (this.disposed) return false;
-      this.pending = command;
+      const command = retry ?? { key: crypto.randomUUID(), input };
+      this.pending = { origin, request: command };
       const page = await this.source.save(command);
       acknowledged = true;
       this.pending = undefined;
       if (this.disposed) return false;
+      // A tab can reopen after the server committed its transfer but before the response arrived.
+      // An exact receipt for the head we just read needs no second import or conflict prompt.
       if (
+        retry &&
+        change.kind === 'import' &&
+        generation === input.generation &&
+        revision === input.expectedRevision + 1 &&
+        page.generation === generation &&
+        page.revision === revision &&
+        page.count === origin.timeline.page.count &&
+        page.cursor === origin.timeline.page.cursor
+      ) {
+        const timeline = new Timeline(page, this.source, this.scope.gamebookEntryId);
+        this.show({ reading: await readStop(timeline, read, preference, this.mode === 'play') });
+        return !this.disposed;
+      }
+      if (
+        !expected ||
         page.revision !== revision + 1 ||
         page.generation !== generation ||
-        page.count !== count + (change.kind === 'visit' ? 1 : 0) ||
-        page.cursor !== (change.kind === 'visit' ? count + 1 : change.step)
+        page.count !== expected.count ||
+        page.cursor !== expected.cursor
       )
         throw new ReaderFailure('conflict');
       const timeline = new Timeline(page, this.source, this.scope.gamebookEntryId);
-      this.show({ reading: await readStop(timeline, read, origin.preference, this.mode === 'play') });
+      if (change.kind === 'marker' && 'chapter' in origin) this.show({ reading: { ...origin, timeline } });
+      else {
+        const next = await readStop(timeline, read, preference, this.mode === 'play');
+        if ('chapter' in origin) next.forkAnswer = confirmedFork(origin, next, change.kind);
+        this.show({ reading: next });
+      }
       return !this.disposed;
     } catch (error) {
       const kind = problem(error);
+      if (retry && verifyingTarget && kind === 'unavailable') {
+        this.pending = { origin, request: retry };
+        this.show({ ...prior, problem: 'uncertain', refresh: true });
+        return false;
+      }
+      // No write was attempted. Replay the option IDs only while this visit is still current.
+      if (
+        !retry &&
+        verifyingTarget &&
+        error instanceof ReaderFailure &&
+        kind === 'unavailable' &&
+        change.kind === 'visit'
+      ) {
+        this.show({ ...prior, problem: kind, retrySelection: change.visit.selected });
+        return false;
+      }
+      if (
+        kind === 'denied' &&
+        (acknowledged || this.pending || (verifyingTarget && verifyingTarget === prior.reading?.chapter.occurrenceId))
+      ) {
+        this.pending = undefined;
+        this.show({ problem: kind, refresh: true });
+        return false;
+      }
       if (kind !== 'uncertain') this.pending = undefined;
+      if (kind === 'conflict' && !this.disposed) {
+        try {
+          const server = await this.source.read();
+          if (server.generation !== generation || server.count < origin.timeline.page.count) {
+            this.show({ problem: kind, refresh: true });
+          } else {
+            this.show({
+              ...prior,
+              problem: kind,
+              refresh: true,
+              conflict: { server, local: prior.reading?.step ?? origin.timeline.page.cursor },
+            });
+          }
+          return false;
+        } catch (cause) {
+          if (problem(cause) === 'denied') {
+            this.show({ problem: 'denied', refresh: true });
+            return false;
+          }
+        }
+      }
       this.show({ ...prior, problem: kind, refresh: acknowledged || kind === 'conflict' || kind === 'uncertain' });
       return false;
     }

@@ -28,6 +28,8 @@ function kernel({
       const req = new Request(raw, init);
       calls.push(req);
       const url = new URL(req.url);
+      if (req.method === 'DELETE' && url.pathname.endsWith('/vote'))
+        return Response.json({ code: 'conflict' }, { status: 409 });
       if (url.pathname === '/v1/follows') {
         const edges = [hidden, media, other, literature].map((realm) => ({
           state: 'following',
@@ -183,6 +185,31 @@ const input: WorkQuestionRequest = {
   scale: { min: 0, max: 5, displayStep: 1 },
   change: { key: id(8), units: 4, audience: 'private', expectedRevision: null },
 };
+
+test('a community clear sends the observed vote revision on its exact pair and stops at a conflict', async () => {
+  for (const releaseType of [undefined, 'bf:Instance', 'rezics:SoftwareRelease'] as const) {
+    const { native, calls } = kernel(releaseType ? { type: releaseType, grain: 'release' } : {});
+    const change = { key: id(9), units: null, expectedRevision: 17 } as const;
+    const result = await resolveWorkQuestionVote(
+      native,
+      'Bearer viewer',
+      env.WORK_RATING_SOURCES,
+      { ...input, ...(releaseType ? { releaseType } : {}), change },
+      new AbortController().signal,
+    );
+    expect(result.kind).toBe('stale');
+    const votes = calls.filter((request) => new URL(request.url).pathname.endsWith('/vote'));
+    expect(votes).toHaveLength(1);
+    const request = votes[0]!;
+    expect(request.method).toBe('DELETE');
+    expect(request.url).toBe(
+      `https://kernel.test/v1/subjects/${work}/ratings/${literaryQuestion}/vote?expectedRevision=17`,
+    );
+    expect(request.body).toBeNull();
+    expect(request.headers.get('idempotency-key')).toBe(JSON.stringify(change.key));
+    expect(request.headers.has('x-rating-observation')).toBe(false);
+  }
+});
 
 test('withdrawal, stale definitions, releases and redirects stop the custom command before vote access', async () => {
   for (const flags of [

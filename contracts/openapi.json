@@ -534,6 +534,177 @@
           }
         }
       },
+      "Problem400_d9242f3d48eb1805": {
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "additionalProperties": false,
+              "properties": {
+                "code": {
+                  "const": "invalid_request",
+                  "type": "string"
+                },
+                "detail": {
+                  "maxLength": 512,
+                  "type": "string"
+                },
+                "effect_status": {
+                  "enum": [
+                    "not_applicable",
+                    "not_applied",
+                    "applied"
+                  ],
+                  "type": "string"
+                },
+                "errors": {
+                  "items": {
+                    "additionalProperties": false,
+                    "properties": {
+                      "code": {
+                        "enum": [
+                          "required",
+                          "unknown_field",
+                          "invalid_type",
+                          "invalid_format",
+                          "out_of_range",
+                          "unsupported"
+                        ],
+                        "type": "string"
+                      },
+                      "pointer": {
+                        "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "pointer",
+                      "code"
+                    ],
+                    "type": "object"
+                  },
+                  "maxItems": 16,
+                  "type": "array"
+                },
+                "gamebook": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "alternativeId": {
+                      "pattern": "^alternative:[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "choicePointId": {
+                      "pattern": "^choice-point:[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "destinationId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "language": {
+                      "maxLength": 63,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "markerId": {
+                      "maxLength": 256,
+                      "minLength": 1,
+                      "type": "string"
+                    },
+                    "occurrenceId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "optionId": {
+                      "pattern": "^option:[0-9a-f]{32}$",
+                      "type": "string"
+                    },
+                    "reason": {
+                      "enum": [
+                        "missing_entry",
+                        "empty_entry",
+                        "invalid_choice",
+                        "missing_destination",
+                        "translation_mismatch"
+                      ],
+                      "type": "string"
+                    },
+                    "ruleGroup": {
+                      "enum": [
+                        "visibleIf",
+                        "enabledIf",
+                        "effects",
+                        "when"
+                      ],
+                      "type": "string"
+                    },
+                    "rulePart": {
+                      "enum": [
+                        "key",
+                        "op",
+                        "value"
+                      ],
+                      "type": "string"
+                    },
+                    "ruleRow": {
+                      "maximum": 31,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "variantId": {
+                      "pattern": "^variant:[0-9a-f]{32}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "reason",
+                    "occurrenceId"
+                  ],
+                  "type": "object"
+                },
+                "request_id": {
+                  "minLength": 1,
+                  "type": "string"
+                },
+                "retryable": {
+                  "const": false,
+                  "type": "boolean"
+                },
+                "status": {
+                  "const": 400,
+                  "type": "number"
+                },
+                "title": {
+                  "const": "Invalid Request",
+                  "type": "string"
+                },
+                "type": {
+                  "const": "https://rezics.com/problems/invalid_request",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "type",
+                "title",
+                "status",
+                "code",
+                "retryable",
+                "effect_status",
+                "request_id"
+              ],
+              "type": "object"
+            }
+          }
+        },
+        "description": "Invalid request",
+        "headers": {
+          "WWW-Authenticate": {
+            "description": "Authentication challenge when credentials are absent, invalid or insufficient.",
+            "schema": {
+              "type": "string"
+            }
+          }
+        }
+      },
       "Problem400_de03a3f150e6997f": {
         "content": {
           "application/problem+json": {
@@ -704,134 +875,6 @@
           }
         },
         "description": "Invalid request; Invalid cursor",
-        "headers": {
-          "WWW-Authenticate": {
-            "description": "Authentication challenge when credentials are absent, invalid or insufficient.",
-            "schema": {
-              "type": "string"
-            }
-          }
-        }
-      },
-      "Problem400_fac97d7de8fa807c": {
-        "content": {
-          "application/problem+json": {
-            "schema": {
-              "additionalProperties": false,
-              "properties": {
-                "code": {
-                  "const": "invalid_request",
-                  "type": "string"
-                },
-                "detail": {
-                  "maxLength": 512,
-                  "type": "string"
-                },
-                "effect_status": {
-                  "enum": [
-                    "not_applicable",
-                    "not_applied",
-                    "applied"
-                  ],
-                  "type": "string"
-                },
-                "errors": {
-                  "items": {
-                    "additionalProperties": false,
-                    "properties": {
-                      "code": {
-                        "enum": [
-                          "required",
-                          "unknown_field",
-                          "invalid_type",
-                          "invalid_format",
-                          "out_of_range",
-                          "unsupported"
-                        ],
-                        "type": "string"
-                      },
-                      "pointer": {
-                        "pattern": "^(?:\\/(?:[^~/]|~[01])*)*$",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "pointer",
-                      "code"
-                    ],
-                    "type": "object"
-                  },
-                  "maxItems": 16,
-                  "type": "array"
-                },
-                "gamebook": {
-                  "additionalProperties": false,
-                  "properties": {
-                    "destinationId": {
-                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                      "type": "string"
-                    },
-                    "language": {
-                      "maxLength": 63,
-                      "minLength": 1,
-                      "type": "string"
-                    },
-                    "occurrenceId": {
-                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
-                      "type": "string"
-                    },
-                    "reason": {
-                      "enum": [
-                        "missing_entry",
-                        "empty_entry",
-                        "invalid_choice",
-                        "missing_destination",
-                        "translation_mismatch"
-                      ],
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "reason",
-                    "occurrenceId"
-                  ],
-                  "type": "object"
-                },
-                "request_id": {
-                  "minLength": 1,
-                  "type": "string"
-                },
-                "retryable": {
-                  "const": false,
-                  "type": "boolean"
-                },
-                "status": {
-                  "const": 400,
-                  "type": "number"
-                },
-                "title": {
-                  "const": "Invalid Request",
-                  "type": "string"
-                },
-                "type": {
-                  "const": "https://rezics.com/problems/invalid_request",
-                  "type": "string"
-                }
-              },
-              "required": [
-                "type",
-                "title",
-                "status",
-                "code",
-                "retryable",
-                "effect_status",
-                "request_id"
-              ],
-              "type": "object"
-            }
-          }
-        },
-        "description": "Invalid request",
         "headers": {
           "WWW-Authenticate": {
             "description": "Authentication challenge when credentials are absent, invalid or insufficient.",
@@ -47045,6 +47088,189 @@
         "x-exposure": "gate:account_erasure"
       }
     },
+    "/v1/accounts/{accountId}/gamebooks": {
+      "get": {
+        "operationId": "gamebook_progress.list",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "before",
+            "required": false,
+            "schema": {
+              "pattern": "^[1-9][0-9]{0,15}$",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "before": {
+                      "pattern": "^[1-9][0-9]{0,15}$",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "items": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "bookmarks": {
+                            "maximum": 2147483647,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "catalogueId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "count": {
+                            "maximum": 2147483647,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "cursor": {
+                            "maximum": 2147483647,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "endings": {
+                            "maximum": 2147483647,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "generation": {
+                            "maximum": 2147483647,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "language": {
+                            "maxLength": 128,
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "releaseId": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
+                          "revision": {
+                            "maximum": 2147483647,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
+                          "updatedAt": {
+                            "format": "date-time",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "catalogueId",
+                          "releaseId",
+                          "revision",
+                          "generation",
+                          "cursor",
+                          "count",
+                          "language",
+                          "bookmarks",
+                          "endings",
+                          "updatedAt"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 8,
+                      "type": "array"
+                    },
+                    "maxBytes": {
+                      "maximum": 2147483647,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "maxRecords": {
+                      "maximum": 2147483647,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "usedBytes": {
+                      "maximum": 2147483647,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "usedRecords": {
+                      "maximum": 2147483647,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    "writable": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "items",
+                    "before",
+                    "writable",
+                    "usedRecords",
+                    "maxRecords",
+                    "usedBytes",
+                    "maxBytes"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_472375e58092df23"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_fb06f63a76570c37"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_3a825cefb762f6d0"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "progress_session:read",
+        "x-authority-anchor": "own-account",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-exposure": "gate:reading_progress",
+        "x-private-response": true
+      }
+    },
     "/v1/accounts/{accountId}/gamebooks/{catalogueId}/saves/{releaseId}": {
       "get": {
         "operationId": "gamebook_progress.read",
@@ -47104,6 +47330,20 @@
                       "minimum": 0,
                       "type": "integer"
                     },
+                    "endings": {
+                      "items": {
+                        "maximum": 32768,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
+                      "maxItems": 128,
+                      "type": "array"
+                    },
+                    "epoch": {
+                      "maximum": 2147483647,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
                     "first": {
                       "maximum": 32768,
                       "minimum": 0,
@@ -47114,12 +47354,42 @@
                       "minimum": 0,
                       "type": "integer"
                     },
+                    "language": {
+                      "maxLength": 128,
+                      "minLength": 1,
+                      "pattern": "^[A-Za-z0-9-]+$",
+                      "type": "string"
+                    },
                     "lastRelease": {
                       "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
                       "type": [
                         "string",
                         "null"
                       ]
+                    },
+                    "markers": {
+                      "items": {
+                        "additionalProperties": false,
+                        "properties": {
+                          "name": {
+                            "maxLength": 80,
+                            "pattern": "^[^\\u0000-\\u001f\\u007f]*$",
+                            "type": "string"
+                          },
+                          "step": {
+                            "maximum": 32768,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "step",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      "maxItems": 128,
+                      "type": "array"
                     },
                     "revision": {
                       "maximum": 2147483647,
@@ -47130,12 +47400,16 @@
                       "items": {
                         "additionalProperties": false,
                         "properties": {
+                          "chosenAt": {
+                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                            "type": "string"
+                          },
                           "counters": {
                             "items": {
                               "additionalProperties": false,
                               "properties": {
                                 "key": {
-                                  "maxLength": 64,
+                                  "maxLength": 96,
                                   "minLength": 1,
                                   "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
                                   "type": "string"
@@ -47157,6 +47431,11 @@
                           },
                           "ended": {
                             "type": "boolean"
+                          },
+                          "lastFork": {
+                            "maximum": 32768,
+                            "minimum": 0,
+                            "type": "integer"
                           },
                           "parent": {
                             "maximum": 32768,
@@ -47182,6 +47461,11 @@
                             ],
                             "type": "object"
                           },
+                          "resumeStep": {
+                            "maximum": 32768,
+                            "minimum": 0,
+                            "type": "integer"
+                          },
                           "returns": {
                             "items": {
                               "additionalProperties": false,
@@ -47192,6 +47476,11 @@
                                 },
                                 "point": {
                                   "maximum": 64,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                "step": {
+                                  "maximum": 32768,
                                   "minimum": 0,
                                   "type": "integer"
                                 }
@@ -47212,6 +47501,16 @@
                             },
                             "maxItems": 128,
                             "type": "array"
+                          },
+                          "transition": {
+                            "enum": [
+                              "continue",
+                              "call",
+                              "goto",
+                              "return",
+                              "end"
+                            ],
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -47334,6 +47633,9 @@
                       {
                         "additionalProperties": false,
                         "properties": {
+                          "ending": {
+                            "type": "boolean"
+                          },
                           "kind": {
                             "const": "visit",
                             "type": "string"
@@ -47341,12 +47643,16 @@
                           "visit": {
                             "additionalProperties": false,
                             "properties": {
+                              "chosenAt": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
                               "counters": {
                                 "items": {
                                   "additionalProperties": false,
                                   "properties": {
                                     "key": {
-                                      "maxLength": 64,
+                                      "maxLength": 96,
                                       "minLength": 1,
                                       "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
                                       "type": "string"
@@ -47368,6 +47674,11 @@
                               },
                               "ended": {
                                 "type": "boolean"
+                              },
+                              "lastFork": {
+                                "maximum": 32768,
+                                "minimum": 0,
+                                "type": "integer"
                               },
                               "parent": {
                                 "maximum": 32768,
@@ -47393,6 +47704,11 @@
                                 ],
                                 "type": "object"
                               },
+                              "resumeStep": {
+                                "maximum": 32768,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
                               "returns": {
                                 "items": {
                                   "additionalProperties": false,
@@ -47403,6 +47719,11 @@
                                     },
                                     "point": {
                                       "maximum": 64,
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    },
+                                    "step": {
+                                      "maximum": 32768,
                                       "minimum": 0,
                                       "type": "integer"
                                     }
@@ -47423,6 +47744,16 @@
                                 },
                                 "maxItems": 128,
                                 "type": "array"
+                              },
+                              "transition": {
+                                "enum": [
+                                  "continue",
+                                  "call",
+                                  "goto",
+                                  "return",
+                                  "end"
+                                ],
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -47439,6 +47770,245 @@
                         "required": [
                           "kind",
                           "visit"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "marker",
+                            "type": "string"
+                          },
+                          "name": {
+                            "maxLength": 80,
+                            "pattern": "^[^\\u0000-\\u001f\\u007f]*$",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "step": {
+                            "maximum": 32768,
+                            "minimum": 0,
+                            "type": "integer"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "step",
+                          "name"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "import",
+                            "type": "string"
+                          },
+                          "trial": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "cursor": {
+                                "maximum": 32768,
+                                "minimum": 0,
+                                "type": "integer"
+                              },
+                              "endings": {
+                                "items": {
+                                  "maximum": 32768,
+                                  "minimum": 0,
+                                  "type": "integer"
+                                },
+                                "maxItems": 128,
+                                "type": "array"
+                              },
+                              "language": {
+                                "maxLength": 128,
+                                "minLength": 1,
+                                "pattern": "^[A-Za-z0-9-]+$",
+                                "type": "string"
+                              },
+                              "markers": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "name": {
+                                      "maxLength": 80,
+                                      "pattern": "^[^\\u0000-\\u001f\\u007f]*$",
+                                      "type": "string"
+                                    },
+                                    "step": {
+                                      "maximum": 32768,
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    }
+                                  },
+                                  "required": [
+                                    "step",
+                                    "name"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 128,
+                                "type": "array"
+                              },
+                              "visits": {
+                                "items": {
+                                  "additionalProperties": false,
+                                  "properties": {
+                                    "chosenAt": {
+                                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                      "type": "string"
+                                    },
+                                    "counters": {
+                                      "items": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "key": {
+                                            "maxLength": 96,
+                                            "minLength": 1,
+                                            "pattern": "^[^\\u0000-\\u001f\\u007f]+$",
+                                            "type": "string"
+                                          },
+                                          "value": {
+                                            "maximum": 2147483647,
+                                            "minimum": -2147483647,
+                                            "type": "integer"
+                                          }
+                                        },
+                                        "required": [
+                                          "key",
+                                          "value"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "maxItems": 128,
+                                      "type": "array"
+                                    },
+                                    "ended": {
+                                      "type": "boolean"
+                                    },
+                                    "lastFork": {
+                                      "maximum": 32768,
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    },
+                                    "parent": {
+                                      "maximum": 32768,
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    },
+                                    "position": {
+                                      "additionalProperties": false,
+                                      "properties": {
+                                        "occurrenceId": {
+                                          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                          "type": "string"
+                                        },
+                                        "point": {
+                                          "maximum": 64,
+                                          "minimum": 0,
+                                          "type": "integer"
+                                        }
+                                      },
+                                      "required": [
+                                        "occurrenceId",
+                                        "point"
+                                      ],
+                                      "type": "object"
+                                    },
+                                    "resumeStep": {
+                                      "maximum": 32768,
+                                      "minimum": 0,
+                                      "type": "integer"
+                                    },
+                                    "returns": {
+                                      "items": {
+                                        "additionalProperties": false,
+                                        "properties": {
+                                          "occurrenceId": {
+                                            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                                            "type": "string"
+                                          },
+                                          "point": {
+                                            "maximum": 64,
+                                            "minimum": 0,
+                                            "type": "integer"
+                                          },
+                                          "step": {
+                                            "maximum": 32768,
+                                            "minimum": 0,
+                                            "type": "integer"
+                                          }
+                                        },
+                                        "required": [
+                                          "occurrenceId",
+                                          "point"
+                                        ],
+                                        "type": "object"
+                                      },
+                                      "maxItems": 32,
+                                      "type": "array"
+                                    },
+                                    "selected": {
+                                      "items": {
+                                        "pattern": "^option:[0-9a-f]{32}$",
+                                        "type": "string"
+                                      },
+                                      "maxItems": 128,
+                                      "type": "array"
+                                    },
+                                    "transition": {
+                                      "enum": [
+                                        "continue",
+                                        "call",
+                                        "goto",
+                                        "return",
+                                        "end"
+                                      ],
+                                      "type": "string"
+                                    }
+                                  },
+                                  "required": [
+                                    "parent",
+                                    "selected",
+                                    "position",
+                                    "returns",
+                                    "counters",
+                                    "ended"
+                                  ],
+                                  "type": "object"
+                                },
+                                "maxItems": 128,
+                                "type": "array"
+                              }
+                            },
+                            "required": [
+                              "cursor",
+                              "visits"
+                            ],
+                            "type": "object"
+                          }
+                        },
+                        "required": [
+                          "kind",
+                          "trial"
+                        ],
+                        "type": "object"
+                      },
+                      {
+                        "additionalProperties": false,
+                        "properties": {
+                          "kind": {
+                            "const": "erase",
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "kind"
                         ],
                         "type": "object"
                       },
@@ -47472,6 +48042,12 @@
                     "maximum": 2147483647,
                     "minimum": 0,
                     "type": "integer"
+                  },
+                  "language": {
+                    "maxLength": 128,
+                    "minLength": 1,
+                    "pattern": "^[A-Za-z0-9-]+$",
+                    "type": "string"
                   }
                 },
                 "required": [
@@ -47554,13 +48130,139 @@
         "x-authority-resource-types": [
           "access.account"
         ],
-        "x-body-limit": 23552,
+        "x-body-limit": 164864,
         "x-exposure": "gate:reading_progress",
         "x-private-response": true,
         "x-rate-limit": {
           "family": "write",
           "units": 1
         }
+      }
+    },
+    "/v1/accounts/{accountId}/gamebooks/{catalogueId}/saves/{releaseId}/hints": {
+      "get": {
+        "operationId": "gamebook_progress.hints",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "accountId",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "catalogueId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "releaseId",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "generation",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "revision",
+            "required": true,
+            "schema": {
+              "maximum": 2147483647,
+              "minimum": 0,
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "keys",
+            "required": true,
+            "schema": {
+              "maxLength": 2048,
+              "minLength": 1,
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "chosen": {
+                      "items": {
+                        "type": "string"
+                      },
+                      "maxItems": 24,
+                      "type": "array"
+                    },
+                    "writable": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "chosen",
+                    "writable"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200"
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_de03a3f150e6997f"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_472375e58092df23"
+          },
+          "409": {
+            "$ref": "#/components/responses/Problem409_fb06f63a76570c37"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_3a825cefb762f6d0"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "progress_session:read",
+        "x-authority-anchor": "own-account",
+        "x-authority-resource-types": [
+          "access.account"
+        ],
+        "x-exposure": "gate:reading_progress",
+        "x-private-response": true
       }
     },
     "/v1/accounts/{accountId}/hostedCatalogues": {
@@ -145069,7 +145771,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Problem400_fac97d7de8fa807c"
+            "$ref": "#/components/responses/Problem400_d9242f3d48eb1805"
           },
           "401": {
             "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
@@ -148001,7 +148703,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Problem400_fac97d7de8fa807c"
+            "$ref": "#/components/responses/Problem400_d9242f3d48eb1805"
           },
           "401": {
             "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
@@ -148153,7 +148855,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Problem400_fac97d7de8fa807c"
+            "$ref": "#/components/responses/Problem400_d9242f3d48eb1805"
           },
           "401": {
             "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
@@ -148397,7 +149099,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Problem400_fac97d7de8fa807c"
+            "$ref": "#/components/responses/Problem400_d9242f3d48eb1805"
           },
           "401": {
             "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
@@ -148733,7 +149435,7 @@
             }
           },
           "400": {
-            "$ref": "#/components/responses/Problem400_fac97d7de8fa807c"
+            "$ref": "#/components/responses/Problem400_d9242f3d48eb1805"
           },
           "401": {
             "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
@@ -148777,6 +149479,142 @@
           "family": "write",
           "units": 1
         },
+        "x-resource-types": [
+          "content.post"
+        ]
+      }
+    },
+    "/v1/hostedCatalogues/{id}:reviewGamebook": {
+      "post": {
+        "operationId": "hosted_catalogue.review_gamebook",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "properties": {
+                  "expectedPublicationId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "expectedRevisionId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                    "type": "string"
+                  },
+                  "gamebookEntryId": {
+                    "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                    "type": "string"
+                  },
+                  "occurrenceIds": {
+                    "items": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "maxItems": 512,
+                    "type": "array",
+                    "uniqueItems": true
+                  }
+                },
+                "required": [
+                  "gamebookEntryId",
+                  "expectedRevisionId",
+                  "expectedPublicationId",
+                  "occurrenceIds"
+                ],
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": false,
+                  "properties": {
+                    "catalogueId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    },
+                    "revisionId": {
+                      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[78][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$",
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "catalogueId",
+                    "revisionId"
+                  ],
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Response for status 200",
+            "headers": {
+              "cache-control": {
+                "schema": {
+                  "type": "string"
+                }
+              },
+              "rezics-session-token": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/Problem400_d9242f3d48eb1805"
+          },
+          "401": {
+            "$ref": "#/components/responses/Problem401_7d17cc1a1fa745b8"
+          },
+          "403": {
+            "$ref": "#/components/responses/Problem403_80bb5a493957618c"
+          },
+          "404": {
+            "$ref": "#/components/responses/Problem404_9e27cf0fed6bd02a"
+          },
+          "412": {
+            "$ref": "#/components/responses/Problem412_fb07d771f7ad6b87"
+          },
+          "413": {
+            "$ref": "#/components/responses/Problem413_462fdbed87ae610d"
+          },
+          "500": {
+            "$ref": "#/components/responses/Problem500_92112a99fefa63f9"
+          },
+          "503": {
+            "$ref": "#/components/responses/Problem503_b41c568d1ba75294"
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ],
+        "x-action": "post:revise",
+        "x-alternate-resource-actions": {
+          "content.manuscript": "manuscript:revise"
+        },
+        "x-exposure": "public",
+        "x-read-only": true,
         "x-resource-types": [
           "content.post"
         ]
@@ -335207,6 +336045,24 @@
                             },
                             "type": "object"
                           },
+                          "softwareRelease": {
+                            "additionalProperties": false,
+                            "properties": {
+                              "date": {
+                                "type": "string"
+                              },
+                              "definitions": {
+                                "type": "string"
+                              },
+                              "version": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "definitions"
+                            ],
+                            "type": "object"
+                          },
                           "statement": {
                             "type": "string"
                           },
@@ -344759,6 +345615,25 @@
             "schema": {
               "format": "uuid",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "expectedRevision",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "maximum": 2147483647,
+                  "minimum": 1,
+                  "multipleOf": 1,
+                  "type": "number"
+                },
+                {
+                  "type": "string"
+                }
+              ],
+              "~elyTyp": 1
             }
           },
           {

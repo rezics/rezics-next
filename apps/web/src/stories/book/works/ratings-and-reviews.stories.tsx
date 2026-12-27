@@ -404,6 +404,38 @@ export const StaleNarrationAnswer: Story = {
   },
 };
 
+export const StaleNarrationClear: Story = {
+  name: 'Interaction · a newer community zero requires a fresh decision to clear',
+  tags: ['!dev', 'interaction'],
+  beforeEach: narrationSource,
+  render: () => <BookStory state="narration" />,
+  play: async (context) => {
+    await bookReady(context);
+    changeBookRatingElsewhere(narrationQuestion.id, 3);
+    const { editor, trigger } = await openNarration(context);
+    const clear = () => userEvent.click(editor.getByRole('button', { name: m.subject_rating_control_clear() }));
+    const confirm = () => userEvent.click(editor.getByRole('button', { name: m.library_my_ratings_confirm_clear() }));
+    await clear();
+    await expect(editor.getByText(/3 \/ 4/)).toBeVisible();
+    const other = changeBookRatingElsewhere(narrationQuestion.id, 0);
+    await confirm();
+    await userEvent.click(await editor.findByRole('button', { name: m.rating_conflict_reload() }));
+    await expect(await editor.findByText(/0 \/ 4/)).toBeVisible();
+    await expect(other.writes.map((command) => command.revision)).toEqual([1]);
+    await clear();
+    await expect(editor.getByRole('button', { name: m.action_cancel() })).toHaveFocus();
+    await expect(editor.getByText(/0 \/ 4/)).toBeVisible();
+    await expect(other.current()).toMatchObject({ units: 0, audience: 'public', revision: 2 });
+    await confirm();
+    await waitFor(() => expect(trigger).toHaveFocus());
+    await expect(other.writes.map((command) => command.revision)).toEqual([1, 2]);
+    await expect(other.writes[1]!.key).not.toBe(other.writes[0]!.key);
+    await expect(other.current()).toBeUndefined();
+    await expect(trigger).toHaveTextContent(m.work_rating_answer());
+    await expect(coverActions(context).getByText(bookRatingText(8.5, getLocale()))).toBeVisible();
+  },
+};
+
 export const KeepNewerRating: Story = {
   name: 'Interaction · a stale clear keeps the newer overall rating',
   tags: ['!dev', 'interaction'],

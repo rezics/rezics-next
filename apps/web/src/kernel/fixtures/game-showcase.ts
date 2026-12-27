@@ -1018,8 +1018,60 @@ const tileSheets = [
     detail,
   ),
 );
-const gameAssets = [...harbourAssets, ...beaconSubjects, ...tileSheets];
-export const gameStorySubjects = [...gameSubjects, ...beaconSubjects, ...tileSheets];
+// Two GLBs with the same terms and two PNG grids with different sheet dimensions.
+export const inspectionAssets = [
+  subject(
+    460,
+    'rezics:CreativeAsset',
+    'Quayside lantern',
+    [gameStatement('rezics:assetKind', 'model')],
+    'A brass signal lantern with a hinged door and a hand-painted glass lens.',
+  ),
+  ...[46080, 30048].map((count, index) => {
+    const version = '1.' + (index + 1);
+    return subject(
+      461 + index,
+      'rezics:AssetVersion',
+      'Quayside lantern · ' + version,
+      [
+        gameStatement('rezics:versionOfAsset', gameId(460)),
+        gameStatement('rezics:versionLabel', version),
+        gameStatement('rezics:assetKind', 'model'),
+        gameStatement('schema:encodingFormat', 'model/gltf-binary'),
+        gameStatement('rezics:licenseName', 'CC-BY-4.0'),
+        measurement('triangleCount', count),
+      ],
+      index
+        ? 'This revision adds an animated door and a glass shader for the lighthouse scene.'
+        : 'Brass signal lantern with a fixed door.',
+    );
+  }),
+  ...[48, 32].map((edge, index) =>
+    subject(
+      463 + index,
+      index ? 'rezics:AssetVersion' : 'rezics:CreativeAsset',
+      index ? 'Harbour moth · 1.0' : 'Harbour moth',
+      [
+        ...(index
+          ? [
+              gameStatement('rezics:versionOfAsset', gameId(463)),
+              gameStatement('rezics:versionLabel', '1.0'),
+              gameStatement('rezics:licenseName', 'CC-BY-4.0'),
+            ]
+          : []),
+        gameStatement('rezics:assetKind', 'sprite'),
+        gameStatement('schema:encodingFormat', 'image/png'),
+        measurement('pixelWidth', edge * 4),
+        measurement('pixelHeight', edge * 2),
+        measurement('spriteColumns', 4),
+        measurement('spriteRows', 2),
+      ],
+      index ? 'A compact sheet of the moth animation.' : 'A moth circling the quay light.',
+    ),
+  ),
+];
+const gameAssets = [...harbourAssets, ...beaconSubjects, ...tileSheets, ...inspectionAssets];
+export const gameStorySubjects = [...gameSubjects, ...beaconSubjects, ...tileSheets, ...inspectionAssets];
 export const gameSubjectMap = new Map(gameStorySubjects.map((item) => [item.id, item]));
 export const isGameShowcase = (id: string | undefined): id is string => id !== undefined && gameSubjectMap.has(id);
 for (const item of gameStorySubjects)

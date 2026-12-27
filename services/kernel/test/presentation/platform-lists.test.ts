@@ -6,7 +6,7 @@ import {
   planReads,
   platformRegistry,
   readCost,
-  resolveView,
+  resolveCatalogueSubjectView,
   resolveTemplate,
   templateViews,
   type View,
@@ -17,9 +17,9 @@ const subject = '00000000-0000-8000-8000-000000000000';
 const pick = (type: string) =>
   resolveTemplate(platformProfile(), { type, bases: bundledRelease.types[type]?.bases ?? [] });
 const lists = (type: string, view: View = 'overview') => {
-  const resolved = resolveView(platformProfile(), { type, bases: bundledRelease.types[type]?.bases ?? [] }, view);
-  if (resolved === null) throw new Error(`Missing ${view} view for ${type}`);
-  return Object.values(planReads(platformRegistry, resolved.document, { subject }).reads).flatMap((read) =>
+  const page = resolveCatalogueSubjectView(platformProfile(), bundledRelease, type, view);
+  if (page === null) throw new Error(`Missing ${view} view for ${type}`);
+  return Object.values(planReads(platformRegistry, page.resolved.document, { subject }).reads).flatMap((read) =>
     read.kind === 'links' ? [read.property] : [],
   );
 };
@@ -32,7 +32,7 @@ test('people, organisations, concepts, characters and series list their works', 
   expect(lists('wd:Q95074', 'appearances')).toEqual(['schema:character']);
   expect(pick('wd:Q7725310')).toMatchObject({ scope: 'base', key: 'schema:CreativeWorkSeries' });
   expect(pick('schema:TVSeries')).toMatchObject({ scope: 'base', key: 'schema:CreativeWorkSeries' });
-  expect(lists('wd:Q7725310', 'contents')).toEqual(['wdt:P179', 'schema:isPartOf']);
+  expect(lists('wd:Q7725310', 'contents')).toEqual(['wdt:P179']);
   expect(lists('schema:TVSeries', 'contents')).toEqual(['wdt:P179', 'schema:isPartOf']);
   expect(pick('schema:Book')).toMatchObject({ scope: 'base', key: 'schema:CreativeWork' });
   expect(lists('schema:Book', 'editions')).toEqual(['schema:exampleOfWork']);
@@ -42,12 +42,20 @@ test('people, organisations, concepts, characters and series list their works', 
     ['schema:Organization', ['schema:publisher', 'schema:productionCompany', 'wdt:P178']],
     ['skos:Concept', ['schema:genre']],
     ['wd:Q95074', ['schema:character']],
-    ['wd:Q7725310', ['wdt:P179', 'schema:isPartOf']],
-    ['schema:TVSeries', ['wdt:P179', 'schema:isPartOf']],
     ['schema:Book', ['schema:exampleOfWork']],
   ] as const) {
     expect(lists(type)).toEqual(expect.arrayContaining(required));
   }
+});
+
+test('inherited Overview lists only request memberships that can point to the subject', () => {
+  const memberships = (type: string) =>
+    lists(type).filter((property) => bundledRelease.properties[property]?.relation?.group === 'membership');
+  expect(memberships('schema:MediaObject')).toEqual(['wdt:P361']);
+  expect(memberships('schema:Episode')).toEqual(['wdt:P361']);
+  expect(memberships('schema:TVSeason')).toEqual(['wdt:P361', 'schema:isPartOf']);
+  expect(memberships('wd:Q7725310')).toEqual(['wdt:P179']);
+  expect(memberships('schema:TVSeries')).toEqual(['wdt:P179', 'schema:isPartOf']);
 });
 
 test('every default page stays within the page read budget', () => {

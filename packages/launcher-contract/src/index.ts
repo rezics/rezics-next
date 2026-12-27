@@ -343,6 +343,7 @@ export function isVisualNovelSaveRoot(value: unknown): value is VisualNovelSaveR
 }
 
 export type VisualNovelRestoreChoice = { sourceId: VisualNovelSaveRoot; targetId: VisualNovelSaveRoot | null };
+export type SaveRestoreResult = { recoverySnapshotId: string | null };
 export type SaveRestoreReview = { revision: string; choices?: VisualNovelRestoreChoice[]; confirmShared?: true };
 
 export type SharedSaveLocation = Pick<Instance, 'id' | 'name' | 'installSource'> & { path: string; archived?: true };
@@ -792,7 +793,7 @@ export interface LauncherApi
     snapshotId: string,
     confirmation?: MinecraftRestoreVersionRisk,
     review?: SaveRestoreReview,
-  ): Promise<void>;
+  ): Promise<SaveRestoreResult>;
   listPackages(kind: PackageKind, q?: string, cursor?: string): Promise<Page<CatalogPackage>>;
   listReleases(packageId: string, cursor?: string): Promise<Page<CatalogRelease>>;
   readInstalledOpenSourceRelease(instanceId: string, cursor?: string): Promise<InstalledOpenSourceRelease>;

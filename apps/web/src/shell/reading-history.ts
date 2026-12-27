@@ -1,4 +1,7 @@
-import { createBrowserHistory } from '@tanstack/react-router';
+import { createBrowserHistory, type RouterHistory } from '@tanstack/react-router';
+
+/** Embedded routes can own their current entry independently of the enclosing document. */
+export type LocatorHistory = RouterHistory & { replaceLocator?(url: URL): void };
 
 type EntryMode = 'push' | 'replace';
 type Fragment = `#${string}`;
@@ -61,14 +64,12 @@ export function replaceReadingFragment(browser: Window, fragment: Fragment) {
 
 /** Update only the current private release locator. The mounted authoring command
  * owns this change. Entering a different URL still runs the route and its guards. */
-export function replaceStudioStage(browser: Window, stageId: string | null) {
-  const url = new URL(browser.location.href);
+export function replaceStudioStage(browser: Window, history: LocatorHistory, stageId: string | null) {
+  const url = new URL(history.location.href, browser.location.href);
   if (stageId) url.searchParams.set('stageId', stageId);
   else url.searchParams.delete('stageId');
-  const { state } = browser.history;
-  const write = readingWrites.get(browser.history);
-  if (write) write('replace', state, url);
-  else browser.history.replaceState(state, '', url);
+  if (history.replaceLocator) history.replaceLocator(url);
+  else replaceReadingLocator(browser, url);
   return url.pathname + url.search + url.hash;
 }
 

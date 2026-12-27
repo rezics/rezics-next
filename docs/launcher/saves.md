@@ -79,6 +79,17 @@ remain readable. History reads only metadata and remains available while a live 
 attention. The Host CLI's `list-backups` keeps its array of readable records and `backup-history` returns
 both the records and their issues.
 
+## Review the saves replaced by a restore
+
+In **Save history**, choose **Preview replaced saves** on the current restore receipt to review the
+**Before restore** copy for that operation. When backups look alike, match the short reference on
+the receipt, in the history and in the preview. Recheck the destinations and shared installations
+before confirming another restore. Cancel leaves the saves unchanged.
+
+A successful `restoreSnapshot` returns `recoverySnapshotId` for the copy it created, or `null` if it
+replaced no save folders. The receipt offers the preview only when the same installation's history
+contains that ID. If the copy is unavailable, another backup with the same name or time cannot take its place.
+
 ## Recognize visual novel backups
 
 **Saves** identifies automatic backups by the setup used when the game ran. Compare the two setups in

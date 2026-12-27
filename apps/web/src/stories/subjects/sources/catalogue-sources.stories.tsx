@@ -66,7 +66,7 @@ function SourcesStoryPage({
   const selection = exact
     ? { ...recordedSelectedSynopsisSelection, locale, context: fixture.read.subject.context }
     : undefined;
-  const via = selection ? `/en/subjects/${fixture.id}/work${summaryReadingFragment(selection)}` : undefined;
+  const via = selection ? `/${locale}/subjects/${fixture.id}/work${summaryReadingFragment(selection)}` : undefined;
   const initial: SourcesResult = ['denied', 'invalid', 'conflict', 'unavailable'].includes(scenario)
     ? { kind: scenario as 'denied' | 'invalid' | 'conflict' | 'unavailable' }
     : { kind: 'ready', page: explainSubjectSources(fixture.read, locale, sourceDefinitions) };
@@ -210,6 +210,25 @@ export const SelectedFacts: Story = {
   },
 };
 export const NoCitations: Story = { args: { scenario: 'no-citations' } };
+export const ReadSynopsis: Story = {
+  render: () => <BookStory member={false} />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.click(
+      await canvas.findByText(m.subject_sources(), { selector: '#subject-sources-title a' }, { timeout: 15000 }),
+    );
+    const facts = await canvas.findByText(m.sources_by_fact(), {}, { timeout: 15000 });
+    await userEvent.click(facts);
+    const link = await canvas.findByRole('link', { name: m.sources_read_synopsis() });
+    const destination = new URL(link.getAttribute('href')!, 'https://rezics.invalid');
+    await expect(destination.hash).toBe('#subject-summary-reading');
+    await expect(destination.searchParams.get('via')).toBe(
+      canvas.getByRole('link', { name: m.subject_synopsis_return() }).getAttribute('href'),
+    );
+    await expect(link.closest('[data-slot="source-statement"]')).toBeTruthy();
+    link.focus();
+  },
+};
 export const ExactSynopsisCitations: Story = {
   args: { exact: 'matched' },
   play: async ({ canvasElement }) => {
@@ -219,6 +238,11 @@ export const ExactSynopsisCitations: Story = {
       canvasElement.querySelector(`[data-slot="source-statement"] a[href="${RECORDED_SELECTED_SYNOPSIS_CITATION}"]`),
     ).toBeVisible();
     expect(canvasElement.querySelector(`[data-slot="source-statement"] a[href="${citationUrl}"]`)).toBeNull();
+    const synopsis = canvas.getByRole('link', { name: m.sources_read_synopsis() });
+    expect(synopsis.getAttribute('href')).toMatch(/#subject-summary-reading$/);
+    expect(synopsis.getAttribute('href')).toBe(
+      canvas.getByRole('link', { name: m.subject_synopsis_return() }).getAttribute('href'),
+    );
   },
 };
 export const ExactSynopsisEmptyCitations: Story = {

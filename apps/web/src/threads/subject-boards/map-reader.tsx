@@ -501,11 +501,13 @@ export function MapExplorer({
 export function MapFrame({
   toolbar,
   title,
+  summary,
   root: suppliedRoot,
   children,
 }: {
   title: string;
   toolbar?: ReactNode;
+  summary?: (() => ReactNode) | undefined;
   root?: RefObject<HTMLDivElement | null>;
   children: (expanded: boolean) => ReactNode;
 }) {
@@ -543,6 +545,8 @@ export function MapFrame({
             <DialogTitle className="pe-10 wrap-anywhere">{title}</DialogTitle>
             {children(true)}
           </DialogContent>
+        ) : summary ? (
+          summary()
         ) : (
           children(false)
         )}

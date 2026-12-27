@@ -25,7 +25,13 @@ Entries recorded as `glTF` or `GLB` have their own choices.
   margins, turn it on and enter 32, 4 and 2. Check the 128 × 64 px sheet size before
   applying. Removing the grid filter also brings back other layouts such as 8 × 4.
 
-Open the matching record. For commercial use, check the cited terms on that version
+In public Global results, choose **Inspect specs** on one model or sheet at a time.
+For a 35,000 triangle limit, a version with 30,048 recorded triangles fits the recorded
+limit. One with 46,080 exceeds it. For a 4 × 2 grid, both sheets have eight cells.
+If evenly packed without gaps or margins, a 128 × 64 px sheet gives 32 × 32 px cells
+and a 192 × 96 px sheet gives 48 × 48 px cells. Animation frame counts are separate.
+
+Choose **Open record** for sources. For commercial use, check the cited terms on that version
 and the file you plan to use. **Declared licence** only filters by the recorded name.
 Back returns to your search.
 

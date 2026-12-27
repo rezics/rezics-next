@@ -317,6 +317,43 @@ separately from source integration and promotion. Current source exercises the p
 `../rezics` at `95167ceab7173dc1c5fb0ee70568c5c95f1dba8d`; frozen multi-language selection and stable exact links are
 improvement claims only after the corresponding native/browser stages execute successfully.
 
+## Interactive Book publication and recovery
+
+The [Gamebook cases](manuscript-journey.host.test.ts) share the Studio manuscript owner and its
+disposable Auth, Website and Kernel stack. The [Book sign-in fixture](book-stack.ts) serves the
+registered Website callback and Auth issuer over HTTPS inside the private browser. Follow both
+hops there. A server-side Playwright request would leave that browser's network. The
+[interruption](gamebook-interruption.ts) discards the response to a real save after reading
+the committed page at the browser boundary.
+
+From `apps/web`, select the candidate through the managed Web host lane.
+
+```sh
+NATIVE_WEB_BUNDLED_CLIENT=prebuild bun scripts/check.ts --host --test-name-pattern '^Gamebook V1 ' tests/native/manuscript-journey.host.test.ts
+```
+
+In the [private trial](gamebook-author.ts) the writer creates a destination from a choice, follows
+both paths, breaks a condition and jumps from the failed replay to the exact control. Saving
+the repair leaves the first placement alone. Reviewing it pins the repaired rule on the new
+outline and keeps the second placement intact. The trial makes no public reading or progress request.
+
+The [bilingual pilot](gamebook-pilot.ts) starts with a new Studio Book. Author commands place thirty
+manuscripts, including two placements of the same register in each language. Studio reviews and
+publishes the first edition. [Two devices](gamebook-devices.ts) exercise a trial, real login, an
+interrupted write, free reading, an account bookmark into an unreached ending, a diverging
+translation, a corrected edition, a stale writer,
+deletion and account replacement. The [disclosure case](gamebook-disclosure.ts) withdraws a reused
+Post after closing the tab during an interrupted save.
+
+The [timetable](gamebook-scale.ts) publishes the same crossing with 16 and 1,000 chapters.
+Record browser navigation to the first choice and recovery with 1,025 visits in the edition,
+including 128 on the current path. A missing Atlas hint uses the same origin as play. The
+`Gamebook costs` receipt counts Gamebook requests and response bytes separately from the document
+and total transfer. Compare those numbers with Kernel outline, body, save and hint requests from the
+same visits. Clear the browser cache before both editions. Use a 390 px phone viewport, 40 ms of
+latency, 10 Mbit/s down and 2 Mbit/s up. It also records wall time for 20 deliberate transitions in each edition, in
+milliseconds. Interpret these as observations on the chosen host, with its current contention.
+
 ## Book catalogue discovery and shelves
 
 Fixture source revision: `d4e0b8ee26760c93f7456d866e4ef54c884850d7`.

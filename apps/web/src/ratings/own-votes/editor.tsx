@@ -28,6 +28,7 @@ export type OwnVoteFeedback =
   | { kind: 'saving' | 'clearing' | 'reviewing' }
   | { kind: 'saved' | 'cleared' | 'rejected' | 'readback-unavailable' | 'review-missing' }
   | { kind: 'review-current'; value: number }
+  | { kind: 'conflict'; failed?: boolean }
   | { kind: 'uncertain'; body: OwnVoteIntent['body']; reading: RatingAnswerRecovery };
 
 export function OwnVoteEditor({
@@ -79,12 +80,16 @@ export function OwnVoteEditor({
   const helpId = `${id}-scale`;
   const field = useRef<HTMLInputElement>(null);
   const edit = useRef<HTMLButtonElement>(null);
+  const clear = useRef<HTMLButtonElement>(null);
+  const check = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
-  const recovering = feedback?.kind === 'uncertain';
+  const conflict = feedback?.kind === 'conflict';
+  const recovering = feedback?.kind === 'uncertain' || conflict;
   const wasRecovering = useRef(false);
   useLayoutEffect(() => {
     if (editing && !wasEditing.current) field.current?.focus();
-    const destination = editing ? field.current : edit.current;
+    const destination = editing ? field.current : (edit.current ?? clear.current);
+    if (conflict && !wasRecovering.current) check.current?.focus();
     if (
       (wasEditing.current || wasRecovering.current) &&
       destination &&
@@ -93,7 +98,7 @@ export function OwnVoteEditor({
       destination.focus();
     wasEditing.current = editing;
     wasRecovering.current = recovering;
-  }, [editing, recovering]);
+  }, [editing, recovering, conflict]);
   const comparison =
     !busy &&
     (!feedback ||
@@ -131,7 +136,22 @@ export function OwnVoteEditor({
         <p role="status">{m.library_my_ratings_read_only()}</p>
       ) : null}
 
-      {feedback?.kind === 'uncertain' ? (
+      {feedback?.kind === 'conflict' ? (
+        <div className="space-y-2">
+          <p role="status">{m.rating_conflict_notice()}</p>
+          {feedback.failed && <p role="alert">{m.subject_rating_control_unavailable()}</p>}
+          <Button
+            ref={check}
+            type="button"
+            className="ui-control"
+            disabled={busy}
+            focusableWhenDisabled
+            onClick={onReview}
+          >
+            {m.library_my_ratings_review_original()}
+          </Button>
+        </div>
+      ) : feedback?.kind === 'uncertain' ? (
         <RatingRecoveryView
           original={{
             question: { id: entry.question.id, scale: entry.question.scale },
@@ -210,6 +230,7 @@ export function OwnVoteEditor({
           ) : null}
           {canClear ? (
             <Button
+              ref={clear}
               className="ui-control"
               variant="outline"
               disabled={locked || busy}
@@ -221,7 +242,9 @@ export function OwnVoteEditor({
         </div>
       )}
 
-      {feedback && feedback.kind !== 'uncertain' ? <Feedback feedback={feedback} locale={locale} /> : null}
+      {feedback && feedback.kind !== 'uncertain' && feedback.kind !== 'conflict' ? (
+        <Feedback feedback={feedback} locale={locale} />
+      ) : null}
       {feedback?.kind === 'readback-unavailable' && isAdmittedVoteAction(entry, entry.actions, 'GET') ? (
         <Button className="ui-control" variant="outline" disabled={busy} onClick={onReview}>
           {m.library_my_ratings_review_original()}
@@ -277,7 +300,13 @@ export function OwnVoteEditor({
   );
 }
 
-function Feedback({ feedback, locale }: { feedback: Exclude<OwnVoteFeedback, { kind: 'uncertain' }>; locale: string }) {
+function Feedback({
+  feedback,
+  locale,
+}: {
+  feedback: Exclude<OwnVoteFeedback, { kind: 'uncertain' | 'conflict' }>;
+  locale: string;
+}) {
   const value = 'value' in feedback ? new Intl.NumberFormat(locale).format(feedback.value) : undefined;
   const message = (() => {
     switch (feedback.kind) {

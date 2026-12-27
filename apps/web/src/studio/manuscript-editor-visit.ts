@@ -36,6 +36,8 @@ export function manuscriptReaderCurrent({ viewer, source, csrfToken }: Manuscrip
 }
 
 export type ManuscriptPlacement = {
+  sourceJump?: import('./narrata-source-address').StoryJump | undefined;
+  translation?: boolean;
   language?: string | null | undefined;
   chapterNumber?: number | undefined;
   occurrenceId: string;
@@ -142,6 +144,17 @@ export class ManuscriptEditorVisit {
   private readonly address;
   private command: Command | null = null;
   private receipt: ManuscriptReceipt | null = null;
+  // Only a confirmed root append can advance the draft without changing the placement under edit.
+  private appendedHead: string | undefined;
+  get outlineAdvanced() {
+    return this.appendedHead !== undefined;
+  }
+  acceptAppend = (expected: string, revisionId: string) => {
+    if (!this.isCurrent() || this.selection.kind !== 'chapter' || this.state.phase !== 'editing') return false;
+    if ((this.appendedHead ?? this.selection.placement?.revisionId ?? expected) !== expected) return false;
+    this.appendedHead = revisionId;
+    return true;
+  };
   private publishedRevisionId: string | undefined;
   private readonly unsubscribe: () => void;
 
@@ -478,14 +491,15 @@ export class ManuscriptEditorVisit {
     if (!saved || this.selection.kind !== 'chapter' || !validManuscriptTitle(title)) return;
     const idempotencyKey = crypto.randomUUID();
     const placement = this.selection.placement;
-    if (placement && sameHostedTarget(placement.target, saved)) return;
+    // A language body can be saved here. Only the language association command may replace its pin.
+    if (placement?.translation || (placement && sameHostedTarget(placement.target, saved))) return;
     this.update({ phase: 'preparing', error: null });
     try {
       const owner = await this.owner(saved.catalogueId);
       if (!this.isCurrent()) return;
       if (!owner.ok) return this.fail(owner.error);
       const expectedRevisionId = owner.value.item.headRevisionId;
-      if (placement && placement.revisionId !== expectedRevisionId) return this.fail(stale);
+      if (placement && (this.appendedHead ?? placement.revisionId) !== expectedRevisionId) return this.fail(stale);
       const occurrenceId = placement?.occurrenceId ?? (await hostedOccurrenceId(saved.catalogueId, idempotencyKey));
       if (!this.isCurrent()) return;
       this.update({

@@ -270,6 +270,29 @@ Search calls that adapter once for the accepted page, then re-read the same boun
   no mapping field”; [test/search/relation-overflow-mapping.test.ts](../../../test/search/relation-overflow-mapping.test.ts):
   “overflow markers are fixed keyword fields and declared relation values retain statement and qualifier matching”.
 
+## Name-ordered Book shelves
+
+For an unscoped mixed catalogue read, the [request](../discovery-request.ts) and
+[retained filter](../book-keyword-pruning.ts) must both select exactly one positive Book type
+and one direct keyword or genre value. Text, custom ordering, Realm and collection scopes,
+Home populations and alternate kind-count predicates keep their normal candidate rules.
+
+The existing bounded relation sample tracks both properties independently. Each can add one
+internal term to `relation_facet_overflow` when the admitted raw selection is complete and every
+selected item was disclosed under the same active release. A saturated window, missing proof,
+unusable target or older copy without the term leaves that property conservative. The engine
+keeps exact stored matches and every copy without that property's completeness term. Ordinary
+current disclosure still decides every match.
+
+The original opening and each resumed page charge one direct identity point before narrowing.
+The check requires a visible singleton whose terminal is the selected ID. A narrowed execution
+retains the property, ID and identity basis with its native window. Refills in the same page
+share that proof. FINAL verifies the same basis after the ordinary Source check. Each point
+reserves six dependency points and eight keys. A changed basis requires a fresh search.
+An unpruned cursor stays unpruned. The query keeps the same PIT, ordering, continuation tuple
+and raw window limits. The [native fixture](../../../test/search/book-keyword-pruning.test.ts)
+covers missing markers, withdrawn and restored targets, distinct properties and ordered paging.
+
 ## Hit label choice
 
 Search hits, item facts, facet values and suggestions use the same label choice.

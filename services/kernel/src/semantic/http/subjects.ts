@@ -3105,6 +3105,12 @@ function subjectRoutes(
                       type: t.String(),
                       label: t.String(),
                       date: t.Optional(t.String()),
+                      softwareRelease: t.Optional(
+                        t.Object(
+                          { definitions: t.String(), version: t.Optional(t.String()), date: t.Optional(t.String()) },
+                          { additionalProperties: false },
+                        ),
+                      ),
                       summary: SubjectSummarySchema,
                     },
                     { additionalProperties: false },

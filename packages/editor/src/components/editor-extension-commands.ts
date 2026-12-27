@@ -20,6 +20,8 @@ export type EditorExtensionControls = Readonly<{
   snapshot: () => DocumentSnapshot | null;
   /** Move a root block in the same undo step. A null anchor means before the first block. */
   update: (payload: unknown, fallback: string, afterBlockId?: string | null) => boolean;
+  /** Copy one root component as an independent block immediately after this occurrence. */
+  duplicate: (payload: unknown, fallback: string) => string | null;
   remove: () => boolean;
 }>;
 
@@ -35,6 +37,10 @@ export type EditorExtensionTools = Readonly<{
   snapshot: () => DocumentSnapshot | null;
   /** Return a one-use insertion at the reviewed selection. A moved or replaced document declines the edit. */
   prepareInsertion: (options?: { rootCaret?: boolean }) => ((document: DocumentSnapshot) => boolean) | null;
+  /** Plain prose selected for conversion. A caret or a typed request starts empty. */
+  selectedProse: () => string | null;
+  /** Collect an exact working copy for an approved, undoable revision, including pending edits. */
+  prepareRevision: () => { body: DocumentSnapshot; apply: (next: DocumentSnapshot) => boolean } | null;
   /** A pending typed shortcut. Cancelling it leaves the author's text in place. */
   request: number | null;
   shortcut: string | null;
@@ -218,6 +224,47 @@ export function prepareBlockInsertion(
   };
 }
 
+export function selectedProse(editor: Editor, current: () => boolean): string | null {
+  if (!canEdit(editor, current)) return null;
+  const { selection, doc } = editor.state;
+  if (!(selection instanceof TextSelection) || selection.$from.depth !== 1 || selection.$to.depth !== 1) return null;
+  if (selection.empty) return selection.$from.parent.type.name === 'codeBlock' ? null : '';
+  let plain = true;
+  doc.nodesBetween(selection.from, selection.to, (node) => {
+    if (node.type.name !== 'paragraph' && !(node.isText && !node.marks.length)) plain = false;
+  });
+  return plain ? doc.textBetween(selection.from, selection.to, '\n\n') : null;
+}
+
+export function prepareRevision(editor: Editor, current: () => boolean) {
+  const body = extensionSnapshot(editor, current);
+  if (!body) return null;
+  const { doc, schema } = editor.state;
+  return {
+    body,
+    apply(next: DocumentSnapshot) {
+      if (!canEdit(editor, current) || editor.state.doc !== doc || next.profile !== 'blocks' || !checkDocument(next))
+        return false;
+      try {
+        const originals = new Map<string, Node>();
+        doc.forEach((node) => originals.set(node.attrs.id, node));
+        const blocks = Fragment.fromArray(
+          next.doc.content!.map((item) => {
+            const parsed = schema.nodeFromJSON(item);
+            const original = originals.get(parsed.attrs.id);
+            return original?.eq(parsed) ? original : parsed;
+          }),
+        );
+        if (!doc.canReplace(0, doc.childCount, blocks)) return false;
+        if (doc.content.eq(blocks)) return true;
+        return apply(editor, editor.state.tr.replaceWith(0, doc.content.size, blocks));
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+
 export function extensionControls(target: MediaEditTarget, isCurrent: () => boolean): EditorExtensionControls {
   const { editor, node } = target;
   const editable = editor.isEditable;
@@ -245,6 +292,13 @@ export function extensionControls(target: MediaEditTarget, isCurrent: () => bool
       tr.delete(pos, pos + node.nodeSize);
       tr.insert(tr.mapping.map(destination), unchanged ? node : replacement);
       return apply(editor, tr.scrollIntoView());
+    },
+    duplicate(payload, fallback) {
+      const pos = position();
+      if (pos === null || node.isInline || editor.state.doc.resolve(pos).depth !== 0) return null;
+      const id = crypto.randomUUID();
+      const copy = node.type.create({ ...node.attrs, id, payload, fallback }, node.content, node.marks);
+      return apply(editor, editor.state.tr.insert(pos + node.nodeSize, copy)) ? id : null;
     },
     remove() {
       const pos = position();
