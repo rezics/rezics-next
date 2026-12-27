@@ -444,8 +444,10 @@ producers capture the existing mappings in one Realm read per batch. They read t
 mapping and applicable original type before and after writing. If another producer has already
 installed a different mapping, the slower write fails. A changed Semantic observation leaves
 the live delivery or census ordinal pending for retry.
-The same rule applies before advancing an identity page. A stable missing mapping keeps the
-original unresolved and blocks readiness.
+The same rule applies before advancing an identity page. A pending identity job or unavailable
+home also retains work because a home can recover without a Subject edit. Only a confirmed
+absence keeps an unresolved structural original. Withdrawals use the existing Realm row
+without reading the retired original's Semantic home.
 
 Captured-cut work runs on the Content maintenance queue. The minute schedule advances at most 16 route pages per
 invocation, with at most 32 census steps per route page; its singleton route cursor and each census route's cut,

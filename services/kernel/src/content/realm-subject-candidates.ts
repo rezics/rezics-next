@@ -43,9 +43,10 @@ export type IdentityReader = (
 ) => Promise<readonly RealmSubjectIdentityMapping[]>;
 
 export function projectRealmSubjectIdentity(mapping: IdentityMapping): RealmSubjectIdentityMapping {
-  return mapping.state === 'mapped'
-    ? { terminal: mapping.terminal, identityEpoch: mapping.epoch.toString() }
-    : { terminal: null, identityEpoch: null };
+  if (mapping.state === 'mapped') return { terminal: mapping.terminal, identityEpoch: mapping.epoch.toString() };
+  if (mapping.state === 'absent') return { terminal: null, identityEpoch: null };
+  // A fenced home can reopen without a Subject edit. Keep this delivery or cursor pending.
+  throw new ProblemError('dependency_unavailable');
 }
 
 function sameIdentity(a: RealmSubjectCandidate | Identity, b: RealmSubjectCandidate | Identity) {
@@ -74,7 +75,7 @@ export async function observeRealmSubjectIdentities(
   readMappings: IdentityReader,
   includeTypes: boolean,
   deadline: number,
-  opening?: Pick<RealmSubjectCandidate, 'realm' | 'thread'>,
+  opening?: Pick<RealmSubjectCandidate, 'realm' | 'thread'> & { active?: ReadonlySet<string> },
 ) {
   if (originals.length > 100) throw new RangeError('At most 100 original identity keys');
   // A duplicate producer might settle the same ticket or ordinal before this one
@@ -83,7 +84,12 @@ export async function observeRealmSubjectIdentities(
   if (opening) {
     const route = realmSubjectRoute(opening.realm);
     const rows = await realmSubjectHome(pool, route, deadline, false, (client) =>
-      nativeSourceQuery(client, openingIdentities, { route, ...opening, originals: [...originals] }),
+      nativeSourceQuery(client, openingIdentities, {
+        route,
+        realm: opening.realm,
+        thread: opening.thread,
+        originals: [...originals],
+      }),
     );
     for (const row of rows) {
       prior.set(row.original_id, {
@@ -93,17 +99,26 @@ export async function observeRealmSubjectIdentities(
       });
     }
   }
+  // A withdrawal only needs the Realm's prior row. It must succeed even if the
+  // retired original's Semantic home is fenced or its identity job is pending.
+  const active = opening?.active;
+  const selected = active ? originals.filter((original) => active.has(original)) : originals;
   async function collect() {
-    const [mappings, types] = await Promise.all([
-      readMappings(pool, originals),
-      includeTypes ? readOriginalSubjectTypes(pool, originals, deadline) : Promise.resolve(new Map<string, string>()),
-    ]);
-    if (mappings.length !== originals.length) throw new ProblemError('dependency_unavailable');
-    return mappings.map(({ terminal, identityEpoch }, i) => ({
-      terminal,
-      identityEpoch,
-      discussionType: types.get(originals[i]!) ?? null,
-    }));
+    const [mappings, types] = await within(deadline, () =>
+      Promise.all([
+        selected.length ? readMappings(pool, selected) : Promise.resolve([]),
+        includeTypes && selected.length
+          ? readOriginalSubjectTypes(pool, selected, deadline)
+          : Promise.resolve(new Map<string, string>()),
+      ]),
+    );
+    if (mappings.length !== selected.length) throw new ProblemError('dependency_unavailable');
+    let index = 0;
+    return originals.map((original) => {
+      if (active && !active.has(original)) return { terminal: null, identityEpoch: null, discussionType: null };
+      const { terminal, identityEpoch } = mappings[index++]!;
+      return { terminal, identityEpoch, discussionType: types.get(original) ?? null };
+    });
   }
   const identities = await collect();
   return {

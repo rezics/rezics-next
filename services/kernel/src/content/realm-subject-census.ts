@@ -126,8 +126,8 @@ export function createRealmSubjectCensus(pool: Pool, readMappings = nativeMappin
           await advance(route, state, deadline, null, pending.thread, 0);
           return 'progress';
         }
-        // Semantic alone determines terminals. An unavailable mapping remains a structural
-        // original, with unresolved coverage; it is never silently treated as a self mapping.
+        // Only a confirmed absence can leave an unresolved structural original.
+        // A pending or unavailable Semantic read must retain this ordinal.
         const batch = await observeRealmSubjectIdentities(
           pool,
           [original],
