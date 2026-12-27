@@ -1,6 +1,8 @@
 # Research notes
 
-Open **Knowledge** on the [new tab page](workspace.md) and choose **New note**. Give it a title and choose **Create and open**. The note opens in its own tab. Enter your observations, then choose **Save**. Use **Knowledge** to return to the selected workspace’s list. Search there by title, text, linked name or destination. The newest edits appear first.
+Open **Knowledge** on the [new tab page](workspace.md) and choose **New note**. Enter your observations, a title or both, then choose **Create and open**. If you leave the title blank, the list and tab show the beginning of your note. You can add a title later in the same tab and choose **Save**.
+
+Use **Knowledge** to return to the selected workspace’s list. Search there by title, text, linked name or destination. The newest edits appear first.
 
 ## Collect references
 

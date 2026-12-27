@@ -43,6 +43,35 @@ type Story = StoryObj<typeof meta>;
 
 export const SavedResearch: Story = { name: 'Saved research' };
 export const PrivateAnnotation: Story = { args: { view: 'annotation' } };
+
+export const ReviewAnotherClip: Story = {
+  tags: ['!dev'],
+  args: { view: 'annotation' },
+  play: async ({ canvas, userEvent }) => {
+    const review = async () => userEvent.click(await canvas.findByText(/^Copy for Knowledge/));
+    const note = () => canvas.getByRole('link', { name: 'New Knowledge note' });
+    const annotation = () => canvas.getByRole('checkbox', { name: /Include my annotation/ });
+    const destination = import.meta.env.REZICS_WEB_ORIGIN + '/en/knowledge/new';
+    await review();
+    await expect(note()).toHaveAttribute('href', destination + '?subjectId=' + annotated.subjectId);
+    await userEvent.click(annotation());
+    await userEvent.click(canvas.getByRole('button', { name: 'Copy Markdown' }));
+    await canvas.findByText('Markdown copied.');
+    await userEvent.click(canvas.getByRole('button', { name: 'Dismiss preview action' }));
+
+    await userEvent.click(canvas.getByRole('button', { name: 'Saved clips' }));
+    await userEvent.click(await canvas.findByRole('button', { name: /Two ports.*Ferry times/ }));
+    await review();
+    await expect(note()).toHaveAttribute('href', destination);
+    await expect(annotation()).not.toBeChecked();
+    await expect(canvas.queryByText('Markdown copied.')).not.toBeInTheDocument();
+    const preview = canvas.getByRole('textbox', { name: 'Markdown preview' }) as HTMLTextAreaElement;
+    await expect(preview.value).not.toMatch(/harbor-club|My note/);
+    await userEvent.click(canvas.getByRole('checkbox', { name: /source URL/ }));
+    await expect(preview.value).toContain('reader=harbor-club');
+  },
+};
+
 export const ArticlePreview: Story = {
   name: 'Preview an article clip',
   args: { view: 'article' },

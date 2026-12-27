@@ -9,7 +9,14 @@ import { ArrowUpRight, Paperclip, Unlink, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Dialog } from './common';
 import { describeLink, errorText, useLibrary, type Item } from './library';
-import { openReference, saveNote, type ResearchNote } from './note-library';
+import {
+  hasNoteContent,
+  noteDisplay,
+  noteTitleLimit,
+  openReference,
+  saveNote,
+  type ResearchNote,
+} from './note-library';
 
 function AddReferences({ items, add, close }: { items: Item[]; add: (ids: string[]) => void; close: () => void }) {
   const [query, search] = useState('');
@@ -73,12 +80,14 @@ export function NoteTab({ id }: { id: string }) {
   const note = draft?.value ?? current;
   const stale = draft && current?.updated !== draft.original.updated;
   const dirty = !!draft;
+  const empty = note && !hasNoteContent(note);
+  const canSave = !!draft && !!space && !pending && !empty;
   const links = new Map(space?.items.map((item) => [item.id, item]));
   const available = space?.items.filter((item) => !note?.references.includes(item.id)) ?? [];
 
   useEffect(() => {
-    document.title = (current?.name ?? 'Research note') + ' · REZICS Browser';
-  }, [current?.name]);
+    document.title = (current ? noteDisplay(current).title : 'Research note') + ' · REZICS Browser';
+  }, [current]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -104,7 +113,7 @@ export function NoteTab({ id }: { id: string }) {
   }
 
   async function save() {
-    if (!draft || !space || pending || !draft.value.name.trim()) return;
+    if (!canSave) return;
     setPending(true);
     report('');
     try {
@@ -156,7 +165,7 @@ export function NoteTab({ id }: { id: string }) {
                 Discard
               </Button>
             )}
-            <Button className="ui-control" disabled={pending || !draft || !space || !note.name.trim()} onClick={save}>
+            <Button className="ui-control" disabled={!canSave} onClick={save}>
               {stale && space ? 'Save a copy' : 'Save'}
             </Button>
           </div>
@@ -183,14 +192,14 @@ export function NoteTab({ id }: { id: string }) {
         <div className="grid grid-cols-1 gap-6 pt-2 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-9">
           <section className="grid min-w-0 content-start gap-4" aria-label="Edit note">
             <Label className="grid min-w-0 gap-2">
-              Title
+              Title (optional)
               <Textarea
                 dir="auto"
                 rows={1}
                 value={note.name}
                 className="min-h-11 py-2.5 leading-snug font-semibold md:text-lg"
                 autoComplete="off"
-                maxLength={160}
+                maxLength={noteTitleLimit}
                 readOnly={!space || pending}
                 onChange={(event) => change({ name: event.target.value.replaceAll('\n', ' ') })}
                 onKeyDown={(event) => {
@@ -200,7 +209,7 @@ export function NoteTab({ id }: { id: string }) {
                 }}
               />
             </Label>
-            {!note.name.trim() && <p role="alert">Enter a title to save this note.</p>}
+            {empty && <p role="alert">Write a note or enter a title.</p>}
             <Label className="grid min-w-0 gap-2">
               Note
               <Textarea

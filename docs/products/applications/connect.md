@@ -13,15 +13,28 @@ can read saved material.
 
 1. Highlight text on a page and choose **Web clipper → New clip → Selected passage**.
    Check the words and source address, add a note and choose **Save on device**.
-2. From **Saved clips**, open the clip and choose **Find passage**. If the page
+2. From **Saved**, open the clip and choose **Find passage**. If the page
    changed or several passages still match, check the source yourself.
 3. To connect the clip to a work, choose **Link a Subject**. **Search this device**
    checks local material. **Look up** sends the reviewed query to REZICS. Compare
    titles and editions in the [Catalogue](../knowledge/catalogue.md) before linking.
 
-Opening [Library](../personal/library.md), a notebook or a discussion leaves the
-clip on your device. When sharing a quotation, review the address and decide
-whether to include your annotation.
+Opening [Library](../personal/library.md) or a discussion leaves the clip on your device.
+
+## Use a passage in a Knowledge note
+
+1. Open the passage in **Saved** and check its source. Choose
+   **Copy for Knowledge, share or download**. If the address contains a query or
+   fragment, the citation leaves out the whole URL by default. You can include
+   or omit the address without changing the saved clip.
+2. Review the Markdown. Your private annotation starts unchecked each time you
+   open a clip. Tags and surrounding text stay on this device. Choose
+   **Copy Markdown** or copy the selected text manually if the clipboard is
+   unavailable. After a correction, copy again.
+3. Choose **New Knowledge note**. Opening [Knowledge](../personal/knowledge.md)
+   sends only the linked Subject ID if there is one. Sign in if asked, choose a
+   notebook, then paste and save on the website. If you lose your place, reopen
+   the saved clip and review the copy again.
 
 ## Compare model answers
 

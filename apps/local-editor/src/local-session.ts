@@ -13,11 +13,12 @@ export type SaveManuscript =
 
 export interface LocalFilePort {
   open(): Promise<OpenedManuscript | null>;
+  release(handle: string): Promise<void>;
   save(handle: string, source: string): Promise<SaveManuscript>;
   saveAs(suggestedName: string, source: string): Promise<LocalFile | null>;
 }
 
-export type FileOperation = 'open' | 'save' | 'saveAs';
+export type FileOperation = 'new' | 'open' | 'save' | 'saveAs';
 export type LocalFailure = { operation: FileOperation; reason: unknown };
 
 export class LocalSession {
@@ -47,6 +48,9 @@ export class LocalSession {
   get pending() {
     return this.#pending;
   }
+  get replacing() {
+    return this.#pending === 'open' || this.#pending === 'new';
+  }
   get conflict() {
     return this.#conflict;
   }
@@ -61,7 +65,7 @@ export class LocalSession {
   }
 
   edit(source: string) {
-    if (this.#pending !== 'open') this.#source = source;
+    if (!this.replacing) this.#source = source;
   }
 
   show(mode: 'source' | 'preview') {
@@ -72,16 +76,23 @@ export class LocalSession {
     this.#conflict = null;
   }
 
+  async newManuscript(discardConfirmed = false) {
+    if (this.#pending || (this.dirty && !discardConfirmed)) return;
+    const file = this.#file;
+    if (!file) return this.#startVisit(null, '');
+    await this.#run('new', async () => {
+      await this.files.release(file.handle);
+      this.#startVisit(null, '');
+    });
+  }
+
   async open(discardConfirmed = false) {
     if (this.#pending || (this.dirty && !discardConfirmed)) return;
     await this.#run('open', async () => {
       const opened = await this.files.open();
       if (!opened) return;
       const { source, ...file } = opened;
-      this.#file = file;
-      this.#source = this.#savedSource = source;
-      this.#conflict = null;
-      this.#visit++;
+      this.#startVisit(file, source);
     });
   }
 
@@ -107,6 +118,15 @@ export class LocalSession {
       const file = await this.files.saveAs(this.name, source);
       if (file) this.#acceptSave(file, source);
     });
+  }
+
+  #startVisit(file: LocalFile | null, source: string) {
+    this.#file = file;
+    this.#source = this.#savedSource = source;
+    this.#conflict = null;
+    this.#failure = null;
+    if (!file) this.#mode = 'source';
+    this.#visit++;
   }
 
   #acceptSave(file: LocalFile, source: string) {

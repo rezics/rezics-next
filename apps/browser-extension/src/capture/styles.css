@@ -127,12 +127,13 @@
   border-bottom: 1px solid var(--line);
 }
 .clipper .clip-sections > small {
-  padding-block-start: 6px;
+  padding-block-end: 10px;
 }
 .clipper .clip-sections > details {
   scroll-margin-block-start: 80px;
 }
-.clipper .clip-sections > details[open] + small {
+.clipper .clip-sections > details[open] + small,
+.clipper .clip-sections > small:has(+ details[open]) {
   display: none;
 }
 .clipper .clip-destinations {

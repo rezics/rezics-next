@@ -36,6 +36,7 @@ import {
   shellUrl,
   shellStateChannel,
 } from './shell-bridge';
+import { workspaces, workspaceUrl, type WorkspacePath } from './workspace-menu';
 import {
   maximumWorkspacePins,
   readWorkspaceState,
@@ -184,6 +185,7 @@ function start(): (route?: LaunchRoute) => void {
   let current: BrowserWindow | undefined;
   let actions:
     | {
+        websiteUrl(): string;
         navigate(href: string): void;
         retry(): void;
         leaveRecovery(): void;
@@ -234,6 +236,17 @@ function start(): (route?: LaunchRoute) => void {
     else contents.navigationHistory.goForward();
   }
 
+  function openWorkspace(focused: Electron.BaseWindow | undefined, path: WorkspacePath) {
+    const source = focused ?? BrowserWindow.getFocusedWindow();
+    if (!source || source === current) {
+      openMainWindow(workspaceUrl(origins.webOrigin, path, actions?.websiteUrl()));
+      return;
+    }
+    if (!(source instanceof BrowserWindow) || source.isDestroyed() || !productContents.has(source.webContents)) return;
+    const href = workspaceUrl(origins.webOrigin, path, source.webContents.getURL());
+    void source.loadURL(href).catch(() => {});
+  }
+
   const pinTitles = new Map<string, string>();
   function clearPinTitle(pin: WorkspacePin) {
     if (pinTitles.delete(pinMenuId(pin))) setMenu();
@@ -254,6 +267,7 @@ function start(): (route?: LaunchRoute) => void {
         ],
       }),
     );
+    const accessKey = (label: string) => (process.platform === 'win32' ? `&${label}` : label);
     const menu: Electron.MenuItemConstructorOptions[] = [
       {
         label: 'File',
@@ -288,6 +302,13 @@ function start(): (route?: LaunchRoute) => void {
       },
       { role: 'editMenu' },
       {
+        label: accessKey('Workspace'),
+        submenu: workspaces.map<Electron.MenuItemConstructorOptions>(({ label, path }) => ({
+          label: accessKey(label),
+          click: (_item, window) => openWorkspace(window, path),
+        })),
+      },
+      {
         label: 'View',
         submenu: [
           { label: 'Back', accelerator: 'Alt+Left', click: (_item, window) => navigateWindow(window, 'back') },
@@ -301,16 +322,18 @@ function start(): (route?: LaunchRoute) => void {
   }
   setMenu();
 
-  return (requested) => {
+  return (requested) => openMainWindow(requested?.href);
+
+  function openMainWindow(href?: string) {
     if (current) {
-      if (requested) actions?.navigate(requested.href);
+      if (href) actions?.navigate(href);
       if (current.isMinimized()) current.restore();
       current.show();
       current.focus();
     } else {
-      createWindow(requested);
+      createWindow(href);
     }
-  };
+  }
 
   function persist(next = state): boolean {
     try {
@@ -405,7 +428,7 @@ function start(): (route?: LaunchRoute) => void {
     });
   }
 
-  function createWindow(requested: LaunchRoute | undefined) {
+  function createWindow(requested: string | undefined) {
     const primary = screen.getPrimaryDisplay();
     const workAreas = [
       primary.workArea,
@@ -442,7 +465,7 @@ function start(): (route?: LaunchRoute) => void {
 
     const restoredPin = requested ? undefined : state.pins?.find((pin) => sameSubjectPin(pin, state.subject));
     const restoredChapter = requested ? undefined : state.chapter;
-    let lastWebsiteUrl = requested?.href ?? (restoredPin ? origins.webOrigin : restoredWebsiteUrl(state));
+    let lastWebsiteUrl = requested ?? (restoredPin ? origins.webOrigin : restoredWebsiteUrl(state));
     let checkpointTimer: NodeJS.Timeout | undefined;
     let pinCheck: AbortController | undefined;
     let chapterCheck: AbortController | undefined;
@@ -665,6 +688,7 @@ function start(): (route?: LaunchRoute) => void {
       );
     };
     actions = {
+      websiteUrl: () => contents.getURL(),
       navigate,
       leaveRecovery: () => {
         if (recovery && !linkEntry && !offlineBooks.localView && contents.navigationHistory.canGoBack())

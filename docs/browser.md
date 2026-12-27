@@ -102,8 +102,10 @@ Check the source address and words, edit the citation or add a private annotatio
 device** keeps them in this browser profile. **Saved clips** returns to that entry.
 Search **Saved** by title, source, passage, note, tag or linked Subject. **Find passage**
 rechecks the address and quote. Context helps distinguish repeated passages. Ambiguity leaves
-the page unchanged. Use **Copy, share or download** to review Markdown and choose whether to
-include your annotation. See [capture and templates](../packages/web-clipper/README.md).
+the page unchanged. Use **Copy for Knowledge, share or download** to review the Markdown and
+choose whether to include the source URL and your annotation. To create a note, choose
+**Copy Markdown**, then **New Knowledge note**. Paste and save on the website.
+See [capture and templates](../packages/web-clipper/README.md).
 
 Use **Web clipper → Subjects → Use this page** to propose a query from the Google Search
 address, first recognized work identifier or title. Use **Link a Subject** to choose a clue on

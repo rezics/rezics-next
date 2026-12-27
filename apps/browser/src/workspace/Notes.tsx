@@ -2,35 +2,45 @@ import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { ArrowUpRight, NotebookPen, Paperclip, Plus, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Dialog, field } from './common';
 import { describeLink, type Item, type Run, type Workspace } from './library';
-import { openNote, removeNote, saveNote, type ResearchNote } from './note-library';
+import {
+  noteDisplay,
+  noteMatch,
+  noteTitleLimit,
+  openNote,
+  removeNote,
+  saveNote,
+  type ResearchNote,
+} from './note-library';
 
 function preview(note: ResearchNote, needle: string, links: Map<string, Item>) {
-  if (!needle || note.name.toLowerCase().includes(needle)) return note.body.trimStart().slice(0, 180) || 'No text yet';
-  const index = note.body.toLowerCase().indexOf(needle);
-  if (index !== -1) return (index > 20 ? '…' : '') + note.body.slice(Math.max(index - 20, 0), index + 160);
+  const { title, detail } = noteDisplay(note, 180);
+  if (!needle || title.toLowerCase().includes(needle)) return { title, detail };
+  const match = noteMatch(note, needle);
+  if (match) return { title, detail: match };
   for (const id of note.references) {
     const item = links.get(id);
     if (!item) continue;
-    const match = item.name + ' · ' + describeLink(item);
-    if (match.toLowerCase().includes(needle)) return match;
+    const link = item.name + ' · ' + describeLink(item);
+    if (link.toLowerCase().includes(needle)) return { title, detail: link };
   }
 }
 
 export function Notes({ space, run }: { space: Workspace; run: Run }) {
   const [query, search] = useState('');
-  const [dialog, show] = useState<ResearchNote | 'new'>();
+  const [dialog, show] = useState<'new' | { note: ResearchNote; title: string; detail: string }>();
   const close = () => show(undefined);
   const notes = space.notes ?? [];
   const needle = query.trim().toLowerCase();
   const links = new Map(space.items.map((item) => [item.id, item]));
   const results = notes
     .flatMap((note) => {
-      const text = preview(note, needle, links);
-      return text ? [{ note, text }] : [];
+      const display = preview(note, needle, links);
+      return display ? [{ note, ...display }] : [];
     })
     .sort((a, b) => b.note.updated - a.note.updated);
   return (
@@ -55,15 +65,15 @@ export function Notes({ space, run }: { space: Workspace; run: Run }) {
       )}
       {results.length > 0 ? (
         <ul className="rows mt-2">
-          {results.map(({ note, text }) => (
+          {results.map(({ note, title, detail }) => (
             <ListRow key={note.id}>
               <Button variant="ghost" className="row-main" onClick={() => run(() => openNote(space.id, note.id))}>
                 <span className="tile max-sm:hidden">
                   <NotebookPen />
                 </span>
                 <span className="row-label">
-                  <bdi className="local-name line-clamp-2">{note.name}</bdi>
-                  <small dir="auto">{text}</small>
+                  <bdi className="local-name line-clamp-2">{title}</bdi>
+                  <small dir="auto">{detail}</small>
                 </span>
                 {note.references.length > 0 && (
                   <small className="ms-auto inline-flex shrink-0 items-center gap-1">
@@ -77,8 +87,8 @@ export function Notes({ space, run }: { space: Workspace; run: Run }) {
                 variant="ghost"
                 size="icon-sm"
                 className="ui-touch-target"
-                aria-label={'Delete ' + note.name}
-                onClick={() => show(note)}
+                aria-label={'Delete ' + title + (note.name ? '' : ' · ' + detail)}
+                onClick={() => show({ note, title, detail })}
               >
                 <Trash2 />
               </Button>
@@ -109,14 +119,29 @@ export function Notes({ space, run }: { space: Workspace; run: Run }) {
           label="Create and open"
           close={close}
           save={async (data) => {
-            const id = await saveNote(space.id, { name: field(data, 'title'), body: '', references: [] });
+            const id = await saveNote(space.id, {
+              name: field(data, 'title'),
+              body: String(data.get('body') ?? ''),
+              references: [],
+            });
             search('');
             run(() => openNote(space.id, id));
           }}
         >
           <Label className="grid gap-2">
-            Title
-            <Input name="title" autoComplete="off" maxLength={160} required />
+            Note
+            <Textarea
+              name="body"
+              dir="auto"
+              rows={4}
+              className="min-h-28 max-h-[28dvh] overflow-auto font-normal"
+              autoComplete="off"
+              placeholder="Write your observations…"
+            />
+          </Label>
+          <Label className="grid gap-2">
+            Title (optional)
+            <Input name="title" dir="auto" autoComplete="off" maxLength={noteTitleLimit} />
           </Label>
           <p>
             Saved as plain text in <bdi>{space.name}</bdi> on this device. Anyone using this profile can read it.
@@ -124,10 +149,10 @@ export function Notes({ space, run }: { space: Workspace; run: Run }) {
         </Dialog>
       )}
       {dialog && dialog !== 'new' && (
-        <Dialog title="Delete note?" close={close} label="Delete" danger save={() => removeNote(space.id, dialog)}>
-          {dialog.body.trim() && <bdi className="line-clamp-3">{dialog.body.slice(0, 180)}</bdi>}
+        <Dialog title="Delete note?" close={close} label="Delete" danger save={() => removeNote(space.id, dialog.note)}>
+          <bdi className="line-clamp-3">{dialog.detail}</bdi>
           <p>
-            Delete “<bdi>{dialog.name}</bdi>” from <bdi>{space.name}</bdi>? Saved links and files stay in place.
+            Delete “<bdi>{dialog.title}</bdi>” from <bdi>{space.name}</bdi>? Saved links and files stay in place.
           </p>
         </Dialog>
       )}
