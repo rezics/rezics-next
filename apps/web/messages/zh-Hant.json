@@ -7622,6 +7622,8 @@
   "knowledge_series_headings": "僅顯示標題",
   "knowledge_series_intro": "選擇兩至四篇已發佈的筆記並排序。段落連結會加入整篇筆記。私人資料夾和草稿不會公開。",
   "knowledge_series_keep": "保留原選擇",
+  "knowledge_series_leave": "要離開這本公開筆記本嗎？",
+  "knowledge_series_lose": "變更只會保留在這個頁面。若要保留目前的順序，請確認所選的筆記並複製新連結。",
   "knowledge_series_missing": "此發布版本無法使用。此連結不會開啟後續發布的版本。",
   "knowledge_series_next": "下一篇",
   "knowledge_series_open": "開啟筆記本",

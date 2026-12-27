@@ -7622,6 +7622,8 @@
   "knowledge_series_headings": "Solo encabezados",
   "knowledge_series_intro": "Ordena entre dos y cuatro notas publicadas. Un enlace a un pasaje añade la nota completa. Las carpetas privadas y los borradores quedan fuera.",
   "knowledge_series_keep": "Mantener selección",
+  "knowledge_series_leave": "¿Salir de este cuaderno público?",
+  "knowledge_series_lose": "Los cambios solo están en esta página. Para conservar este orden, revisa la selección y copia el nuevo enlace.",
   "knowledge_series_missing": "Esta publicación exacta no está disponible. Este enlace no abre publicaciones posteriores.",
   "knowledge_series_next": "Nota siguiente",
   "knowledge_series_open": "Abrir cuaderno",

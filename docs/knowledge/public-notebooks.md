@@ -22,6 +22,12 @@ and any later draft in place. Only a known published version supplies this actio
    **Edit selection** returns to the working order. Copy the link to keep or share it.
    If the clipboard is blocked, select the address manually.
 
+Changing the order or replacing a note leaves the original address intact.
+If you try to leave before copying the new link, choose **Stay** to keep editing.
+**Leave** discards the working selection. Back opens the original address.
+If you copied the address manually, keep it before leaving. The page cannot
+confirm a manual copy and will still ask.
+
 ## Check a correction
 
 Open an earlier link and choose **Make a new version**. Use **Check publication**

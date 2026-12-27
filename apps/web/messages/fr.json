@@ -7622,6 +7622,8 @@
   "knowledge_series_headings": "Titres uniquement",
   "knowledge_series_intro": "Classez deux à quatre notes publiées. Un lien vers un passage ajoute la note entière. Les dossiers privés et les brouillons restent privés.",
   "knowledge_series_keep": "Garder la sélection",
+  "knowledge_series_leave": "Quitter ce carnet public ?",
+  "knowledge_series_lose": "Vos modifications restent sur cette page. Pour conserver cet ordre, vérifiez la sélection et copiez le nouveau lien.",
   "knowledge_series_missing": "Cette publication précise est indisponible. Ce lien ne mène pas à une publication ultérieure.",
   "knowledge_series_next": "Note suivante",
   "knowledge_series_open": "Ouvrir le carnet",

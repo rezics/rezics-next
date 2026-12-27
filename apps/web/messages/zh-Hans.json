@@ -7622,6 +7622,8 @@
   "knowledge_series_headings": "仅显示标题",
   "knowledge_series_intro": "选择两至四篇已发布的笔记并排序。段落链接会添加整篇笔记。私人文件夹和草稿不会公开。",
   "knowledge_series_keep": "保留原选择",
+  "knowledge_series_leave": "要离开这个公开笔记本吗？",
+  "knowledge_series_lose": "改动只保留在当前页面。要保留这个顺序，请核对所选笔记并复制新链接。",
   "knowledge_series_missing": "此发布版本不可用。此链接不会打开后续发布的版本。",
   "knowledge_series_next": "下一篇",
   "knowledge_series_open": "打开笔记本",

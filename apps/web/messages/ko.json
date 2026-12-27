@@ -7622,6 +7622,8 @@
   "knowledge_series_headings": "제목만",
   "knowledge_series_intro": "공개한 노트 2~4개의 순서를 정하세요. 문단 링크를 추가하면 노트 전체가 포함됩니다. 비공개 폴더와 초안은 제외됩니다.",
   "knowledge_series_keep": "선택 유지",
+  "knowledge_series_leave": "이 공개 노트북을 나가시겠어요?",
+  "knowledge_series_lose": "변경 사항은 이 페이지에만 남습니다. 이 순서를 유지하려면 선택한 노트를 검토한 후 새 링크를 복사하세요.",
   "knowledge_series_missing": "해당 공개본을 이용할 수 없습니다. 이 링크로는 이후 공개본을 열 수 없습니다.",
   "knowledge_series_next": "다음 노트",
   "knowledge_series_open": "노트북 열기",

@@ -7622,6 +7622,8 @@
   "knowledge_series_headings": "Headings only",
   "knowledge_series_intro": "Arrange two to four published notes. A passage link adds the whole note. Private folders and drafts stay out.",
   "knowledge_series_keep": "Keep selection",
+  "knowledge_series_leave": "Leave this public notebook?",
+  "knowledge_series_lose": "Your changes are only on this page. To keep this order, review the selection and copy the new link.",
   "knowledge_series_missing": "This exact publication is unavailable. A later publication won’t open through this link.",
   "knowledge_series_next": "Next note",
   "knowledge_series_open": "Open notebook",

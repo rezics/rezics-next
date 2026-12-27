@@ -7622,6 +7622,8 @@
   "knowledge_series_headings": "Nur Überschriften",
   "knowledge_series_intro": "Ordne zwei bis vier veröffentlichte Notizen an. Ein Absatzlink fügt die ganze Notiz hinzu. Private Ordner und Entwürfe bleiben privat.",
   "knowledge_series_keep": "Auswahl behalten",
+  "knowledge_series_leave": "Dieses öffentliche Notizbuch verlassen?",
+  "knowledge_series_lose": "Deine Änderungen gelten nur auf dieser Seite. Prüfe die Auswahl und kopiere den neuen Link, um diese Reihenfolge zu behalten.",
   "knowledge_series_missing": "Diese Veröffentlichung ist nicht verfügbar. Der Link öffnet keine spätere Veröffentlichung.",
   "knowledge_series_next": "Nächste Notiz",
   "knowledge_series_open": "Notizbuch öffnen",
