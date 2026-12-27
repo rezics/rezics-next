@@ -4,6 +4,7 @@ import { prepareStoryServerRequests } from '../../../../.storybook/react-start';
 import { updateInvitations } from '../../../accounts/publishing/saved';
 import {
   conversationDiscussion,
+  conversationDiscussionReplies,
   discussionAuthors,
   discussionReaderId,
   resetConversationExamples,
@@ -188,11 +189,12 @@ export function publishingFixture({
     }
     if (path === threadPath + '/reading-page') {
       const response = await fetcher(request);
+      if (!response.ok) return response;
       const page = await response.json();
       page.thread.firstPost.publishedByDelegate = true;
       page.thread.publishedByDelegate = true;
-      page.replies.items[1].publishedByDelegate = true;
       for (const post of page.replies.items) {
+        if (post.id === conversationDiscussionReplies[1]!.id) post.publishedByDelegate = true;
         if (accepted.has(post.id)) Object.assign(post, { authorId: author.id, publishedByDelegate: true });
       }
       return Response.json(page);

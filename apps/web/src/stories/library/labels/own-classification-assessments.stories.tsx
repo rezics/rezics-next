@@ -88,6 +88,7 @@ function occurrence(index: number): OwnClassification {
 }
 function sample(mode: Mode): OwnClassificationsPage {
   let row = structuredClone(available);
+  if (mode === 'ready') row.own.pending = 'current';
   if (mode === 'long' && row.state === 'available') {
     row.subject.label = 'A long disclosed title with several parts and a changing current destination · '.repeat(20);
     row.target.label = 'A carefully qualified classification concept · '.repeat(20);
@@ -274,6 +275,7 @@ export const Ready: StoryType = {
     const details = within(region).getByText(m.own_classifications_technical()).closest('summary')!;
     await userEvent.click(details);
     await expect(details.closest('details')).toHaveProperty('open', true);
+    await expect(within(region).getByText(m.own_classifications_snapshot_current())).toBeVisible();
     for (const value of [subjectId, associationId, targetId, 'ab'.repeat(32)]) {
       await expect(within(region).getAllByText(value)[0]!.closest('button')).toBeVisible();
     }
@@ -324,6 +326,13 @@ export const InterruptedChange: StoryType = {
     const request = canvasElement.querySelector('[data-assessment="request"]');
     await expect(request).toHaveTextContent(m.subject_classification_assessment_oppose());
     await expect(request).toHaveTextContent(m.subject_classification_assessment_no_flag());
+    await userEvent.click(canvas.getByRole('button', { name: m.own_classifications_readback() }));
+    await expect(await canvas.findByText(m.own_classifications_readback_separate())).toBeVisible();
+    await expect(canvasElement.querySelector('[data-assessment="latest"]')).toHaveTextContent(
+      m.subject_classification_assessment_absent(),
+    );
+    await expect(canvas.getByText(m.own_classifications_snapshot_pending())).toBeVisible();
+    await expect(canvas.queryByText(m.subject_classification_assessment_pending())).toBeNull();
     await expect(canvas.queryByRole('radiogroup')).toBeNull();
   },
 };
@@ -348,6 +357,7 @@ export const WithheldClearRequiresPreparation: StoryType = {
     const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole('button', { name: m.subject_classification_assessment_inspect() }));
     await expect(canvas.getByRole('heading', { name: m.own_classifications_withheld() })).toBeVisible();
+    await expect(canvas.getByText(m.own_classifications_snapshot_unknown())).toBeVisible();
     await expect(canvas.getByRole('button', { name: m.subject_classification_assessment_withdraw() })).toBeVisible();
   },
 };

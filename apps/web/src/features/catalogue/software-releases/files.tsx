@@ -15,6 +15,7 @@ import { isRecord } from '../../pages/shared';
 import { StatementReferenceGroups } from '../statement-reference-groups';
 import { candidateContext } from '../candidate-context';
 import { catalogueEntries } from '../catalogue-entry';
+import { fileDescriptionLanguage } from '../file-description-language';
 import { fileDescriptionHref } from '../subject-terms-link';
 import { fileStream, fileWindow, technicalFacts, type FileScope } from './file-model';
 import { SubjectLink, type Reading } from './links';
@@ -220,7 +221,7 @@ export function FileRow({
           </Button>
           {onEdit && (
             <a
-              className="ui-touch-target inline-flex items-center gap-1 text-sm text-destination hover:underline focus-visible:underline"
+              className="ui-touch-target inline-flex min-w-0 max-w-full items-center gap-1 text-sm text-destination hover:underline focus-visible:underline"
               href={fileDescriptionHref(
                 catalogueEntries.terms({ id: target.id, label: target.label, locale }).href,
                 peers ? 'same-name' : 'file',
@@ -233,7 +234,7 @@ export function FileRow({
               {target.description ? m.software_file_description_edit({}, o) : m.software_file_description_add({}, o)}
               {lang && (
                 <span className="text-xs text-muted-foreground">
-                  · <bdi>{lang}</bdi>
+                  · <bdi>{fileDescriptionLanguage(lang, locale)}</bdi>
                 </span>
               )}
               <ArrowUpRight aria-hidden className="size-4 shrink-0" />
