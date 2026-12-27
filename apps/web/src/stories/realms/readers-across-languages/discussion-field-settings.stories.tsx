@@ -81,7 +81,34 @@ export const UnavailableSubject: Story = {
     const view = within(within(context.canvasElement).getByRole('main'));
     await userEvent.click(await view.findByRole('button', { name: m.rfm_edit_named({ name: 'Verified edition' }) }));
     await expect(await view.findByText(m.rfm_hidden_help())).toBeVisible();
+    await expect(view.queryByText('French and English on facing pages.')).toBeNull();
     await expect(view.getByRole('button', { name: m.rfm_remove_named({ name: m.rfm_hidden() }) })).toBeVisible();
+  },
+};
+
+export const DescriptionReview: Story = {
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(within(context.canvasElement).getByRole('main'));
+    const click = async (name: string) => userEvent.click(await view.findByRole('button', { name }));
+    const description = () => view.getByLabelText(m.rfm_description(), { exact: false });
+    await click(m.rfm_edit_named({ name: 'Section' }));
+    await click(m.rfm_edit_named({ name: 'Translation notes' }));
+    await userEvent.clear(description());
+    await click(m.rfm_done());
+    await click(m.rfm_done());
+    await click(m.rfm_edit_named({ name: 'Verified edition' }));
+    const edition = view.getByText('French and English on facing pages.').closest('li')!;
+    await userEvent.click(within(edition).getByText(m.rfm_edit()));
+    await userEvent.clear(description());
+    const note = 'Check for the French original on the left.';
+    await userEvent.paste(note);
+    await click(m.rfm_done());
+    await click(m.rfm_done());
+    await click(m.rfm_review());
+    await expect(view.getByText(m.rfm_description_removed())).toBeVisible();
+    await expect(view.getByText(note)).toBeVisible();
+    await expect(view.queryByText(m.rfm_remove_warning())).toBeNull();
   },
 };
 
@@ -94,16 +121,25 @@ export const ConfirmAfterInterruption: Story = {
     const click = async (name: string) => userEvent.click(await view.findByRole('button', { name }));
     await click(m.rfm_edit_named({ name: 'Section' }));
     await click(m.rfm_add_option());
-    await userEvent.type(await view.findByLabelText(m.rfm_local()), 'Editor notes');
+    await userEvent.type(await view.findByLabelText(m.rfm_local()), 'Book club');
+    const input = view.getByLabelText(m.rfm_description(), { exact: false });
+    // 64 code points in NFC. Whitespace, a supplementary character and a combining accent
+    // all make the raw input longer than the final description.
+    const note = '📚 Compare the English and French editions at our café on Sunday.';
+    await userEvent.click(input);
+    await userEvent.paste(note + '!');
+    await expect(view.getByRole('button', { name: m.rfm_done() })).toBeDisabled();
+    await userEvent.clear(input);
+    await userEvent.paste(' ' + note.normalize('NFD') + ' ');
     await click(m.rfm_done());
     await click(m.rfm_done());
     await click(m.rfm_review());
-    await expect(view.getByText('Editor notes')).toBeVisible();
+    await expect(view.getByText(note)).toBeVisible();
     await click(m.rfm_confirm());
     await expect(await view.findByText(m.rfm_unknown())).toBeVisible();
     await click(m.realm_appearance_retry());
     await expect(await view.findByText(m.rfm_saved())).toBeVisible();
     await click(m.rfm_edit_named({ name: 'Section' }));
-    await expect(await view.findByText('Editor notes')).toBeVisible();
+    await expect(await view.findByText(note)).toBeVisible();
   },
 };

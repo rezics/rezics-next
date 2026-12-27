@@ -19,10 +19,10 @@ import { m } from '../../../paraglide/messages.js';
 import { searchContentSubjects } from '../../../threads/content-subject-search';
 import type { CommunityVisitApplication } from '../../contract/visit';
 import {
-  nameForSave,
   optionIssue,
   parentOptions,
   parents,
+  policyText,
   unavailable,
   type Field,
   type Option,
@@ -72,23 +72,41 @@ function Combination({ option, other }: { option: Option; other: Reference[] }) 
   );
 }
 
+// A child keeps its own text during repair. Only a complete path can make it public.
+function visibleDescription(value: Option, path: Option[] | null) {
+  return !unavailable(value) && path && !path.some(unavailable) ? value.description : undefined;
+}
+
 export function OptionSummary({
   field,
   value,
   names,
   other,
+  reviewFrom,
 }: {
   field: Field;
   value: Option;
   names: Names;
   other: Reference[];
+  reviewFrom?: Field | null;
 }) {
   const parent = field.options.find((option) => option.id === value.parentId);
   const path = parents(field, value);
   const inherited = path?.find((ancestor) => ancestor.managerOnly);
+  const description = visibleDescription(value, path);
+  const previous = reviewFrom?.options.find((option) => option.id === value.id);
+  const published = previous && reviewFrom ? visibleDescription(previous, parents(reviewFrom, previous)) : undefined;
+  const changed = reviewFrom !== undefined && published !== description;
   return (
-    <div className="min-w-0 flex-1 basis-40">
+    <div className="min-w-0 flex-1 basis-40 wrap-anywhere">
       <bdi className="font-medium">{names(value)}</bdi>
+      {description && (
+        <p className="text-sm">
+          {changed && <span className="font-medium">{m.rfm_description()} · </span>}
+          <bdi>{description}</bdi>
+        </p>
+      )}
+      {changed && !description && <p className="text-sm">{m.rfm_description_removed()}</p>}
       <div className="text-sm text-muted-foreground">
         {value.parentId && (
           <p>
@@ -105,6 +123,48 @@ export function OptionSummary({
           </p>
         )}
       </div>
+    </div>
+  );
+}
+
+// Native maxLength counts UTF-16 units before trimming or NFC normalization.
+// Keep the input intact so the manager can correct it without losing pasted text.
+export function PolicyInput({
+  label,
+  text,
+  onChange,
+}: {
+  label: string;
+  text: ReturnType<typeof policyText>;
+  onChange: (value: string) => void;
+}) {
+  const id = useId();
+  const invalid = !!text.raw && !text.valid;
+  const count = [...text.value].length;
+  return (
+    <div className="grid min-w-0 gap-1.5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2">
+        <Label htmlFor={id}>{label}</Label>
+        <span id={id + '-count'} className="text-xs text-muted-foreground tabular-nums">
+          {m.library_copy_editor_character_count({ count: String(count), limit: String(text.maximum) })}
+        </span>
+      </div>
+      <Input
+        id={id}
+        dir="auto"
+        value={text.raw}
+        required={text.required}
+        aria-invalid={invalid || undefined}
+        aria-describedby={id + '-count' + (invalid ? ' ' + id + '-error' : '')}
+        onChange={(event) => onChange(event.currentTarget.value)}
+      />
+      {invalid && (
+        <p id={id + '-error'} role="alert" className="text-sm text-destructive">
+          {count > text.maximum
+            ? m.library_collection_text_input_limit({ limit: text.maximum })
+            : m.rfm_text_invalid({ limit: text.maximum })}
+        </p>
+      )}
     </div>
   );
 }
@@ -237,7 +297,6 @@ export function OptionEditor({
   cancel,
   apply,
 }: OptionProps) {
-  const labelId = useId();
   const subjectId = useId();
   const names = optionNames(subjects);
   const approval = field.source === 'approval';
@@ -245,7 +304,9 @@ export function OptionEditor({
   const selected = subjects.filter((subject) => subject.id === value.subjectId);
   const { label, subjectId: target, parentId, restrictedWith } = value;
   const local = label !== undefined;
-  const choice = local ? nameForSave(label) : target;
+  const name = policyText(label ?? '', 'name');
+  const description = policyText(value.description ?? '', 'description');
+  const choice = local ? name.value : target;
   const duplicate =
     !!choice && field.options.some((item) => item.id !== value.id && choice === (local ? item.label : item.subjectId));
   const ancestors = parents(field, value);
@@ -260,6 +321,7 @@ export function OptionEditor({
       fields.some((owner) => owner.options.some((option) => option.id === item.id && !unavailable(option))),
   );
   const issue = optionProblem(optionIssue(field, value, fields), names);
+  const canApply = !!choice && (!local || name.valid) && description.valid && !duplicate && !issue;
 
   function restrict(ids: string[]) {
     const next = { ...value };
@@ -272,7 +334,12 @@ export function OptionEditor({
       className="grid min-w-0 max-w-xl gap-3"
       onSubmit={(event) => {
         event.preventDefault();
-        if (choice && !duplicate && !issue) apply(local ? { ...value, label: choice } : value);
+        if (!canApply) return;
+        const next = { ...value };
+        if (local) next.label = name.value;
+        if (description.value) next.description = description.value;
+        else delete next.description;
+        apply(next);
       }}
     >
       {!existing && !approval && (
@@ -293,16 +360,7 @@ export function OptionEditor({
         />
       )}
       {local ? (
-        <div className="grid gap-1.5">
-          <Label htmlFor={labelId}>{m.rfm_local()}</Label>
-          <Input
-            id={labelId}
-            maxLength={80}
-            required
-            value={label}
-            onChange={(event) => onChange({ ...value, label: event.target.value })}
-          />
-        </div>
+        <PolicyInput label={m.rfm_local()} text={name} onChange={(label) => onChange({ ...value, label })} />
       ) : existing ? (
         <p className="font-medium">
           <bdi>{names(value)}</bdi>
@@ -331,6 +389,13 @@ export function OptionEditor({
         <p role="alert" className="text-sm text-destructive">
           {m.rfm_duplicate()}
         </p>
+      )}
+      {ancestors && !ancestors.some(unavailable) && (
+        <PolicyInput
+          label={[m.rfm_description(), m.rfm_optional()].join(' · ')}
+          text={description}
+          onChange={(description) => onChange({ ...value, description })}
+        />
       )}
       {(parentId || eligible.length > 0) && (
         <OptionLinks
@@ -388,7 +453,7 @@ export function OptionEditor({
         </NativeDisclosure>
       )}
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" className="ui-control" disabled={!choice || duplicate || !!issue}>
+        <Button type="submit" className="ui-control" disabled={!canApply}>
           {m.rfm_done()}
         </Button>
         <Button type="button" variant="outline" className="ui-control" onClick={cancel}>
