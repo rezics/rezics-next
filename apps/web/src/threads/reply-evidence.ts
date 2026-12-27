@@ -1,12 +1,17 @@
 import type { KernelClient } from '@rezics/client';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
+import { isLocale } from '../paraglide/runtime.js';
 import { readWithin } from '../kernel/read-deadline';
 import { discussionSubjectLimit, isPublicationScopeId } from './publication-scope';
 import type { ExactRevisionIdentity } from './exact-revision';
 
 export type ReplyEvidence = ExactRevisionIdentity;
-export type ReplyDisclosure = { state: 'ready'; subjects: string[] } | { state: 'lost' | 'failed' };
+type EditionRequest = { id: string; locale: string };
+export type ReplyEdition = { id: string; revision: number; facts: string };
+export type ReplyDisclosure =
+  | { state: 'ready'; subjects: string[]; edition?: ReplyEdition }
+  | { state: 'lost' | 'failed' };
 
 function unavailable(status: number): ReplyDisclosure {
   return { state: [401, 403, 404, 410].includes(status) ? 'lost' : 'failed' };
@@ -75,14 +80,18 @@ export async function readReplyEvidence(
 }
 
 export const checkReplyEvidence = createServerFn({ method: 'GET' })
-  .validator(({ postId, revisionId, reader }: ReplyEvidence & { reader: string | null }) => {
+  .validator(({ postId, revisionId, reader, edition }: ReplyEvidence & {
+    reader: string | null;
+    edition?: EditionRequest;
+  }) => {
     if (
       !isPublicationScopeId(postId) ||
       !isPublicationScopeId(revisionId) ||
+      (edition !== undefined && (!isPublicationScopeId(edition?.id) || !isLocale(edition.locale))) ||
       (reader !== null && (typeof reader !== 'string' || !reader || reader.length > 128))
     )
       throw new TypeError('Invalid reply evidence');
-    return { postId, revisionId, reader };
+    return { postId, revisionId, reader, edition };
   })
   .handler(async ({ data }): Promise<ReplyDisclosure> => {
     setResponseHeader('cache-control', 'private, no-store');
@@ -90,14 +99,37 @@ export const checkReplyEvidence = createServerFn({ method: 'GET' })
     return readWithin(
       async (signal): Promise<ReplyDisclosure> => {
         const { kernelClient } = await import('../kernel/client');
-        const client = kernelClient();
-        if (!data.reader) return readReplyEvidence(client, data, signal);
-        const { prepareSession, sessionSubject, viewerCredential } = await import('../session/request');
-        const { env } = await import('cloudflare:workers');
-        await prepareSession(request, env);
-        const authorization = viewerCredential(request);
-        if (!authorization || sessionSubject(request) !== data.reader) return { state: 'lost' };
-        return readReplyEvidence(client, data, signal, authorization);
+        const { edition } = data;
+        const client = kernelClient(edition?.locale);
+        let authorization: string | undefined;
+        if (data.reader) {
+          const { prepareSession, sessionSubject, viewerCredential } = await import('../session/request');
+          const { env } = await import('cloudflare:workers');
+          await prepareSession(request, env);
+          authorization = viewerCredential(request) ?? undefined;
+          if (!authorization || sessionSubject(request) !== data.reader) return { state: 'lost' };
+        }
+        const result = await readReplyEvidence(client, data, signal, authorization);
+        if (!edition || result.state !== 'ready' || !result.subjects.includes(edition.id)) return result;
+
+        // Only the selected original, after both disclosure checks. Never follow a merge or forward viewer credentials.
+        const { editionCorrectionFacts } = await import('../subject/reader');
+        const read = await client.subjects({ id: edition.id }).get({
+          fetch: { signal, credentials: 'omit', cache: 'no-store', redirect: 'manual' },
+        });
+        if (read.status !== 200 || read.error || !read.data?.subject) return result;
+        const { subject, summary, account } = read.data;
+        if (
+          account ||
+          subject.id !== edition.id ||
+          (summary && summary.id !== edition.id) ||
+          !Number.isSafeInteger(subject.revision) ||
+          subject.revision < 1
+        )
+          return result;
+        const facts = editionCorrectionFacts(read.data, edition.locale);
+        if (facts === null) return result;
+        return { ...result, edition: { id: subject.id, revision: subject.revision, facts } };
       },
       request.signal,
       8000,
