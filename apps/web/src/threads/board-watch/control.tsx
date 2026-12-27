@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { XIcon } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../paraglide/messages.js';
@@ -81,6 +81,7 @@ function SignedInBoardWatchControl({
   const host = useRef<HTMLDivElement>(null);
   const status = useRef<HTMLParagraphElement>(null);
   const hadFocus = useRef(false);
+  const consequence = useId();
   const busy = view.phase === 'checking' || view.command === 'sending';
   const advice = view.page
     ? view.page.viewer.watching
@@ -97,7 +98,11 @@ function SignedInBoardWatchControl({
   );
   const staleTarget = !!(choice && scope && scope.policyRevision !== choice.policyRevision);
   const canAct = visit.canBegin();
-  const canReplace = visit.canReplace();
+  const canKeep = visit.canKeepListed();
+  const reviewing = canKeep && view.reviewingListed;
+  const canReplace =
+    visit.canReplace() &&
+    !(canKeep && choice && scope?.choices.length === 1 && scope.choices[0]?.choiceId === choice.choiceId);
   const replaceLabel = choice ? m.board_watch_replace_choice() : m.board_watch_replace_place();
   const readOnly = view.phase === 'current' && view.command !== 'sending' && advice !== 'available';
   const reloadSelection =
@@ -106,6 +111,7 @@ function SignedInBoardWatchControl({
     ['read-failed', 'unknown', 'conflict', 'unavailable', 'denied'].includes(view.phase) ||
     view.command === 'unknown' ||
     scope === null ||
+    scope?.incomplete ||
     readOnly ||
     staleTarget;
 
@@ -186,8 +192,8 @@ function SignedInBoardWatchControl({
         </ul>
       ) : null}
       {scope?.incomplete ? (
-        <p role="status" className="text-muted-foreground">
-          {m.board_watch_scope_partial()}
+        <p id={consequence} role="status" className="text-muted-foreground">
+          {reviewing ? m.board_watch_keep_warning() : m.board_watch_scope_partial()}
         </p>
       ) : null}
       {atLimit ? (
@@ -210,21 +216,46 @@ function SignedInBoardWatchControl({
           {m.board_watch_add_choice()}
         </Button>
       ) : null}
-      {canReplace && !staleTarget ? (
+      {canKeep ? (
+        <div className="flex min-w-0 flex-wrap gap-2">
+          <Button
+            type="button"
+            size="sm"
+            variant={reviewing ? 'outline' : 'default'}
+            className={actionClass}
+            aria-describedby={consequence}
+            onClick={() => visit.reviewListed(view)}
+          >
+            {reviewing ? m.action_cancel() : m.board_watch_keep_listed()}
+          </Button>
+          {reviewing ? (
+            <Button
+              type="button"
+              size="sm"
+              className={actionClass}
+              aria-describedby={consequence}
+              onClick={() => visit.keepListed(view)}
+            >
+              {m.board_watch_keep_confirm()}
+            </Button>
+          ) : null}
+        </div>
+      ) : null}
+      {canReplace && !reviewing && !staleTarget ? (
         <Button
           type="button"
           size="sm"
-          variant={canAdd ? 'outline' : 'default'}
+          variant={canAdd || canKeep ? 'outline' : 'default'}
           className={actionClass}
           onClick={visit.replace}
         >
           {replaceLabel}
         </Button>
       ) : null}
-      {canAct ? (
+      {canAct && !reviewing ? (
         <WatchAction
           scope="publication"
-          secondary={canReplace}
+          secondary={canReplace || canKeep}
           watching={!!view.page?.viewer.watching}
           begin={visit.begin}
         />
@@ -236,11 +267,13 @@ function SignedInBoardWatchControl({
               ? m.board_watch_add_choice()
               : view.retryEdit === 'remove'
                 ? m.board_watch_remove_one()
-                : view.retryReplace
-                  ? replaceLabel
-                  : view.retryWatching
-                    ? m.board_watch_start()
-                    : m.board_watch_stop()
+                : view.retryEdit === 'keep'
+                  ? m.board_watch_keep_request()
+                  : view.retryReplace
+                    ? replaceLabel
+                    : view.retryWatching
+                      ? m.board_watch_start()
+                      : m.board_watch_stop()
           }
         />
       ) : null}
@@ -255,7 +288,7 @@ function SignedInBoardWatchControl({
           {m.board_watch_retry_exact()}
         </Button>
       ) : null}
-      {canInspect ? (
+      {canInspect && !reviewing ? (
         <Button
           type="button"
           variant="outline"

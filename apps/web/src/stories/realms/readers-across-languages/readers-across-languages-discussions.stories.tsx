@@ -146,7 +146,7 @@ export const WatchingTwoOptions: Story = {
 
 export const PartiallyAvailableWatch: Story = {
   parameters: { admitted: ['realm.discussion_classifications'] },
-  render: () => member([featured, '09f198aa-840a-408f-84ac-8808d22122fd']),
+  render: () => member([comparingEditions, featured, '09f198aa-840a-408f-84ac-8808d22122fd']),
   play: async (context) => {
     await pageReady(context);
     await userEvent.click(
@@ -156,6 +156,7 @@ export const PartiallyAvailableWatch: Story = {
     );
     const body = within(context.canvasElement.ownerDocument.body);
     await expect(await body.findByText(m.board_watch_scope_partial())).toBeVisible();
+    await expect(body.getByRole('button', { name: m.board_watch_keep_listed() })).toBeEnabled();
     await expect(body.getByRole('button', { name: m.board_watch_stop() })).toBeEnabled();
   },
 };
