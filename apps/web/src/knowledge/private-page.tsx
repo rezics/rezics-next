@@ -2087,6 +2087,7 @@ function PrivateKnowledgeEditor({
             </h2>
             <KnowledgeReferenceBody
               openInNewTab
+              linkToPublicFact
               inspectable="facts"
               document={documentDraft.body}
               references={documentDraft.references}
@@ -2418,6 +2419,7 @@ function PrivateKnowledgeEditor({
       >
         <article className="mx-auto min-w-0 max-w-prose text-lg leading-relaxed" lang={head.language ?? undefined}>
           <KnowledgeReferenceBody
+            linkToPublicFact
             inspectable="facts"
             document={head.body}
             references={head.references}
@@ -2825,6 +2827,7 @@ function PrivateKnowledgeEditor({
               </PageHeading>
               <KnowledgeReferenceBody
                 openInNewTab
+                linkToPublicFact
                 inspectable="facts"
                 document={draft.body}
                 references={draft.references}

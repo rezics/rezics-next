@@ -137,10 +137,12 @@ export function LastLaunchFailure({
   api,
   instance,
   selectPanel,
+  primaryAction,
 }: {
   api: Pick<DesktopApi, 'readLastLaunchFailure' | 'onLaunchReportChanged'>;
   instance: Instance;
   selectPanel: (panel: string, focusId: string) => void;
+  primaryAction?: LaunchIssue['action'] | undefined;
 }) {
   const { id } = instance;
   const load = useCallback(() => api.readLastLaunchFailure(id), [api, id]);
@@ -156,7 +158,8 @@ export function LastLaunchFailure({
   });
   if (pending || error || !data || dismissed === String(data.finishedAt)) return null;
   const setup = instance.kind === 'visual-novel' ? data.visualNovelSetup : undefined;
-  const recovery = recoveryPanel(instance, data.action, setup);
+  const recovery =
+    primaryAction && primaryAction === data.action ? undefined : recoveryPanel(instance, data.action, setup);
   const finished = new Date(data.finishedAt);
   function dismiss(time: number) {
     setDismissed(String(time));

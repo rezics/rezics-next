@@ -629,12 +629,26 @@ function profileFixture(available: boolean): Partial<DesktopApi> {
   };
 }
 
+const localProfiles = withDesktop('returning', () => profileFixture(true));
+
 export const OfflineProfileRepair: Story = {
-  beforeEach: withDesktop('returning', () => profileFixture(true)),
+  beforeEach: localProfiles,
   play: async ({ canvas, userEvent }) => {
     await userEvent.click((await canvas.findAllByRole('button', { name: /^River valley/ }))[0]!);
-    await userEvent.click(await canvas.findByRole('button', { name: 'Open installation' }));
-    await expect(await canvas.findByRole('heading', { name: 'Installation' })).toHaveFocus();
+    await userEvent.click(await canvas.findByRole('button', { name: 'Open Installation' }));
+    await expect(await canvas.findByRole('button', { name: 'Restore launch profiles' })).toHaveFocus();
+  },
+};
+
+export const RestoredProfiles: Story = {
+  tags: ['!dev'],
+  beforeEach: localProfiles,
+  play: async (context) => {
+    await OfflineProfileRepair.play!(context);
+    const { canvas, userEvent } = context;
+    await userEvent.click(canvas.getByRole('button', { name: 'Restore launch profiles' }));
+    await expect(await canvas.findByRole('button', { name: 'Play' })).toBeEnabled();
+    await expect(canvas.getByText('Last launch failed · Installation')).toBeVisible();
   },
 };
 
@@ -646,6 +660,7 @@ export const MissingProfileSource: Story = {
     await VersionAndLoader.play!(context);
     await expect(await context.canvas.findByRole('button', { name: 'Open Installation for repair' })).toBeVisible();
     await expect(context.canvas.queryByRole('button', { name: 'Verify and repair' })).toBeNull();
+    await expect(context.canvas.queryByRole('button', { name: 'Play' })).toBeNull();
   },
 };
 
@@ -656,18 +671,22 @@ export const OpenRepair: Story = {
     await MissingProfileSource.play!(context);
     const { canvas, userEvent } = context;
     await userEvent.click(canvas.getByRole('button', { name: 'Open Installation for repair' }));
-    await expect(await canvas.findByRole('heading', { name: 'Installation' })).toHaveFocus();
     await expect(await canvas.findByText(/No matching local copy/)).toBeVisible();
-    await expect(canvas.getByRole('button', { name: 'Verify and repair' })).toBeVisible();
     await expect(await canvas.findByText('Last install · Ready')).toBeVisible();
+    const verify = canvas.getByRole('button', { name: 'Verify and repair' });
     if (!window.navigator.onLine) {
-      await expect(canvas.getByRole('button', { name: 'Verify and repair' })).toBeDisabled();
+      await expect(canvas.getByRole('button', { name: 'Recheck local profiles' })).toHaveFocus();
+      await expect(verify).toBeDisabled();
       return;
     }
-    await userEvent.click(canvas.getByRole('button', { name: 'Verify and repair' }));
+    await expect(verify).toHaveFocus();
+    await userEvent.click(verify);
     await userEvent.click(await canvas.findByRole('button', { name: 'Cancel' }));
     const result = await canvas.findByText('Last repair · Cancelled');
     await expect(result.closest('[role="status"]')).toHaveFocus();
-    await expect(canvas.getByRole('button', { name: 'Retry repair' })).toBeEnabled();
+    await userEvent.click(await canvas.findByRole('button', { name: 'Open Installation' }));
+    const retry = canvas.getByRole('button', { name: 'Retry repair' });
+    await expect(retry).toHaveFocus();
+    await expect(retry).toBeEnabled();
   },
 };

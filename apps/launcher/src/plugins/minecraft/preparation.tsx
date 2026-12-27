@@ -322,6 +322,9 @@ export function MinecraftPreparationPanel({
         ) : (
           <Button
             ref={start}
+            id="minecraft-verify"
+            className="scroll-my-36"
+            focusableWhenDisabled={online && !running}
             variant={prepared ? 'outline' : 'default'}
             size="sm"
             disabled={!online || running || action.pending || (pending && !attempt) || source.pending || !!source.error}
