@@ -32,7 +32,7 @@ export function ThreadClassification({ realmId, threadId, openingRevisionId, isC
       readManagedClassifications({ data: { realmId, threadId, subject, locale }, signal }),
   });
   const { enabled, viewer, session, loaded, result } = visit;
-  const action = useOperationAdmission('realm.discussion_classifications.set', undefined, true);
+  const action = useOperationAdmission('realm.discussion_classifications_set', undefined, true);
   if (!enabled) return null;
   if (loaded.isError || result?.kind === 'unavailable')
     return (

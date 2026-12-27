@@ -888,7 +888,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           409: problemSchema('conflict'),
         },
         detail: {
-          operationId: 'realm.discussion_fields.set',
+          operationId: 'realm.discussion_fields_set',
           'x-exposure': 'gate:realm_discussion_classification',
           'x-action': 'realm:manage',
           'x-private-response': true,
@@ -926,7 +926,7 @@ export function contentRoutes(app: ReturnType<typeof createApp>, dependencies: D
           409: problemSchema('conflict'),
         },
         detail: {
-          operationId: 'realm.discussion_classifications.set',
+          operationId: 'realm.discussion_classifications_set',
           description: 'Change filing as the opening author with participation, or with current Realm management.',
           'x-exposure': 'gate:realm_discussion_classification',
           'x-action': 'realm:read',
