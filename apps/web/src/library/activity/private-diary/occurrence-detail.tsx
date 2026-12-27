@@ -1,3 +1,4 @@
+import { ResourceIdentifier } from '../../../resource-identifier';
 import {
   buildJournalDraftPatch,
   emptyJournalDraft,
@@ -304,6 +305,8 @@ function OccurrenceControls({
   const [editing, setEditing] = useState(Boolean(retained));
   const refreshButton = useRef<HTMLButtonElement>(null);
   const editButton = useRef<HTMLButtonElement>(null);
+  const reactionButton = useRef<HTMLButtonElement>(null);
+  const reactionEntry = useRef(false);
   const journalForm = useRef<HTMLFormElement>(null);
   const editorHeading = useRef<HTMLHeadingElement>(null);
   const reviewHeading = useRef<HTMLHeadingElement>(null);
@@ -330,7 +333,7 @@ function OccurrenceControls({
   useEffect(() => {
     if (!editing && returningToRead.current && !query.isFetching) {
       returningToRead.current = false;
-      (editButton.current ?? refreshButton.current)?.focus();
+      ((reactionEntry.current && reactionButton.current) || editButton.current || refreshButton.current)?.focus();
     }
   }, [editing, query.isFetching, journal]);
   const working = journal
@@ -852,21 +855,42 @@ function OccurrenceControls({
       ) : null}
 
       {journal && !editing && !rejected ? (
-        <Button
-          ref={editButton}
-          type="button"
-          variant="outline"
-          className="ui-control w-full sm:w-auto"
-          disabled={!journalUpdateAllowed || (busy && !custody.lifecycle)}
-          onClick={() => {
-            if (!enabled || !isCurrent() || rejected) return;
-            setConflictRevision(null);
-            editField.current = fields[0];
-            setEditing(true);
-          }}
-        >
-          {film ? m.library_diary_film_edit() : m.library_journal_edit_entry()}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            ref={editButton}
+            type="button"
+            variant="outline"
+            className="ui-control w-full sm:w-auto"
+            disabled={!journalUpdateAllowed || (busy && !custody.lifecycle)}
+            onClick={() => {
+              if (!enabled || !isCurrent() || rejected) return;
+              setConflictRevision(null);
+              reactionEntry.current = false;
+              editField.current = fields[0];
+              setEditing(true);
+            }}
+          >
+            {film ? m.library_diary_film_edit() : m.library_journal_edit_entry()}
+          </Button>
+          {film && (
+            <Button
+              ref={reactionButton}
+              type="button"
+              variant="ghost"
+              className="ui-control w-full sm:w-auto"
+              disabled={!journalUpdateAllowed || (busy && !custody.lifecycle)}
+              onClick={() => {
+                if (!enabled || !isCurrent() || rejected) return;
+                setConflictRevision(null);
+                reactionEntry.current = true;
+                editField.current = 'reflection';
+                setEditing(true);
+              }}
+            >
+              {m.library_film_reaction()}
+            </Button>
+          )}
+        </div>
       ) : null}
       {journal && editing ? (
         <form ref={journalForm} className="min-w-0 space-y-5" onSubmit={submitJournal} noValidate>
@@ -1248,6 +1272,7 @@ function JournalTarget({ session }: { session: ProgressSessionView }) {
           ) : (
             m.library_diary_subject_unavailable()
           )}
+          {film && <ResourceIdentifier value={session.subjectId} label={m.library_progress_subject()} />}
         </p>
         {session.versionSubjectId !== null ? (
           <p>
@@ -1255,7 +1280,10 @@ function JournalTarget({ session }: { session: ProgressSessionView }) {
               <span className="text-muted-foreground">{m.library_diary_film_edition()} · </span>
             ) : null}
             {session.versionSubject ? (
-              <LibraryTitle label={session.versionSubject.label} locale={locale} />
+              <>
+                <LibraryTitle label={session.versionSubject.label} locale={locale} />
+                {film && <ResourceIdentifier value={session.versionSubjectId} label={m.library_diary_film_edition()} />}
+              </>
             ) : film ? (
               m.library_diary_film_unavailable()
             ) : (

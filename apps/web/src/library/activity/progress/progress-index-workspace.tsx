@@ -8,6 +8,7 @@ import { PageHeading } from '../../../shell/page-heading';
 /** Stable presentation shell for the mounted progress directory and its start workspace. */
 export function ProgressIndexWorkspace({
   currentWork,
+  film,
   historyReturn,
   discovery,
   loadingStatus,
@@ -20,6 +21,7 @@ export function ProgressIndexWorkspace({
   onClickCapture,
 }: {
   currentWork?: ReactNode;
+  film?: boolean;
   historyReturn: string | undefined;
   discovery: ReactNode;
   loadingStatus?: ReactNode;
@@ -68,7 +70,7 @@ export function ProgressIndexWorkspace({
                 id="start-progress-heading"
                 className="rounded-md py-2 text-sm font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
               >
-                {m.library_progress_start_heading()}
+                {film ? m.library_film_new() : m.library_progress_start_heading()}
               </LibraryDisclosureSummary>
               <div className="min-w-0 space-y-5 pt-3">{startContent}</div>
             </details>
@@ -84,7 +86,7 @@ export function ProgressIndexWorkspace({
             tabIndex={-1}
             className="text-xl font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
           >
-            {m.library_progress_index_list_heading()}
+            {film ? m.library_film_viewings() : m.library_progress_index_list_heading()}
           </h2>
           {loadingStatus}
           {returnRecovery}

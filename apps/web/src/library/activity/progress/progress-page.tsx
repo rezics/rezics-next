@@ -1,3 +1,5 @@
+import { ResourceIdentifier } from '../../../resource-identifier';
+import { plannedFilms, ViewingFilters, ViewingVersions } from './film-viewings';
 import { LibraryDisclosureSummary } from '../../disclosure-summary';
 import { ResultEmptyState } from '../../../search/result-empty-state';
 import { progressDecimalIssue } from './progress-decimal-input';
@@ -1318,6 +1320,8 @@ function ProgressIndexPageContent({
         ) : null}
       </article>
     );
+  const film = page.selectedSubject?.type === 'schema:Movie' && page.selectedSubject.id === page.subjectId;
+  const startingFilm = chosen[0]?.type === 'schema:Movie';
   const ratio = rowRatio(sessions.map((session) => session.subject));
   const discoveryFilterOptions = [
     { value: 'none', label: m.library_progress_discovery_any_filter() },
@@ -1338,6 +1342,7 @@ function ProgressIndexPageContent({
   const progressUnitOptions = units.map((choice) => ({ value: choice.id, label: choice.label }));
   return (
     <ProgressIndexWorkspace
+      film={film}
       historyReturn={progressIndexHref(page, null, getLocale())}
       currentWork={
         page.selectedSubject ? (
@@ -1345,9 +1350,24 @@ function ProgressIndexPageContent({
             aria-label={m.library_progress_return_to_subject()}
             className="flex min-w-0 flex-wrap items-center justify-between gap-2"
           >
-            <span className="text-xl font-semibold [overflow-wrap:anywhere]">
-              <LibraryTitle label={page.selectedSubject.label} locale={getLocale()} />
-            </span>
+            <div className="flex flex-wrap items-center gap-x-3">
+              <span className="text-xl font-semibold [overflow-wrap:anywhere]">
+                <LibraryTitle label={page.selectedSubject.label} locale={getLocale()} />
+              </span>
+              {film && <ResourceIdentifier value={page.subjectId} label={m.library_progress_subject()} />}
+            </div>
+            {film && (
+              <Exposure operation="library_entry.list">
+                <Link
+                  to="/library"
+                  search={plannedFilms}
+                  className="ui-control inline-flex items-center text-sm underline underline-offset-4"
+                  preload={false}
+                >
+                  {m.library_film_planned()}
+                </Link>
+              </Exposure>
+            )}
             <a
               className={buttonClass}
               href={
@@ -1386,9 +1406,14 @@ function ProgressIndexPageContent({
       sessionsHeading={sessionsHeading}
       discovery={
         <>
+          {film && <ViewingFilters page={page} />}
           <div className="flex min-w-0 flex-wrap items-start gap-x-5 gap-y-2">
             <details
-              open={(!!page.subjectId && !page.selectedSubject) || filterKind !== 'none' || undefined}
+              open={
+                (!!page.subjectId && !page.selectedSubject) ||
+                (filterKind !== 'none' && (!film || filterKind !== 'state')) ||
+                undefined
+              }
               className="min-w-0 space-y-3 open:w-full"
             >
               <LibraryDisclosureSummary className="text-sm font-medium">
@@ -1472,7 +1497,7 @@ function ProgressIndexPageContent({
                 {m.library_progress_address_apply()}
               </Link>
             </details>
-            {filterKind === 'none' && !page.state && !page.mode && !page.profileId ? (
+            {!film && filterKind === 'none' && !page.state && !page.mode && !page.profileId ? (
               <Link
                 to="/library/progress"
                 search={{ ...(filterSubjectId ? { subjectId: filterSubjectId } : {}), state: 'active' }}
@@ -1712,23 +1737,40 @@ function ProgressIndexPageContent({
                 <input type="hidden" name="idempotencyKey" value={key} />
                 <input type="hidden" name="subjectId" value={subject} />
                 <Field>
-                  <span className="text-sm font-medium">{m.library_progress_version()}</span>
-                  <ProgressPicker
-                    key={episode.generation}
-                    isCurrent={draftCurrent}
-                    disabled={draftLocked}
-                    label={m.library_progress_version()}
-                    value={version}
-                    onValueChange={(value) => {
-                      changeDraft(() => setVersion(value));
-                    }}
-                  />
-                  <p className="text-sm text-muted-foreground">{m.library_progress_version_scope()}</p>
+                  <span className="text-sm font-medium">
+                    {startingFilm ? m.library_film_cut() : m.library_progress_version()}
+                  </span>
+                  {startingFilm && (
+                    <ViewingVersions
+                      sessions={sessions}
+                      subjectId={subject}
+                      selected={version[0]}
+                      disabled={draftLocked}
+                      choose={(value) => changeDraft(() => setVersion(value))}
+                    />
+                  )}
+                  {(!startingFilm || !version[0]) && (
+                    <ProgressPicker
+                      key={episode.generation}
+                      isCurrent={draftCurrent}
+                      disabled={draftLocked}
+                      label={startingFilm ? m.library_film_cut() : m.library_progress_version()}
+                      value={version}
+                      onValueChange={(value) => {
+                        changeDraft(() => setVersion(value));
+                      }}
+                    />
+                  )}
+                  <p className="text-sm text-muted-foreground">
+                    {startingFilm ? m.library_film_scope() : m.library_progress_version_scope()}
+                  </p>
                   {!version[0] ? (
                     <p className="text-sm text-muted-foreground">{m.library_progress_no_version()}</p>
                   ) : null}
                 </Field>
-                <p className="text-sm text-muted-foreground">{m.library_progress_new_session_scope()}</p>
+                {!startingFilm && (
+                  <p className="text-sm text-muted-foreground">{m.library_progress_new_session_scope()}</p>
+                )}
                 <fieldset className="space-y-3">
                   <FieldLegend variant="label">{m.library_progress_mode()}</FieldLegend>
                   <RadioGroup
@@ -1789,7 +1831,7 @@ function ProgressIndexPageContent({
                   type="submit"
                   disabled={pending || (!!authority && !authority.permits('progress_session.create', creatable))}
                 >
-                  {m.library_progress_start()}
+                  {startingFilm ? m.library_film_start() : m.library_progress_start()}
                 </Button>
               </form>
             ) : null}
@@ -1802,6 +1844,7 @@ function ProgressIndexPageContent({
 }
 
 function sessionIdentityMetadata(session: ProgressIndex['sessions'][number]) {
+  const film = session.subject?.type === 'schema:Movie';
   const locale = getLocale();
   return (
     <MetaLine
@@ -1810,14 +1853,19 @@ function sessionIdentityMetadata(session: ProgressIndex['sessions'][number]) {
         session.versionSubjectId ? (
           session.versionSubject ? (
             <span>
-              {m.library_progress_version()} · <LibraryTitle label={session.versionSubject.label} locale={locale} />
+              {film ? m.library_diary_film_edition() : m.library_progress_version()} ·{' '}
+              <LibraryTitle label={session.versionSubject.label} locale={locale} />
             </span>
+          ) : film ? (
+            m.library_diary_film_unavailable()
           ) : (
             m.library_subject_unavailable()
           )
+        ) : film ? (
+          m.library_diary_film_none()
         ) : null,
         <>
-          {m.library_progress_started()}:{' '}
+          {film ? m.library_diary_recorded_start() : m.library_progress_started()}:{' '}
           <time dateTime={session.startedAt}>{fullDateTime(session.startedAt, locale)}</time>
         </>,
       ]}
