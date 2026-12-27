@@ -110,9 +110,11 @@ site visit without naming a community or asserting why access changed.
 
 **Discussion filters** opens `?view=classification` on either localized Realm address, with or
 without a Realm catalogue. [Choose one audience](realm-community/classification-visit.ts) for
-the entire visit. Prefer the admitted private operation. The independent
+the entire visit. Prefer the private operation when admitted. Linked subjects require
+`realm.discussion_subjects` and Realm classifications require `realm.discussion_classifications`.
+A saved position belongs to the operation that read its window. The independent
 [public opening](../../../../services/kernel/src/content/realm-discussions-contract.md#read-a-shared-discussion-link)
-admits read-only browsing for a guest or a signed-in reader without the private grant.
+admits read-only browsing for a guest or a signed-in reader without that private operation.
 Keep that visitor's actual credential. A refused read never falls back to another audience.
 Reader replacement, locale changes, expired admission and denial retire the visible window.
 
@@ -195,7 +197,8 @@ directory when the managed read disclosed its type. Hide that switch on a denied
 
 On a Thread, public labels require the same opening revision. They link back to a single
 filter without granting editorial access. The private view can additionally offer
-**Edit classification**. Replace a complete set only after a current authorized read. Reload
+**Edit classification** when `realm.discussion_classifications_set` and the current Thread
+both allow it. Replace a complete set only after a current authorized read. Reload
 on a revision conflict. A definitive refusal discards the command and requires a new
 read. A former manager who can still edit as the author can start a new decision. An
 uncertain response retains the exact original command, including its acting capacity.

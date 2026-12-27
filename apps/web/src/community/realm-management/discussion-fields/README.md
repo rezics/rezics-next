@@ -1,7 +1,9 @@
 # Set discussion fields
 
 Open **Manage Realm → Discussion classification** in an existing public Realm. The editor requires
-Realm management, a writable Realm and access to the discussion classification feature.
+Realm management, a writable Realm and both the `realm.discussion_classifications` and
+`realm.discussion_fields_set` [operation markers](../../../../../../services/kernel/src/access/gates/README.md#admission).
+A session with only the read marker can browse the fields without opening the editor.
 Being a discussion author, a moderator or a manager of another Realm is insufficient.
 The server checks management of this Realm again on every retry. A catalogue is optional.
 Making the Realm protected suspends these fields and their publication requirements.

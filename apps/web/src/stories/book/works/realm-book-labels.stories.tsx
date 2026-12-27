@@ -15,7 +15,13 @@ import { PageStory, pageReady } from '../../page';
 import { atView, BookStory, visit } from '../../support/book-showcase-story';
 import { bookShelfState } from '../../support/book-shelf';
 
-const admitted = ['realm_book_labels', 'personal_library', 'collections', 'reading_progress'];
+const admitted = [
+  'realm.book_labels',
+  'realm.decide_book_label',
+  'personal_library',
+  'collections',
+  'reading_progress',
+];
 type Canvas = { canvasElement: HTMLElement };
 
 async function categories(context: Canvas) {
@@ -33,8 +39,7 @@ const meta = {
     admitted,
     docs: {
       description: {
-        component:
-          'See which labels a Realm manager chose for a book and follow a label to other books in that Realm.',
+        component: 'See which labels a Realm manager chose for a book and follow a label to other books in that Realm.',
       },
     },
   },
@@ -46,7 +51,7 @@ type Story = StoryObj<typeof meta>;
 
 export const Club: Story = {
   parameters: {
-    admitted: [...admitted, 'realm_discussion_classification'],
+    admitted: [...admitted, 'realm.discussion_subjects'],
     docs: {
       description: {
         story:
@@ -55,6 +60,19 @@ export const Club: Story = {
     },
   },
   render: () => <BookStory />,
+};
+
+export const ReadOnlyManager: Story = {
+  ...Club,
+  parameters: {
+    admitted: ['realm_book_labels', 'realm.book_labels', 'personal_library', 'collections', 'reading_progress'],
+    docs: {
+      description: {
+        story:
+          'Open night-ferry to browse its labels with a read-only session. Search and Review are unavailable even for the Realm manager.',
+      },
+    },
+  },
 };
 
 export const Unclassified: Story = {
@@ -81,7 +99,7 @@ function discussionTab(url: URL) {
   return tab;
 }
 
-function readerStory(directory?: 'realm_discussion_directory' | 'realm_discussion_classification'): Story {
+function readerStory(directory?: 'realm_discussion_directory' | 'realm.discussion_subjects'): Story {
   return {
     parameters: {
       admitted: directory ? [...admitted, directory] : admitted,
@@ -135,5 +153,5 @@ function readerStory(directory?: 'realm_discussion_directory' | 'realm_discussio
 }
 
 export const Reader = readerStory('realm_discussion_directory');
-export const PrivateDirectory = readerStory('realm_discussion_classification');
+export const PrivateDirectory = readerStory('realm.discussion_subjects');
 export const WithoutDirectory = readerStory();

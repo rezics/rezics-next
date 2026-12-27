@@ -71,9 +71,11 @@ mock.module('../src/community/realm-actions', () => ({
   }),
 }));
 mock.module('../src/session/query', () => ({ sessionQuery }));
-let classificationAdmission = 'denied';
+const classificationAdmission = new Set<string>();
 let policyReads = 0;
-mock.module('../src/kernel/exposure', () => ({ useOperationAdmission: () => classificationAdmission }));
+mock.module('../src/kernel/exposure', () => ({
+  useOperationAdmission: (operation: string) => (classificationAdmission.has(operation) ? 'available' : 'denied'),
+}));
 mock.module('../src/community/realm-management/discussion-fields/actions', () => ({
   readDiscussionFields: async () => {
     policyReads++;
@@ -221,7 +223,7 @@ afterEach(async () => {
   advice = none;
   setupReads = appearanceVisits = 0;
   policyReads = 0;
-  classificationAdmission = 'denied';
+  classificationAdmission.clear();
   appReads.length = appWrites.length = 0;
 });
 afterAll(async () => {
@@ -286,15 +288,23 @@ test('direct member and narrower visits never mount setup or appearance, includi
   expect(appearanceVisits).toBe(0);
 });
 
-test('a catalogue-free manager reads the policy only on entry and loses a retained draft when its operation closes', async () => {
-  classificationAdmission = 'available';
+test('a catalogue-free manager needs both policy read and write admission to enter or retain the editor', async () => {
+  const policy = 'realm.discussion_classifications';
+  const edit = 'realm.discussion_fields_set';
+  classificationAdmission.add(policy).add(edit);
   await show(read(true, null, undefined, 'protected'), 'classification');
   expect(workspaceLinks()).not.toContain('classification');
-  classificationAdmission = 'denied';
+
   const source = read(true, null);
-  await show(source, 'classification');
-  expect(host.textContent).toContain(m.access_denied());
-  classificationAdmission = 'available';
+  for (const operation of [policy, edit]) {
+    classificationAdmission.clear();
+    classificationAdmission.add(operation);
+    await show(source, 'classification');
+    expect(workspaceLinks()).not.toContain('classification');
+    expect(host.textContent).toContain(m.access_denied());
+    expect(policyReads).toBe(0);
+  }
+  classificationAdmission.add(policy).add(edit);
   await show(source, 'overview');
   expect(workspaceLinks()).toContain('classification');
   expect(policyReads).toBe(0);
@@ -307,7 +317,7 @@ test('a catalogue-free manager reads the policy only on entry and loses a retain
   const draft = host.querySelector('input')!;
   await show(source, 'overview');
   expect(draft.closest('[inert]')).not.toBeNull();
-  classificationAdmission = 'denied';
+  classificationAdmission.delete(policy);
   await show(source, 'classification');
   expect(host.contains(draft)).toBe(false);
   expect(host.textContent).toContain(m.access_denied());

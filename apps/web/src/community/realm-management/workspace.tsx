@@ -119,7 +119,9 @@ export function RealmManagement({
   const discussions = active && advice.discussionRealmId === realm.id;
   const head = realm.nativeSource?.realm.headRevisionId;
   const schedule = realm.readingSchedule;
-  const classification = useOperationAdmission('realm.discussion_fields_set', undefined, true);
+  const readFields = useOperationAdmission('realm.discussion_classifications', undefined, true);
+  const writeFields = useOperationAdmission('realm.discussion_fields_set', undefined, true);
+  const classification = readFields === 'available' ? writeFields : readFields;
   const allowed = permittedSections(
     { manage, bans, reports, discussions },
     Boolean(head && schedule),

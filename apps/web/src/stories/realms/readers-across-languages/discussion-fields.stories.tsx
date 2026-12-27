@@ -59,7 +59,7 @@ function render(path: string, guest = false, scenario: 'none' | 'current' = 'cur
 const meta = {
   title: 'Realms/Realm - Readers Across Languages/Discussion fields',
   id: 'realms-readers-across-languages-fields',
-  parameters: { layout: 'fullscreen', admitted: ['realm_discussion_classification'] },
+  parameters: { layout: 'fullscreen', admitted: ['realm.discussion_subjects', 'realm.discussion_classifications'] },
   render: render(fieldsHref(home)),
 } satisfies Meta;
 export default meta;

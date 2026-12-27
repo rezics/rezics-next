@@ -126,6 +126,22 @@ requires a signed-in viewer with every declared scope, even when the gates are o
 confirmation and cancellation require `library_entry:update`. The operation and its outcomes require `library_entry:list`.
 Target permissions still apply. These markers add no Access or SQL calls. The read sends `cache-control: no-store`.
 
+The [exposure read](admitted-groups-route.ts) checks the signed-in account's grant for
+`realm_discussion_classification` or `realm_book_labels`. It returns an operation ID only
+when the credential covers every scope declared by that operation. Each operation below
+requires `realm:read` and the listed scope.
+
+| Operation marker | Additional scope |
+| --- | --- |
+| `realm.discussion_subjects`, `realm.discussion_classifications` | `realm:read_discussion_classifications` |
+| `realm.discussion_classifications_set` | `thread:classify` |
+| `realm.discussion_fields_set`, `realm.decide_book_label` | `realm:manage` |
+| `realm.book_labels` | `realm:read_book_labels` |
+
+Use each marker independently. A management scope alone cannot supply a private directory read.
+The public directory keeps its separate `realm_discussion_directory` group check.
+[Partial scope cases](../../../test/access/gates/admitted-groups.test.ts)
+
 Studio calls this read with `X-Rezics-Studio-Feature: studio_device_drafts` or `studio_book_import` for a
 fresh, targeted admission. The response contains only the requested group when the current account holds its
 direct Global identity grant. Device drafts require the installed `post:revise` scope. Book import requires

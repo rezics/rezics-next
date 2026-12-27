@@ -16,7 +16,8 @@ import { linkedSubjectAddress, classificationHref, type LinkedSubjectAddress } f
 const depth = 8;
 export type SubjectView = { order: 'original' | 'title'; query: string };
 type Trail = { directory?: string; view?: SubjectView; windows: readonly string[]; results: readonly string[] };
-type Entry = { href: string; trail: Trail };
+type DirectoryRead = 'realm.discussion_subjects' | 'realm.discussion_classifications';
+type Entry = { href: string; trail: Trail; operation: DirectoryRead };
 type History = {
   router: AnyRouter;
   reader: ViewerExposureSnapshot;
@@ -29,11 +30,7 @@ const histories = new WeakMap<QueryClient, History>();
 const idle = () => () => {};
 const empty = () => undefined;
 
-export function hasSubjectAccess(
-  client: QueryClient,
-  reader: ViewerObservation,
-  operation: 'realm.discussion_subjects' | 'realm.discussion_classifications' = 'realm.discussion_subjects',
-) {
+export function hasSubjectAccess(client: QueryClient, reader: ViewerObservation, operation: DirectoryRead) {
   const exposure = client.getQueryState<ViewerExposure>(viewerExposureQuery(reader).queryKey);
   return (
     exposure?.status === 'success' &&
@@ -72,11 +69,18 @@ function start(
     if (
       query.state.isInvalidated ||
       query.state.status === 'error' ||
-      (query.state.fetchStatus === 'idle' &&
-        !(publicRead ? publicDiscussionOpen(client) : account && hasSubjectAccess(client, account)))
+      (query.state.fetchStatus === 'idle' && !stillAdmitted())
     )
       clear();
   });
+  function stillAdmitted() {
+    if (publicRead) return publicDiscussionOpen(client);
+    if (!account) return false;
+    // Back can return to either directory. Check each operation represented in this trail.
+    const operations = new Set(Array.from(history.entries.values(), (entry) => entry.operation));
+    for (const operation of operations) if (!hasSubjectAccess(client, account, operation)) return false;
+    return true;
+  }
   function clear() {
     retire();
     stop();
@@ -93,8 +97,8 @@ function start(
   return history;
 }
 
-function storeEntry(history: History, key: string, href: string, trail: Trail) {
-  history.entries.set(key, { href, trail });
+function storeEntry(history: History, key: string, href: string, trail: Trail, operation: DirectoryRead) {
+  history.entries.set(key, { href, trail, operation });
   if (history.entries.size > depth + 1) history.entries.delete(history.entries.keys().next().value!);
 }
 
@@ -123,6 +127,8 @@ export function useSubjectTrail(options: {
   visit: (event: MouseEvent<HTMLElement>) => void;
 }) {
   const { client, router, reader, publicRead, owner, path, address, page, managed, retired, current, visit } = options;
+  const operation =
+    managed || options.fieldDirectory ? 'realm.discussion_classifications' : 'realm.discussion_subjects';
   const location = router.state.location;
   const key = location.state.__TSR_key;
   const cancellation = useRef<(() => void) | undefined>(undefined);
@@ -145,7 +151,7 @@ export function useSubjectTrail(options: {
       active?.owner === owner && active.reader === reader && active.router === router
         ? active
         : start(client, router, reader, owner, publicRead);
-    storeEntry(store, key, location.publicHref, { windows: [], results: [], ...trail, ...update });
+    storeEntry(store, key, location.publicHref, { windows: [], results: [], ...trail, ...update }, operation);
     refresh();
   }
 
@@ -201,7 +207,7 @@ export function useSubjectTrail(options: {
         observed !== reader ||
         !(publicRead
           ? publicDiscussionOpen(client)
-          : reader.state === 'signed-in' && hasSubjectAccess(client, reader.observation)) ||
+          : reader.state === 'signed-in' && hasSubjectAccess(client, reader.observation, operation)) ||
         !fromLocation ||
         fromLocation.state.__TSR_key !== key ||
         fromLocation.publicHref !== location.publicHref ||
@@ -212,7 +218,7 @@ export function useSubjectTrail(options: {
       const next: Trail = { windows, results };
       if (directory) next.directory = directory;
       if (view) next.view = address.threadCursor === target.threadCursor ? view : { ...view, query: '' };
-      storeEntry(active, destination, href, next);
+      storeEntry(active, destination, href, next, operation);
     });
     function dispose() {
       stop();

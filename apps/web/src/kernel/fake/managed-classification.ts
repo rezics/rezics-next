@@ -121,7 +121,9 @@ export function prepareManagedDiscussions(scenario: Scenario) {
   };
 }
 function allowed(request: Request) {
-  return request.headers.has('authorization') && fakeAdmitted.includes('realm_discussion_classification');
+  const operation =
+    request.method === 'GET' ? 'realm.discussion_classifications' : 'realm.discussion_classifications_set';
+  return request.headers.has('authorization') && fakeAdmitted.includes(operation);
 }
 
 function discussionPage(params: URLSearchParams) {

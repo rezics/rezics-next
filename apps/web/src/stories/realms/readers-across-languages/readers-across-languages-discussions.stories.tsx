@@ -89,7 +89,7 @@ export const Member: Story = {
 };
 
 export const WatchingOneTopic: Story = {
-  parameters: { admitted: ['realm_discussion_classification'] },
+  parameters: { admitted: ['realm.discussion_classifications'] },
   render: () => member([comparingEditions]),
   play: async (context) => {
     await pageReady(context);
@@ -111,7 +111,7 @@ export const WatchingOneTopic: Story = {
 };
 
 export const AddAnOption: Story = {
-  parameters: { admitted: ['realm_discussion_classification'] },
+  parameters: { admitted: ['realm.discussion_classifications'] },
   render: () => member([comparingEditions], featured),
   play: async (context) => {
     await pageReady(context);
@@ -126,7 +126,7 @@ export const AddAnOption: Story = {
 };
 
 export const WatchingTwoOptions: Story = {
-  parameters: { admitted: ['realm_discussion_classification'] },
+  parameters: { admitted: ['realm.discussion_classifications'] },
   render: () => member([comparingEditions, featured]),
   play: async (context) => {
     await pageReady(context);
@@ -145,7 +145,7 @@ export const WatchingTwoOptions: Story = {
 };
 
 export const PartiallyAvailableWatch: Story = {
-  parameters: { admitted: ['realm_discussion_classification'] },
+  parameters: { admitted: ['realm.discussion_classifications'] },
   render: () => member([featured, '09f198aa-840a-408f-84ac-8808d22122fd']),
   play: async (context) => {
     await pageReady(context);
