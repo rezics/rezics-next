@@ -47,9 +47,11 @@ You can [search for an earlier answer](new-thread-related.tsx) before writing. E
 edit the suggestion from the title. Only submitting the search sends that phrase in a private
 request. It never sends the body or changes the opening. From a Realm selection such as **Bugs**
 and a linked model, the search covers openings and replies across that selection. It starts from
-the beginning and keeps the original filters. It scans by publication and restores the selected
-sort on return. A linked Subject directory uses its explicit Subject. A standard Board visit keeps its discussion filters. Starting on a Subject page searches
-the chosen publication place. A result there can belong to another Subject.
+the beginning and keeps the original filters. With **No visible replies**, it searches only
+titles and opening posts. It scans by publication and restores the selected sort on return.
+A linked Subject directory uses its explicit Subject. A standard Board visit keeps its discussion
+filters. Starting on a Subject page searches the chosen publication place. A result there can
+belong to another Subject.
 
 For a question opened from a Realm selection, the Subject thread read supplies the Realm's current
 visibility. Only a confirmed public Realm can use the public directory when the writer lacks private

@@ -12,7 +12,12 @@ import { useId, useLayoutEffect, useMemo, useRef } from 'react';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { QuestionStatus } from './question-status';
-import { discussionFilters, discussionQueryLimit, type DiscussionFiltersValue } from './discussion-filter-values';
+import {
+  canSearchBoardReplies,
+  discussionFilters,
+  discussionQueryLimit,
+  type DiscussionFiltersValue,
+} from './discussion-filter-values';
 
 type Props = {
   value: DiscussionFiltersValue;
@@ -30,7 +35,7 @@ export function DiscussionFilters({ value, answersEnabled, href, locale, origin 
   const scopeLabel = useIsMobile()
     ? m.board_discussion_search_compact({}, options)
     : m.board_discussion_search_scope({}, options);
-  const hint = m.board_discussion_search_hint({}, options);
+  const hint = canSearchBoardReplies(value) ? m.board_discussion_search_hint({}, options) : m.rcm_search({}, options);
   const visit = origin?.key;
   // The route supplies fresh callbacks on each render. Register once per admitted window.
   const latest = useRef({ origin, href, value });

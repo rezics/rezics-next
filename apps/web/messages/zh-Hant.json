@@ -1325,7 +1325,7 @@
   "selection_search_place": "在這裡搜尋過往討論",
   "selection_search_phrase": "搜尋關鍵字",
   "selection_search_writer_hint": "搜尋標題、首篇貼文和回覆。搜尋時只會傳送上方的關鍵字。結果會在新分頁開啟。",
-  "selection_search_hint": "逐頁搜尋符合篩選條件的所有回覆，略過標記為劇透的內容。分享的連結不會包含搜尋關鍵字。",
+  "selection_search_hint": "逐頁搜尋符合篩選條件的內容，略過標記為劇透的部分。分享的連結不會包含搜尋關鍵字。",
   "board_discussion_search_restart_help": "此頁已無法使用。請重新執行相同的搜尋以查看目前的結果。",
   "board_discussion_search_scope": "首篇貼文",
   "board_discussion_search_sparse": "這一頁沒有符合的結果，請查看下一頁。",

@@ -1325,7 +1325,7 @@
   "selection_search_place": "Buscar aquí en debates anteriores",
   "selection_search_phrase": "Frase de búsqueda",
   "selection_search_writer_hint": "Busca en títulos, mensajes iniciales y respuestas. Al buscar, solo se envía la frase de arriba. Los resultados se abren en otra pestaña.",
-  "selection_search_hint": "Busca página a página en todas las respuestas que coincidan con tus filtros. Se omiten los spoilers. Los enlaces que compartas no incluirán tu frase.",
+  "selection_search_hint": "Busca página a página dentro de los filtros que has elegido. Se omiten los spoilers. Los enlaces que compartas no incluirán tu frase.",
   "board_discussion_search_restart_help": "Esta página ya no está disponible. Reinicia la misma búsqueda para ver los resultados actuales.",
   "board_discussion_search_scope": "Mensajes iniciales",
   "board_discussion_search_sparse": "No hay coincidencias en esta página. Consulta la siguiente.",

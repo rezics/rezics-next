@@ -807,10 +807,13 @@ export function SubjectDiscussionView({
           {feed.state === 'ready' && rowActions && (
             <SelectionSearch
               key={rowActions.origin.key}
-              subjectReturn={({ threadId }) => {
+              intent={replyStatus === 'no-replies' ? 'openings' : 'replies'}
+              subjectReturn={({ threadId, kind }) => {
                 const row = feed.items.find((item) => item.kind !== 'quotation' && item.thread.id === threadId);
                 if (!row) return returnHref;
-                return row.kind === 'question' ? discussionReturn(row) : repliesReturn(visitHref, threadId);
+                return kind === 'reply' && row.kind !== 'question'
+                  ? repliesReturn(visitHref, threadId)
+                  : discussionReturn(row);
               }}
               read={(request) =>
                 searchSubject({

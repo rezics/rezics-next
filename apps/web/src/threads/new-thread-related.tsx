@@ -14,7 +14,7 @@ import { getLocale } from '../paraglide/runtime.js';
 import { threadTitleCodeUnitLimit } from './authoring-limits';
 import { searchBoard } from './board-selection-search';
 import { ConversationKind } from './conversation-presentation';
-import { discussionFilters, discussionSort } from './discussion-filter-values';
+import { canSearchBoardReplies, discussionFilters, discussionSort } from './discussion-filter-values';
 import { readRelatedDiscussions, type RelatedDiscussion } from './new-thread-related-read';
 import { publicationReturnForPlace } from './publication-return';
 import { QuestionStatus } from './question-status';
@@ -136,6 +136,7 @@ export function RelatedDiscussions(props: Comparison & Origin) {
     <div key={key} className="min-w-0 space-y-3">
       <SelectionSearch
         {...search}
+        intent={canSearchBoardReplies(filters) ? 'all' : 'openings'}
         scope="place"
         read={(request) => searchBoard({ ...request, data: { ...request.data, placeId, selection } })}
       />
@@ -185,6 +186,7 @@ function ManagedComparison({
     <SelectionSearch
       key={JSON.stringify([comparisonKey, publicRead, reader.state === 'signed-in' && reader.observation.id])}
       {...search}
+      intent={selection.replyStatus === 'no-replies' ? 'openings' : 'all'}
       scope="selection"
       isCurrent={current}
       read={(request) =>

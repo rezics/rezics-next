@@ -40,10 +40,12 @@ can have a continuation. An empty page describes only that window.
 
 [Search replies](../../../../apps/web/src/threads/selection-search.tsx) starts at the beginning of
 the selection, even on a later or empty list page. A submitted opening query still narrows that
-selection. After an empty page, **Search replies instead** removes the opening query and list
-position, retains the other filters and offers the text once to the same reader. Both paths wait
-for explicit submission. The reply phrase, excerpts and search positions stay out of addresses,
-history, bookmarks and watches. Closing the search or leaving the visit discards its state.
+selection. With **No visible replies**, the directory keeps the opening search and hides both
+reply actions. Otherwise, after an empty page, **Search replies instead** removes the opening
+query and list position, retains the other filters and offers the text once to the same reader.
+Both paths wait for explicit submission. The reply phrase, excerpts and search positions stay
+out of addresses, history, bookmarks and watches. Closing the search or leaving the visit
+discards its state.
 
 The [read-only POSTs](routes.ts) under `/v1/realms/{realmId}` accept `selection`, `phrase`, an
 optional `cursor` and optional `includeOpenings`. Choose `publicDiscussionSearch` for the public

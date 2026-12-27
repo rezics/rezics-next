@@ -1,6 +1,7 @@
 import { createKernelClient } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
-import { expect, test } from 'bun:test';
+import { fireEvent, within } from '@testing-library/dom';
+import { expect, spyOn, test } from 'bun:test';
 import { act } from 'react';
 import { installPostReadingDom } from './post-reading-dom';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -472,6 +473,84 @@ test('an empty reply filter window can continue or restart independently of the 
         'sort=oldest&amp;replyStatus=no-replies&amp;communityCursor=more&amp;realmsCursor=clubs#subject-community-feed',
       );
     else expect(html).not.toContain('rel="next"');
+  }
+});
+
+test('a continued Subject search asks for openings only when the selected discussions have no replies', async () => {
+  const dom = installPostReadingDom();
+  try {
+    const { createRoot } = await import('react-dom/client');
+    const { m } = await import('../src/paraglide/messages.js');
+    const transport = await import('../src/threads/board-selection-search');
+    const host = document.body.appendChild(document.createElement('main'));
+    const root = createRoot(host);
+    const { client } = feedClient({
+      feed: { entries: [], entry, next: 'more' },
+      realms: { realms: [], next: null },
+    });
+    const search = spyOn(transport, 'searchSubject').mockResolvedValue({
+      state: 'ready',
+      page: { coverage: 'current', matches: [], nextCursor: null },
+    });
+    try {
+      for (const replyStatus of ['no-replies', 'unaccepted', 'answered'] as const) {
+        const visit = { sort: 'oldest', replyStatus, communityCursor: 'seen', realmsCursor: 'clubs' } as const;
+        const visitHref = `${address}/discussion?${new URLSearchParams(visit)}`;
+        const read = await readSubjectDiscussion(client, {
+          id: subject.id,
+          locale: 'en',
+          view: 'discussion',
+          ...visit,
+        });
+        await act(async () =>
+          root.render(
+            <SubjectDiscussionView
+              read={read}
+              rowActions={{ reader: null, origin: { key: visitHref, isCurrent: () => true } }}
+              view="discussion"
+              base={address}
+              visitHref={visitHref}
+              subjectId={subject.id}
+              locale="en"
+            />,
+          ),
+        );
+        const includeOpenings = replyStatus === 'no-replies';
+        const label = includeOpenings ? m.rcm_search() : m.thread_search_replies();
+        const panel = within(host).getByText(label).closest('details')!;
+        await act(async () => {
+          panel.open = true;
+          panel.dispatchEvent(new Event('toggle'));
+        });
+        const form = within(panel).getByRole('search', { name: label });
+        const field = within(form).getByLabelText(
+          includeOpenings ? m.selection_search_phrase() : m.gapreplysearch_field(),
+        );
+        const phrase = 'the final meeting';
+        await act(async () => {
+          fireEvent.input(field, { target: { value: phrase } });
+        });
+        await act(async () => {
+          fireEvent.submit(form);
+        });
+        expect(search.mock.calls.map(([request]) => request.data)).toEqual([
+          {
+            subjectId: subject.id,
+            selection: { kind: 'discussion', sort: 'oldest', replyStatus },
+            locale: 'en',
+            viewerId: null,
+            phrase,
+            includeOpenings,
+          },
+        ]);
+        search.mockClear();
+      }
+    } finally {
+      search.mockRestore();
+      await act(async () => root.unmount());
+    }
+  } finally {
+    await dom.restore();
   }
 });
 

@@ -1325,7 +1325,7 @@
   "selection_search_place": "ここで過去のスレッドを検索",
   "selection_search_phrase": "検索語",
   "selection_search_writer_hint": "タイトル、最初の投稿、返信を検索します。検索時に送信されるのは上の検索語だけです。結果は新しいタブで開きます。",
-  "selection_search_hint": "絞り込み条件に合うすべての返信を1ページずつ検索します。ネタバレ部分は除外します。共有リンクに検索語は含まれません。",
+  "selection_search_hint": "絞り込み条件に合う投稿を1ページずつ検索します。ネタバレ部分は除外します。共有リンクに検索語は含まれません。",
   "board_discussion_search_restart_help": "このページは利用できなくなりました。同じ検索をやり直して最新の結果を確認してください。",
   "board_discussion_search_scope": "最初の投稿",
   "board_discussion_search_sparse": "このページに一致する結果はありません。次のページもご確認ください。",

@@ -386,6 +386,32 @@ export const SearchWithinSection: Story = {
   },
 };
 
+export const SearchOpeningsWithoutReplies: Story = {
+  tags: ['interaction', '!dev'],
+  render: render({ replyStatus: 'no-replies', query: 'deliberate repetitions' }),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const field = () => view.getByRole('searchbox', { name: m.rcm_search() });
+    await expect(await view.findByRole('link', { name: interfaceRealmDiscussionThreads[3]!.title! })).toBeVisible();
+    await expect(field()).toHaveValue('deliberate repetitions');
+    await expect(view.queryByText(m.thread_search_replies())).toBeNull();
+
+    await userEvent.clear(field());
+    await userEvent.type(field(), 'fox’s lines short{Enter}');
+    await expect(await view.findByText(m.rcm_search_window_empty())).toBeVisible();
+    await expect(view.queryByText(m.thread_search_replies())).toBeNull();
+    const instead = { name: m.board_discussion_search_replies_choose() };
+    await expect(view.queryByRole('button', instead)).toBeNull();
+
+    const remove = m.rw_collections_remove_filter({ property: m.discussion_no_replies() });
+    await userEvent.click(view.getByRole('link', { name: remove }));
+    await expect(await view.findByRole('button', instead)).toBeVisible();
+    await expect(view.getByText(m.thread_search_replies())).toBeVisible();
+    await expect(field()).toHaveValue('fox’s lines short');
+  },
+};
+
 export const SearchRepliesInSection: Story = {
   ...FindInReplies,
   tags: ['interaction', '!dev'],

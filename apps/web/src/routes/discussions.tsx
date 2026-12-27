@@ -29,7 +29,11 @@ import { pageHeadContext } from '../shell/head-context';
 import { PageHeading } from '../shell/page-heading';
 import { ReadingUpdateContext } from '../shell/reading-continuity';
 import { fullDateTime, timeText } from '../threads/byline-time';
-import { discussionFilters, type DiscussionFiltersValue } from '../threads/discussion-filter-values';
+import {
+  canSearchBoardReplies,
+  discussionFilters,
+  type DiscussionFiltersValue,
+} from '../threads/discussion-filter-values';
 import { DiscussionFilters } from '../threads/discussion-filters';
 import { DiscussionActions } from '../threads/discussion-actions';
 import { useDiscussionReplyRecovery } from '../threads/discussion-reply-recovery';
@@ -196,12 +200,13 @@ function GlobalWindow({ restored }: { restored: boolean }) {
     if (showSaved) savedMessage.current?.focus({ preventScroll: true });
   }, [showSaved]);
   const filterHref = (next: DiscussionFiltersValue) => discussionWindowHref(locale, { sort, ...next });
+  const replyOrigin = canSearchBoardReplies(filters) ? rowOrigin : undefined;
   const replies = useDiscussionReplyRecovery({
     filters,
     href: filterHref,
     returnHref,
     reader,
-    origin: rowOrigin,
+    origin: replyOrigin,
     loading: updating || isFetching,
   });
   const trail = useDiscussionTrail(
@@ -331,10 +336,11 @@ function GlobalWindow({ restored }: { restored: boolean }) {
             </DiscussionSort>
           }
         >
-          {rowOrigin && page.state === 'ready' ? (
+          {replyOrigin && page.state === 'ready' ? (
             <SelectionSearch
+              intent="replies"
               initialText={replies.initialText}
-              key={rowOrigin.key}
+              key={replyOrigin.key}
               read={(request) =>
                 searchBoard({
                   ...request,
@@ -344,7 +350,7 @@ function GlobalWindow({ restored }: { restored: boolean }) {
               viewerId={viewer?.subject ?? null}
               locale={locale}
               placeReturn={returnHref}
-              isCurrent={rowOrigin.isCurrent}
+              isCurrent={replyOrigin.isCurrent}
             />
           ) : null}
           {state === 'ready' && page.state === 'ready' && page.rankRefreshedAt ? (

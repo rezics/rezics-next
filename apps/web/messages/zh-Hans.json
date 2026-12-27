@@ -1325,7 +1325,7 @@
   "selection_search_place": "在这里搜索以往的讨论",
   "selection_search_phrase": "搜索词",
   "selection_search_writer_hint": "搜索标题、首帖和回复。搜索时只会发送上方的搜索词。结果会在新标签页打开。",
-  "selection_search_hint": "逐页搜索符合筛选条件的所有回复，跳过标记为剧透的内容。分享的链接不会包含搜索词。",
+  "selection_search_hint": "逐页搜索符合筛选条件的内容，跳过标记为剧透的部分。分享的链接不会包含搜索词。",
   "board_discussion_search_restart_help": "此页已无法使用。请重新执行相同的搜索以查看当前结果。",
   "board_discussion_search_scope": "首帖",
   "board_discussion_search_sparse": "这一页没有符合的结果，请查看下一页。",
