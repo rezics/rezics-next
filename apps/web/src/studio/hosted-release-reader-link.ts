@@ -8,9 +8,11 @@ export type HostedReleaseReaderAdmission = (
   signal: AbortSignal,
 ) => Promise<boolean>;
 
+type AdmittedRelease = HostedReleaseReaderAddress & { readonly openingRevisionId?: string };
+
 export type HostedReleaseReaderBinding = Readonly<{
   subscribe: (listener: () => void) => () => void;
-  snapshot: () => HostedReleaseReaderAddress | null;
+  snapshot: () => AdmittedRelease | null;
 }>;
 
 /** The complete manifest must match the admitted release, including the Book of every manuscript pin. */
@@ -35,7 +37,7 @@ export function publishedChapterEntries(
 
 /** One author visit's projection. It owns no drafts, selection, bodies or publication commands. */
 export class HostedReleaseReaderLinkProjection implements HostedReleaseReaderBinding {
-  private address: HostedReleaseReaderAddress | null = null;
+  private address: AdmittedRelease | null = null;
   private retired = false;
   private confirmation = 0;
   private readonly listeners = new Set<() => void>();
@@ -57,7 +59,7 @@ export class HostedReleaseReaderLinkProjection implements HostedReleaseReaderBin
     return () => this.listeners.delete(listener);
   };
 
-  snapshot = (): HostedReleaseReaderAddress | null => (this.current() ? this.address : null);
+  snapshot = (): AdmittedRelease | null => (this.current() ? this.address : null);
 
   clear = (): void => {
     this.confirmation += 1;
@@ -86,7 +88,10 @@ export class HostedReleaseReaderLinkProjection implements HostedReleaseReaderBin
     const confirmation = this.confirmation;
     const admitted = await this.admit(address, signal);
     if (!this.current() || signal.aborted || !admitted || confirmation !== this.confirmation) return;
-    this.address = address;
+    this.address =
+      owner.threadId === null && owner.publishedRevisionId
+        ? { ...address, openingRevisionId: owner.publishedRevisionId }
+        : address;
     this.listeners.forEach((listener) => listener());
   };
 

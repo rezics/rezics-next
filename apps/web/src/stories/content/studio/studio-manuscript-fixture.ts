@@ -75,12 +75,15 @@ type Scenario =
   | 'correction'
   | 'published'
   | 'opening-update'
+  | 'share-withdrawn'
   | 'changed-outline';
 
 /** One original book, bounded pages and separate document and outline revisions per visit. */
 async function manuscriptResponses(scenario: Scenario) {
   let sequence = 100;
-  const released = scenario === 'release' || scenario === 'opening-update';
+  const renamed = scenario === 'opening-update' || scenario === 'share-withdrawn';
+  let shared = false;
+  const released = scenario === 'release' || renamed;
   const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
   const correction = scenario === 'correction' || scenario === 'replaced' || gamebook;
   let headRevisionId = id(72);
@@ -292,7 +295,7 @@ async function manuscriptResponses(scenario: Scenario) {
     return Response.json({ catalogueId, revisionId: publicationId });
   }
   if (released) release([id(74)]);
-  if (scenario === 'opening-update') {
+  if (renamed) {
     await save(catalogueId, {
       title: 'The Last Ferry Home',
       body: fromPlainText(
@@ -411,12 +414,26 @@ async function manuscriptResponses(scenario: Scenario) {
     if (!book || !first) return missing();
     if (method === 'GET' && pathname === `${inventory}/${catalogueId}`)
       return Response.json({ ...binding, item: book });
+    const published = versions.get(catalogueId)?.find((row) => row.revisionId === first.publishedRevisionId);
+    if (method === 'GET' && pathname === `${catalogue}/opening`) {
+      if (!published) return missing();
+      const { title, body, licence, subjectIds } = published;
+      return Response.json({ ...target(published), title, body, licence, subjectIds });
+    }
     if (method === 'GET' && (pathname === catalogue || pathname === `${catalogue}/outline`)) {
       const selected = searchParams.get('revisionId');
       if (searchParams.get('kind') === 'publication') {
         const frozen = releases.get(selected ?? publicationId ?? '');
         if (!frozen) return missing();
         const { catalogueId, revisionId, kind, sourceRevisionId } = frozen;
+        if (pathname === catalogue && searchParams.get('includeTitle') === '1') {
+          if (!published || (scenario === 'share-withdrawn' && shared)) return missing();
+          shared = true;
+          return Response.json(
+            { catalogueId, revisionId, kind, sourceRevisionId, title: published.title },
+            { headers: { 'rezics-manuscript-opening': published.revisionId } },
+          );
+        }
         return Response.json(
           pathname === catalogue
             ? { catalogueId, revisionId, kind, sourceRevisionId, gamebookEntryId: entries.get(revisionId) }

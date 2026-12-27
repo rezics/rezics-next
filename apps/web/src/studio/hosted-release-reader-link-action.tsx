@@ -1,3 +1,4 @@
+import { ShareOpening } from './manuscript-opening-share';
 import { useSyncExternalStore } from 'react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { bodySearch, hostedBookHref } from '../books/reader/address';
@@ -79,6 +80,7 @@ export function HostedReleaseReaderLink({
   selected,
   selectedOccurrenceId,
   receipt,
+  openingInWorkspace,
   point,
   locale = getLocale(),
 }: {
@@ -87,6 +89,8 @@ export function HostedReleaseReaderLink({
   selected?: BookDocument | undefined;
   selectedOccurrenceId?: string | undefined;
   receipt?: boolean;
+  /** The full Book keeps this command beside Book opening, including while the receipt is visible. */
+  openingInWorkspace?: boolean;
   point?: Point;
   locale?: Locale;
 }) {
@@ -108,6 +112,15 @@ export function HostedReleaseReaderLink({
   return (
     <div className="studio-stack">
       <div className="studio-action-row">
+        {address.openingRevisionId && !openingInWorkspace ? (
+          <ShareOpening
+            catalogueId={address.catalogueId}
+            openingRevisionId={address.openingRevisionId}
+            hasRelease
+            current={() => binding.snapshot() === address}
+            locale={locale}
+          />
+        ) : null}
         <HostedBookReaderLink {...address} locale={locale} target="_blank">
           {m.studio_hosted_view_published_book({}, { locale })}
           <span className="sr-only"> — {m.books_catalogue_new_tab({}, { locale })}</span>
@@ -123,7 +136,7 @@ export function HostedReleaseReaderLink({
           ))}
         </ol>
       ) : null}
-      <PublicationIndexStatus locale={locale} />
+      {!address.openingRevisionId && <PublicationIndexStatus locale={locale} />}
     </div>
   );
 }

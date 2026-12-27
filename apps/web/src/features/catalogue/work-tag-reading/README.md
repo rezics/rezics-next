@@ -10,6 +10,14 @@ uses the same visible rows. The Subject slot supplies local assessment controls 
 Short Concept references distinguish namesakes. Short association references distinguish multiple assertions
 for the same Concept in a group. Both comparisons use only rows admitted at the current preference.
 
+In full classification, plain tags can share a line. A collision, spoiler marker or source metric
+keeps the tag and its evidence in a separate row. The browse link describes that row's warning and
+weight. Citations and inspection links name the same tag and any distinguishing reference.
+Where the Subject slot can bind the disclosed association, a reader can inspect a repeated statement by
+its reference or open a namesake's definition and schemes before browsing. The latter uses the
+[Concept reader](../source-concept-explorer/meaning.tsx) on demand and returns focus to that tag.
+The overview stays compact and the selected ballot retains its own inspection controls.
+
 - Touches: released work facet statements and their supplied related Concepts;
   reading the list requires no extra requests. Assessment reads start on explicit selection.
 - Bound: one pass over supplied facet statements, with pages of 12 disclosed

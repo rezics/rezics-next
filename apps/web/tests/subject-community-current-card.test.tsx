@@ -157,6 +157,43 @@ test('one native window projects 1/5/20 cards; oversized, unbound or current-onl
   expect(project([{ ...source, title: 'x'.repeat(4097) }]).state).toBe('unavailable');
 });
 
+test('a filtered review only borrows the historical scale of the exact cited answer', async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { SubjectReviewRow } = await import('../src/features/pages/subject-review-row');
+  const source = row();
+  const first = source.firstPost.voteCitation!;
+  const second = { questionId: realm, units: 1, revision: 4 };
+  const score = (ratingQuestionId: string, voteCitations: (typeof first)[]) => {
+    const reviewQuery = { ratingQuestionId };
+    const thread = { ...source, firstPost: { ...source.firstPost, voteCitations } };
+    const body = { ...communityThreadPage('review', communitySubject, [thread], null), reviewQuery };
+    const region = composedCommunityRegion(
+      { status: 200, body },
+      { kind: 'subjectThreads', id: communitySubject.id, place: GLOBAL, threadKind: 'review', limit: 20, reviewQuery },
+      true,
+    );
+    if (region.state !== 'ready') throw new Error('Expected the filtered review');
+    const host = window.document.createElement('div');
+    host.innerHTML = renderToStaticMarkup(
+      <SubjectReviewRow
+        thread={region.threads[0]!}
+        peers={{}}
+        href="/review"
+        locale="en"
+        now="2026-11-02T00:00:00Z"
+        actions={null}
+        headingLevel={3}
+      />,
+    );
+    return host.querySelector('[data-slot="subject-review-metadata"]')!.textContent;
+  };
+  expect(score(original, [first, second])).toContain('0 / 20');
+  expect(score(realm, [first, second])).toContain(m.review_rating_recorded_unit({ units: '1' }));
+  for (const votes of [[first], [first, second, second], [second, first], [first, { ...second, revision: 0 }]]) {
+    expect(score(realm, votes)).toContain(m.subject_community_citation_unavailable());
+  }
+});
+
 test('mounted Global/Realm review and discussion cards preserve zero, historical scale and original target, then retire media and citations together', async () => {
   const host = window.document.createElement('main');
   window.document.body.append(host);
