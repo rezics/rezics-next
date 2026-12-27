@@ -6,6 +6,30 @@ Start with the listing or link the person followed. Keep that selection,
 the active thread window and a [private reading position](actions.md#private-discussion-position)
 separate. A [Board return](board-thread-return/README.md) belongs to the original visit.
 
+## Two reports on a release
+
+From a Realm filtered to a model release and **Open**, open the newer report.
+Use **Link discussion** to find the earlier report by its title or opening, or paste a
+discussion link. A pasted address supplies only a Thread ID. Review the two titles and
+the original before saving a duplicate. **Link as related** works in both directions
+when the reports describe different problems. Neither operation combines the discussions.
+
+[Thread links](thread-links.tsx) puts the original beside the opening. Expand
+**Linked discussions** for duplicate reports and related conversations. Follow a
+title to read the other discussion with its own replies and accepted answer.
+**Back to conversation** returns to the previous history entry in the same tab.
+The Realm link keeps the admitted list selection. Follow a Post's own revision history
+for an exact citation. A relation never rewrites a citation to the other Thread.
+
+[Managers](thread-link-editor.tsx) can remove a link from either discussion.
+Retry an uncertain save with the same reviewed change. If either opening changed,
+reload and review it again. The [native contract](../../../../services/kernel/src/content/discussion-links.md)
+checks both ends on each read and change. A continuation may follow an empty page.
+Use **Edit classification** to set a local status and [reply controls](reply-lock.md)
+to close or reopen replies when authorized. Both remain independent of the link.
+The [release stories](../stories/realms/readers-across-languages/discussion-relations.stories.tsx)
+include an Open queue, a locked duplicate, a question with a workaround and a lost save.
+
 ## Publication reading and return
 
 Global discussions open at `/discussions`. Realm discussions open from Realm Home. Both enter the ordinary

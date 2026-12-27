@@ -1770,7 +1770,7 @@ async function discloseSelectedThreads(
             continue;
           headers.heads.set(id, {
             id,
-            title: thread.title?.slice(0, 512).replace(/[\uD800-\uDBFF]$/u, '') ?? null,
+            title: thread.title,
             openingRevisionId: revision.id,
           });
         }

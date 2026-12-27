@@ -33,7 +33,7 @@ const empty = () => undefined;
 export function hasSubjectAccess(
   client: QueryClient,
   reader: ViewerObservation,
-  operation: DirectoryRead | 'realm.discussion_search',
+  operation: DirectoryRead | 'realm.discussion_search' | 'realm.discussion_links',
 ) {
   const exposure = client.getQueryState<ViewerExposure>(viewerExposureQuery(reader).queryKey);
   return (

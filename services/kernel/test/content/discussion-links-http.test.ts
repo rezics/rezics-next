@@ -62,6 +62,7 @@ test('a duplicate directs readers to one original while citations, status, watch
     const field = {
       id: key(),
       name: 'Status',
+      status: true,
       source: 'assignment',
       required: false,
       maximum: 1,
@@ -238,6 +239,24 @@ test('related links are symmetric and a hidden first window advances without dis
     const next = page(report) + '&cursor=' + encodeURIComponent(start.nextCursor);
     const end = await w.checked('GET', next, undefined, 200);
     expect(end).toMatchObject({ links: [{ id: targets[3]!.id, relation: 'related' }], nextCursor: null });
+
+    // The public route closes even to a signed-in manager. A private decision still checks both ends.
+    await w.checked('PATCH', '/v1/realms/' + realmId, { visibility: 'protected' }, 200, {
+      headers: { 'if-match': JSON.stringify(w.realm.headRevisionId) },
+    });
+    await w.checked('GET', publicPage, undefined, 404);
+    const restricted = await w.checked('GET', page(original), undefined, 200);
+    expect(restricted.links).toMatchObject([{ id: report.id, relation: 'duplicate' }]);
+    await w.checked(
+      'PUT',
+      path(original),
+      {
+        ...link(original, report, 'duplicate'),
+        removeLinkId: restricted.links[0].linkId,
+      },
+      200,
+    );
+    expect((await w.checked('GET', page(original), undefined, 200)).links).toEqual([]);
   } finally {
     await w.close();
   }
