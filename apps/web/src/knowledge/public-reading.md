@@ -188,6 +188,12 @@ With private writing access, state a claim, judge each source and write a conclu
 the passage clears that source’s assessment and keeps the explanation for revision. After review,
 **Continue in a private note** starts the existing new-note editor with the first source’s Subject.
 The claim becomes the title. Each assessment has a managed revision reference at its own paragraph.
+
+Before choosing **Edit reference** or **Remove reference**, check the numbered paragraph from
+your draft. When citations share a label, role and scope, a short ID distinguishes different
+revisions or passages. The edit form repeats the row number and any distinguishing ID.
+These cues come from the note and its reference list. Inspecting the target still requires access.
+
 Only the researcher’s writing, the selected judgments and the managed citations enter the draft.
 Public text previews, resolved titles and the comparison link stay out of it. Choose an unshared
 notebook and confirm its location before saving. The first save checks the notebook again under
