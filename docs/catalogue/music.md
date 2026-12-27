@@ -122,6 +122,40 @@ Match visible recording IDs across at most 60 rows, retaining separate links for
 every occurrence. Retry rereads the requested address. A changed revision, definition
 or album relationship retires that check. No private inventory is prefetched.
 
+## Compare two track lists
+
+Use **Check edition** twice on the same album page. Choose **Compare track lists**
+on the first pressing, then **Compare with** on the second. Use **Edition order**
+to read each list as supplied. In the aligned view the first appearance of each
+recording sets its group, with new groups from the second list at the end.
+**Differences only** keeps repeats and uncertain entries for review.
+
+Match only exact recording IDs. The supplied name (`wdt:P1932`) takes priority
+over the recording label. A title collision warns about different IDs. A link
+to a composition leaves the recording open. Follow each occurrence to check
+the statement, citation and available correction on its own edition.
+[Worked example and alternatives](../research/product-visits/trackorder.md)
+
+Use **Load more tracks** on either side. Results are provisional until both
+visible streams end with current indexes and no known gaps. A count or an
+empty list cannot establish what the physical release contains. Retry the
+interrupted page in place. Escape closes the comparison. Closing either check,
+changing the album page or leaving the album discards the comparison.
+
+### Track list cost
+
+Previously the twenty-first track replaced the first page. The
+[comparison](../../apps/web/src/features/catalogue/music-release-reader/track-comparison.tsx)
+requests one [edition window](#music-edition-cost) per side initially and one
+on explicit continuation or retry. Keep up to 50 windows of compact occurrence
+data per edition (1,000 entries, 4 MiB serialized, plus bounded cursors).
+At the limit the result stays partial and the full edition reader remains
+available. Never retain prior response bodies. Recheck the selected album
+statement, Context, revision and definitions on every page. Retire a changed
+check, duplicate occurrence or cursor cycle. Grouping and title checks use
+maps over the loaded entries, linear in their number and text size per render.
+No pairwise search, per-track fetch or inventory read.
+
 ## Read a music edition
 
 The ordinary Subject overview offers the [music release reader](../../apps/web/src/features/catalogue/music-release-reader/README.md)
