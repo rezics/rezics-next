@@ -49,11 +49,12 @@ export type GeoRow = {
   label: string;
   kind: Exclude<GeoLayer, 'all'>;
   geometry: EarthGeometry;
+  accuracyMeters: number | null;
   distanceMeters?: number;
 };
 export type GeoPage = { items: readonly GeoRow[]; next: string | null };
-export type GeoArea = { subjectId: string; label: string };
-export type GeoSource = { label: string; href?: string };
+export type GeoArea = { subjectId: string; label: string; description?: string };
+export type GeoSource = { label: string; href?: string; citation?: string };
 export type GeoDetails = {
   address?: readonly string[];
   areas: readonly GeoArea[];
@@ -138,6 +139,10 @@ export function geoAddress(search: GeoSearch, locale: string): string {
   }
   const query = params.toString();
   return `/${locale}/geography${query ? `?${query}` : ''}`;
+}
+
+export function subjectMap(row: GeoRow, zone?: string): GeoSearch {
+  return { subject: row.subjectId, selected: row.id, ...(zone ? { zone } : {}) };
 }
 
 export function withoutGeoCursor({ cursor: _cursor, ...address }: GeoSearch): GeoSearch {
