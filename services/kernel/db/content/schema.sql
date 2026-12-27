@@ -9825,6 +9825,24 @@ CREATE TRIGGER board_thread_identity BEFORE UPDATE ON content.publication_policy
 
 
 --
+-- Name: source_fences collection_change_source_fences; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER collection_change_source_fences AFTER INSERT OR DELETE OR UPDATE ON content.source_fences FOR EACH ROW EXECUTE FUNCTION semantic.capture_collection_change('source');
+
+ALTER TABLE content.source_fences ENABLE ALWAYS TRIGGER collection_change_source_fences;
+
+
+--
+-- Name: source_fences collection_change_source_fences_truncate; Type: TRIGGER; Schema: content; Owner: -
+--
+
+CREATE TRIGGER collection_change_source_fences_truncate AFTER TRUNCATE ON content.source_fences FOR EACH STATEMENT EXECUTE FUNCTION semantic.rotate_collection_changes();
+
+ALTER TABLE content.source_fences ENABLE ALWAYS TRIGGER collection_change_source_fences_truncate;
+
+
+--
 -- Name: edition edition_identity; Type: TRIGGER; Schema: content; Owner: -
 --
 
