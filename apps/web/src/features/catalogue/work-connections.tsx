@@ -5,13 +5,14 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@rezics/ui/shadcn/select';
 import { Plus } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { useSession } from '../../session/query';
 import { subjectHref, subjectViewHref } from '../../subject/subject-href';
+import { OverviewContext } from '../pages/overview-context';
 import { OverviewHeading } from '../pages/overview-section';
 import type { WorkConnectionsProps } from '../pages/semantic-render-port';
-import { isRecord, spoilerLevel } from '../pages/shared';
+import { isRecord, spoilerLevel, type Snak } from '../pages/shared';
 import { SpoilerBlur } from '../pages/values';
 import { loadSubjectConnections } from '../pages/subject-connections-query';
 import { connectionReturn, createConnectionWindow, type ConnectionRead } from '../pages/subject-connections-window';
@@ -26,6 +27,7 @@ import { candidateContext } from './candidate-context';
 import { childCreateHref } from './child-create';
 import { workLists, type WorkList } from './work-lists';
 import { workOccurrences, type WorkOccurrence } from './work-connection-model';
+import { MusicCue } from './music-cue';
 import { workRoles } from './work-roles';
 
 type Props = WorkConnectionsProps & { read?: ConnectionRead };
@@ -51,7 +53,7 @@ function Occurrence({ row, origin, profile }: { row: WorkOccurrence; origin: str
       {title}
     </a>
   );
-  const notes = row.statement.qualifiers.map(({ property, value }, index) => {
+  const note = ({ property, value }: Snak, index: number) => {
     if (value.type !== 'value' || property.id === 'rezics:spoilerLevel') return null;
     const raw = value.content;
     const key = property.id + index;
@@ -81,24 +83,36 @@ function Occurrence({ row, origin, profile }: { row: WorkOccurrence; origin: str
       );
     const role = workRoles(property.id, locale)?.find((r) => r.value === valueText);
     return <span key={key}>{role?.label ?? [name, valueText].filter(Boolean).join(' · ')}</span>;
-  });
+  };
   const title = row.title || m.subject_value_unlabelled({}, o);
+  const description = useId();
+  const cue = row.statement.property.id === 'rezics:usesMusic';
+  const destination = (
+    <a
+      href={withSubjectVisitReturn(address(profile, row.id, row.title), origin, locale)}
+      aria-describedby={cue ? description + ' ' + description + '-kind' : undefined}
+      lang={row.language}
+      data-work-holder={row.holder}
+      data-work-id={row.statement.id}
+      className={link + ' font-medium'}
+    >
+      {title}
+    </a>
+  );
   const content = (
     <>
-      <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 wrap-anywhere">
-        <a
-          href={withSubjectVisitReturn(address(profile, row.id, row.title), origin, locale)}
-          lang={row.language}
-          data-work-holder={row.holder}
-          data-work-id={row.statement.id}
-          className={link + ' font-medium'}
-        >
-          {title}
-        </a>
-        <span className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">{notes}</span>
-      </div>
+      {cue ? (
+        <MusicCue row={row} profile={profile} description={description} title={destination} note={note} />
+      ) : (
+        <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-4 wrap-anywhere">
+          {destination}
+          <span className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
+            {row.statement.qualifiers.map(note)}
+          </span>
+        </div>
+      )}
       {row.statement.references.length > 0 && (
-        <details className="min-w-0 text-sm">
+        <details className={cue ? 'min-w-0 text-sm sm:ms-32' : 'min-w-0 text-sm'}>
           <NativeDisclosureSummary className="cursor-pointer text-muted-foreground">
             {m.correction_references({}, o)}
           </NativeDisclosureSummary>
@@ -384,21 +398,25 @@ function Reading(props: Scope) {
   );
 }
 
+function workReturn({ id, currentHref, choices }: Scope) {
+  if (!currentHref && typeof window === 'undefined') return;
+  const { hash, pathname } = currentHref ? new URL(currentHref, 'https://rezics.invalid') : window.location;
+  if (!hash.startsWith('#work-parts?') || !pathname.includes('/subjects/' + id + '/')) return;
+  const target = connectionReturnWindow(hash.replace('#work-parts?', '#connections?'));
+  return target && choices.some((c) => c.key === target.stream) ? target : undefined;
+}
+
 function ListRegion(props: Scope) {
   const { locale, choices, only } = props;
   const o = { locale: locale as never };
-  const [resume, setResume] = useState<ConnectionReturnWindow>();
+  const [resume, setResume] = useState(() => (props.currentHref ? workReturn(props) : undefined));
   const [open, setOpen] = useState(
-    () => !!only || choices.some((c) => !c.inbound && props.populated?.includes(c.property)),
+    () => !!resume || !!only || choices.some((c) => !c.inbound && props.populated?.includes(c.property)),
   );
   useEffect(() => {
     const restore = () => {
-      const { hash, pathname } = props.currentHref
-        ? new URL(props.currentHref, 'https://rezics.invalid')
-        : window.location;
-      if (!hash.startsWith('#work-parts?') || !pathname.includes('/subjects/' + props.id + '/')) return;
-      const target = connectionReturnWindow(hash.replace('#work-parts?', '#connections?'));
-      if (target && choices.some((c) => c.key === target.stream)) {
+      const target = workReturn(props);
+      if (target) {
         setResume(target);
         setOpen(true);
       }
@@ -426,6 +444,7 @@ function ListRegion(props: Scope) {
 
 export function WorkConnections(props: Props) {
   const session = useSession();
+  const overview = useContext(OverviewContext);
   if (!props.release) return null;
   const choices = workLists(props.release, props.type, props.locale, props.only);
   if (!choices.length) return null;
@@ -449,6 +468,12 @@ export function WorkConnections(props: Props) {
         session.csrfToken,
       ])}
       {...props}
+      currentHref={
+        props.currentHref ??
+        (overview?.subject === props.id && overview.currentHref?.includes('#work-parts?')
+          ? overview.currentHref
+          : undefined)
+      }
       choices={choices}
       viewer={viewer}
     />

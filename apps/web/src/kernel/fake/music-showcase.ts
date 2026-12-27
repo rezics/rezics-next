@@ -201,7 +201,59 @@ const preludes = Array.from({ length: 24 }, (_, index) =>
 const recital = item(74, 'schema:MusicAlbum', 'Twenty-four preludes', [
   ...preludes.map((piece, index) => fact('schema:track', piece.id, [position(index + 1)])),
 ]);
+const retrospective = item(76, 'schema:MusicRelease', 'North Quay retrospective', [
+  fact('schema:catalogNumber', 'NQ-025-DL'),
+  date('2025-05-17'),
+  fact('wdt:P437', id(21)),
+  fact('schema:recordLabel', id(12)),
+  fact('schema:track', recordings[0]!.id, [position(1), snak('wdt:P642', id(57))]),
+  ...preludes.slice(0, 19).map((piece, i) => fact('schema:track', piece.id, [position(i + 2)])),
+  fact('schema:track', recordings[0]!.id, [position(21), snak('wdt:P642', id(58))]),
+]);
+// The same scene has a composition credit in one cut and an identified take in another.
+const cue = (n: number, target: string, time: string, scene: string, cut: string, credit: string) => {
+  const placement = fact('rezics:usesMusic', target, [
+    position(n),
+    snak('wdt:P642', id(200 + n)),
+    snak('rezics:timecode', time),
+    snak('rezics:chapterLocator', scene),
+    snak('rezics:musicUse', n === 13 ? 'ending' : 'background'),
+    snak('rezics:versionConstraint', cut),
+    ...(credit ? [snak('wdt:P1932', credit)] : []),
+  ]);
+  placement.references = credit
+    ? [
+        {
+          hash: 'cue-' + n,
+          parts: [
+            snak('schema:name', { language: 'en', text: 'The last crossing · ' + cut + ' cue sheet' }),
+            snak('schema:pagination', String(n)),
+          ],
+        },
+      ]
+    : [];
+  return placement;
+};
+const crossing = item(75, 'schema:Episode', 'The last crossing', [
+  cue(1, composition.id, '04:12', 'Leaving the quay', 'Broadcast cut', ''),
+  cue(2, recordings[0]!.id, '04:12', 'Leaving the quay', 'Festival cut', 'Mina Kato & the Harbour Ensemble'),
+  cue(3, early.id, '09:30', 'The empty terminal', 'Broadcast cut', 'Mina Kato'),
+  ...recordings
+    .slice(1)
+    .map((track, index) =>
+      cue(
+        index + 4,
+        track.id,
+        String(12 + index * 3) + ':00',
+        'Crossing the bay',
+        'Festival cut',
+        'The Harbour Ensemble',
+      ),
+    ),
+  cue(13, recordings[0]!.id, '42:18', 'End credits', 'Festival cut', 'Mina Kato & the Harbour Ensemble'),
+]);
 export const musicSubjects = {
+  crossing,
   recital,
   album,
   reissue,
@@ -218,6 +270,7 @@ export const musicSubjects = {
   instrument,
 };
 const items = [
+  crossing,
   recital,
   ...preludes,
   composition,
@@ -236,6 +289,7 @@ const items = [
   sparse,
   songbook,
   ...editions,
+  retrospective,
   ...recordings,
   venue,
   event,
