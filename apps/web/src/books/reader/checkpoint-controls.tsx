@@ -25,6 +25,7 @@ export type HostedBookCheckpointControlsProps = {
     href: string;
     title: string;
     description?: string;
+    contentsCue?: string;
     details?: ReactNode;
     reveal?: (keyboard: boolean) => boolean;
     destination: CheckpointDestination | null;
@@ -264,7 +265,12 @@ export function HostedBookCheckpointControls({
             )}
           </a>
         ) : null}
-        {!chapter && resume ? <bdi className="min-w-0 text-sm">{resume.title}</bdi> : null}
+        {!chapter && resume ? (
+          <span className="ms-2 min-w-0 text-sm wrap-anywhere">
+            <bdi>{resume.title}</bdi>
+            {resume.contentsCue && <span className="text-muted-foreground"> · {resume.contentsCue}</span>}
+          </span>
+        ) : null}
         {withheld && publicContentsHref ? (
           <a
             href={publicContentsHref}
