@@ -86,6 +86,13 @@ and confirm the second draft now comes first. Only destination creation receives
 source preview gets occurrence IDs and a revision. Cancelling the preview keeps the draft in this visit.
 Try leaving through a work link, then stay. An interrupted save retries the captured command unchanged.
 
+Open **One month later** from the same group. Review the private plan. Choose the hat,
+the box and the extra drawing. The preview should put the box first and the new drawing
+between the old readings. Verify the reader's questions on either side of a blank field.
+Compare the result with **Earlier seminar**, where the saved link alone cannot pair items.
+In **Revision during confirmation**, keep the edited question available after the refusal.
+The reader has to resolve the missing selection before previewing again.
+
 A visitor can choose Follow and sign in for the named collection. Keep the reading address through that
 prompt. Members use the live Follow control. When opening a Subject from a collection, keep the validated
 Back to collection link above the work, including on companion views. On return visibly mark the exact
