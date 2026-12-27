@@ -286,7 +286,7 @@ export type EditableCollectionPage = Omit<CollectionPageData, 'memberCount'> &
     /** Public visibility can be shown without granting owner controls. */
     disclosedVisibility?: 'public' | 'unlisted';
     /** The native owner read includes attribution only while the source is currently disclosed. */
-    copiedFrom?: { id: string; title: string };
+    copiedFrom?: { id: string; title: string; canReview?: boolean };
   };
 
 export type CollectionPolicyPage = Partial<
@@ -665,7 +665,13 @@ export async function loadEditableCollectionPage(
     ...(typeof copiedFrom.id === 'string' &&
     collectionCopyId.test(copiedFrom.id) &&
     typeof copiedFrom.title === 'string'
-      ? { copiedFrom: { id: copiedFrom.id, title: copiedFrom.title } }
+      ? {
+          copiedFrom: {
+            id: copiedFrom.id,
+            title: copiedFrom.title,
+            canReview: copiedFrom.canReview === true && curatedCollection.visibility === 'private',
+          },
+        }
       : {}),
     ...(!owner && curatedCollection.visibility !== 'private'
       ? { disclosedVisibility: curatedCollection.visibility }

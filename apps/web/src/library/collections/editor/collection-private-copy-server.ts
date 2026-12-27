@@ -6,6 +6,8 @@ import * as v from 'valibot';
 import { kernelClient } from '../../../kernel/client';
 import type { SessionEnv } from '../../../session/client';
 import { requestCsrfToken, sessionSubject } from '../../../session/request';
+import type { GuideReview } from './collection-guide-review';
+import { collectionMemberOf } from '../../reads';
 import { writeSession } from '../collection-records';
 import {
   captureLibraryEntryRestoreCredential,
@@ -104,7 +106,8 @@ export const previewCollectionPrivateCopy = createServerFn({ method: 'POST' })
         source.revision !== data.sourceRevision ||
         !collectionCopyDigest.test(previewSha256) ||
         members.length !== data.memberIds.length ||
-        members.some(({ id, target }, index) => id !== data.memberIds[index] || !isCollectionTarget(target))
+        new Set(members.map((member) => member.id)).size !== members.length ||
+        members.some(({ id, target }) => !data.memberIds.includes(id) || !isCollectionTarget(target))
       )
         return { state: 'changed' };
 
@@ -162,6 +165,69 @@ export const createCollectionPrivateCopy = createServerFn({ method: 'POST' })
         return { state: 'unavailable' };
 
       return { state: 'created', id: collection.id };
+    } catch {
+      return { state: 'unavailable' };
+    }
+  });
+
+export const readGuideReview = createServerFn({ method: 'POST' })
+  .validator((input: unknown) =>
+    v.parse(
+      v.strictObject({
+        viewer: id,
+        planId: id,
+        sourceCollectionId: id,
+        cursor: v.optional(v.pipe(v.string(), v.minLength(1), v.maxLength(4096))),
+      }),
+      input,
+    ),
+  )
+  .handler(async ({ data }): Promise<{ state: 'ready'; page: GuideReview } | CollectionCopyFailure> => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const actor = await admittedBrowser(getRequest(), data.viewer);
+    if (actor.state !== 'ready') return actor;
+    try {
+      const result = await kernelClient()
+        .collections({ collectionId: data.planId })
+        .get({
+          query: { reviewCopy: true, ...(data.cursor ? { reviewCursor: data.cursor } : {}) },
+          headers: { authorization: actor.authorization },
+          fetch: { cache: 'no-store', redirect: 'manual' },
+        });
+      if (result.status !== 200 || result.error || !result.data) return failure(result.status);
+      const plan = result.data.collection;
+      if (
+        plan.id !== data.planId ||
+        plan.curatorAccountId !== data.viewer ||
+        plan.visibility !== 'private' ||
+        !('copiedFrom' in plan) ||
+        plan.copiedFrom?.id !== data.sourceCollectionId ||
+        !plan.copiedFrom.canReview ||
+        !plan.copiedFrom.review
+      )
+        return { state: 'changed' };
+      const { currentRevision, copiedRevision, readings, others, next } = plan.copiedFrom.review;
+      const selected = readings.map(({ current, personalNote, noteChanged, inPlan, position }) => ({
+        current: current ? collectionMemberOf(current) : null,
+        personalNote,
+        noteChanged,
+        inPlan,
+        position,
+      }));
+      const extra = others.map(collectionMemberOf);
+      const all = [...selected.flatMap((item) => (item.current ? [item.current] : [])), ...extra];
+      if (
+        !readings.length ||
+        readings.length > COLLECTION_PRIVATE_COPY_LIMIT ||
+        others.length > COLLECTION_PRIVATE_COPY_LIMIT ||
+        new Set(all.map((row) => row.id)).size !== all.length ||
+        all.some((row) => !collectionCopyId.test(row.id) || (!row.subject && !row.resource))
+      )
+        return { state: 'unavailable' };
+      return {
+        state: 'ready',
+        page: { planRevision: plan.revision, currentRevision, copiedRevision, readings: selected, others: extra, next },
+      };
     } catch {
       return { state: 'unavailable' };
     }

@@ -18,10 +18,17 @@ const second = { ...exactCollectionShare.duplicate, note: 'How does the narrator
 const replacement = { ...second, note: 'Compare the box with the hat. Who can see inside each drawing?' };
 const previous = '01a17a3b-6d8f-71f2-a0f8-f4ccbb7c7bc7';
 export const previousPath = '/collections/' + previous;
-type Scenario = 'previous' | 'changed' | 'withdrawn' | 'interrupted' | 'ready';
+type ReturnScenario = 'month' | 'access' | 'empty' | 'later' | 'lost' | 'revised' | 'private';
+type Scenario = ReturnScenario | 'previous' | 'changed' | 'withdrawn' | 'interrupted' | 'ready';
 type Copy = { memberIds: string[]; notes?: { memberId: string; note: string }[] };
 let visit:
-  | { scenario: Scenario; revised: boolean; receipt?: string; created?: { title: string; copy: Copy } }
+  | {
+      scenario: Scenario;
+      revised: boolean;
+      receipt?: string;
+      compareReads?: number;
+      created?: { title: string; copy: Copy };
+    }
   | undefined;
 export function prepareAdaptation(scenario: Scenario) {
   return () => {
@@ -31,10 +38,72 @@ export function prepareAdaptation(scenario: Scenario) {
     };
   };
 }
+export const returnsToPlan = (scenario: Scenario) =>
+  !['changed', 'withdrawn', 'interrupted', 'ready'].includes(scenario);
+const extra = {
+  ...first,
+  id: '01a17a3b-6e78-73b5-9efd-f4cc070cc9eb',
+  note: 'Which drawing would you give the narrator today?',
+};
+const savedQuestions = [
+  'Show my pencil sketch to Lina.',
+  'What does Lina see inside my box?',
+  'Ask about the final journey.',
+];
 const current = () =>
-  visit?.revised ? [replacement, ...(visit.scenario === 'withdrawn' ? [] : [first])] : [first, second];
-const source = () => ({ ...guide, revision: visit?.revised ? 2 : 1, memberCount: current().length });
-const saved = () =>
+  visit?.scenario === 'empty'
+    ? []
+    : visit && returnsToPlan(visit.scenario) && visit.scenario !== 'previous'
+      ? visit.revised
+        ? [first, extra]
+        : [replacement, extra, first]
+      : visit?.revised
+        ? [replacement, ...(visit.scenario === 'withdrawn' ? [] : [first])]
+        : [first, second];
+const source = () => ({
+  ...guide,
+  revision:
+    visit && returnsToPlan(visit.scenario) && visit.scenario !== 'previous'
+      ? visit.revised
+        ? 9
+        : 8
+      : visit?.revised
+        ? 2
+        : 1,
+  memberCount: current().length,
+});
+function compare(request: Request, copy?: Copy) {
+  const query = new URL(request.url).searchParams;
+  const link = { id: guide.id, title: guide.title, canReview: true };
+  if (visit?.scenario === 'private') return;
+  if (!visit || !query.has('reviewCopy')) return link;
+  visit.compareReads = (visit.compareReads ?? 0) + 1;
+  if (visit.scenario === 'access' && visit.compareReads === 1) return;
+  const ids = copy?.memberIds ?? [first.id, second.id, exactCollectionShare.absentId];
+  const page = current();
+  const more = visit.scenario === 'later' && !query.has('reviewCursor');
+  const readings = ids.map((id, index) => ({
+    current: page.find((item) => item.id === id) ?? null,
+    personalNote: copy ? (copy.notes?.find((note) => note.memberId === id)?.note ?? null) : savedQuestions[index],
+    position: index + 1,
+    inPlan: true,
+    noteChanged: !copy && id === second.id && !visit?.revised,
+  }));
+  const rank = (item: (typeof readings)[number]) =>
+    item.current ? page.findIndex((row) => row.id === item.current?.id) : page.length;
+  readings.sort((a, b) => rank(a) - rank(b));
+  return {
+    ...link,
+    review: {
+      copiedRevision: copy ? source().revision : 3,
+      currentRevision: source().revision,
+      readings,
+      others: more ? [] : page.filter((row) => !ids.includes(row.id)),
+      next: more ? 'guide-page-two' : null,
+    },
+  };
+}
+const saved = (request?: Request) =>
   visit?.created && {
     ...guide,
     id: destination,
@@ -44,7 +113,7 @@ const saved = () =>
     curator: { id: student, handle: 'jonas', displayName: 'Jonas Lind' },
     visibility: 'private',
     memberCount: visit.created.copy.memberIds.length,
-    copiedFrom: { id: guide.id, title: guide.title },
+    ...(request ? { copiedFrom: compare(request, visit.created.copy) } : {}),
   };
 const base = '/v1' + guidePath;
 const earlier = {
@@ -62,9 +131,20 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1' + previousPath,
     story: ({ request }) => {
-      if (visit?.scenario !== 'previous') return;
+      if (!visit || !returnsToPlan(visit.scenario)) return;
       return request.headers.has('authorization')
-        ? { status: 200, collection: earlier }
+        ? {
+            status: 200,
+            collection:
+              visit.scenario === 'previous'
+                ? earlier
+                : {
+                    ...earlier,
+                    revision: 5,
+                    memberCount: 3,
+                    copiedFrom: compare(request),
+                  },
+          }
         : { status: 404, code: 'not_found' };
     },
   },
@@ -72,11 +152,13 @@ export const routes: FakeRoute[] = [
     method: 'GET',
     path: '/v1' + previousPath + '/members',
     story: ({ request }) => {
-      if (visit?.scenario !== 'previous') return;
+      if (!visit || !returnsToPlan(visit.scenario)) return;
       if (!request.headers.has('authorization')) return { status: 404, code: 'not_found' };
-      const members = ['Show my pencil sketch to Lina.', 'Compare my notes from the school visit.'].map(
-        (note, index) => ({ ...first, id: previous.slice(0, -1) + (8 + index), note }),
-      );
+      const members = (
+        visit.scenario === 'previous'
+          ? ['Show my pencil sketch to Lina.', 'Compare my notes from the school visit.']
+          : savedQuestions
+      ).map((note, index) => ({ ...first, id: previous.slice(0, -1) + (8 + index).toString(16), note }));
       return { status: 200, members, next: null };
     },
   },
@@ -107,12 +189,16 @@ export const routes: FakeRoute[] = [
         copy: Copy & { sourceCollectionId: string; sourceRevision: number };
       };
       if (body.copy?.sourceCollectionId !== guide.id) return;
-      if (!visit.revised && (visit.scenario === 'changed' || visit.scenario === 'withdrawn')) visit.revised = true;
+      if (
+        !visit.revised &&
+        (visit.scenario === 'changed' || visit.scenario === 'withdrawn' || visit.scenario === 'revised')
+      )
+        visit.revised = true;
       if (body.copy.sourceRevision !== source().revision) return { status: 409, code: 'conflict' };
       const receipt = JSON.stringify([request.headers.get('idempotency-key'), body]);
       if (visit.receipt && visit.receipt !== receipt) return { status: 409, code: 'conflict' };
       visit.receipt = receipt;
-      const interrupted = visit.scenario === 'interrupted' && !visit.created;
+      const interrupted = (visit.scenario === 'interrupted' || visit.scenario === 'lost') && !visit.created;
       visit.created ??= body;
       return interrupted ? { status: 503, code: 'unavailable' } : { status: 201, collection: saved() };
     },
@@ -123,7 +209,7 @@ export const routes: FakeRoute[] = [
     story: ({ request }) =>
       visit?.created &&
       (request.headers.has('authorization')
-        ? { status: 200, collection: saved() }
+        ? { status: 200, collection: saved(request) }
         : { status: 404, code: 'not_found' }),
   },
   {

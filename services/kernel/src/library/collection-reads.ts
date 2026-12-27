@@ -69,8 +69,16 @@ import { readingDay, readingTarget } from '@rezics/operations/resource';
 import calendarPage from './collection-reads-calendar.sql';
 import memberPage from './collection-reads-members.sql';
 import copySelectionMembers from './collection-private-copy-selection.sql';
+import {
+  compareSelection,
+  savedSelection,
+  sourceNoteDigest,
+  type CopyReview,
+  type CopySelectionRecord,
+} from './collection-copy-review.ts';
 import copiedFromCollection from './collection-copied-from.sql';
 import {
+  COLLECTION_COPY_LIMIT,
   parseCollectionCopySelection,
   type CollectionCopyPreview,
   type CollectionCopySelection,
@@ -137,7 +145,7 @@ export type CollectionView = CollectionPresentation &
     attribution?: ContributionAttribution;
     generation?: string;
     subjectIds?: string[];
-    copiedFrom?: { id: string; title: string };
+    copiedFrom?: { id: string; title: string; canReview?: boolean; review?: CopyReview };
   };
 
 export type CuratedCollectionView = CollectionView & {
@@ -535,6 +543,7 @@ export function createCollectionReads(
     observation?: { time: AuthoritativeTime; attempt?: CommandAttempt },
     ownerManagement = false,
     includeCopySource = false,
+    reviewOptions?: { languages: readonly string[]; cursor: string | undefined },
   ): Promise<CollectionResourceView> {
     const logical = await builtins.read(viewer, id, 'collection:read', deadline);
     if (logical) {
@@ -548,12 +557,12 @@ export function createCollectionReads(
       deadline,
       async (client, row, account) => ({
         row,
-        copiedFromId: includeCopySource ? await readCopiedFromId(client, row, account, viewer) : null,
+        origin: includeCopySource ? await readCopyOrigin(client, row, account, viewer) : null,
       }),
       observation,
     );
     if (!result) throw notFound();
-    const { row, copiedFromId } = result;
+    const { row, origin } = result;
     if (ownerManagement && (viewer.kind !== 'account' || viewer.accountId !== row.curatorAccountId)) throw notFound();
     const value = await present(viewer, row, deadline, ownerManagement);
     if (
@@ -570,24 +579,127 @@ export function createCollectionReads(
         throw new ProblemError('dependency_unavailable');
       if (page.next === null) value.memberCount = page.members.length;
     }
-    if (copiedFromId === null || value.membershipKind !== 'curated') return value;
+    if (!origin || !origin.id || value.membershipKind !== 'curated') return value;
+    const sourceId = origin.id;
     try {
-      const source = await loadCollection(viewer, copiedFromId, deadline);
+      const source = await loadCollection(viewer, sourceId, deadline);
       if (!source || !isPublicCuratedCopySource(source)) return value;
-      const checkedId = await withReadableCollection(viewer, id, deadline, (client, current, account) =>
-        readCopiedFromId(client, current, account, viewer),
+      const record =
+        row.visibility === 'private' &&
+        actor(viewer) &&
+        (!viewer.requestedBy || viewer.requestedBy === viewer.accountId)
+          ? savedSelection(origin.selection, sourceId, id)
+          : null;
+      const review =
+        record && reviewOptions && actor(viewer)
+          ? await reviewSelection(viewer, row, source, record, reviewOptions, deadline)
+          : undefined;
+      const checked = await withReadableCollection(viewer, id, deadline, (client, current, account) =>
+        current.revision === row.revision && current.visibility === row.visibility
+          ? readCopyOrigin(client, current, account, viewer)
+          : Promise.resolve(null),
       );
-      if (checkedId !== copiedFromId) return value;
-      const disclosed = await loadCollection(ANONYMOUS, copiedFromId, deadline);
+      if (checked?.id !== sourceId) return value;
+      const disclosed = await loadCollection(ANONYMOUS, sourceId, deadline);
       if (!disclosed || !isPublicCuratedCopySource(disclosed) || disclosed.revision !== source.revision) return value;
-      return { ...value, copiedFrom: { id: disclosed.id, title: disclosed.title } };
+      return {
+        ...value,
+        copiedFrom: {
+          id: disclosed.id,
+          title: disclosed.title,
+          ...(record ? { canReview: true } : {}),
+          ...(review ? { review } : {}),
+        },
+      };
     } catch {
       // The source is optional disclosure. The independent Collection remains readable during a source failure.
       return value;
     }
   }
 
-  async function readCopiedFromId(
+  async function reviewSelection(
+    viewer: AccountActor,
+    plan: StoredCollection,
+    source: StoredCollection,
+    record: CopySelectionRecord,
+    options: { languages: readonly string[]; cursor: string | undefined },
+    deadline: number,
+  ) {
+    const routeKey = dependencies.routeKey;
+    if (!routeKey) throw new ProblemError('dependency_unavailable');
+    const binding: CursorBinding = {
+      operation: 'library.collection.members',
+      parameters: { collectionId: source.id, plan: plan.id, revision: source.revision, planRevision: plan.revision },
+    };
+    const route = routeOf(source.id)!;
+    const position = memberPosition(unseal(cursorToken(options.cursor), binding), route, source.orderEpoch);
+    const capture = (collection: StoredCollection, original: boolean) =>
+      withReadableCollection(original ? ANONYMOUS : viewer, collection.id, deadline, async (client, row, account) => {
+        if (
+          row.revision !== collection.revision ||
+          (original
+            ? !isPublicCuratedCopySource(row)
+            : row.visibility !== 'private' || (await readCopyOrigin(client, row, account, viewer))?.id !== source.id)
+        )
+          throw notFound();
+        const paired = await copySelectionMembers.run(client, {
+          route: routeOf(row.id)!,
+          collection_id: row.id,
+          ids: record.pairs.map((pair) => (original ? pair.original : pair.copy)),
+        });
+        const page = original
+          ? await memberPage.run(client, {
+              route,
+              collection_id: source.id,
+              after_ordinal_key: position?.ordinalKey ?? null,
+              after_member_id: position?.memberId ?? null,
+              limit: COLLECTION_COPY_LIMIT + 1,
+            })
+          : [];
+        return { paired, page };
+      });
+    const personalRows = await capture(plan, false);
+    const sourceRows = await capture(source, true);
+    if (!personalRows || !sourceRows) throw notFound();
+    // Release both Collection homes before native resource and catalogue disclosure.
+    const personal = await discloseOccurrences(dependencies, viewer, personalRows.paired, deadline);
+    const page = sourceRows.page.slice(0, COLLECTION_COPY_LIMIT);
+    const rows = [
+      ...sourceRows.paired,
+      ...page.filter((row) => !record.pairs.some((pair) => pair.original === row.id)),
+    ];
+    const visible = await readableMemberTargets(dependencies, viewer, rows.map(memberTarget), deadline);
+    const originals = await discloseOccurrences(
+      dependencies,
+      ANONYMOUS,
+      rows.filter((_, i) => visible[i]),
+      deadline,
+      false,
+      {
+        routeKey,
+        languages: options.languages,
+        async revalidate() {
+          const current = await loadCollection(viewer, source.id, deadline);
+          if (
+            !current ||
+            !isPublicCuratedCopySource(current) ||
+            current.revision !== source.revision ||
+            JSON.stringify(await capture(source, true)) !== JSON.stringify(sourceRows)
+          )
+            throw notFound();
+        },
+      },
+    );
+    if (JSON.stringify(await capture(plan, false)) !== JSON.stringify(personalRows)) throw notFound();
+    const last = page.at(-1);
+    const next =
+      last && sourceRows.page.length > page.length
+        ? encodeCursor(tokens, binding, { epoch: source.orderEpoch + 1, after: [last.ordinalKey, last.id] })
+        : null;
+    return compareSelection(record, source.revision, originals, personal, next);
+  }
+
+  async function readCopyOrigin(
     client: QueryClient,
     row: StoredCollection,
     account: ReadAccount | null,
@@ -608,7 +720,7 @@ export function createCollectionReads(
       id: row.id,
       curator_account_id: viewer.accountId,
     });
-    return source?.id ?? null;
+    return source ?? null;
   }
 
   async function readPrivateCopySelection(
@@ -685,7 +797,12 @@ export function createCollectionReads(
         ...(target.family === 'subject' ? {} : { resource: summaries[nativeIndex++]! }),
       };
     });
-    return { source: current.source, members, previewSha256 };
+    return {
+      source: current.source,
+      members,
+      previewSha256,
+      noteDigests: current.members.map(({ id, note }) => sourceNoteDigest(id, note)),
+    };
   }
 
   async function requireCollectionStructureHistoryAuthority(viewer: AccountActor, id: string, deadline: number) {

@@ -26,9 +26,17 @@ For a [private selection](../../../../docs/library/collections.md#select-from-an
 two occurrences of one target already defeat a target-keyed note map. Source preview and confirmation
 each recheck at most ten selected IDs. Creation already inserts one member per selected occurrence
 and one source attribution. Binding original notes by occurrence adds at most ten map entries and
-10,000 Unicode code points to validate, digest and write in those same inserts. It adds no statements,
-source history, per-note requests or work proportional to the full source. The eleventh selection
-is rejected before lookup.
+10,000 Unicode code points to validate, digest and write in those same inserts. The existing attribution write also records
+the source revision and up to ten ordered pairs of occurrence IDs and source note digests (4 KiB cap).
+No prompt text or previous personal note enters this record. The eleventh selection is rejected before lookup.
+
+An owner [review](collection-copy-review.ts) after a reorder cannot use the destination order or
+the current page as the original selection. On explicit request, read at most ten live keys per side
+and one raw source window of ten plus lookahead. Revalidate the same observations after native
+disclosure. Each capture uses one indexed batch per side and one ordered range, independent of the
+distance between occurrences. Work is O(k log N) for k ≤ 31 plus the ordinary disclosure of at most
+ten personal and twenty source rows. A sealed continuation binds both revisions. One request can
+return zero additional choices and still advance. It never scans ahead for visible results.
 
 ## Collection metadata history
 

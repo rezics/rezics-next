@@ -86,6 +86,7 @@ test('a public Collection subset becomes an independent private copy with curren
       await result(await fixture.send(bob.bearer, 'POST', previewPath, { ...selection, memberIds: tooManyIds }), 400),
     ).toMatchObject({ code: 'invalid_request' });
     const preview = await result<CopyPreview>(await fixture.send(bob.bearer, 'POST', previewPath, selection));
+    expect(preview).not.toHaveProperty('noteDigests');
     expect(preview.source).toEqual({ id: source.id, revision: currentSource.revision, title: sourceTitle });
     expect(preview.members).toEqual([
       { id: first.id, target: { family: 'subject', id: duplicateSubject }, subjectId: duplicateSubject },
@@ -139,7 +140,20 @@ test('a public Collection subset becomes an independent private copy with curren
     for (const { id } of copied) expect([first.id, excluded.id, duplicate.id, last.id]).not.toContain(id);
     expect(
       (await result<CollectionDetail>(await fixture.send(bob.bearer, 'GET', destinationPath))).collection,
-    ).toHaveProperty('copiedFrom', { id: source.id, title: sourceTitle });
+    ).toHaveProperty('copiedFrom', { id: source.id, title: sourceTitle, canReview: true });
+    const reviewPath = destinationPath + '?reviewCopy=true';
+    const reviewed = await result<CollectionDetail>(await fixture.send(bob.bearer, 'GET', reviewPath));
+    expect(reviewed.collection.copiedFrom?.review).toMatchObject({
+      copiedRevision: currentSource.revision,
+      currentRevision: currentSource.revision,
+      readings: [
+        { position: 1, current: { id: first.id }, personalNote: 'Bob’s first reading', noteChanged: false },
+        { position: 2, current: { id: duplicate.id }, personalNote: 'Bob’s second reading', noteChanged: false },
+        { position: 3, current: { id: last.id }, personalNote: null, noteChanged: false },
+      ],
+      others: [{ id: excluded.id }],
+      next: null,
+    });
     expect((await fixture.send(alice.bearer, 'GET', destinationPath)).status).toBe(404);
 
     const { collection: shared } = await result<CollectionDetail>(
@@ -150,7 +164,7 @@ test('a public Collection subset becomes an independent private copy with curren
       }),
     );
     expect(shared).toMatchObject({ title: 'Bob’s revised selection', visibility: 'unlisted' });
-    const foreign = await result<CollectionDetail>(await fixture.send(alice.bearer, 'GET', destinationPath));
+    const foreign = await result<CollectionDetail>(await fixture.send(alice.bearer, 'GET', reviewPath));
     expect(foreign.collection.id).toBe(destination.id);
     expect(foreign.collection).not.toHaveProperty('copiedFrom');
     expect(await members(alice.bearer, sourcePath)).toEqual([first, excluded, duplicate, last]);
@@ -174,7 +188,7 @@ test('a public Collection subset becomes an independent private copy with curren
     });
     expect(await result(await fixture.send(bob.bearer, 'POST', collectionsPath, body, key), 201)).toEqual(created);
 
-    const readback = await result<CollectionDetail>(await fixture.send(bob.bearer, 'GET', destinationPath));
+    const readback = await result<CollectionDetail>(await fixture.send(bob.bearer, 'GET', reviewPath));
     expect(readback.collection).toMatchObject({ id: destination.id, title: shared.title, revision: shared.revision });
     expect(readback.collection).not.toHaveProperty('copiedFrom');
     expect(await members(bob.bearer, destinationPath)).toEqual(copied);
