@@ -33,8 +33,9 @@ kind continuation, expanded recovery or inline facet preview enters this request
 facet options have their own [scoped request](refinement/scoped-refinement.ts).
 
 A full Collection search requests and renders the [Library list page](../library/reads.ts) of
-up to 100 Subjects. Keep the smaller editor and explicit preview limits. A preview may exceed
-its own budget even when the full search fits. The slot count does not guarantee capacity.
+up to 100 Subjects. Keep the smaller editor and explicit preview limits. A preview can exceed
+its own budget even when the full search fits. The page limit counts returned results.
+A [preparing Collection](scoped-search-session.md#check-a-collection-in-progress) can span multiple pages.
 The native plan must authorize the complete curated or sealed population, resolve and
 deduplicate Subjects and apply the predicate and order before pagination. Web takes rows
 and the opaque continuation directly from the response. Never rank a loaded page.
