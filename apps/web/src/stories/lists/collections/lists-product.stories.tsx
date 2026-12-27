@@ -360,8 +360,8 @@ function prepareReading() {
   const club = exactCollectionShareFixture({
     publication: { id: longSerial.revised, label: classicSummary(longSerial.revised).label.value },
     readings: [
-      '[readalong 2027-01-12] Notes from the harbour archive\nWho put the notes together?',
-      '[readalong 2027-01-19] Notes from the harbour archive\nWhat would you keep?',
+      '[readalong 2027-01-12] No. 7 · Afterword\nWho put the notes together?',
+      '[readalong 2027-01-19] No. 7 · Afterword\nWhat would you keep?',
     ],
   }).prepare();
   return () => {

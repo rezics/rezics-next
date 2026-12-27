@@ -3,7 +3,7 @@ import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { BookOpen, ExternalLink } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { m } from '../../../../paraglide/messages.js';
 import { getLocale } from '../../../../paraglide/runtime.js';
 import { collectionViewerActionHref } from '../../../../subject/collection-return';
@@ -120,6 +120,7 @@ function Preparation({
   open: boolean;
   setDirty: (dirty: boolean) => void;
 }) {
+  const input = useRef<HTMLTextAreaElement>(null);
   const [previous, setPrevious] = useState(() =>
     savedSessions()?.find((row) => sessionKey(row) === sessionKey(session)),
   );
@@ -166,6 +167,7 @@ function Preparation({
       <label className="grid gap-1">
         {m.collection_session_question()}
         <Textarea
+          ref={input}
           value={question}
           maxLength={questionLimit}
           autoComplete="off"
@@ -208,6 +210,7 @@ function Preparation({
           <ForgetSession
             row={previous}
             forgotten={() => {
+              input.current?.focus();
               setPrevious(undefined);
               setQuestion('');
               setFinished(false);
