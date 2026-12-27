@@ -46,17 +46,24 @@ function ChallengeVisit({
   const [history, setHistory] = useState(() => [begin(board)]);
   const [view, setView] = useState<'guide' | 'review' | 'blank' | 'compare'>('review');
   const [blank, setBlank] = useState<SubjectBoard>();
-  const [other, setOther] = useState<SubjectBoard>();
-  const [error, setError] = useState(false);
+  const [other, setOther] = useState<{ board: SubjectBoard; filename: string }>();
   const round = history.at(-1)!;
   const draft = round.board;
   const changed = draft !== board;
-  const leave = useAuthoringDeparture(changed, false, 'ranking', () => setOpen(false), undefined, undefined, {
-    title: m.board_preview_discard(),
-    unsaved: m.rank_leave(),
-    pending: m.thread_authoring_leave_pending(),
-    discardAction: m.board_preview_leave(),
-  });
+  const leave = useAuthoringDeparture(
+    changed || history.length > 1,
+    false,
+    'ranking',
+    () => setOpen(false),
+    undefined,
+    undefined,
+    {
+      title: m.board_preview_discard(),
+      unsaved: m.rank_leave(),
+      pending: m.thread_authoring_leave_pending(),
+      discardAction: m.board_preview_leave(),
+    },
+  );
   const { item, peer, cells, pool, prefer, place } = question(round);
   const ids = draft.items.flatMap((entry) => (entry.subjectId ? [entry.subjectId] : []));
   const records = usePreviews(ids);
@@ -79,10 +86,8 @@ function ChallengeVisit({
     setHistory(history.slice(0, -1));
     setView('guide');
   }
-  function compare(value: SubjectBoard) {
-    if (!challengeFormat(value)) return setError(true);
-    setError(false);
-    setOther(value);
+  function compare(value: SubjectBoard, filename: string) {
+    setOther({ board: value, filename });
     setView('compare');
   }
   const creating = view === 'blank';
@@ -103,7 +108,11 @@ function ChallengeVisit({
     <ResponsiveDialog
       open={open}
       title={m.rank_challenge_action()}
-      description={board.title.trim() || boardNames()[board.kind]}
+      description={
+        [m.rank_challenge_action(), m.rank_challenge_answer()].includes(board.title.trim())
+          ? boardNames()[board.kind]
+          : board.title.trim() || boardNames()[board.kind]
+      }
       className="sm:max-w-2xl"
       closeLabel={m.post_sections_close()}
       finalFocus={() => opener.current ?? false}
@@ -155,7 +164,8 @@ function ChallengeVisit({
                   className={option}
                   onClick={() => advance(prefer(true))}
                 >
-                  {name(item)}
+                  <span className="min-w-0">{name(item)}</span>
+                  <span className="ms-auto text-sm text-muted-foreground">{m.board_layout_pool()}</span>
                 </Button>
                 <Button
                   type="button"
@@ -164,7 +174,8 @@ function ChallengeVisit({
                   aria-live="polite"
                   onClick={() => advance(prefer(false))}
                 >
-                  {name(peer)}
+                  <span className="min-w-0">{name(peer)}</span>
+                  <span className="ms-auto text-sm text-muted-foreground">#{cells[0]!.indexOf(peer) + 1}</span>
                 </Button>
               </>
             ) : (
@@ -215,9 +226,9 @@ function ChallengeVisit({
         {view === 'compare' && other ? (
           <>
             <p>
-              {m.rank_challenge_friend()} · {other.title.trim() || boardNames()[other.kind]}
+              {m.rank_challenge_friend()} · <bdi>{other.filename}</bdi>
             </p>
-            <ChallengeComparison board={draft} other={other} name={name} />
+            <ChallengeComparison board={draft} other={other.board} name={name} />
           </>
         ) : null}
         {reviewing || creating ? (
@@ -227,6 +238,7 @@ function ChallengeVisit({
                 {pool.length ? (
                   <Button
                     type="button"
+                    variant={changed ? 'outline' : 'default'}
                     className="ui-control"
                     onClick={() => {
                       if (!item) setHistory([...history.slice(0, -1), begin(draft)]);
@@ -278,14 +290,20 @@ function ChallengeVisit({
                 ) : null}
               </>
             )}
-            <p className="text-muted-foreground">{m.rank_challenge_fields()}</p>
+            <div className="space-y-1 text-muted-foreground">
+              {reviewing && changed ? <p>{m.rank_challenge_resume()}</p> : null}
+              {reviewing && placed > 0 ? (
+                <p className="font-medium text-foreground">{m.rank_challenge_reveal()}</p>
+              ) : null}
+              <p>{m.rank_challenge_fields()}</p>
+            </div>
             {current.kind === 'tier' ? (
               <p>{current.rows.map((_, i) => destinationName(current, i)).join(' › ')}</p>
             ) : null}
             <ol
               tabIndex={0}
               aria-label={titles[view]}
-              className="max-h-[32dvh] divide-y overflow-auto overscroll-contain border-y focus-visible:ring-2 focus-visible:ring-ring"
+              className="max-h-[25dvh] divide-y sm:max-h-[32dvh] overflow-auto overscroll-contain border-y focus-visible:ring-2 focus-visible:ring-ring"
             >
               {standings(current).map((entry) => (
                 <li key={entry.item.key} className="flex min-h-10 items-center justify-between gap-3 px-1 py-2">
@@ -329,8 +347,11 @@ function ChallengeVisit({
             </div>
             {reviewing && placed > 0 ? (
               <div className="flex flex-wrap items-center gap-2 border-t pt-3">
-                <BoardFile label={m.rank_challenge_compare()} onOpen={compare} />
-                {error ? <p role="alert">{m.rank_challenge_format()}</p> : null}
+                <BoardFile
+                  label={m.rank_challenge_compare()}
+                  onOpen={compare}
+                  validate={(value) => (challengeFormat(value) ? undefined : m.rank_challenge_format())}
+                />
               </div>
             ) : null}
           </>

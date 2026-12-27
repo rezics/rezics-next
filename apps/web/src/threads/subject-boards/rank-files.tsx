@@ -15,13 +15,15 @@ export function BoardFile({
   onOpen,
   compact = false,
   label = m.rank_open_file(),
+  validate,
 }: {
-  onOpen: (board: SubjectBoard) => void;
+  onOpen: (board: SubjectBoard, filename: string) => void;
   compact?: boolean;
   label?: string;
+  validate?: (board: SubjectBoard) => string | undefined;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   return (
     <>
@@ -36,12 +38,15 @@ export function BoardFile({
           node.value = '';
           if (!file) return;
           setBusy(true);
-          setError(false);
+          setError(undefined);
           try {
             const board = await importBoardFile(file);
-            if (node.isConnected) onOpen(board);
+            if (!node.isConnected) return;
+            const issue = validate?.(board);
+            if (issue) setError(issue);
+            else onOpen(board, file.name);
           } catch {
-            if (node.isConnected) setError(true);
+            if (node.isConnected) setError(m.rank_file_error());
           } finally {
             if (node.isConnected) setBusy(false);
           }
@@ -59,8 +64,8 @@ export function BoardFile({
         <span className={compact ? 'max-sm:sr-only' : undefined}>{label}</span>
       </Button>
       {error ? (
-        <p className="basis-full text-sm" role="alert">
-          {m.rank_file_error()}
+        <p className="basis-full text-sm" role="alert" ref={(node) => node?.scrollIntoView({ block: 'nearest' })}>
+          {error}
         </p>
       ) : null}
     </>

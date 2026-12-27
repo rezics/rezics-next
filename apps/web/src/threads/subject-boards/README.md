@@ -30,6 +30,34 @@ guest sign-in, it opens the picker without reading device boards. Only the admit
 accept Apply. Publication stays a separate action.
 See the [Rank guide](../../../../../docs/products/community/boards.md) and `pages-rank--` stories.
 
+### Independent challenges
+
+[Comparing two answers](../../../../../docs/research/product-visits/rankchallenge.md)
+requires a fresh pool. In standalone Rank, Challenge accepts a ranking or tier board
+with at least two entries. Both downloads use the existing board file and new occurrence
+keys. Keep only candidate names, Subject IDs and tier labels from the source, plus
+placements in an answer. Strip the original title, notes, formatting and unused layout
+fields. Shuffle before showing the blank file. The sender reviews exactly that order.
+Using tiers for ties on a numbered source changes only the blank file.
+
+Guide each unplaced entry through at most eight binary choices or one tier choice.
+Skip leaves it in the pool. Each step scans at most 200 entries. Retain the last 50
+steps until closing. Adoption is one edit. Save or download retains finished placements
+and unplaced items. Partly narrowed ranges and skip decisions stay in the dialog.
+
+For local comparison, match trimmed NFC labels and Subject IDs together. Block duplicate
+identities on download and exclude ambiguous groups in imported files. Only the current
+board requests previews. Show absences separately from unplaced candidates. Within
+a tier, display order has no weight. Compare each pair placed on both sides once,
+at most 19,900 pairs. Keep counts per entry and scan peers on demand. Search filters
+the union of up to 400 occurrences without changing the totals. Nothing enters the
+published comparison registry, a route, a draft or a saved board on file selection.
+
+Open `pages-rank--challenge` and reverse a choice, skip, review and adopt. Undo on
+the board. In `pages-rank--challenge-disagreements`, inspect Cove and Rowan in turn.
+Check a missing item, an unplaced one and a tier tie. Reopen a partial answer and
+finish it. Retry a malformed comparison file without replacing the local answer.
+
 ### Placing one entry
 
 On a phone, putting the last of 200 entries first by stepping takes 199 edits. That outlasts

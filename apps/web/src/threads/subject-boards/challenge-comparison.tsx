@@ -3,7 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@rezics/ui/shadcn/table';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { compareAnswers, relation, type Match, type Standing } from './challenge-model';
 import { destinationName } from './layout-labels';
@@ -32,23 +32,20 @@ export function ChallengeComparison({
   const [different, filter] = useState(false);
   const [expanded, expand] = useState<Match>();
   const needle = query.trim().normalize('NFC').toLowerCase();
-  const visible = rows.filter(
+  const matching = rows.filter(
     (row) =>
       (!different || row.split || row.reversed || row.yours?.level == null || row.theirs?.level == null) &&
       name(candidate(row)).normalize('NFC').toLowerCase().includes(needle),
   );
-  function cells(row: Match, description: ReactNode) {
-    return (
-      <>
-        <TableCell className={cell}>
-          <span className="block font-medium">{name(candidate(row))}</span>
-          {description}
-        </TableCell>
-        <TableCell className={cell}>{position(board, row.yours)}</TableCell>
-        <TableCell className={cell}>{position(other, row.theirs)}</TableCell>
-      </>
-    );
-  }
+  const visible = expanded
+    ? [
+        expanded,
+        ...rows.filter((row) => {
+          const result = relation(expanded, row);
+          return result === 'split' || result === 'reversed';
+        }),
+      ]
+    : matching;
   return (
     <div className="grid min-w-0 gap-3 text-sm">
       <div className="space-y-1">
@@ -63,14 +60,20 @@ export function ChallengeComparison({
           placeholder={m.board_compare_search()}
           aria-label={m.board_compare_search()}
           value={query}
-          onChange={(e) => search(e.currentTarget.value)}
+          onChange={(e) => {
+            expand(undefined);
+            search(e.currentTarget.value);
+          }}
         />
         <Button
           type="button"
           className="ui-control-sm"
           variant={different ? 'secondary' : 'outline'}
           aria-pressed={different}
-          onClick={() => filter(!different)}
+          onClick={() => {
+            expand(undefined);
+            filter(!different);
+          }}
         >
           {m.board_compare_differences()}
         </Button>
@@ -94,17 +97,18 @@ export function ChallengeComparison({
           <TableBody>
             {visible.map((row) => {
               const selected = expanded === row;
+              const result = expanded && !selected ? relation(expanded, row) : undefined;
               const Icon = selected ? ChevronUp : ChevronDown;
               const key = JSON.stringify([row.yours?.item.key, row.theirs?.item.key]);
               return (
-                <ComparisonGroup
-                  key={key}
-                  row={row}
-                  rows={rows}
-                  selected={selected}
-                  cells={cells}
-                  action={
-                    row.ambiguous ? (
+                <TableRow key={key} className={selected ? 'bg-muted' : undefined}>
+                  <TableCell className={cell}>
+                    <span className="block font-medium">{name(candidate(row))}</span>
+                    {result ? (
+                      <span className="text-xs text-muted-foreground">
+                        {result === 'reversed' ? m.rank_challenge_reverse() : m.rank_challenge_one_tie()}
+                      </span>
+                    ) : row.ambiguous ? (
                       <span className="text-xs">{m.rank_challenge_ambiguous()}</span>
                     ) : row.reversed || row.split ? (
                       <Button
@@ -112,15 +116,23 @@ export function ChallengeComparison({
                         variant="outline"
                         className="ui-control-sm mt-1 h-auto max-w-full px-2 py-1 text-xs whitespace-normal"
                         aria-expanded={selected}
-                        onClick={() => expand(selected ? undefined : row)}
+                        onClick={(event) => {
+                          const button = event.currentTarget;
+                          expand(selected ? undefined : row);
+                          requestAnimationFrame(() => button.scrollIntoView({ block: 'center' }));
+                        }}
                       >
-                        {m.rank_challenge_conflicts({ count: row.reversed + row.split })}
+                        {selected
+                          ? m.rank_challenge_back()
+                          : m.rank_challenge_conflicts({ count: row.reversed + row.split })}
                         <Icon aria-hidden />
                         <span className="sr-only">{name(candidate(row))}</span>
                       </Button>
-                    ) : null
-                  }
-                />
+                    ) : null}
+                  </TableCell>
+                  <TableCell className={cell}>{position(board, row.yours)}</TableCell>
+                  <TableCell className={cell}>{position(other, row.theirs)}</TableCell>
+                </TableRow>
               );
             })}
           </TableBody>
@@ -132,41 +144,5 @@ export function ChallengeComparison({
         ) : null}
       </div>
     </div>
-  );
-}
-
-function ComparisonGroup({
-  row,
-  rows,
-  selected,
-  cells,
-  action,
-}: {
-  row: Match;
-  rows: Match[];
-  selected: boolean;
-  cells: (row: Match, description: ReactNode) => ReactNode;
-  action: ReactNode;
-}) {
-  return (
-    <>
-      <TableRow className={selected ? 'bg-muted' : undefined}>{cells(row, action)}</TableRow>
-      {selected
-        ? rows.map((peer, index) => {
-            const result = relation(row, peer);
-            if (result !== 'reversed' && result !== 'split') return null;
-            return (
-              <TableRow className="bg-muted/50" key={index}>
-                {cells(
-                  peer,
-                  <span className="text-xs text-muted-foreground">
-                    {result === 'reversed' ? m.rank_challenge_reverse() : m.rank_challenge_one_tie()}
-                  </span>,
-                )}
-              </TableRow>
-            );
-          })
-        : null}
-    </>
   );
 }
