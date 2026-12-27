@@ -7,6 +7,7 @@ import { m } from '../../../../paraglide/messages.js';
 import { ResourceIdentifier } from '../../../../resource-identifier';
 import { coverSrc } from '../../../../media/cover-src';
 import { searchSubjectChoices } from '../../../../subject/choice-search';
+import { LibraryDisclosureSummary } from '../../../disclosure-summary';
 import { ViewingVersions } from '../../progress/film-viewings';
 import { readCurrentViewerProgressIndex } from '../../progress/progress-server';
 import type { ProgressIndex } from '../../progress/progress-reads';
@@ -83,7 +84,7 @@ export function Match({
   const invalid = !!date && !parseJournalDateText(date);
   const mismatch = !!movie?.year && !!row.year && movie.year !== Number(row.year);
   useEffect(() => {
-    if (!movie || !reader.current()) return;
+    if (!movie || mismatch || !reader.current()) return;
     const controller = new AbortController();
     const current = () => !controller.signal.aborted && reader.current();
     void readCurrentViewerProgressIndex({
@@ -115,7 +116,7 @@ export function Match({
         if (current()) setPrior(null);
       });
     return () => controller.abort();
-  }, [movie, request, reader]);
+  }, [movie, request, reader, mismatch]);
   function load(cursor?: string) {
     setPrior(undefined);
     requestPage(cursor ? { cursor } : {});
@@ -125,6 +126,7 @@ export function Match({
       <EntityPicker
         inlineResults
         label={m.library_diary_transfer_movie()}
+        placeholder={m.library_diary_transfer_movie()}
         src={coverSrc}
         search={films}
         value={movie ? [movie] : []}
@@ -141,6 +143,7 @@ export function Match({
         </p>
       )}
       {movie &&
+        !mismatch &&
         !prior &&
         (prior === null ? (
           <div role="alert">
@@ -156,9 +159,7 @@ export function Match({
         <>
           {prior.sessions.length ? (
             <details>
-              <summary className="ui-control cursor-pointer underline underline-offset-4">
-                {m.library_diary_transfer_prior()}
-              </summary>
+              <LibraryDisclosureSummary>{m.library_diary_transfer_prior()}</LibraryDisclosureSummary>
               <ul className="divide-y">
                 {prior.sessions.map((session) => (
                   <Earlier key={session.id} reader={reader} row={session} />
@@ -182,16 +183,21 @@ export function Match({
               choose={([next]) => setVersion(next)}
             />
             {!version && (
-              <EntityPicker
-                inlineResults
-                label={m.library_progress_version()}
-                src={coverSrc}
-                search={versions}
-                value={[]}
-                onValueChange={([next]) => setVersion(next)}
-              />
+              <details>
+                <LibraryDisclosureSummary>{m.library_progress_version()}</LibraryDisclosureSummary>
+                <EntityPicker
+                  inlineResults
+                  placeholder={m.library_progress_version()}
+                  label={m.library_progress_version()}
+                  src={coverSrc}
+                  search={versions}
+                  value={[]}
+                  onValueChange={([next]) => setVersion(next)}
+                />
+                <p className="text-muted-foreground">{m.library_progress_version_scope()}</p>
+              </details>
             )}
-            <p className="text-muted-foreground">{m.library_progress_version_scope()}</p>
+            {version && <p className="text-muted-foreground">{m.library_progress_version_scope()}</p>}
           </div>
           <label className="grid gap-1">
             {m.library_diary_film_date()}

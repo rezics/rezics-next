@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@rezics/ui/shadcn/dialog';
@@ -9,6 +9,8 @@ import { useLibraryWorkspaceAdmission } from '../../../application';
 import { ResourceIdentifier } from '../../../../resource-identifier';
 import { readDiaryFile, type Ticket } from './diary-file';
 import { adoptViewing, type Outcome, type Reader, type Selection } from './adoption';
+import { PrivateJournalDraftNavigation } from '../draft-navigation';
+import { usePublicationNoteDraftNavigation } from '../../../publication-note-draft-navigation';
 import { Match, Reference } from './match';
 
 const operations = [
@@ -33,10 +35,14 @@ export function FilmTransfer({ viewer, csrfToken, leave }: Props) {
     [store, value, viewer, csrfToken],
   );
   if (value.subject !== viewer || !value.allowed.every(Boolean) || !reader.current()) return null;
-  return <Transfer key={value.dispatch.join('-')} owner={reader} leave={leave} />;
+  return (
+    <PrivateJournalDraftNavigation>
+      <Transfer key={value.dispatch.join('-')} owner={reader} leave={leave} />
+    </PrivateJournalDraftNavigation>
+  );
 }
 
-function Source({ row }: { row: Ticket }) {
+function Source({ row, detail = false }: { row: Ticket; detail?: boolean }) {
   return (
     <div className="min-w-0 text-start">
       <div className="flex flex-wrap items-baseline gap-x-2">
@@ -45,6 +51,7 @@ function Source({ row }: { row: Ticket }) {
         {row.year}
       </div>
       <div className="text-muted-foreground">
+        {detail && <>{m.library_diary_film_date()} · </>}
         <bdi>{row.watched || m.library_diary_reported_not_reported()}</bdi>
         {row.rewatch && <> · {m.library_diary_transfer_rewatch()}</>}
         {!row.entry ? (
@@ -72,6 +79,7 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
   const reader = useMemo(() => ({ ...owner, current: () => live.current && owner.current() }), [owner]);
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<Ticket[]>();
+  const [name, setName] = useState('');
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
   const [offset, setOffset] = useState(0);
@@ -83,7 +91,8 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
   const [result, setResult] = useState<Outcome>();
   const [receipts, setReceipts] = useState(new Map<number, Receipt>());
   const heading = useRef<HTMLHeadingElement>(null);
-  const opener = useRef<HTMLButtonElement>(null);
+  const opener = useRef<number | null>(null);
+  const list = useRef<HTMLOListElement>(null);
   const lock = useRef(false);
   const filtered = useMemo(
     () =>
@@ -97,16 +106,24 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
   );
   useLayoutEffect(() => {
     if (!open) return;
-    const target = !row && opener.current?.isConnected ? opener.current : heading.current;
-    target?.focus();
-    target?.scrollIntoView({ block: 'nearest' });
+    const target =
+      !row && opener.current ? list.current?.querySelector('li[data-ticket="' + opener.current + '"] button') : null;
+    if (!row) opener.current = null;
+    const focus = target instanceof HTMLButtonElement ? target : heading.current;
+    focus?.focus();
+    focus?.scrollIntoView({ block: 'nearest' });
   }, [row, review, result, open, offset]);
-  useEffect(() => {
-    if (!command || (result && result !== 'uncertain')) return;
-    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-    window.addEventListener('beforeunload', warn);
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [command, result]);
+  const unresolved = !!command && (!result || result === 'uncertain');
+  usePublicationNoteDraftNavigation({
+    identity: reader,
+    state: {
+      active: unresolved,
+      dirty: unresolved,
+      locked: unresolved && busy,
+      journal: unresolved ? (busy ? 'pending' : 'uncertain') : undefined,
+    },
+    discard: back,
+  });
 
   async function preview(file: File) {
     if (lock.current) return;
@@ -116,6 +133,7 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
     const tickets = await readDiaryFile(file).catch(() => undefined);
     if (!reader.current()) return;
     setRows(tickets);
+    setName(file.name);
     setError(!tickets);
     setFilter('');
     setOffset(0);
@@ -154,6 +172,7 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
     setOpen(next);
     if (!next && !uncertain) {
       back();
+      opener.current = null;
       if (receipts.size) void router.invalidate();
     }
   }
@@ -172,23 +191,42 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
             {m.library_destination_close()}
           </Button>
         </div>
-        <DialogDescription>
+        <DialogDescription className={(!row && rows?.length) || (row && !review) ? 'sr-only' : ''}>
           {row ? m.library_diary_transfer_scope() : m.library_diary_transfer_file()}
         </DialogDescription>
         {!row ? (
           <>
-            <Input
-              type="file"
-              className="ui-control"
-              accept=".csv,text/csv"
-              aria-label="diary.csv"
-              disabled={busy}
-              onChange={(event) => {
-                const file = event.target.files?.[0];
-                event.target.value = '';
-                if (file) void preview(file);
-              }}
-            />
+            {rows?.length ? (
+              <div className="flex flex-wrap items-center justify-between gap-x-2">
+                <bdi className="font-medium">{name}</bdi>
+                <Button
+                  variant="outline"
+                  className="ui-control"
+                  onClick={() => {
+                    setRows(undefined);
+                    setName('');
+                    setReceipts(new Map());
+                    if (receipts.size) void router.invalidate();
+                    heading.current?.focus();
+                  }}
+                >
+                  {m.library_progress_address_clear()}
+                </Button>
+              </div>
+            ) : (
+              <Input
+                type="file"
+                className="ui-control"
+                accept=".csv,text/csv"
+                aria-label="diary.csv"
+                disabled={busy}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = '';
+                  if (file) void preview(file);
+                }}
+              />
+            )}
             {error && (
               <p role="alert" className="text-destructive">
                 {m.library_diary_transfer_invalid()}
@@ -198,6 +236,7 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
               <>
                 <Input
                   type="search"
+                  maxLength={512}
                   className="ui-control"
                   placeholder={m.library_diary_transfer_filter()}
                   aria-label={m.library_diary_transfer_filter()}
@@ -234,13 +273,14 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
                   )}
                 </div>
                 {!filtered.length && <p>{m.library_diary_transfer_empty()}</p>}
-                <ol className="divide-y border-t">
+                <ol ref={list} className="divide-y border-t">
                   {filtered.slice(offset, offset + pageSize).map((ticket) => {
                     const receipt = receipts.get(ticket.number);
                     return (
                       <li
                         className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2"
                         key={ticket.number}
+                        data-ticket={ticket.number}
                       >
                         <Source row={ticket} />
                         {receipt ? (
@@ -253,8 +293,8 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
                             <Button
                               className="ui-control"
                               variant="outline"
-                              onClick={(event) => {
-                                opener.current = event.currentTarget;
+                              onClick={() => {
+                                opener.current = ticket.number;
                                 select(ticket);
                               }}
                             >
@@ -272,7 +312,7 @@ function Transfer({ owner, leave }: { owner: Reader; leave: Props['leave'] }) {
         ) : (
           <>
             <div className="border-y py-3">
-              <Source row={row} />
+              <Source row={row} detail />
               {row.logged && (
                 <p className="text-muted-foreground">
                   {m.library_diary_transfer_logged()} · <bdi>{row.logged}</bdi>

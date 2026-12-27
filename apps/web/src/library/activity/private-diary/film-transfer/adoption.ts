@@ -41,6 +41,7 @@ export function adoptViewing(reader: Reader, entry: string, selection: Selection
   const complete = crypto.randomUUID();
   const patch = crypto.randomUUID();
   let id = '';
+  let checked = false;
   let completed = false;
   let patched = false;
   let attempted = false;
@@ -69,6 +70,20 @@ export function adoptViewing(reader: Reader, entry: string, selection: Selection
       }
       if (!current()) return 'uncertain';
       // Do not adopt a later revision, even on replay after an interrupted transfer.
+      if (!checked) {
+        const page = await readProgressSession({ data: { id } });
+        if (!current() || !page.signedIn) return 'uncertain';
+        const row = page.session;
+        if (
+          row.id !== id ||
+          row.subjectId !== movie.id ||
+          row.versionSubjectId !== (version?.id ?? null) ||
+          row.revision !== 1 ||
+          row.state !== 'active'
+        )
+          return 'changed';
+        checked = true;
+      }
       if (!completed) {
         const result = await finishProgressSession({
           headers,
@@ -116,5 +131,5 @@ export function adoptViewing(reader: Reader, entry: string, selection: Selection
       pending = false;
     }
   }
-  return { resume, sessionId: () => id, selection };
+  return { resume, sessionId: () => id };
 }
