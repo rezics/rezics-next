@@ -284,6 +284,7 @@ async function beginPopulation(
         proof?: string | null;
         withdrawal_home?: number | null;
         opened?: string | null;
+        store?: string | null;
         pending?: boolean;
         repaired?: boolean;
       }>({
@@ -323,6 +324,12 @@ async function beginPopulation(
     (!originals || isDeepStrictEqual(ids, originals)) &&
     isDeepStrictEqual(
       original,
-      await read([...new Set(ids)], original.generation, original.withdrawal_home, original.opened, raw),
+      await read(
+        [...new Set(ids)],
+        original.generation,
+        original.withdrawal_home,
+        original.opened,
+        original.store && original.opened ? raw : [],
+      ),
     );
 }

@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, test } from 'bun:test';
 import assert from 'node:assert/strict';
 import type { Pool } from 'pg';
 import { createPool, withBoundedReadConnection } from '../../src/database/pool.ts';
+import { withReadTransaction } from '../../src/semantic/read.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { checkHits } from '../../src/search/disclosure/check.ts';
 import { createCurrentTextMatcher, CURRENT_TEXT_LIMITS } from '../../src/search/disclosure/current-text.ts';
@@ -337,21 +338,39 @@ test('a settled count correction restores fresh Book titles without renewing an 
     assert(typeof candidate === 'string');
     return candidate;
   }
+  async function freshRead() {
+    const trace = observeSql(pool);
+    await ready(query, [created.id], deadline).finally(() => trace.close());
+    const closing = trace.records
+      .filter(({ statement }) => statement.startsWith('/* semantic.terminal-population */'))
+      .at(-1);
+    assert(closing && closing.parameters.length === 10 && typeof closing.parameters[8] === 'string');
+    expect(closing.parameters[6]).toContain(created.id);
+    expect(closing.parameters[9]).toContain(created.id);
+    return closing;
+  }
   const first = await correct(created.statements[property]![0]!.id, 120);
-  const trace = observeSql(pool);
-  await ready(query, [created.id], deadline).finally(() => trace.close());
-  const closing = trace.records
-    .filter(({ statement }) => statement.startsWith('/* semantic.terminal-population */'))
-    .at(-1);
-  assert(closing && closing.parameters[7] !== null);
-  const checkOpening = () => pool.query(closing.statement, [...closing.parameters]);
-  expect((await checkOpening()).rowCount).toBe(1);
-
-  // Re-evaluate the exact FINAL inputs after another full replacement. No timeout or
-  // engine refresh race can explain rejection of the old START by this statement.
+  const before = await freshRead();
   await correct(first, 121);
-  await ready(query, [created.id], deadline);
-  expect((await checkOpening()).rowCount).toBe(0);
+  const after = await freshRead();
+
+  // Keep the same registration and current physical copy for all three decisions.
+  // A completed second edit may serve a fresh START but cannot renew the first one.
+  await withReadTransaction(
+    pool,
+    async (client) => {
+      async function recheck(opening: unknown, raw = after.parameters[9]) {
+        const values = [...after.parameters];
+        values[8] = opening;
+        values[9] = raw;
+        return (await client.query(after.statement, values)).rowCount;
+      }
+      expect(await recheck(after.parameters[8])).toBe(1);
+      expect(await recheck(before.parameters[8])).toBe(0);
+      expect(await recheck(after.parameters[8], [])).toBe(0);
+    },
+    deadline,
+  );
 }, 300_000);
 
 test('native current text keeps cap-plus-one uncertainty through disclosure, Search continuation and prefix', async () => {
