@@ -9,9 +9,33 @@ The first public release focuses on books and hosted novels.
 
 ## Choose a starting point
 
-- For your own work, open [Knowledge](../personal/knowledge.md) at `/knowledge`,
-  [Studio](../creation/studio.md) at `/studio` or [Conversations](../personal/conversations.md)
-  at `/studio/conversations`. Sign in to reach your private work.
+Open **Products** at `/products` or go straight to one of these pages. Use **Help & direct
+links** to copy a starting address in your language. A start link opens a workspace.
+To show someone your own work, use its sharing controls.
+
+| I want to | Start here |
+| --- | --- |
+| Jot down a private thought or open my notebooks | [Notes](../personal/knowledge.md) at `/knowledge` |
+| Write a chapter or resume a manuscript | [Studio](../creation/studio.md) at `/studio` |
+| Review an exported conversation or prepare a branch for sharing | [Dialogue](../personal/conversations.md) at `/studio/conversations` |
+| Check a claim against published passages | [Research](../personal/knowledge.md#follow-the-evidence) at `/knowledge/research` |
+| Compare two catalogue entries | [Compare](../knowledge/analytics.md) at `/catalogue/compare` |
+| Cite a page or recording and build a bibliography | [Cite](../knowledge/cite.md) at `/cite` |
+| Follow or make a reading order | [Lists](../personal/collections.md) at `/collections` |
+| Make a ranking or compare two orders | [Rank](../community/boards.md) at `/rank` |
+| Explore a story map at a particular time | [Worlds](../knowledge/atlas.md) at `/atlases` |
+
+Choose the product name to stay on the main website. When a separate site is available,
+its address appears under the product. Open or copy that address to return directly to
+that site.
+
+If your browser offers installation, open the product in your preferred language first.
+The shortcut returns to its start. Sign in to open private work. A separate product address
+may ask you to sign in again. Files you download and boards saved in one browser stay on
+that device unless you move them.
+
+## Explore the rest of REZICS
+
 - **Home** brings together discoveries, updates from people and works you follow
   and items you can continue. [Tune your feeds](../personal/feeds.md) after signing in.
 - Use [Search](../knowledge/search.md) for a title or ISBN, or **Browse by type**
