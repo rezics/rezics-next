@@ -23,10 +23,11 @@ import { useThreadCreationVisit } from './thread-creation-lifetime';
 import { threadLocation } from './thread-href';
 
 // The composer address can include a Subject, even when the title has yet to be written.
-const publicFetch = ((input, init) =>
+const sampleFetch = ((input, init) =>
   globalThis.fetch(input, {
     ...init,
-    credentials: 'omit',
+    credentials: 'same-origin',
+    redirect: 'error',
     referrerPolicy: 'no-referrer',
     cache: 'no-store',
   })) as typeof fetch;
@@ -158,7 +159,7 @@ function ManagedComparison({
 }) {
   const client = useQueryClient();
   const readers = viewerExposureLifetime(client);
-  const operation = 'realm.discussion_classifications';
+  const operation = 'realm.discussion_search';
   const admission = useOperationAdmission(operation, undefined, true);
   // Choose the route up front. A refusal cannot switch to a broader search or an anonymous sample.
   const publicRead = publicRealm && admission === 'denied';
@@ -199,12 +200,17 @@ function ComparisonPanel({ placeId, title, subjectIds, focusTitle }: Comparison)
   useLayoutEffect(() => () => pending.current?.abort(), []);
 
   async function check() {
-    if (pending.current || !visit.isEditable()) return;
+    if (pending.current || !visit.lifetime || !visit.isEditable()) return;
     const request = new AbortController();
     pending.current = request;
     setResult('loading');
     try {
-      const rows = await readRelatedDiscussions({ data: placeId, signal: request.signal, fetch: publicFetch });
+      const rows = await readRelatedDiscussions({
+        data: placeId,
+        signal: request.signal,
+        headers: { 'x-rezics-reader': visit.lifetime.accountId },
+        fetch: sampleFetch,
+      });
       if (!request.signal.aborted && visit.isEditable()) setResult(rows ? matches(rows, title, subjectIds) : 'failed');
     } catch {
       if (!request.signal.aborted && visit.isEditable()) setResult('failed');
@@ -280,7 +286,11 @@ function ComparisonPanel({ placeId, title, subjectIds, focusTitle }: Comparison)
       {Array.isArray(result) || result === 'failed' ? (
         <div>
           <a
-            href={placeId === PAGE_GLOBAL_CONTEXT ? `/${getLocale()}/discussions` : realmDiscussionsHref(getLocale(), placeId)}
+            href={
+              placeId === PAGE_GLOBAL_CONTEXT
+                ? `/${getLocale()}/discussions`
+                : realmDiscussionsHref(getLocale(), placeId)
+            }
             target="_blank"
             rel="noopener noreferrer"
             aria-describedby={newTab}
@@ -292,12 +302,7 @@ function ComparisonPanel({ placeId, title, subjectIds, focusTitle }: Comparison)
         </div>
       ) : null}
       {result !== 'idle' ? (
-        <Button
-          type="button"
-          variant="secondary"
-          className="ui-control"
-          onClick={resume}
-        >
+        <Button type="button" variant="secondary" className="ui-control" onClick={resume}>
           {m.thread_related_continue()}
         </Button>
       ) : null}

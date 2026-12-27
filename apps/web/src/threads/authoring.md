@@ -56,9 +56,11 @@ is new. Open a result in a new tab to inspect the exact Post with the original l
 editor keeps the unsent text and publication key. **Continue writing** returns focus to the title.
 Editing the title or selected Subjects retires the comparison. Finding a match never blocks Send.
 
-An unfiltered public Board also offers a local comparison of the title and selected Subjects. This
-separate check sends only the place ID and compares up to twenty active public openings and five pins
-on the device. Up to four suggestions can appear. The sample cannot rule out duplicates.
+An unfiltered public Board also offers a local comparison of the title and selected Subjects.
+The [sample read](new-thread-related-read.ts) verifies the signed-in author before requesting up
+to twenty active public openings and five pins. Only the place ID enters the GET address. A changed
+or missing session stops the read. The browser ranks up to four suggestions without sending draft
+text or selected Subjects. The sample cannot rule out duplicates.
 
 A reader entering from Global or a Realm can also choose a Subject from the discussion list. The picker
 appears on demand. Selecting a Subject leads to its [Questions page](../../../../docs/catalogue/community.md#subject-discussion-and-questions)

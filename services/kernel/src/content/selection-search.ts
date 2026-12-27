@@ -4,10 +4,13 @@ import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { routeOf } from '../route/route.ts';
 import { decodeListCursor, encodeListCursor, type ListCursorBinding } from '../tokens/list-cursor.ts';
+import { contentNow } from './adapters/bind.ts';
+import tail from './reply-tail.sql';
 import { MAX_DOCUMENT_BYTES, readCanonicalBody } from './document.ts';
 import type { ReadContext } from './model.ts';
 import { pagePostCandidates } from './post-pages.ts';
 import {
+  readPostMetadata,
   readThreadReplyMetadata,
   snapshot,
   type ContentReadDependencies,
@@ -79,7 +82,7 @@ async function inspect(
       post_id: postId,
       revision_id: post.revisionId,
       sha256: post.sha256,
-      remaining: MAX_DOCUMENT_BYTES,
+      maximum_bytes: MAX_DOCUMENT_BYTES,
     });
     if (!row?.body) unavailable();
     const source = Buffer.from(row.body);
@@ -93,9 +96,17 @@ async function inspect(
   });
   if (!current.value || current.value.revisionId !== post.revisionId || current.anchor.epoch !== epoch) unavailable();
   if (!excerpt) return { bytes };
+  // A reading list can show a placeholder in the ancestry. The Post locator independently
+  // requires the exact read, so never offer a link whose destination is already withheld.
+  let exact: Retained | undefined;
+  const target = await readPostMetadata(deps, thread.id, postId, context, undefined, (finish) => {
+    exact = finish;
+  });
+  if (!target.value || !exact) return { bytes };
+  if (target.value.revisionId !== post.revisionId || target.anchor.epoch !== epoch) unavailable();
   return {
     bytes,
-    retain,
+    retain: exact,
     match: {
       threadId: thread.id,
       title: thread.title,
@@ -105,6 +116,33 @@ async function inspect(
       excerpt,
     },
   };
+}
+
+// Capture a ceiling before leaving the Thread home. Continuous appends cannot starve
+// the next discussion. A short first window already includes its last raw key.
+async function postWindow(
+  deps: ContentReadDependencies,
+  context: ReadContext,
+  threadId: string,
+  after: Key | null,
+  through: Key | null,
+  limit: number,
+) {
+  return snapshot(deps, threadId, context, async (client) => {
+    const page = await pagePostCandidates(client, { threadId, after, limit });
+    const last =
+      page.nextKey && !through
+        ? (await nativeSourceQuery(client, tail, { route: routeOf(threadId)!, thread_id: threadId, limit: 1 }))[0]
+        : undefined;
+    const high = through ?? (last?.at ? { id: last.id, at: last.at } : page.candidates.at(-1));
+    if (!high) unavailable();
+    const keys = page.candidates.filter((key) => key.at < high.at || (key.at === high.at && key.id <= high.id));
+    return {
+      keys,
+      high,
+      more: !!page.nextKey && keys.at(-1)?.id !== high.id && keys.length === page.candidates.length,
+    };
+  });
 }
 
 /**
@@ -144,12 +182,13 @@ export async function searchDiscussionSelection(
   let expected = '';
   let index = 0;
   let after: Key | null = null;
+  let through: Key | null = null;
   let epoch = 1;
   let incomplete = false;
   if (input.cursor) {
     const position = await decodeListCursor(deps.tokens, binding, input.cursor, now, profile);
-    if (!position.ok || position.after.length !== 6) throw new ProblemError('invalid_cursor');
-    const [inner, fingerprint, offset, at, id, partial] = position.after;
+    if (!position.ok || position.after.length !== 8) throw new ProblemError('invalid_cursor');
+    const [inner, fingerprint, offset, at, id, partial, highTime, highId] = position.after;
     if (
       typeof inner !== 'string' ||
       typeof fingerprint !== 'string' ||
@@ -157,6 +196,8 @@ export async function searchDiscussionSelection(
       offset < 0 ||
       typeof at !== 'string' ||
       typeof id !== 'string' ||
+      typeof highTime !== 'string' ||
+      typeof highId !== 'string' ||
       (partial !== 0 && partial !== 1)
     )
       throw new ProblemError('invalid_cursor');
@@ -164,11 +205,16 @@ export async function searchDiscussionSelection(
     expected = fingerprint;
     index = offset;
     after = id ? { at, id } : null;
+    through = highId ? { id: highId, at: highTime } : null;
     epoch = position.epoch;
     incomplete = partial === 1;
   }
 
+  const wallTime = deps.deadlineNow ?? contentNow;
+  const started = wallTime();
   const page = await read(cursor || undefined);
+  // Leave time to repeat the source read and close exact hits. A sparse step must advance.
+  const scanUntil = context.deadline - Math.max((context.deadline - started) / 3, wallTime() - started);
   const fingerprint = identity(page);
   if (expected && (expected !== fingerprint || index >= page.discussions.length))
     throw new ProblemError('invalid_cursor');
@@ -177,18 +223,18 @@ export async function searchDiscussionSelection(
   const retained: Retained[] = [];
   let remaining = POST_LIMIT;
   let bytes = 0;
+  const full = () =>
+    bytes >= MAX_DOCUMENT_BYTES || matches.length === HIT_LIMIT || (remaining < POST_LIMIT && wallTime() >= scanUntil);
   scan: for (; index < page.discussions.length; index++) {
     const thread = page.discussions[index]!;
     // Start each document with capacity for one maximum-sized body, including after a sparse step.
-    if (!remaining || bytes >= MAX_DOCUMENT_BYTES || matches.length === HIT_LIMIT) break;
-    const start: Key | null = after;
-    const keys = await snapshot(deps, thread.id, context, (client) =>
-      pagePostCandidates(client, { threadId: thread.id, after: start, limit: remaining }),
-    );
-    if (start && epoch !== keys.anchor.epoch) throw new ProblemError('invalid_cursor');
+    if (!remaining || full()) break;
+    const keys = await postWindow(deps, context, thread.id, after, through, remaining);
+    if (after && epoch !== keys.anchor.epoch) throw new ProblemError('invalid_cursor');
     epoch = keys.anchor.epoch;
-    for (const key of keys.value.candidates) {
-      if (bytes >= MAX_DOCUMENT_BYTES || matches.length === HIT_LIMIT) break scan;
+    through = keys.value.high;
+    for (const key of keys.value.keys) {
+      if (full()) break scan;
       const result = await inspect(deps, context, thread, key.id, epoch, includeOpenings, phrase);
       remaining--;
       after = key;
@@ -199,8 +245,9 @@ export async function searchDiscussionSelection(
         retained.push(result.retain);
       }
     }
-    if (keys.value.nextKey) break;
+    if (keys.value.more) break;
     after = null;
+    through = null;
   }
 
   if (matches.length) {
@@ -228,6 +275,8 @@ export async function searchDiscussionSelection(
               after?.at ?? '',
               after?.id ?? '',
               Number(incomplete),
+              through?.at ?? '',
+              through?.id ?? '',
             ],
           },
           now,
