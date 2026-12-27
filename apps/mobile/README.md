@@ -56,6 +56,10 @@ Verify that association separately with `adb shell pm get-app-links com.rezics.m
 
 ## Recover a failed chapter load
 
+The [local page](native-assets/index.html) embeds its mark, typeface and
+[shared styles](../../packages/ui/README.md#pages-outside-the-app) so it can load without a network request.
+Leave space for the system insets and keep the primary action in reach with large text.
+
 A hosted request can start online and fail after the network drops. The packaged error page keeps one
 retry link. For an exact chapter while offline, Android checks the packaged reader and looks for that
 specific download. The page receives the route locale and an availability flag. It gets no chapter

@@ -1084,6 +1084,7 @@ function registerShell() {
   const files = new Map<string, [file: string, mediaType: string]>([
     [shellUrl, ['shell.html', 'text/html; charset=utf-8']],
     [`${shellOrigin}/shell.css`, ['shell.css', 'text/css; charset=utf-8']],
+    [`${shellOrigin}/manrope.woff2`, ['manrope.woff2', 'font/woff2']],
     [`${shellOrigin}/shell.js`, ['shell.js', 'text/javascript; charset=utf-8']],
   ]);
   protocol.handle(shellScheme, (request) => {

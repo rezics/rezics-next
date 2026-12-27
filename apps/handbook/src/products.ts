@@ -20,6 +20,7 @@ export const products = [
       'knowledge/catalogue',
       'knowledge/search',
       'knowledge/sources',
+      'knowledge/cite',
       'knowledge/wiki',
       'knowledge/geo',
       'knowledge/atlas',

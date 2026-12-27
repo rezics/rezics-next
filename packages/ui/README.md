@@ -12,6 +12,16 @@ with commands or `bun run guide picker` for search. Start with the Web owner for
 and permissions. Use `@rezics/ui/<name>` for shared presentation and `@rezics/ui/shadcn/<name>` for a base control.
 Import the theme from `@rezics/ui/styles.css`. The package root has no component exports.
 
+### Pages outside the app
+
+The [Desktop shell](../../apps/desktop/src/shell.html) and [Android recovery page](../../apps/mobile/native-assets/index.html)
+need to open before Web can load. Their [shared CSS](src/native-page.css) styles ordinary HTML.
+[Brand tools](../brand-tools/native-page.mjs) reads the light, dark and language declarations from
+[the Web theme](src/styles.css) at packaging time. Keep action labels, availability and focus in the host.
+Like the [Chromium network error page](https://chromium.googlesource.com/chromium/src/+/main/components/neterror/resources/neterror.html),
+both pages bring their own assets. They leave browser zoom available. Check that the primary action remains
+legible offline and that an unavailable chapter offers a retry without implying the copy is on the device.
+
 ### Fixed choices
 
 Use [ChoiceField](src/patterns/choice-field.tsx) for one string from a known list. Give a clearable
