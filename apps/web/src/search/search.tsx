@@ -146,7 +146,7 @@ import { conditionConceptSuggestionFilter } from './condition-concept-model';
 import { createFilterDraft, resetFilterDraft } from './filter-draft-reset';
 import { filterApplicationCopy } from './filter-application-copy';
 import { useFilterSurfaceFocus } from './filter-surface-focus';
-import { assetKindLabel } from '../features/catalogue/asset-codes';
+import { assetValueLabel } from '../features/catalogue/asset-codes';
 import { sheetUnits } from '../features/catalogue/asset-grid';
 import {
   assetCriteria,
@@ -819,10 +819,10 @@ export function SearchPage({
     );
   }
   const addFacet = (key: string, property: string, value: string, remaining: SearchLoaderDeps) => {
+    const assetLabel = assetValueLabel(property, value, locale);
     if (assetTypes && [assetFormat, assetLicence, 'rezics:assetKind'].includes(property)) {
       const text =
-        assetKindLabel(property, value, locale) ??
-        (property === assetLicence ? m.asset_search_licence({}, options) + ' · ' + value : value);
+        assetLabel ?? (property === assetLicence ? m.asset_search_licence({}, options) + ' · ' + value : value);
       add(key, text, remaining, { property, value });
       return;
     }
@@ -864,10 +864,12 @@ export function SearchPage({
       }: ${
         property === RESOURCE_LANGUAGE_PROPERTY
           ? languageLabel?.text.trim() || fallbackValue
-          : label(
-              valueLabels ?? (property === 'type' ? data?.conditionMetadata?.types[value]?.labels : undefined),
-              data?.selectedFacetLabels[property]?.[value]?.text.trim() || fallbackValue,
-            )
+          : property === assetFormat && assetLabel
+            ? assetLabel
+            : label(
+                valueLabels ?? (property === 'type' ? data?.conditionMetadata?.types[value]?.labels : undefined),
+                data?.selectedFacetLabels[property]?.[value]?.text.trim() || fallbackValue,
+              )
       }`,
       remaining,
       { property, value },
@@ -960,13 +962,11 @@ export function SearchPage({
       ...committedState,
       ranges: Object.fromEntries(Object.entries(committedState.ranges ?? {}).filter(([key]) => key !== property)),
     };
-    if (assets?.triangleRange && property === triangles && range.gte === undefined && range.lte !== undefined) {
-      add(
-        'range:' + property,
-        m.asset_search_triangles({}, options) + ' · ' + BigInt(range.lte).toLocaleString(locale),
-        remaining,
-        { property, range },
-      );
+    if (assets?.triangleRange && property === triangles && (range.gte !== undefined || range.lte !== undefined)) {
+      const lower = range.gte === undefined ? undefined : BigInt(range.gte).toLocaleString(locale);
+      const upper = range.lte === undefined ? undefined : BigInt(range.lte).toLocaleString(locale);
+      const bounds = lower && upper ? lower + '–' + upper : lower ? '≥ ' + lower : '≤ ' + upper;
+      add('range:' + property, m.asset_search_triangles({}, options) + ' ' + bounds, remaining, { property, range });
       continue;
     }
     if (bookType && isBookCount(property) && isBookCountRange(range)) {

@@ -218,7 +218,7 @@ export const bookEditions = editionSpecs.map(([name, language, published, pages,
 
 /** In the reading example these three Japanese listings share the Work's title. */
 export const atlasEditions = [
-  { id: bookEditions[12]!.id, description: 'Web serial. Two instalments published online.' },
+  { id: bookEditions[12]!.id, description: 'Web serial. The voyage begins with a blank map.' },
   { id: bookEditions[1]!.id, description: 'Bunko edition. A different opening and an extra chapter.' },
   { id: bookEditions[0]!.id, description: 'First printing. Hardcover only.' },
 ] as const;

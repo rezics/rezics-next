@@ -246,6 +246,7 @@ export const atlasReviewExamples: readonly Example[] = [
     title: 'I wanted more of the station keeper',
     text: 'The only character who checks the timetable twice deserves another chapter. I realised late that the station keeper notices arrivals by what the travellers ask about. If someone asks where the harbour is, they get a different answer from someone who asks whether the ferry is still running. Those brief directions quietly tell us which people have been here before.\n\nThe passage about taking a late message to a neighbour was one of the most effective scenes. Once the keeper decides to leave the station, the things normally held in place by the timetable start happening somewhere else. I wanted to see what that meant the following morning, when everyone would be waiting again.\n\nI liked the illustrations and the mystery, but the people working through their ordinary day gave me most of my reasons to stay.',
     units: 11,
+    aspect: { questionId: reviewQuestions[4].id, units: 4, revision: 1 },
   },
   {
     authorTags: ['voice', 'aloud'],

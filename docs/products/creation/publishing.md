@@ -20,6 +20,9 @@ and serialized novels hosted in REZICS.
    to check the result. Keep the review open if confirmation is interrupted so you can retry
    the same operation.
 
+After publishing or reopening the book in **Works**, choose **Share opening** → **Copy link**.
+Readers can use the link right away. Title searches in Books only find catalogue entries.
+
 ## Correct the opening
 
 In **Book opening**, edit the title, introduction or Subject references and choose **Save draft**.

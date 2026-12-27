@@ -4,6 +4,7 @@ import { cn } from '@rezics/ui/utils';
 import { BookOpen, ChevronDown } from 'lucide-react';
 import { useSubjectBookAction } from '../../../books/reader/subject-action';
 import { hostedBookSubjectHref } from '../../../books/reader/address';
+import { contentsEstimate } from '../../../books/reader/estimates';
 import { readingHref } from '../../../books/reader/reading-destination';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
@@ -42,7 +43,7 @@ export function EditionReadingOptions({
 
 /** The Edition owns the checkpoint. The Work owns the window and statement to return to. */
 function EditionReading({ edition, locale, returnTo, retry }: Reading & { retry(): void }) {
-  const action = useSubjectBookAction(edition, locale);
+  const action = useSubjectBookAction(edition, locale, { includeEstimates: true });
   const o = { locale };
   if (!action)
     return (
@@ -60,6 +61,12 @@ function EditionReading({ edition, locale, returnTo, retry }: Reading & { retry(
 
   return (
     <div className="flex flex-wrap items-center gap-2">
+      {action.estimates && (
+        <p role="status" className="w-full text-sm tabular-nums wrap-anywhere">
+          {m.book_reader_here({}, o)} · {contentsEstimate(action.estimates, locale)}
+          <span className="block text-muted-foreground">{m.literary_edition_estimate_scope({}, o)}</span>
+        </p>
+      )}
       {action.chapter && (
         <a
           href={readingHref(action.chapter, edition, locale, returnTo)}
@@ -76,7 +83,7 @@ function EditionReading({ edition, locale, returnTo, retry }: Reading & { retry(
           'ui-control max-w-full whitespace-normal',
         )}
       >
-        {m.book_reader_contents({}, o)}
+        {m.literary_edition_online_contents({}, o)}
       </a>
     </div>
   );

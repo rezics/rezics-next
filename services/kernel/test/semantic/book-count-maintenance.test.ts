@@ -89,11 +89,16 @@ test('the claiming importer maintains untouched counts until stop or human takeo
         expect(reply.status, JSON.stringify(value)).toBe(status);
         return value as Head & { active: boolean; revision: number };
       }
-      async function visible() {
-        const reply = await request(`${path}?context=${GLOBAL.id}`, undefined, editor.bearer);
+      async function visible(options?: { maintained: string | null }) {
+        const reply = await request(options ? `${path}?includeCountMaintenance=true` : path, undefined, editor.bearer);
         expect(reply.status).toBe(200);
-        const { subject } = (await reply.json()) as { subject: { statements: Record<string, unknown[]> } };
-        return subject.statements[property] ?? [];
+        const page = (await reply.json()) as {
+          subject: { statements: Record<string, unknown[]> };
+          maintainedWordCount?: string;
+        };
+        if (options?.maintained) expect(page.maintainedWordCount).toBe(options.maintained);
+        else expect(page).not.toHaveProperty('maintainedWordCount');
+        return page.subject.statements[property] ?? [];
       }
       return { subject, path, start, proposal, maintain, visible };
     }
@@ -102,9 +107,11 @@ test('the claiming importer maintains untouched counts until stop or human takeo
     const original = first.proposal(1, 1450);
     const pending = await batch(original);
     if (!pending || !('candidate' in pending)) throw new Error('Expected an ordinary pending candidate');
+    expect(await first.visible({ maintained: null })).toEqual([]);
     const opened = await first.maintain(first.start);
     expect(opened).toMatchObject({ subject: first.subject, property, sourceRevision: '1', active: true });
     expect(opened.candidate).not.toBe(pending.candidate);
+    expect(await first.visible({ maintained: opened.candidate })).toMatchObject([{ id: opened.candidate }]);
     const retract = (candidate: string) =>
       ({
         op: 'retract',
@@ -125,6 +132,10 @@ test('the claiming importer maintains untouched counts until stop or human takeo
     expect(updated.head).toBe(opened.head + 1);
     expect(await first.maintain(update, 200, key)).toEqual(updated);
     await first.maintain({ ...first.start, action: 'update', expected: expected(updated) }, 412);
+    const updatedCount = [
+      { id: updated.candidate, value: { content: { amount: '+1600' } }, references: statement.references },
+    ];
+    expect(await first.visible({ maintained: updated.candidate })).toMatchObject(updatedCount);
     const stop = { action: 'stop', source, statement: null, expected: expected(updated) };
     const stopped = await first.maintain(stop);
     expect(stopped).toMatchObject({ candidate: updated.candidate, head: updated.head + 1, active: false });
@@ -133,7 +144,7 @@ test('the claiming importer maintains untouched counts until stop or human takeo
       { action: 'update', source: later.source, statement: later.statement, expected: expected(stopped) },
       412,
     );
-    expect(await first.visible()).toMatchObject([{ id: updated.candidate, value: { content: { amount: '+1600' } } }]);
+    expect(await first.visible({ maintained: null })).toMatchObject(updatedCount);
 
     const second = await book('Q572');
     const initial = await second.maintain(second.start);
@@ -152,9 +163,12 @@ test('the claiming importer maintains untouched counts until stop or human takeo
       { action: 'update', source: proposed.source, statement: proposed.statement, expected: expected(initial) },
       412,
     );
+    expect(await second.visible({ maintained: null })).toMatchObject([
+      { id: manual.candidate, value: { content: { amount: '+1450' } } },
+    ]);
     expect((await patch(manual.candidate, null)).candidate).toBeNull();
     await second.maintain({ ...second.start, source: proposed.source, statement: proposed.statement }, 412);
-    expect(await second.visible()).toEqual([]);
+    expect(await second.visible({ maintained: null })).toEqual([]);
 
     const third = await book('Q573');
     const decision = await batch(third.proposal(1, 1450));

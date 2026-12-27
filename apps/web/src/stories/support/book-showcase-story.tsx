@@ -34,8 +34,8 @@ type Context = { canvasElement: HTMLElement };
 
 export function prepareBookVisit(state: BookScenario, member: boolean) {
   const release = prepareBookShowcase(state);
-  if (state === 'edition-reading') {
-    const closeEditions = prepareAtlasEditions();
+  if (state === 'edition-reading' || state === 'edition-coverage') {
+    const closeEditions = prepareAtlasEditions(state === 'edition-coverage');
     const dispose = prepareFirstChapterSave(...atlasEditions.map(({ id }) => id));
     return () => {
       dispose();
@@ -59,6 +59,7 @@ export function BookStory({
   subject = 'book',
   realm = false,
   reviewQuery,
+  ratingQuestionId,
   relatedCursor,
   fragment = '',
 }: {
@@ -68,6 +69,7 @@ export function BookStory({
   subject?: 'book' | 'edition' | 'serial' | 'series';
   realm?: boolean;
   reviewQuery?: string;
+  ratingQuestionId?: string;
   relatedCursor?: string;
   fragment?: string;
 }) {
@@ -89,6 +91,7 @@ export function BookStory({
     search.set('cursor', relatedCursor);
   }
   if (view === 'reviews' && reviewQuery) search.set('q', reviewQuery);
+  if (view === 'reviews' && ratingQuestionId) search.set('ratingQuestionId', ratingQuestionId);
   const page = (
     <PageStory
       previewNewTabs

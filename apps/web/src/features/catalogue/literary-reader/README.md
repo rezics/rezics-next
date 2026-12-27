@@ -48,9 +48,14 @@ Edition target offers **Reading options**.
 
 Expand one row to resolve its [reading action](../../../books/reader/contents.md). The Edition ID
 scopes both discovery and the reader’s checkpoint. The Work's own action and other editions keep their
-own addresses. A saved release can remain readable after its outline changes. **Contents** opens the
+own addresses. A saved release can remain readable after its outline changes. **Online contents** opens the
 chosen Edition's current publication choices. A print listing or failed lookup leaves the bibliographic
 link available without promising text. Opening a row never saves a position.
+
+For a single confirmed current original, the expanded row can show the [serial estimate](../../../books/reader/contents.md#estimate-an-edition-before-opening-it).
+Try *Japanese editions · catalogue record and online chapters* on page two. The paperback records 120
+chapters in the catalogue and publishes three here. The Web serial has 80 chapters including five extra letters.
+Open the online contents to inspect the actual selection and order.
 
 **Change editions** returns to the Work's original window and statement. Lost access or a missing
 statement uses the ordinary literary return recovery. Browser history retains the actual route through
@@ -84,7 +89,9 @@ Choose two or three distinct displayed editions to compare. Show the selection c
 Align like fields across columns and allow horizontal scrolling within the results on narrow screens.
 Change editions reopens the picker with those choices intact. Only Compare requests the selected editions'
 ordinary pages. The comparison reconfirms the exact inverse membership and uses each current Edition's own
-language, format, publisher, publication date, page count, ISBN and translation credit. If an edition no longer
+language, format, publisher, publication date, page count, ISBN and translation credit. The column and the
+opened book label the holder's own [recorded length](../../pages/recorded-book-length.tsx) as a catalogue
+fact. It can differ from the chapter entries shown or the text published here. If an edition no longer
 matches the work, its column withholds the facts and offers an independent retry. Returning to the work keeps
 the original node, cursor and assertion focus.
 

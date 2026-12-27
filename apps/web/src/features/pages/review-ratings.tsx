@@ -1,5 +1,6 @@
 import { useContext, type ReactNode } from 'react';
 import { BOOK_REVIEW_QUESTION_ID } from '@rezics/composition';
+import { m } from '../../paraglide/messages.js';
 import { PublicRatingFigure } from './public-rating-figure';
 import { ReadingDomainContext } from './reading-overview';
 import { GLOBAL, hasPublicMean, suppliedRatingSources, type RatingSources } from './subject-ratings';
@@ -44,6 +45,7 @@ export function ReviewIntroduction({
 type ReviewRatingsProps = {
   locale: string;
   starFilter?: BookReviewStarFilter | undefined;
+  replacesQuestion?: boolean;
   subjectId: string;
   sources: ReviewSources;
   retryPage?: (source: ReviewRatingSource) => void;
@@ -55,6 +57,7 @@ export function ReviewRatings({
   subjectId,
   locale,
   starFilter,
+  replacesQuestion,
   sources,
   retryPage,
   onOverview,
@@ -101,6 +104,7 @@ export function ReviewRatings({
   }
   const question = sources.question.kind === 'ready' ? sources.question.value : undefined;
   const figure = sources.global.kind === 'ready' ? sources.global.value : undefined;
+  const options = { locale: locale as never };
   const distribution =
     question && figure ? (
       <WorkRatingDistribution
@@ -116,6 +120,14 @@ export function ReviewRatings({
   return status(
     'figure',
     <div id="work-ratings" data-slot="work-ratings" data-presentation="book-community" className="scroll-mt-24">
+      {!onOverview && (
+        <p className="mb-1 text-sm font-medium">
+          {m.prq_global({}, options)} · {m.review_rating_overall({}, options)}
+          {replacesQuestion && (
+            <span className="block font-normal">{m.review_rating_replace_question({}, options)}</span>
+          )}
+        </p>
+      )}
       <WorkRatingSummary mean={headline.mean} count={headline.count} reviewCount={reviewCount} locale={locale}>
         {question && status('global', distribution)}
         {!question && retryPage && status('question')}
