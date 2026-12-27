@@ -8,6 +8,8 @@ import { derivedId, newId, partitionOf, routeOf } from '../../src/route/route.ts
 import { createSubject } from '../../src/semantic/subject.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import { listSubjectGraph } from '../../src/semantic/graph.ts';
+import readAdoption from '../../src/semantic/slots-read-adoption.sql';
+import readKeyedRelations from '../../src/semantic/current-relations-compact.sql';
 import { itemFacts } from '../../src/semantic/item.ts';
 import { labelOrderKey } from '../../src/semantic/link-keys.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
@@ -712,6 +714,11 @@ test('a graph read costs the same whatever the size of the graph beyond its boun
     operation,
     warmup: async (_database, scale) => {
       const measured = await capture(growth, operation);
+      // Each visible branch has an independently adopted slot. Fixed width used
+      // to mask a lookup per branch while the unrelated population grew.
+      const statements = measured.capture.statements;
+      expect(statements.filter((text) => text === readKeyedRelations['~standard'].query.text)).toHaveLength(1);
+      expect(statements).not.toContain(readAdoption['~standard'].query.text);
       coveringCaptures.push({ scale, raw: measured.capture });
     },
   });

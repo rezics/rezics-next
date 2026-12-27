@@ -15,20 +15,23 @@ or scheduling cause. SQL candidate counts are separate readbacks and do not esta
 The live-candidate statement batches `U` JSON keys and point-reads candidate primary keys. When the caller supplies a
 slot, its compact fallback reads the latest `(route, subject, slot, statement)` fact through
 `fact_current_relation_key_seek`; an inverse caller without a slot uses the existing
-`fact_statement_identity` key. One compact statement batches the remaining active keys, point-reads each Subject,
-slot head, exact statement fact and recording revision. The revision lookup uses the existing recording-transaction
-index. Compact disclosure and provenance each use one bounded batch; provenance batches are at most 256 keys and
-source-fence batches at most 100 tuples.
+`fact_statement_identity` key. The [second statement](current-relations-compact.sql)
+batches visible holders and their exact current slots. Compact bodies resolve the recording revision.
+For an expanded Global slot it reads the latest adoption first. Only a replacement explicitly naming
+the requested candidate can supply its rank. At most 32 entries are inspected and one selected body
+is read per key. A version change, a missing adoption or a suppression cannot expose an older head.
 
-For each unique expanded slot, the existing `slotView` reads the current slot head and adoption head, then the
-selected candidates by key. A Context that inherits Global selection also checks at most 32 current acceptance heads.
-This fallback keeps its native per-slot and per-selection limits. Missing current heads do not trigger a history walk.
+Keep `slotView` for other expanded reads, including Context inheritance, display of deprecated
+alternatives and collection of full source evidence. This fallback adds the existing per-slot head,
+adoption, selection and disclosure queries, including up to 32 acceptance points per inherited slot.
 
-The common path uses two SQL statements for live and compact lookup, one for compact disclosure when there are compact
-results, `ceil(U / 256)` provenance statements, and up to `ceil(U / 100)` source-fence statements when candidates have
-external sources. Queries stay on the caller's repeatable-read client; this function opens no connection and adds no
-transaction controls. Expanded fallback adds the existing slot/adoption/selection statements and at most 32
-acceptance point statements per inherited slot. For actual
+For direct matches, count two SQL statements for location and lookup, one shared disclosure of
+matched keyed facts, and up to `ceil(U / 256)` provenance statements. A mismatch between a stored
+target and the supplied target adds one batched redirect lookup for all such originals. A null head
+cannot certify an older redirect. External sources still require fences in groups of at most 100.
+Include audience preparation and record-source collection where applicable. The resolver adds no
+transaction controls. For actual
+page completionFor actual
 page completion, `currentRelationStatements` sends all selected candidates in one keyed current-read statement,
 including the source home on each key. One authoritative partition-metadata batch binds those homes on the same
 repeatable-read snapshot; every SQL locator retains its exact home range. `readAnchoredFences` still opens one checkout
@@ -48,5 +51,5 @@ carry at most 256 route/Subject/candidate/slot UUID tuples. Expanded output carr
 payloads per slot, under the existing statement and qualifier limits. No helper performs an uncharged catalogue scan.
 
 `test/semantic/growth-current-relation-visit.test.ts` captures keyed plans and examined rows at 64, 512 and 4,096
-unrelated Subjects while current keys stay fixed and obsolete revisions on the selected Subject grow. The controller
-runs the native acceptance after integration; source inspection is not recorded as a measured pass.
+unrelated Subjects while current keys stay fixed and obsolete revisions on the selected Subject grow. [Graph growth](../../test/semantic/graph-read.test.ts) also keeps a page of independently
+adopted edges off the per-slot reader. Source inspection alone establishes no measured result.

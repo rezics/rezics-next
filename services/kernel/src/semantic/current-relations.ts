@@ -5,13 +5,14 @@ import { memoizedValue } from '../memoized.ts';
 import { routeOf } from '../route/route.ts';
 import { candidateSources, fencedIds, sourceTuple, type CandidateSource } from './fences.ts';
 import readLiveCandidates from './current-relations-live-candidate.sql';
-import readCompactRelationCandidates from './current-relations-compact.sql';
+import { currentSemanticRecordSourceSet } from './record-source-set.ts';
+import readKeyedRelationCandidates from './current-relations-compact.sql';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
 import { hiddenCandidateKeys, slotView } from './slots.ts';
 import slotsReadHidden from './slots-read-hidden.sql';
 import { readsPrivateStatements, statementAudience } from './statement-disclosure.ts';
 import type { FactRow } from './item.ts';
-import { redirectOf } from './subject-redirect.ts';
+import readLinkRedirects from './read-link-redirects.sql';
 import globalLinkPreviews from './subject-global-link-previews.sql';
 
 export type GlobalRelationPreview = {
@@ -137,11 +138,12 @@ function externalValue(fact: FactRow): string | null {
   return typeof sameAs === 'string' ? sameAs : null;
 }
 
-async function matchesCandidate(
-  client: CommandTransaction,
+/** A different original still needs a same-snapshot redirect to the requested target. */
+function matchesCandidate(
   fact: FactRow,
   candidate: CurrentRelationCandidate,
-): Promise<boolean> {
+  redirects: Map<string, string>,
+): boolean {
   if (fact.kind !== 'statement' || fact.property !== candidate.property || fact.statement_id !== candidate.candidate)
     return false;
   const body = fact.body as {
@@ -151,16 +153,7 @@ async function matchesCandidate(
   const value = body.value;
   const expectedValue = candidate.value ?? (candidate.target === null ? 'somevalue' : 'value');
   if (value?.type !== expectedValue) return false;
-  if (candidate.anyResolvedTarget) {
-    if (value?.type !== 'value') return false;
-  } else if (candidate.target !== null && value?.content !== candidate.target) {
-    if (
-      typeof value?.content !== 'string' ||
-      routeOf(value.content) === null ||
-      (await redirectOf(client, value.content)) !== candidate.target
-    )
-      return false;
-  }
+  if (candidate.anyResolvedTarget && value?.type !== 'value') return false;
   if (!candidate.anyResolvedTarget && candidate.target === null && (candidate.external ?? null) !== externalValue(fact))
     return false;
   if (
@@ -175,6 +168,10 @@ async function matchesCandidate(
     )
   )
     return false;
+  if (!candidate.anyResolvedTarget && candidate.target !== null && value?.content !== candidate.target) {
+    if (typeof value?.content !== 'string' || routeOf(value.content) === null) return false;
+    redirects.set(currentRelationKey(candidate), value.content);
+  }
   return true;
 }
 
@@ -214,6 +211,7 @@ export async function currentRelationFacts(
   if (!valid.length) return facts;
   const held = !readsPrivateStatements() && options.previews ? nativePreviews.get(options.previews) : undefined;
   const native = new Set<string>();
+  const redirects = new Map<string, string>();
   const unresolved = [];
   for (const entry of valid) {
     const { candidate } = entry;
@@ -221,7 +219,7 @@ export async function currentRelationFacts(
     const proved = held?.client === client && held.current.get(key);
     if (proved && candidate.context === GLOBAL_CONTEXT && candidate.slot === proved.slot && candidate.requireRelation) {
       native.add(key);
-      if (!proved.hidden && (await matchesCandidate(client, proved.fact, candidate))) facts.set(key, proved.fact);
+      if (!proved.hidden && matchesCandidate(proved.fact, candidate, redirects)) facts.set(key, proved.fact);
     } else unresolved.push(entry);
   }
   const liveRows = (
@@ -253,9 +251,10 @@ export async function currentRelationFacts(
     );
   });
   const requested = new Map(valid.map((entry) => [currentRelationKey(entry.candidate), entry] as const));
-  const compact = (
+  const keyed = (
     active.length
-      ? await readCompactRelationCandidates.run(client, {
+      ? await readKeyedRelationCandidates.run(client, {
+          selected_only: !options.deprecatedBySelection && !currentSemanticRecordSourceSet(client),
           candidates: active.map(({ candidate, route }) => ({
             route,
             subject_id: candidate.subject,
@@ -272,7 +271,6 @@ export async function currentRelationFacts(
     subject_id: string;
     candidate_id: string;
     visible: boolean;
-    expanded: boolean;
     kind: FactRow['kind'] | null;
     language: string | null;
     property: string | null;
@@ -283,9 +281,9 @@ export async function currentRelationFacts(
     fact_release: string | null;
     fact_revision: number | null;
   }[];
-  const compactKeys = new Set<string>();
+  const keyedFacts = new Set<string>();
   const fallback: typeof valid = [];
-  for (const row of compact) {
+  for (const row of keyed) {
     const candidate = requested.get(
       currentRelationKey({
         subject: row.subject_id,
@@ -295,11 +293,11 @@ export async function currentRelationFacts(
     );
     if (!candidate || !row.visible) continue;
     const key = currentRelationKey(candidate.candidate);
-    if (row.expanded || !row.statement_id) {
+    if (!row.statement_id) {
       fallback.push(candidate);
       continue;
     }
-    compactKeys.add(key);
+    keyedFacts.add(key);
     if (!row.kind || !row.property || !row.operation) continue;
     const fact: FactRow = {
       kind: row.kind,
@@ -311,7 +309,7 @@ export async function currentRelationFacts(
       fact_release: row.fact_release,
       fact_revision: row.fact_revision,
     };
-    if (await matchesCandidate(client, fact, candidate.candidate)) facts.set(key, fact);
+    if (matchesCandidate(fact, candidate.candidate, redirects)) facts.set(key, fact);
   }
 
   if (fallback.length) {
@@ -343,7 +341,7 @@ export async function currentRelationFacts(
       );
       for (const entry of group) {
         const fact = view.facts.find((candidate) => candidate.statement_id === entry.candidate.candidate);
-        if (!fact || !(await matchesCandidate(client, fact, entry.candidate))) continue;
+        if (!fact || !matchesCandidate(fact, entry.candidate, redirects)) continue;
         facts.set(currentRelationKey(entry.candidate), fact);
         if (options.deprecatedBySelection) {
           // slotView has already applied Context inheritance and viewer-specific hiding.
@@ -356,13 +354,25 @@ export async function currentRelationFacts(
     }
   }
 
-  const compactDisclosures = valid.flatMap((entry) => {
+  // Do not release any tentative match before all redirect heads have been resolved.
+  if (redirects.size) {
+    const subjects = [...new Set(redirects.values())];
+    const rows = await readLinkRedirects.run(client, { subjects, routes: subjects.map((id) => routeOf(id)!) });
+    const targets = new Map(rows.map((row) => [row.subject_id, row.target]));
+    for (const [key, original] of redirects) {
+      if (targets.get(original) === requested.get(key)!.candidate.target) continue;
+      options.deprecatedBySelection?.delete(facts.get(key)!);
+      facts.delete(key);
+    }
+  }
+
+  const keyedDisclosures = valid.flatMap((entry) => {
     const key = currentRelationKey(entry.candidate);
-    return compactKeys.has(key) && facts.has(key)
+    return keyedFacts.has(key) && facts.has(key)
       ? [{ route: entry.route, subject_id: entry.candidate.subject, candidate_id: entry.candidate.candidate }]
       : [];
   });
-  const hidden = await hiddenCandidateKeys(client, compactDisclosures);
+  const hidden = await hiddenCandidateKeys(client, keyedDisclosures);
   for (const entry of valid) {
     const key = currentRelationKey(entry.candidate);
     if (hidden.has(`${entry.candidate.subject}\n${entry.candidate.candidate}`)) facts.delete(key);

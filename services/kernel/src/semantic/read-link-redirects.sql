@@ -1,5 +1,5 @@
--- Inbound changes already share one serializable receiving command. Only a
--- current, non-null head forwards a credit. A later null restores the source.
+-- Use the caller's snapshot for all routed originals. Only a current, non-null
+-- head forwards a credit. A later null restores the source.
 SELECT requested.subject_id::text AS subject_id, head.target::text AS target
 FROM unnest(:routes::integer[], :subjects::uuid[]) AS requested(route, subject_id)
 JOIN LATERAL (

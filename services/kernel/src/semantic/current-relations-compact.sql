@@ -20,7 +20,7 @@ WITH input AS MATERIALIZED (
     LIMIT 1
   ) AS subject ON true
 ), candidate_fact AS MATERIALIZED (
-  SELECT source.*, slot_head.operation AS slot_operation,
+  SELECT source.*,
          fact_release.kind AS fact_kind,
          fact_release.language AS fact_language,
          fact_release.property AS fact_property,
@@ -46,7 +46,8 @@ WITH input AS MATERIALIZED (
       -- Other current statements in the same slot still need their own key.
       SELECT slot_head.kind, slot_head.language, slot_head.property, slot_head.statement_id,
              slot_head.operation, slot_head.relation, slot_head.body, slot_head.recorded_transaction_id
-      WHERE slot_head.statement_id = source.candidate_id AND slot_head.kind = 'statement'
+      WHERE slot_head.operation <> 'expand'
+        AND slot_head.statement_id = source.candidate_id AND slot_head.kind = 'statement'
       UNION ALL
       (
         SELECT kind, language, property, statement_id, operation, relation, body, recorded_transaction_id
@@ -64,67 +65,51 @@ WITH input AS MATERIALIZED (
         AND r.route = source.route AND r.subject_id = source.subject_id
       LIMIT 1
     ) AS revision ON true
+    UNION ALL
+    -- An explicitly adopted Global candidate needs neither the other selected bodies
+    -- nor the display-only rejection history. Decide membership at the latest head.
+    SELECT 'statement'::text, NULL::text, c.property, c.candidate_id, 'assert'::text, c.relation,
+           c.statement || jsonb_build_object('rank', selected.entry->>'rank'), c.release, c.revision
+    FROM (
+      SELECT a.mode, a.selection
+      FROM semantic.adoption AS a
+      WHERE :selected_only::boolean AND source.visible AND slot_head.operation = 'expand'
+        AND source.context_id = '00000000-0000-8000-8000-000000000000'::uuid
+        AND a.route = source.route AND a.subject_id = source.subject_id
+        AND a.slot_id = source.slot_id AND a.context_id = source.context_id
+      ORDER BY a.head DESC
+      LIMIT 1
+    ) AS adoption
+    CROSS JOIN LATERAL (
+      SELECT entry
+      FROM jsonb_array_elements(adoption.selection) WITH ORDINALITY AS choice(entry, ordinal)
+      WHERE adoption.mode = 'replace' AND (entry->>'candidate')::uuid = source.candidate_id
+      ORDER BY ordinal
+      LIMIT 1
+    ) AS selected
+    CROSS JOIN LATERAL (
+      SELECT property, candidate_id, relation, statement, release, revision
+      FROM semantic.candidate
+      WHERE route = source.route AND subject_id = source.subject_id
+        AND candidate_id = source.candidate_id AND slot_id = source.slot_id
+      LIMIT 1
+    ) AS c
   ) AS fact_release ON true
+), checked AS (
+  SELECT candidate_fact.*,
+         visible AND (context_id = '00000000-0000-8000-8000-000000000000'::uuid OR NOT defaults_suppress)
+           AND fact_operation = 'assert' AND fact_property = property
+           AND (NOT require_relation OR fact_relation) AS admitted
+  FROM candidate_fact
 )
-SELECT subject_id::text AS subject_id,
-       candidate_id::text AS candidate_id,
-       property AS requested_property,
-       COALESCE(visible, false) AS visible,
-       slot_operation = 'expand' AS expanded,
-       CASE WHEN visible
-                  AND slot_operation IS DISTINCT FROM 'expand'
-                  AND (context_id = '00000000-0000-8000-8000-000000000000'::uuid OR NOT defaults_suppress)
-                  AND fact_operation = 'assert'
-                  AND fact_property = property
-                  AND (NOT require_relation OR fact_relation)
-            THEN fact_kind END AS kind,
-       CASE WHEN visible
-                  AND slot_operation IS DISTINCT FROM 'expand'
-                  AND (context_id = '00000000-0000-8000-8000-000000000000'::uuid OR NOT defaults_suppress)
-                  AND fact_operation = 'assert'
-                  AND fact_property = property
-                  AND (NOT require_relation OR fact_relation)
-            THEN fact_language END AS language,
-       CASE WHEN visible
-                  AND slot_operation IS DISTINCT FROM 'expand'
-                  AND (context_id = '00000000-0000-8000-8000-000000000000'::uuid OR NOT defaults_suppress)
-                  AND fact_operation = 'assert'
-                  AND fact_property = property
-                  AND (NOT require_relation OR fact_relation)
-            THEN fact_property END AS property,
-       CASE WHEN visible
-                  AND slot_operation IS DISTINCT FROM 'expand'
-                  AND (context_id = '00000000-0000-8000-8000-000000000000'::uuid OR NOT defaults_suppress)
-                  AND fact_operation = 'assert'
-                  AND fact_property = property
-                  AND (NOT require_relation OR fact_relation)
-            THEN fact_statement_id END AS statement_id,
-       CASE WHEN visible
-                  AND slot_operation IS DISTINCT FROM 'expand'
-                  AND (context_id = '00000000-0000-8000-8000-000000000000'::uuid OR NOT defaults_suppress)
-                  AND fact_operation = 'assert'
-                  AND fact_property = property
-                  AND (NOT require_relation OR fact_relation)
-            THEN fact_operation END AS operation,
-       CASE WHEN visible
-                  AND slot_operation IS DISTINCT FROM 'expand'
-                  AND (context_id = '00000000-0000-8000-8000-000000000000'::uuid OR NOT defaults_suppress)
-                  AND fact_operation = 'assert'
-                  AND fact_property = property
-                  AND (NOT require_relation OR fact_relation)
-            THEN fact_body END AS body,
-       CASE WHEN visible
-                  AND slot_operation IS DISTINCT FROM 'expand'
-                  AND (context_id = '00000000-0000-8000-8000-000000000000'::uuid OR NOT defaults_suppress)
-                  AND fact_operation = 'assert'
-                  AND fact_property = property
-                  AND (NOT require_relation OR fact_relation)
-            THEN fact_release END AS fact_release,
-       CASE WHEN visible
-                  AND slot_operation IS DISTINCT FROM 'expand'
-                  AND (context_id = '00000000-0000-8000-8000-000000000000'::uuid OR NOT defaults_suppress)
-                  AND fact_operation = 'assert'
-                  AND fact_property = property
-                  AND (NOT require_relation OR fact_relation)
-            THEN fact_revision END AS fact_revision
-FROM candidate_fact;
+SELECT subject_id::text AS subject_id, candidate_id::text AS candidate_id,
+       property AS requested_property, COALESCE(visible, false) AS visible,
+       CASE WHEN admitted THEN fact_kind END AS kind,
+       CASE WHEN admitted THEN fact_language END AS language,
+       CASE WHEN admitted THEN fact_property END AS property,
+       CASE WHEN admitted THEN fact_statement_id END AS statement_id,
+       CASE WHEN admitted THEN fact_operation END AS operation,
+       CASE WHEN admitted THEN fact_body END AS body,
+       CASE WHEN admitted THEN fact_release END AS fact_release,
+       CASE WHEN admitted THEN fact_revision END AS fact_revision
+FROM checked;
