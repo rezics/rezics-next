@@ -15,7 +15,8 @@ import { usePrivateNoteEntry } from '../note-entry';
 import { KnowledgePrivatePage, type KnowledgeInitialDraft } from '../private-page';
 import { publicPasteOrigin } from '../reference-paste';
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
-import { knowledgePublicDisclosure } from '../public-read';
+import { ReferenceTrail } from './reference-trail';
+import { knowledgePublicDisclosure, type KnowledgeReadRequest } from '../public-read';
 import { sharedSourceLimit } from '../public-reference';
 import {
   checkSource,
@@ -32,6 +33,23 @@ import { CitationList, reviewedCitations } from './citation-list';
 import { researchDraft, researchTextLimits } from './draft';
 import { SourceLookup } from './lookup';
 import { findingLabels, ResearchSource } from './source';
+
+function reassess(rows: Source[], next: Source[]) {
+  let changed = -1;
+  for (const [i, row] of next.entries()) {
+    const before = rows[i]?.document;
+    if (
+      row.document &&
+      before &&
+      row.document !== before &&
+      knowledgePublicDisclosure(before) !== knowledgePublicDisclosure(row.document)
+    ) {
+      if (changed === -1) changed = i;
+      delete row.finding;
+    }
+  }
+  return changed;
+}
 
 type Entry = { evidence: string | undefined };
 
@@ -85,6 +103,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   const [conclusion, setConclusion] = useState('');
   const [review, setReview] = useState<VersionCheck[] | null>(null);
 
+  const [tracing, setTracing] = useState(false);
   const [selection, setSelection] = useState<string[] | null>(null);
   const visit = useRef(0);
   const panel = useRef<HTMLElement>(null);
@@ -190,19 +209,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
       }
     }
     const failed = next.findIndex((row) => !row.document);
-    let changed = -1;
-    for (const [i, row] of next.entries()) {
-      const before = rows[i]?.document;
-      if (
-        row.document &&
-        before &&
-        row.document !== before &&
-        knowledgePublicDisclosure(before) !== knowledgePublicDisclosure(row.document)
-      ) {
-        if (changed === -1) changed = i;
-        delete row.finding;
-      }
-    }
+    const changed = reassess(rows, next);
     setBusy(false);
     if (
       index !== undefined &&
@@ -232,6 +239,30 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
       target.current = '[data-review]';
     } else {
       target.current = '[data-source="' + ((index ?? (failed !== -1 ? failed : changed)) + 1) + '"]';
+    }
+  }
+
+  // On return, replace the comparison's public projections without resetting its
+  // input controls or turning a failed live lookup into a new source.
+  async function refreshComparison() {
+    const id = ++visit.current;
+    const next = await Promise.all(sources.map((row) => (row.document ? checkSource(row) : row)));
+    if (visit.current !== id) return;
+    if (reassess(sources, next) !== -1) setNotice(m.research_changed());
+    setSources(next);
+    return next;
+  }
+
+  async function leaveTrail(request?: KnowledgeReadRequest) {
+    setBusy(true);
+    const next = await refreshComparison();
+    if (!next) return;
+    setTracing(false);
+    if (request && next.length < sharedSourceLimit && !duplicate(next, request)) {
+      void check([...next, { request, comment: '' }], next.length);
+    } else {
+      setBusy(false);
+      target.current = next.some((row) => row.document) ? '[data-trace-start]' : '[data-source="1"]';
     }
   }
 
@@ -300,8 +331,12 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
   }
 
   const signIn = websiteSignInHref(returnLink ?? '/' + locale + '/knowledge/research');
-  return (
-    <section ref={panel} className="mx-auto w-full min-w-0 max-w-5xl space-y-6 [overflow-wrap:anywhere]">
+  const comparison = (
+    <section
+      hidden={tracing}
+      ref={panel}
+      className="mx-auto w-full min-w-0 max-w-5xl space-y-6 [overflow-wrap:anywhere]"
+    >
       <header className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <ProductHeading product="research" />
@@ -377,6 +412,18 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
                 {sources.length} / {sharedSourceLimit}
               </span>
             </h2>
+            {!review && sources.some((row) => row.document) && (
+              <Button
+                type="button"
+                data-trace-start
+                variant="outline"
+                className={knowledgeControl}
+                disabled={busy}
+                onClick={() => setTracing(true)}
+              >
+                {m.research_trace_title()}
+              </Button>
+            )}
             {removed && !full && !review && (
               <Button variant="ghost" className={knowledgeControl} data-undo disabled={busy} onClick={undo}>
                 {m.research_undo()}
@@ -463,5 +510,26 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
         </p>
       )}
     </section>
+  );
+  return (
+    <>
+      {comparison}
+      {tracing && (
+        <div className="mx-auto w-full min-w-0 max-w-5xl [overflow-wrap:anywhere]">
+          <ProductHeading product="research" />
+          {busy ? (
+            <p role="status">{m.knowledge_reference_loading()}</p>
+          ) : (
+            <ReferenceTrail
+              sources={sources}
+              refresh={async () => {
+                await refreshComparison();
+              }}
+              close={leaveTrail}
+            />
+          )}
+        </div>
+      )}
+    </>
   );
 }

@@ -104,7 +104,7 @@ export function SourceLink({ url }: { url: string | undefined }) {
   const source = catalogueWebUrl(url);
   return source?.protocol === 'https:' ? (
     <a className={link + ' min-w-0 justify-self-start'} target="_blank" rel="noopener noreferrer" href={source.href}>
-      {m.candidate_source()} ·{' '}
+      <span className="max-w-[40%] shrink-0">{m.candidate_source()} ·</span>
       <bdi className="min-w-0 wrap-anywhere" dir="ltr">
         {source.href}
       </bdi>{' '}

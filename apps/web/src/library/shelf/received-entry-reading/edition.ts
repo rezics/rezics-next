@@ -1,3 +1,4 @@
+import { gameRelease } from '../../playlog';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import type { PersonalLibraryEntry } from '../entries-read';
 import type { ShelfRow } from '../shelf-rows';
@@ -12,7 +13,8 @@ export function shelfEdition(entry: PersonalLibraryEntry) {
 }
 
 function editionDetails(entry: PersonalLibraryEntry, locale: string) {
-  const subject = shelfEdition(entry);
+  const subject =
+    entry.subject?.id === entry.subjectId && entry.subject.type === gameRelease ? entry.subject : shelfEdition(entry);
   if (!subject) return;
   const title = displayLibraryTitle(subject.label, locale).text;
   const description =

@@ -160,10 +160,10 @@ release readiness.
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |
 | [Long-form writing](../apps/web/src/studio/manuscript-contract.md) | Find a phrase in a later saved chapter, then prepare a private reading copy that skips a chapter in between | Saved text and unsaved changes have distinct lifetimes. Publication needs its own review |
-| [Branching stories](../apps/web/src/narrata/README.md) | Try a different answer, compare paths and restore one ending | A trial leaves both the manuscript and reader progress alone |
-| [Worlds](../apps/web/src/atlas/reader.md) | Follow one place across drawings at a chosen time, select an event and go back | A shared location can have several pins. Only events disclosed for that visit belong in its history |
+| [Branching stories](../apps/web/src/narrata/README.md) | Find a broken destination, repair it in the draft and try the route again | A sample playthrough cannot prove that every conditional route reaches an ending |
+| [Worlds](../apps/web/src/atlas/reader.md) | Check whether a reader can discover a transfer on a given day without the station plan | An author’s rehearsal cannot grant access to hidden maps or events |
 | [Public notebooks](knowledge/public-notebooks.md) | Share two to four publications in order. Open the second as a guest and cite the correction alone | The link holds the order. It cannot publish a private parent, follow later edits or undo a withdrawal |
-| [Guide sites](zones/configuration.md#check-a-whole-guide) | Check guest access across saved Zone pages before sending one heading to a reader | Checking one page cannot establish the visibility of the rest. The site owns its audience |
+| [Guide sites](zones/configuration.md#check-a-whole-guide) | Check guest access, search the guide for a passage and open the correct heading on one of two identically named pages | The visitor checks up to 16 published prose pages. A missing page can still hold the answer |
 | [Author letters](feeds.md#author-updates) | Preview a writer by handle, subscribe to original discussion openings and mark one as the last read | A private in-app subscription creates no email list, sending job, follow or alert |
 | [Author pages](../apps/web/src/accounts/public-profile/README.md) | Find earlier published work by a specific account, open a matching comment and return to the results | A work credit cannot establish who wrote a post |
 | [Tables and boards](knowledge/research-table.md) | Add an evidence field, group the board by it and save that view. Reopen the file and inspect the same row in the table | A local file holds 200 records, four custom fields and eight named views. It has no account sync or team editing |
@@ -174,16 +174,16 @@ release readiness.
 
 | Direction | First useful visit | What stays separate |
 | --- | --- | --- |
-| [Anime and manga](../apps/web/src/features/catalogue/manga-reader/README.md#after-the-anime) | Choose catch-up chapters in reading order and the exact volume and chapter to continue with | A reader's plan supplies no evidence of which episodes cover a chapter. Titles stay hidden until requested |
-| [Film journal](library/consumption-diary.md) | Compare completed viewings of the same film, check which cut each used and correct a date | A same-name remake is a different work. A page cannot establish a lifetime viewing count |
-| [Scene music](catalogue/music.md#trace-a-scene-to-an-edition) | Follow a scene and time to a recording, then return to that cue | A title without a recording credit leaves the performance unresolved |
+| [Anime and manga](../apps/web/src/features/catalogue/manga-reader/README.md#after-the-anime) | Inspect possible starting points after an episode. Check the cited overlap and open the exact volume and chapter | An episode can combine distant scenes. A plan alone cannot establish which chapters it covers |
+| [Film journal](library/consumption-diary.md) | Plan a second screening, log the chosen cut, then correct the earlier viewing | A private screening diary and a public review have separate audiences |
+| [Scene music](catalogue/music.md#trace-a-scene-to-an-edition) | Find the second use of a recording in one episode and return to the cue | A composition credit alone cannot establish which performance was heard |
 | [Record collections](research/index/recordings-and-copies.md) | Locate the intended track even if another has the same title, then check copies of that release | A recording can recur on one release. Ownership refers to a particular copy |
-| [Games](catalogue/games.md) | Keep the platform selected, inspect the release and review its packages | The release's languages and the contents of a separate pack answer different questions |
+| [Games](catalogue/games.md) | Switch platforms and return to a particular release with its own play time and progress | Logging play cannot transfer a game save between platforms |
 | [Software alternatives](../apps/web/src/features/catalogue/README.md) | Compare two candidate releases on licence, version and distribution requirements. Follow one value to its evidence | Release facts belong to the selected version. A match cannot establish that an unrecorded feature works |
-| [Model reports](research/index/model-reports.md) | Open a score for an exact release and inspect disagreements in method, metric, unit, direction and conditions | A reported observation cannot establish a comparable result on its own. Public access follows the benchmark owner |
+| [Model reports](research/index/model-reports.md) | Compare two releases for a specific task. Follow the measure, direction, method and conditions behind a reported advantage | Missing or incompatible evidence leaves the decision open. The report runs no model |
 | [Visual novels](catalogue/games.md#choose-a-release-for-a-language-or-patch) | Look for a separate language pack, check the required release and return to the chosen title | A patch listing certifies neither compatibility nor translation quality |
-| [Paper trails](products/personal/knowledge.md) | Follow a cited passage to the revision actually used. Review another version and choose the replacement passage deliberately | A new version alone cannot establish a correction or retraction. External paper discovery needs independent coverage |
-| [Recipes](catalogue/recipes.md#cook-a-different-number-of-servings) | Change the serving count, check the original measures and tick ingredients while cooking | The checklist belongs to the visit. Scaling a recorded quantity makes no substitution or safety judgment |
+| [Paper trails](products/personal/knowledge.md) | Follow two papers to the same disputed source, inspect the exact revision and return to the comparison | Only references in the inspected publications are searchable. A correction can change the conclusion |
+| [Recipes](catalogue/recipes.md#cook-a-different-number-of-servings) | Scale a recipe, save two household versions and compare quantities while cooking | The versions use the same recorded method. The checklist makes no substitution or safety judgment |
 
 ### Choose a client
 

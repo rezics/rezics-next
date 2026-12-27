@@ -107,14 +107,30 @@ private document title is inserted into the writing. A change of reader retires 
 
 Open [Research](../routes/knowledge/research.tsx) at `/knowledge/research` or choose **Compare sources**
 in a published note. Add a link from the public reader or select a published contribution by Subject.
-A live address becomes an exact citation on its first successful public read. Add a cited source to follow
-the evidence one step. Two sources with the same title can have different revisions or passages.
+A live address becomes an exact citation on its first successful public read. Use **Add a cited source** for a direct addition.
+Two sources with the same title can have different revisions or passages.
 Choose a passage to compare its text in context, or follow the title to open the exact reader in a new tab.
 Whole-document previews show the first three visible text blocks. The reader handles images and other
 material outside the text preview. Searching a long document narrows the passage choices locally.
 Only changing the selected passage changes what will be cited. **Add another passage** keeps the
 original assessment and adds a separately checked selection from the same revision. The second picker
 preserves document numbering and omits passages already on the workbench.
+
+**Trace references** follows [outgoing references](../../../../docs/research/product-visits/paperpath.md)
+even when the comparison is full. It considers each selected revision's entire public manifest.
+The same destination document, revision, source digest and optional block form one group.
+Groups shared by more distinct citing revisions appear first, then first encounter in comparison
+and manifest order. Two passages of one revision count once. Each mention keeps its role and
+source attachment. A label belongs to the citing author. Open the source title to see the passage
+in context. Missing targets stay separate and have no destination action. Live links, facts,
+Subjects and conversation messages stay with the ordinary reader.
+
+**Read reference** checks one target anonymously and pins its returned publication for this visit.
+Follow another reference from that reading or add just this selection to the comparison.
+Back checks the previous exact selection again and returns to the same list position when available.
+Retry an interruption there. A missing target requires returning to the citing reading before
+following a newly disclosed link. Returning to the comparison checks its admitted sources again.
+The trail lives only inside this Research visit and never enters a share, sign-in return or draft.
 
 **Check versions and review** checks the current public selection for each admitted document.
 A matching document, revision, publication, source digest and optional block verify the pin.
@@ -174,6 +190,15 @@ time plus the selected passage. Each input is limited to 4,096 characters and th
 to 6,400. Oversized sets must be split explicitly for a combined link. Building the list uses
 only the reviewed set of at most four citations. Before selection, sending two of three meant removing
 and later adding the third again. Changing the output now needs no further reads or assessment edits.
+
+Previously, following another step from four sources required removing one or leaving Research.
+The [reference index](research/reference-index.ts) scans at most four admitted documents
+(2 MiB each, 64 references each), groups at most 256 occurrences and sorts at most 256 groups.
+Search covers all groups before paging by six. After the first step only one inspected body supplies
+the next list. Each step or return to a paper costs one exact read. Four steps keep only addresses
+and list positions including the local filter. At the limit continue in the exact reader.
+Returning to the combined list or comparison costs up to four exact checks. An explicit addition
+also pays the normal add cost. No target prefetch or reverse lookup.
 
 ### Prepare a private research draft from a trusted host
 

@@ -20,30 +20,11 @@ import { useSubjectLabels } from '../subject/public-labels';
 import { Score, reportAddress, reportIdentity } from './report-score';
 import { readBenchmarks } from './api';
 import { DirectoryControls, DirectoryLookups } from './directory-controls';
-import { originName, Remove, CopyBenchmarkLink, SourceLink } from './evidence-controls';
+import { Attribution, difference, direction, Method, mismatchNames, ReportByline } from './report-facts';
+import { ReleaseDecision, ReleasePicker } from './release-decision';
+import { originName, Remove, CopyBenchmarkLink } from './evidence-controls';
 import { openBenchmark, origin, restoreBenchmarkLink, returnedChoices } from './navigation';
 import { columns, date, heading, help, href, link, number, row, type Send } from './shared';
-
-function direction(report: BenchmarkReport) {
-  return report.lowerIsBetter === undefined
-    ? m.benchmark_unspecified()
-    : report.lowerIsBetter
-      ? m.benchmark_lower()
-      : m.benchmark_higher();
-}
-
-function mismatchNames(mismatches: BenchmarkReportComparison['mismatches']) {
-  const fields = {
-    subjectId: m.benchmark_subject(),
-    method: m.benchmark_report_method(),
-    metric: m.benchmark_report_metric(),
-    unit: m.correction_unit(),
-    direction: m.benchmark_direction(),
-    conditions: m.benchmark_conditions(),
-    origin: m.benchmark_external() + ' / ' + m.benchmark_declared(),
-  };
-  return mismatches.map((field) => fields[field]).join(' · ');
-}
 
 function comparisonPreview(first: BenchmarkReport, candidate: BenchmarkReport) {
   const mismatches = benchmarkReportMismatches(first, candidate);
@@ -54,33 +35,6 @@ function comparisonPreview(first: BenchmarkReport, candidate: BenchmarkReport) {
   return releases.size === 1 && candidate.results.length === 1
     ? m.benchmark_between_releases()
     : m.benchmark_report_no_overlap();
-}
-
-function ReportByline({ report }: { report: BenchmarkReport }) {
-  return (
-    <p className={help}>
-      {originName(report.origin)} · <bdi>{report.publisher}</bdi> ·{' '}
-      <time dateTime={report.createdAt}>{date(report.createdAt)}</time>
-      {report.visibility === 'private' && ' · ' + m.library_visibility_private()}
-    </p>
-  );
-}
-
-function Attribution({ report }: { report: BenchmarkReport }) {
-  const citation = catalogueWebUrl(report.citation?.trim());
-  const linkedCitation = citation?.protocol === 'https:';
-  return (
-    <div className="grid min-w-0 gap-1">
-      <ReportByline report={report} />
-      {report.citation && !linkedCitation && (
-        <p className="text-sm">
-          <bdi>{report.citation}</bdi>
-        </p>
-      )}
-      {linkedCitation && citation.href !== catalogueWebUrl(report.source)?.href && <SourceLink url={citation.href} />}
-      <SourceLink url={report.source} />
-    </div>
-  );
 }
 
 function reportSubjects(report: BenchmarkReport) {
@@ -351,33 +305,6 @@ export function ReportDirectory({
   );
 }
 
-function Method({ report, identity }: { report: BenchmarkReport; identity: ReturnType<typeof reportIdentity> }) {
-  return (
-    <div className="grid min-w-0 content-start gap-1">
-      <div className={row + ' [&>a]:text-lg [&>a]:font-semibold'}>
-        {identity.subject(report.subjectId)}
-        <span>{report.method}</span>
-      </div>
-      <p>
-        <bdi>{report.metric}</bdi> (<bdi>{report.unit}</bdi>) · {direction(report)}
-      </p>
-      <p className="whitespace-pre-wrap text-sm">
-        {m.benchmark_conditions()} · <bdi>{report.conditions ?? m.benchmark_unspecified()}</bdi>
-      </p>
-    </div>
-  );
-}
-
-function difference(delta: number, unit: string) {
-  return (
-    <strong className="tabular-nums">
-      {delta > 0 ? '+' : ''}
-      {delta.toLocaleString(getLocale(), { maximumSignificantDigits: 10 })}{' '}
-      <bdi>{unit.trim() === '%' ? m.benchmark_points() : unit}</bdi>
-    </strong>
-  );
-}
-
 function Finding({
   item,
   first,
@@ -481,6 +408,7 @@ function ReportComparison({
           <CopyBenchmarkLink address={href({ view: 'reports', id: first.id, against: second.id })} />
         )}
       </div>
+      <ReleasePicker reports={reports} identity={identity} />
       {compatible && <Method report={first} identity={identity} />}
       {!compatible && (
         <div className="grid min-w-0 grid-cols-2 gap-3 @2xl:grid-cols-3">
@@ -613,6 +541,7 @@ export function ReportDetail({
   reports,
   comparison,
   scoreFor,
+  pair,
   send,
   locked,
 }: {
@@ -620,6 +549,7 @@ export function ReportDetail({
   reports: BenchmarkReport[];
   comparison: BenchmarkReportComparison | undefined;
   scoreFor: string | undefined;
+  pair: [string, string] | undefined;
   send: Send | null;
   locked: boolean;
 }) {
@@ -628,6 +558,16 @@ export function ReportDetail({
   const labels = useSubjectLabels(ids);
   const first = reports[0]!;
   const identity = reportIdentity(ids, labels);
+  if (pair)
+    return (
+      <ReleaseDecision
+        accountId={accountId}
+        reports={reports}
+        comparison={comparison}
+        identity={identity}
+        pair={pair}
+      />
+    );
   if (comparison)
     return (
       <ReportComparison
@@ -676,6 +616,7 @@ export function ReportDetail({
           </a>
         </section>
       )}
+      <ReleasePicker reports={reports} identity={identity} initial={selected?.releaseId} />
       <Method report={first} identity={identity} />
       <Attribution report={first} />
       {!!others.length && (

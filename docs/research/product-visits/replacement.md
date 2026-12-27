@@ -19,7 +19,7 @@ different things. The [release scope](../../scope.md) applies independently.
 | Decision | Smallest change that can reverse it |
 | --- | --- |
 | [Obsidian and Notion backlinks](linkdesk.md) help test which earlier argument a writer meant. Inspect an incoming reference without leaving the draft. | Edit the target. A title match or a reference to an earlier revision cannot establish support for today's wording. |
-| [Memos and flomo imports](transfernotes.md) make a second import as important as the first. Compare a candidate with the saved body. | Two notes have the same first paragraph and different conclusions. An import that silently drops the second would lose work. |
+| [Memos and flomo imports](transfernotes.md) allow a writer to compare a candidate with the saved body. [Large imports](../reading-and-writing/windows-memos.md) expose limits in both archive and repeat handling. | Two notes share the same opening. The first candidate differs at the end, but the next one matches. Checking just the first cannot clear the file for another save. |
 | [Day One and flomo reviews](journal.md) inform a weekly note assembled from chosen days. | Put the oldest item at midnight on page two of a week when clocks change. An automatic summary or a linked photo journal needs more than the dated text. |
 | [Raindrop and the web clipper](../../../apps/browser-extension/README.md#working-with-a-selection) preserve a chosen passage and address for later use. | Replace the article at that address. A citation carries too little to reconstruct what the reader saw. |
 | [Readwise and edition comparison](parallelreading.md) put two saved passages in context. | Two editions use the same chapter title. Opening the other bookmark must still show the right text or its own unavailable state. |
@@ -35,7 +35,7 @@ different things. The [release scope](../../scope.md) applies independently.
 | --- | --- |
 | [Open Library and book discovery](booktrail.md) help distinguish a work from a readable printing. | Search by ISBN and choose an edition with two chapters called Departure. A work-level result alone cannot pick the second. |
 | [Edition requirements](../../../apps/web/src/features/catalogue/README.md#choosing-editions-and-software) leave evidence visible while the reader compares translations. | Omit the translator on one edition. A blank value cannot prove a match or a difference. |
-| [Zotero and citation projects](bibliography.md) help a writer complete a missing credit once per edition. | Cite two pages, then restore a public credit. A correction in the project must never rewrite the catalogue. |
+| [Zotero and local credits](bibliography.md) help prepare a bibliography. [Pasted numbers](../reading-and-writing/windows-citation.md) can outlive that order. | Swap two editions with the same page number. A fresh export alone cannot identify earlier quotations in the manuscript. |
 | [LibraryThing and Koha](../../library/loans.md#returning-one-of-two-copies) make the loan belong to the physical copy. | Change the due date on the second binding. The first receipt must survive the change. |
 | [WeRead, Qidian and Legado](../reading-and-writing/windows-reading.md) distinguish turning a page from changing texts. | Reorder one publication and change catalogues in another. Next has a defined order within a release. Crossing catalogues requires new evidence. |
 | [Ordered guides](../../library/collections.md) let one reader follow another's arrangement. | Repeat a work twice with different notes. The second occurrence must survive reordering and the return from its Subject. |
@@ -49,13 +49,13 @@ different things. The [release scope](../../scope.md) applies independently.
 | Decision | Smallest change that can reverse it |
 | --- | --- |
 | [Studio chapter selection](draftdesk.md) supports a private reading copy. [Windows proof comparison](../reading-and-writing/windows-manuscripts.md) separates its scope from print layout. | Choose chapters 20 and 22, skipping 21. Physical page 21 and the twenty-first chapter have independent numbering. |
-| [Interactive story trials](../../../apps/web/src/narrata/README.md#compare-two-paths-in-one-draft) let a writer try another answer. | Take a second path to the same ending. A successful trial cannot prove the intervening choices work or move a real reader's place. |
-| [World Anvil and Kanka](../../../apps/web/src/atlas/reader.md) inform a visit to one place at one time. | Add a second pin to the same place on another drawing. The earlier visit must not expose future events. |
+| [Branching authoring tools](routeaudit.md) inform the path from finding a dead end to trying a repair. | Hide the only exit behind a condition. A successful trial with another set of choices leaves that route unresolved. |
+| [World Anvil and Kanka](worlddesk.md) inform a reader’s view of one place at one time. | Use two pins for the same place and remove one drawing. Can a visitor still follow the transfer without seeing future events? |
 | [Craft, Obsidian Publish and Quartz](../reading-and-writing/windows-publishing.md) distinguish a living site from an [ordered public selection](anthology.md). | Republish identical words. Following today's public page and following the original publication can give different results. |
-| [GitBook and Notion Sites](../../zones/configuration.md#check-a-whole-guide) make the whole guest path important. | Keep the first page public and remove its linked chapter. A successful home visit no longer establishes a usable guide. |
+| [GitBook and Notion Sites](guidebook.md) make the full guest path important. | Give two pages the same title, then remove the one containing the answer. A successful home visit does not establish search coverage. |
 | [Ghost and author updates](../../feeds.md#author-updates) give the reader a way back to an issue. | Subscribe privately and look for email delivery. An in-app reading marker has no delivery or mailing-list semantics. |
 | [Linktree, ORCID and Mastodon](../../../apps/web/src/accounts/public-profile/README.md) separate a chosen public identity from all activity. | Share two works with the same title and withdraw one. The remaining link must identify the right destination. |
-| [Notion and Baserow](tableviews.md) help one researcher save a view of a personal file. | Put the strongest evidence after row twelve. Filtering only the visible page misses it. Concurrent shared editing needs a different service. |
+| [Notion and Baserow views](tableviews.md) inform a portable private table. A [source note](../reading-and-writing/windows-tables.md) has a separate identity. | Rename one of two identically titled notes. A text field alone cannot recover the correct passage or discover which rows depend on it. |
 | [Discourse placement and classification](../communities/forum-replacement.md) test a discussion through the right place and tags. | Choose a result beyond the first page of both individual lists. Intersecting the two visible pages loses the thread. |
 | [Feedly, Inoreader and FreshRSS](../../feeds.md) separate a saved source from its current page. | Read one writer past a sparse page, switch sources and return. One writer's position says nothing about the other. |
 
@@ -63,16 +63,16 @@ different things. The [release scope](../../scope.md) applies independently.
 
 | Decision | Smallest change that can reverse it |
 | --- | --- |
-| [Anime and manga continuation](../../../apps/web/src/features/catalogue/manga-reader/README.md#after-the-anime) keeps a reader's plan attached to the correct edition. | One episode combines earlier and later chapters. A chapter number or manual plan alone cannot prove complete coverage. |
-| [Letterboxd and the film diary](../../../apps/web/src/library/activity/private-diary/README.md) distinguish watching a cut twice from watching a remake. | Correct the date of the first viewing. Both sessions and their distinct editions must remain recoverable. |
-| [Scene music](../../catalogue/music.md#trace-a-scene-to-an-edition) follows a cue to a recording. | Two performances share a title. A scene that names only the composition leaves the recording unresolved. |
+| [Anime and manga continuation](adaptation.md) keeps a reader's plan attached to the correct edition. | One episode combines earlier and later chapters. A chapter number or manual plan alone cannot prove complete coverage. |
+| [Letterboxd and the film diary](watchlist.md) distinguish watching a cut twice from watching a remake. | Correct the date of the first viewing. Both sessions and their distinct editions must remain recoverable. |
+| [Scene and recording credits](scenetrace.md) let a listener follow an exact take in either direction. | Use the same take twice in one episode. A result grouped only by episode loses the second placement. |
 | [MusicBrainz and Discogs](../index/recordings-and-copies.md) distinguish recording, track position and owned copy. | Put the same recording on two discs. Ownership of one edition cannot identify a track on the other. |
-| [Game editions](../../catalogue/games.md#read-a-game-work-and-its-editions) distinguish a title from its platform and packages. | Install a different platform edition. Its language support and progress require their own evidence. |
+| [Game editions](playlog.md) distinguish a title from its platform and packages. | Install a different platform edition. Its language support and progress require their own evidence. |
 | [AlternativeTo and F-Droid](../../../apps/web/src/features/catalogue/README.md#choosing-editions-and-software) inform a comparison of specific releases. | A package for another operating system satisfies the licence preference. It still leaves the intended installation unresolved. |
-| [Hugging Face and evaluation reports](../index/model-reports.md) preserve the method behind a reported observation. | Change a metric's direction or conditions while keeping the display name. Sorting the numbers alone can reverse the recommendation. |
+| [Hugging Face and evaluation reports](benchmarks.md) preserve the method behind a reported observation. | Change a metric's direction or conditions while keeping the display name. Sorting the numbers alone can reverse the recommendation. |
 | [VNDB and language packages](../../catalogue/games.md#choose-a-release-for-a-language-or-patch) identify which release an add-on names. | List a translation for an older edition. The listing cannot establish compatibility with today's build. |
-| [References to saved revisions](../../knowledge/references.md) let a researcher inspect the exact evidence used. | A revised paper keeps its block ID and changes its conclusion. Following a new revision alone cannot establish a retraction. |
-| [Paprika and Mealie](../../catalogue/recipes.md#cook-a-different-number-of-servings) distinguish scaling from changing the source. | Two versions use different units and quantities. The cook needs both originals before deciding which household adjustment to keep. |
+| [Citation trails](paperpath.md) let a researcher inspect the exact evidence behind two papers. | A revised paper keeps its block ID and changes its conclusion. Following a new revision alone cannot establish a retraction. |
+| [Paprika and Mealie](kitchen.md) distinguish scaling from changing the source. | Two versions use different units and quantities. The cook needs both originals before deciding which household adjustment to keep. |
 
 For the surrounding products, use the [client and service comparisons](../index/product-visits.md).
 A [publisher's save link](save-links.md) and the [reader's exchange records](market-records.md)

@@ -78,6 +78,7 @@ import {
   ZoneReadingSections,
 } from './reading-sections';
 import { isBriefIntroduction, isZoneProse, isZoneLead, ZoneProse, ZoneLead } from './zone-prose';
+import { guidePage } from './guide-search';
 import { ZonePageNavigation } from './zone-page-navigation';
 import { zoneNavigationDestinations } from './navigation';
 import { PageSectionLinkContext } from '../features/pages/layout';
@@ -737,6 +738,16 @@ export function ZoneComposedPage({
     () => (reading ? readingSections(layout, visit.locale) : []),
     [reading, layout, visit.locale],
   );
+  const guide =
+    !!reading &&
+    !embedded &&
+    !books &&
+    !siteHome &&
+    page.zone.visibility !== 'private' &&
+    page.zone.navigation.length > 1 &&
+    page.zone.navigation.some((item) => item.route === route) &&
+    document.content.length > 0 &&
+    guidePage(page);
   const grouped = !!reading && layout.activeLists.size > 0;
   const components = books
     ? { ...readingComponents, ...bookPageComponents }
@@ -806,9 +817,10 @@ export function ZoneComposedPage({
                 )}
               </>
             );
-            if (reading && (books || grouped || sections.length || slots.readableLists.size)) {
+            if (reading && (guide || books || grouped || sections.length || slots.readableLists.size)) {
               const reader = (
                 <ZoneReadingSections
+                  guide={guide}
                   visit={visit}
                   page={page}
                   nodes={grouped || books ? layout.nodes : undefined}

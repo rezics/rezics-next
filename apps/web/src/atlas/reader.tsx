@@ -58,12 +58,17 @@ import {
 } from './reader-navigation';
 import { sourceHref, useAtlasSource } from './sources';
 
+export type PreviewScene = { visit: Visit; index: ReturnType<typeof atlasIndex> };
+
 type ReaderProps = {
   header?: (ref: AtlasReference, hasDrawing: boolean) => React.ReactNode;
   atlas: AtlasDetail;
   view?: AtlasReference | undefined;
   embedded?: boolean | undefined;
-  preview?: boolean | undefined;
+  preview?:
+    | boolean
+    | { withoutPosts: ReadonlySet<string>; review: (scene: PreviewScene) => React.ReactNode }
+    | undefined;
 };
 
 export function AtlasReader(props: ReaderProps) {
@@ -92,7 +97,9 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
   const sheet = index.available.find((item) => item.key === visit.sheet);
   const gate = index.gates.get(visit.sheet);
   const active = sheet && !gate ? sheet : null;
-  const source = useAtlasSource(active?.source ?? null);
+  const studio = typeof preview === 'object' ? preview : undefined;
+  const withheld = active && studio?.withoutPosts.has(active.source.postId);
+  const source = useAtlasSource(withheld ? null : (active?.source ?? null));
   const event = index.events.find((item) => item.key === visit.event);
   const destination = useRef<HTMLDivElement>(null);
   const moving = useRef<{ target: 'sheet' | 'portal' | 'event'; event?: string; waiting?: boolean } | null>(null);
@@ -222,6 +229,7 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
   return (
     <>
       {header?.(ref, !!drawing)}
+      {studio?.review({ visit, index })}
       <PreviewScope identity={source.data}>
         <MapFrame
           title={title}
@@ -269,6 +277,8 @@ function ReadAtlas({ atlas, view, embedded, preview, header }: ReaderProps) {
                   </div>
                 ) : gate ? (
                   <RevealButton item={gate} label={m.atlas_reader_reveal_sheet()} reveal={reveal} />
+                ) : withheld ? (
+                  <p role="status">{m.atlas_reader_unavailable()}</p>
                 ) : source.data && active && drawing ? (
                   <Drawing
                     {...navigation}

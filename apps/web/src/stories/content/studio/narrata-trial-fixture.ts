@@ -157,3 +157,87 @@ export function trialChapters(id: (n: number) => string, problems = false) {
       : []),
   ];
 }
+
+/** The two lamps only link to one another. One has a second, unreachable decision. */
+export function auditChapters(id: (n: number) => string) {
+  const rows = trialChapters(id, true);
+  const desk = compileChapter(rows[0]!.input.body).choices;
+  desk[1]!.options.push({
+    id: option(10),
+    label: 'Follow the red flag',
+    outcome: { kind: 'goto', occurrenceId: id(603) },
+  });
+  desk[2]!.options.push({ id: option(11), label: 'Stay at the desk', outcome: { kind: 'continue' } });
+  const signals = [
+    'Low water',
+    'Night crossing',
+    'Dredger',
+    'Ferry delayed',
+    'High wind',
+    'Ice',
+    'Lock open',
+    'Fog',
+    'Low bridge',
+    'Long tow',
+    'Harbour closed',
+    'Pilots',
+    'New channel',
+    'Storm warning',
+    'Channel clear',
+    'Steam tug',
+  ];
+  signals.forEach((title, i) => {
+    rows.push({
+      document: 400 + 2 * i,
+      occurrence: 401 + 2 * i,
+      input: chapter(title, 'A brass stencil hangs on a hook by the window.'),
+    });
+  });
+  rows.push(
+    {
+      document: 600,
+      occurrence: 601,
+      input: chapter(
+        'West lamp',
+        'Two lights mark the channel.',
+        decision(12, {
+          id: option(12),
+          label: 'Cross to the east lamp',
+          outcome: { kind: 'goto', occurrenceId: id(605) },
+        }),
+        decision(13, {
+          id: option(13),
+          label: 'Light the spare wick',
+          outcome: { kind: 'goto', occurrenceId: id(609) },
+        }),
+      ),
+    },
+    {
+      document: 602,
+      occurrence: 603,
+      input: chapter(
+        'Flag locker',
+        'A scarlet pennant trails across the floor.',
+        decision(
+          14,
+          { id: option(14), label: 'Raise the flag', outcome: { kind: 'continue' } },
+          { id: option(15), label: 'Lower the flag', outcome: { kind: 'end' } },
+        ),
+      ),
+    },
+    {
+      document: 604,
+      occurrence: 605,
+      input: chapter(
+        'East lamp',
+        'A dark shape is moving upriver.',
+        decision(16, {
+          id: option(16),
+          label: 'Cross to the west lamp',
+          outcome: { kind: 'goto', occurrenceId: id(601) },
+        }),
+      ),
+    },
+  );
+  return rows;
+}

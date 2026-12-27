@@ -11,7 +11,7 @@ import { PublicationEditorEntry } from './publication-editor-entry';
 import { MangaProfileEntry } from './manga-profile-entry';
 import { PeopleProfileEntry, peopleProfileEntry } from './people-profile-entry';
 import { ProducerHistoryEntry } from './producer-history/entry';
-import { RecipeEditorEntry } from './recipe-editor-entry';
+import { RecipeEditorEntry, recipeEditorEntry } from './recipe-editor-entry';
 import { CharacterProfileEntry } from './character-profile-entry';
 import { ScreenProfileEntry } from './screen-profile-entry';
 import { AddonProfileEntry } from './addon-profile-entry';
@@ -71,7 +71,7 @@ export function collectEditorialEntries(children: ReactNode): { entries: Catalog
       match(node, SubjectFactsEntry, catalogueEntries.facts) ??
       match(node, SubjectTermsEntry, catalogueEntries.terms) ??
       match(node, MangaProfileEntry, catalogueEntries.manga) ??
-      match(node, RecipeEditorEntry, catalogueEntries.recipe) ??
+      match(node, RecipeEditorEntry, recipeEditorEntry) ??
       match(node, CharacterProfileEntry, catalogueEntries.character) ??
       match(node, ScreenProfileEntry, catalogueEntries.screen) ??
       match(node, AddonProfileEntry, catalogueEntries.addon) ??

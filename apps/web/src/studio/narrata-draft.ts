@@ -79,7 +79,7 @@ export function createDraftSource(
     return publication.gamebookEntryId;
   }
 
-  async function page(cursor: string | null, signal: AbortSignal): Promise<DraftPage> {
+  async function page(cursor: string | null, signal: AbortSignal): Promise<DraftPage & { skipped: number }> {
     let number = positions.get(cursor);
     if (number === undefined) throw new DraftIssue('invalid');
     await request(signal, () => hostedBookNative.readOwn(viewer.accountId, catalogueId, signal, viewer));
@@ -87,6 +87,7 @@ export function createDraftSource(
     const result = await request(signal, () => native.readOutlineWindow({ revision, cursor }, signal));
     if (result.nextCursor && result.nextCursor === cursor) throw new DraftIssue('invalid');
     const items: DraftChapter[] = [];
+    let skipped = 0;
     for (const item of result.items) {
       const path = (item.parentId && parts.get(item.parentId)) || '';
       const { occurrenceId } = item;
@@ -95,7 +96,10 @@ export function createDraftSource(
         continue;
       }
       number++;
-      if (item.availability !== 'available') continue;
+      if (item.availability !== 'available') {
+        skipped++;
+        continue;
+      }
       slots.set(occurrenceId, { number, path });
       items.push({
         occurrenceId,
@@ -108,7 +112,7 @@ export function createDraftSource(
     }
     if (result.nextCursor) positions.set(result.nextCursor, number);
     onPage?.(cursor, result);
-    return { items, nextCursor: result.nextCursor };
+    return { items, nextCursor: result.nextCursor, skipped };
   }
 
   const location = (id: string) => slots.get(id) ?? { path: '', number: 0 };

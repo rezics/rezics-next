@@ -30,6 +30,7 @@ import {
   type ReactNode,
 } from 'react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
+import { gameShelfType } from './playlog';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { SubjectLabelNotice } from './subject-labels.tsx';
@@ -2394,9 +2395,9 @@ function SubjectLibrarySlotView({
             <Exposure operation="library_entry.list">
               <a
                 className="ui-touch-target inline-flex items-center font-medium text-destination underline underline-offset-4"
-                href={`/${locale}/library`}
+                href={gameShelfType(subject.type) ? shelfHref(locale, { type: subject.type }) : `/${locale}/library`}
               >
-                {m.library_history_open_library()}
+                {gameShelfType(subject.type) ? m.library_playlog() : m.library_history_open_library()}
               </a>
             </Exposure>
           )}

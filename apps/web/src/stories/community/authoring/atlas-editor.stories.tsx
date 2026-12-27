@@ -15,13 +15,16 @@ import { m } from '../../../paraglide/messages.js';
 import { deLocalizeHref } from '../../../paraglide/runtime.js';
 import { PatternStory } from '../../page';
 import { WorldsSite } from './worlds-site';
-import { atlas as originalAtlas, drawings } from './lantern-atlas';
+import { crossings, routes } from './lantern-transfer';
+import { atlas as originalAtlas, drawings as originals } from './lantern-atlas';
 
-const atlas = { ...originalAtlas, ownerId: author.accountId };
 const prepareBooks = prepareManuscript('trial');
 
-function Editor({ mode }: { mode: 'copy' | 'edit' | 'new' | 'conflict' | 'empty' }) {
+function Editor({ mode }: { mode: 'copy' | 'edit' | 'new' | 'conflict' | 'empty' | 'transfer' }) {
   useEffect(prepareBooks, []);
+  const transfer = mode === 'transfer';
+  const atlas = { ...(transfer ? crossings : originalAtlas), ownerId: author.accountId };
+  const drawings = transfer ? routes : originals;
   const [error, report] = useState<string | null>(null);
   const [saved, save] = useState<AtlasDetail | null>(null);
   const [destination, arrive] = useState<AtlasReference>();
@@ -39,7 +42,7 @@ function Editor({ mode }: { mode: 'copy' | 'edit' | 'new' | 'conflict' | 'empty'
       ? {
           id: origin.id,
           revision: origin.revision,
-          ...(copy ? { sheet: 'old-town', marker: 'hall', at: -5, branch: 'Ferry' } : {}),
+          ...(copy || transfer ? { sheet: 'old-town', marker: 'hall', at: -5, branch: 'Ferry' } : {}),
         }
       : undefined;
   // Recreate the in-memory router with the saved address, as a real visit would.
@@ -178,3 +181,4 @@ export const Edit: Story = { args: { mode: 'edit' } };
 export const Copy: Story = { args: { mode: 'copy' } };
 export const FromPost: Story = { args: { mode: 'new' } };
 export const MissingMapAndConflict: Story = { args: { mode: 'conflict' } };
+export const TransferPreview: Story = { args: { mode: 'transfer' } };

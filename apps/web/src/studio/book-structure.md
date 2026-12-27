@@ -238,6 +238,21 @@ no path from it to an ending. Coverage counts options tried at observed decision
 are checked separately in batches of 20 chapters. A missing incoming link is reported only after
 a complete scan of the available placements.
 
+**Check draft routes** in Play draft or the inspector starts a [private scan](narrata-audit.ts).
+Check twenty placements, continue in batches or finish the outline. Cancel keeps the completed
+reads while the dialog stays open. Retry resumes at the failed read. A gap in the outline or
+an unreadable chapter withholds unreachable findings. The [graph](narrata-audit-graph.ts)
+ignores conditions and follows possible returns. Two chapters linking only to one another
+escape an incoming-link check. Processing all decisions and transitions takes linear time and
+space after reading each placement. The separate bounded sample reads only its visited programs
+again. It starts at the chosen opening without recorded routes. An unseen rule or an empty
+continuation needs review. Neither proves a broken story.
+
+Reveal [findings](narrata-audit-view.tsx) six at a time. Open the exact source or replay to an
+observed decision. Editing a local choice keeps its sampled prefix for **Replay after edits**.
+Apply the change, replay, choose the repaired option and check again. See the
+[Twine and ink comparison](../../../../docs/research/product-visits/routeaudit.md).
+
 [Release diagnostics](gamebook-release-source.tsx) identify the rejected placement and language.
 When a prepared selection omits a destination, Studio can recover both chapter titles after Back
 by looking up the exact private placements. A removed destination keeps its identifier.

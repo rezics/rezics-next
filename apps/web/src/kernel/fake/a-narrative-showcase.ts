@@ -5,7 +5,7 @@ import { catalogueExamples, catalogueSummary } from './catalogue-showcase';
 // Reuse the published catalogue fixture so each volume opens its own twelve chapters.
 // Only these stories enrich its otherwise sparse Subject records with art and credits.
 export type ArcInterruption = 'invalid' | 'withheld' | 'unavailable';
-type Interruption = ArcInterruption | 'chapters';
+type Interruption = ArcInterruption | 'chapters' | 'adaptation';
 let visit: { interruption: Interruption | undefined; interrupted: boolean } | undefined;
 export function prepareNarrativeShowcase(interruption?: Interruption) {
   const current = { interruption, interrupted: false };
@@ -106,6 +106,41 @@ const volumes = Array.from({ length: mangaCatalogueStress.volumeCount }, (_, ind
     id: volume,
   };
 });
+// Evidence belongs to the exact episode. A reference, a concealed use and an uncited
+// adaptation exercise the same native page without becoming source suggestions.
+const feature = (number: number, role = 'adaptation') =>
+  fact('rezics:featuresWork', laterChapters[number - 3]!.id, [
+    snak('rezics:workUse', role),
+    snak('rezics:chapterLocator', String(number)),
+  ]);
+const episodes = Array.from({ length: 21 }, (_, index) => {
+  const number = index + 1;
+  return item(500 + number, 'schema:Episode', 'Platform ' + number, [
+    fact('schema:isPartOf', season.id, [position(number)]),
+    fact('schema:episodeNumber', String(number)),
+    ...(number === 12
+      ? [
+          feature(13),
+          feature(10),
+          feature(14, 'reference'),
+          { ...feature(15), references: [] },
+          fact('rezics:featuresWork', laterChapters[13]!.id, [
+            snak('rezics:workUse', 'adaptation'),
+            snak('rezics:chapterLocator', '16'),
+            snak('rezics:spoilerLevel', { amount: '+2', unit: '1' }),
+          ]),
+        ]
+      : number === 21
+        ? [feature(25)]
+        : []),
+  ]);
+});
+const bilingual = item(600, 'schema:PublicationVolume', 'Lantern Press · Bilingual edition', [
+  fact('schema:inLanguage', 'en'),
+  fact('schema:inLanguage', 'ja'),
+  fact('rezics:chapter', laterChapters[10]!.id, [position(7)]),
+  fact('rezics:chapter', laterChapters[11]!.id, [position(8)]),
+]);
 export const mangaSubjects = { series, sparse, volume: volumes[0]!, arc };
 const artwork = new Map([
   [series.id, 6],
@@ -120,6 +155,8 @@ const items = [
   ...chapters,
   ...laterChapters,
   season,
+  ...episodes,
+  bilingual,
   item(21, 'schema:Person', 'Rei Miyata'),
   item(22, 'schema:Person', 'Noa Hara'),
   item(23, 'schema:Organization', 'Lantern Press'),
@@ -135,6 +172,15 @@ export const routes = catalogueRoutes({
   items,
   // Recovery visits split the same disclosed works across two pages and interrupt only the first continuation.
   listing: (subject, query) => {
+    if (
+      visit?.interruption === 'adaptation' &&
+      subject === episodes[11] &&
+      query.get('property') === 'rezics:featuresWork' &&
+      !visit.interrupted
+    ) {
+      visit.interrupted = true;
+      return { status: 503 };
+    }
     if (visit?.interruption === 'chapters') {
       if (
         subject === series &&

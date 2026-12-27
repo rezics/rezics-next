@@ -149,6 +149,11 @@ export function sharedDate(definition: AtlasDefinition, view?: AtlasReference) {
   if (view.at >= definition.start && view.at <= definition.end) return view.at;
 }
 
+// A timeline entry and its destination drawing have independent disclosure rules.
+export type TimelineBlock =
+  | { kind: 'limit' }
+  | { kind: 'window' | 'reveal'; item: AtlasWindow; owner: 'event' | 'sheet' | 'marker' };
+
 export function atlasIndex(definition: AtlasDefinition, time: Time, context: ReadingContext, through?: number) {
   const sheets = new Map(definition.sheets.map((sheet) => [sheet.key, sheet]));
   const paths = new Map(definition.sheets.map((sheet) => [sheet.key, sheetPath(sheets, sheet.key)]));
@@ -157,23 +162,37 @@ export function atlasIndex(definition: AtlasDefinition, time: Time, context: Rea
   );
   const available = definition.sheets.filter((sheet) => onTimeline(paths.get(sheet.key)!, time));
   const visible = available.filter((sheet) => !gates.get(sheet.key));
-  const targets = new Map<AtlasEvent, string>();
-  const events = definition.events
-    .filter((event) => {
-      // Apply the date limit before search, related events, navigation and even numbered reveal prompts.
-      if (through !== undefined && (event.at === null || event.at > through)) return false;
-      if (!inWindow(event, time) || gates.get(event.sheet)) return false;
-      const sheet = sheets.get(event.sheet);
-      const then = { at: event.at ?? time.at, branch: time.branch };
-      if (!sheet || !onTimeline(paths.get(sheet.key)!, then)) return false;
-      if (!event.marker) return true;
-      const binding = sheet.bindings.find((item) => item.marker === event.marker);
-      if (binding && (!inWindow(binding, then) || !disclosed(binding, context))) return false;
-      targets.set(event, atlasTarget(sheet.key, event.marker, binding));
-      return true;
-    })
-    .sort(compareAtlasEvents);
-  const readable = events.filter((event) => disclosed(event, context));
+  function target(sheet: string, marker: string) {
+    return atlasTarget(
+      sheet,
+      marker,
+      sheets.get(sheet)?.bindings.find((item) => item.marker === marker),
+    );
+  }
+  // Test the display period now and the destination at the event's effective date.
+  function blocked(event: AtlasEvent): TimelineBlock | undefined {
+    if (through !== undefined && (event.at === null || event.at > through)) return { kind: 'limit' };
+    if (!inWindow(event, time)) return { kind: 'window', owner: 'event', item: event };
+    const gate = gates.get(event.sheet);
+    if (gate) return { kind: 'reveal', owner: 'sheet', item: gate };
+    const sheet = sheets.get(event.sheet);
+    if (!sheet) return { kind: 'window', owner: 'sheet', item: event };
+    const then = { at: event.at ?? time.at, branch: time.branch };
+    const outside = paths.get(sheet.key)!.find((part) => !inWindow(part, then));
+    if (outside) return { kind: 'window', owner: 'sheet', item: outside };
+    const binding = event.marker && sheet.bindings.find((item) => item.marker === event.marker);
+    if (binding && !inWindow(binding, then)) return { kind: 'window', owner: 'marker', item: binding };
+    if (binding && !disclosed(binding, context)) return { kind: 'reveal', owner: 'marker', item: binding };
+    if (!disclosed(event, context)) return { kind: 'reveal', owner: 'event', item: event };
+  }
+  const readable: AtlasEvent[] = [];
+  const concealed: AtlasEvent[] = [];
+  for (const event of definition.events) {
+    const reason = blocked(event);
+    if (!reason) readable.push(event);
+    else if (reason.kind === 'reveal' && reason.owner === 'event') concealed.push(event);
+  }
+  readable.sort(compareAtlasEvents);
   // Only authored location IDs join two markers. Keep locked events out of place histories entirely.
   return {
     through,
@@ -182,12 +201,14 @@ export function atlasIndex(definition: AtlasDefinition, time: Time, context: Rea
     gates,
     available,
     visible,
+    blocked,
+    target,
     events: readable,
     byPlace: Map.groupBy(
       readable.filter((event) => event.marker),
-      (event) => targets.get(event)!,
+      (event) => target(event.sheet, event.marker!),
     ),
-    concealed: events.filter((event) => !disclosed(event, context)),
+    concealed: concealed.sort(compareAtlasEvents),
   };
 }
 
