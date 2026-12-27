@@ -1,15 +1,17 @@
 import { chooseSelectOptionByName } from '../support/select-option';
-import { fromPlainText } from '@rezics/document';
+import { fromMarkdown, fromPlainText } from '@rezics/document';
 import { projectConversation, type Conversation } from '@rezics/document/conversation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, fn, userEvent, waitFor, within } from 'storybook/test';
 import { forkHref, readingHref, branchIds } from '../../conversations/addresses';
 import { selectedCitation } from '../../conversations/citation';
+import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 import { Publication } from '../../conversations/publication';
 import { Transcript } from '../../conversations/transcript';
+import { quotationSha256 } from '../../knowledge/quotation-location';
 import { m } from '../../paraglide/messages.js';
 import { AppShell } from '../../shell/shell';
-import { PatternStory } from '../page';
+import { PageStory, PatternStory } from '../page';
 import { getLocale } from '../../paraglide/runtime.js';
 
 const draft: Conversation = {
@@ -53,7 +55,9 @@ const meta = {
   parameters: { layout: 'fullscreen' },
   decorators: [
     (Story, context) =>
-      context.parameters.local ? (
+      context.parameters.routed ? (
+        <Story />
+      ) : context.parameters.local ? (
         <main className="mx-auto max-w-3xl px-4 py-6">
           <Story />
         </main>
@@ -70,6 +74,151 @@ const meta = {
 } satisfies Meta<typeof Transcript>;
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+const crossing: Conversation = {
+  ...draft,
+  edited: true,
+  excerpt: true,
+  messages: [
+    ...draft.messages,
+    ...Array.from({ length: 35 }, (_, i) => ({
+      id: 'entry-' + i,
+      participantId: 'crew',
+      body: fromPlainText('Harbour log · ' + (i + 1)),
+    })),
+    {
+      id: 'schedule',
+      participantId: 'reporter',
+      parentId: 'question',
+      body: fromMarkdown('Which tide kept the ferry at the dock? >!The captain disputed the log.!<'),
+    },
+    {
+      id: 'crossing',
+      participantId: 'agent',
+      parentId: 'schedule',
+      replyTo: 'first',
+      body: fromPlainText('A tide table shows a low tide.', 'text', () => 'table'),
+      generation: { sourceModelName: 'Navigation model', provenance: 'declared' },
+    },
+    {
+      id: 'forecast',
+      participantId: 'agent',
+      parentId: 'schedule',
+      body: fromPlainText('The wind held the water below the predicted level.'),
+      generation: { sourceModelName: 'Weather model', provenance: 'imported' },
+    },
+  ],
+};
+
+function receive(hash: string) {
+  const address = new URL(window.location.href);
+  window.history.replaceState(window.history.state, '', hash);
+  return () => window.history.replaceState(window.history.state, '', address);
+}
+
+async function receivePassage(words = 'tide') {
+  return receive('#message-crossing?block=table&offset=25&length=4&sha256=' + (await quotationSha256(words)));
+}
+
+// Serve only the pinned guest read. The route, reader and focus refresh run as in Web.
+let withdrawn = false;
+function prepareReading() {
+  withdrawn = false;
+  const previous = globalThis.fetch;
+  function read(...[input, init]: Parameters<typeof fetch>) {
+    const url = new URL(input instanceof Request ? input.url : String(input), window.location.href);
+    const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
+    if (url.origin !== storyKernelOrigin || method !== 'GET' || url.pathname !== '/v1/conversations/' + source.id)
+      return previous(input, init);
+    if (withdrawn || url.searchParams.get('revisionId') !== source.revisionId)
+      return Promise.resolve(Response.json({ code: 'not_found' }, { status: 404 }));
+    return Promise.resolve(
+      Response.json({ ...source, conversation: crossing, anonymous: false, edited: true, excerpt: true }),
+    );
+  }
+  globalThis.fetch = Object.assign(read, { preconnect: previous.preconnect });
+  return () => {
+    if (globalThis.fetch === read) globalThis.fetch = previous;
+  };
+}
+
+const guestReading = {
+  parameters: { routed: true },
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={readingHref(getLocale(), source) + window.location.hash}
+      prepareFixture={prepareReading}
+    />
+  ),
+};
+
+async function checkRestoredPassage(canvasElement: HTMLElement) {
+  const article = canvasElement.querySelector<HTMLElement>('#message-crossing')!;
+  const copy = within(article).getByRole('button', { name: m.conversation_cite() });
+  await waitFor(() => expect(copy).toBeEnabled());
+  await expect(article).toHaveFocus();
+  const selection = article.ownerDocument.getSelection();
+  await expect(selection?.toString()).toBe('tide');
+  await expect(selection?.anchorOffset).toBe(25);
+}
+
+export const SharedPassage: Story = {
+  ...guestReading,
+  beforeEach: () => receivePassage(),
+  play: async ({ canvas, canvasElement }) => {
+    const parent = await canvas.findByRole('button', { name: /Which tide kept the ferry at the dock/ });
+    await expect(parent).toHaveTextContent(m.conversation_parent() + ' #40');
+    await expect(parent).not.toHaveTextContent('The captain disputed the log.');
+    await expect(canvas.getByRole('button', { name: m.conversation_reply() + ' #2' })).toBeVisible();
+    await checkRestoredPassage(canvasElement);
+  },
+};
+
+export const OmittedParent: Story = {
+  args: {
+    conversation: projectConversation(crossing, {
+      title: draft.title,
+      anonymous: true,
+      edited: true,
+      messageIds: ['first', 'crossing'],
+    }),
+  },
+  beforeEach: () => receive('#message-m2'),
+  play: async ({ canvas }) => {
+    await expect(await canvas.findByRole('button', { name: m.conversation_reply() + ' #1' })).toBeVisible();
+    await expect(canvas.queryByRole('button', { name: (name) => name.includes(m.conversation_parent()) })).toBeNull();
+  },
+};
+
+export const UnavailablePassage: Story = {
+  ...guestReading,
+  beforeEach: () => receivePassage('wind'),
+  play: async ({ canvas }) => {
+    const notice = await canvas.findByRole('alert');
+    await expect(notice).toHaveTextContent(m.quotation_unavailable());
+    await expect(notice.closest('article')).toHaveAttribute('id', 'message-crossing');
+  },
+};
+
+export const ReturnAndWithdrawal: Story = {
+  ...guestReading,
+  tags: ['!dev'],
+  beforeEach: () => receivePassage(),
+  play: async ({ canvas, canvasElement }) => {
+    const parent = await canvas.findByRole('button', { name: /Which tide kept the ferry at the dock/ });
+    await userEvent.click(parent);
+    await waitFor(() => expect(canvasElement.querySelector('#message-schedule')).toHaveFocus());
+    await userEvent.click(
+      canvas.getByRole('button', { name: m.contribute_back() + ' · ' + m.conversation_message() + ' #41' }),
+    );
+    await checkRestoredPassage(canvasElement);
+    withdrawn = true;
+    window.dispatchEvent(new Event('focus'));
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.conversation_missing());
+    await expect(canvas.queryByRole('article')).toBeNull();
+  },
+};
 
 // An alternate answer can have the same words twice. Its citation must reopen the selected occurrence.
 export const AlternateAnswers: Story = {
