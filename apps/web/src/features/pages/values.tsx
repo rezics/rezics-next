@@ -5,7 +5,7 @@ import { m } from '../../paraglide/messages.js';
 import { coverSrc } from '../../media/cover-src';
 import { foreignLanguageName } from '../../subject/language';
 
-export const SPOILER_PROPERTY = 'rezics:spoilerLevel';
+export { SPOILER_PROPERTY } from './reading-values';
 
 /** The strings the value views need; the page supplies them in the reader's language. */
 export type ValueLabels = {

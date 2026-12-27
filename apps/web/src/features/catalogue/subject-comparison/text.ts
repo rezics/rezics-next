@@ -1,23 +1,22 @@
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
-import { m } from '../../../paraglide/messages.js';
+import { shortenIdentifier } from '@rezics/ui/identifier-text';
 import { candidateContext } from '../candidate-context';
-import { line } from '../cite/format';
 import { comparisonHref } from './address';
-import { commonField, type Presentation } from './presentation';
+import { commonField, type Presentation } from './reading';
 
 /** Only the displayed rows go into the reading. Each occurrence has its own numbered, live explanation. */
 export function comparisonText(reading: Presentation, origin: string, prepared: Date) {
   const { locale, view, sections, records, title, peers, explanation } = reading;
   if (reading.context !== candidateContext || reading.realm !== undefined) return;
-  const o = { locale: locale as never };
+  const { words } = reading;
   const url = (path: string) => new URL(path, origin).href;
   const identity = (id?: string) => (id && peers.has(id) ? shortenIdentifier(id, peers.get(id)) : '');
+  const line = (text: string) => text.replace(/[\p{Cc}\p{Zl}\p{Zp}\p{Bidi_Control}]/gu, ' ').trim();
   const join = (...parts: (string | undefined)[]) =>
     parts
       .map((part) => line(part ?? ''))
       .filter(Boolean)
       .join(' · ');
-  const output = [join(m.subject_compare_title({}, o), reading.label)];
+  const output = [join(words.title, reading.label)];
   const links: string[] = [];
   const sides = ['A', 'B'] as const;
   for (const [i, record] of records.entries())
@@ -52,13 +51,13 @@ export function comparisonText(reading: Presentation, origin: string, prepared: 
   }
   output.push(
     '',
-    m.subject_compare_export_time({ time: prepared.toISOString() }, o),
-    m.subject_compare_scope({}, o),
+    words.prepared(prepared.toISOString()),
+    words.scope,
     ...(reading.method ? [reading.method] : []),
     ...(reading.softwareHint ? [reading.softwareHint] : []),
-    m.subject_compare_export_scope({}, o),
+    words.exportScope,
     '',
-    m.subject_compare_link({}, o),
+    words.link,
     url(
       comparisonHref(locale, {
         left: records[0].id,
@@ -69,6 +68,6 @@ export function comparisonText(reading: Presentation, origin: string, prepared: 
     ),
   );
   for (const [i, entry] of reading.entries.entries()) output.push(join(sides[i], url(entry.href)));
-  if (links.length) output.push('', m.value_why({}, o), links.join('\n\n'));
+  if (links.length) output.push('', words.why, links.join('\n\n'));
   return output.join('\n');
 }
