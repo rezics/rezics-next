@@ -3,19 +3,13 @@ import { prepareCredit, visitCredit } from '../../account/profile/credit-visit';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
-import {
-  PageStory,
-  exposureStory,
-  pagePaths,
-  pageReady,
-  offerCjkReady,
-  offerDelistedReady,
-  offerPageReady,
-} from '../../page';
-import type { AcquisitionProblem } from '../../../checkout/offer-recovery';
+import { PageStory, exposureStory, pagePaths, pageReady, offerCjkReady, offerPageReady } from '../../page';
+import type { AcquisitionProblem, OfferIntent } from '../../../checkout/offer-recovery';
 import { acquisitionProblems, setMappedOrderStory, setReceiptMoneyStory } from '../../../kernel/fake/checkout';
 import { localizeHref } from '../../../paraglide/runtime.js';
-import { postSubjectOffer } from '../../../kernel/fake/subject-offers';
+import { problem, problemResponse } from '../../../media/kernel';
+import { delistedCreatorOfferFixture } from '../../../kernel/fake/creator-offers';
+import { postSubjectOffer, subjectOfferFixture } from '../../../kernel/fake/subject-offers';
 import longOffer from '../../../kernel/recorded/offer-cjk.json';
 
 const meta = {
@@ -105,9 +99,16 @@ export const LongCjkTitle: Story = {
   render: () => <PageStory prepareFixture={prepareCredit} visitor="Signed In" path={pagePaths['offer-cjk']} />,
 };
 export const Delisted: Story = {
-  name: 'Delisted',
-  play: offerDelistedReady,
-  render: () => <PageStory prepareFixture={prepareCredit} visitor="Signed In" path={pagePaths['offer-delisted']} />,
+  name: 'Withdrawn before review',
+  render: () => <PageStory visitor="Signed In" path={`/offers/${delistedCreatorOfferFixture.id}`} />,
+  async play({ canvasElement }) {
+    const view = within(await within(canvasElement).findByRole('main'));
+    await expect(await view.findByRole('heading', { name: m.not_found_heading() })).toBeVisible();
+    await expect(view.queryByText(delistedCreatorOfferFixture.title)).toBeNull();
+    await expect(view.queryByRole('heading', { name: m.benefit_heading() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.offer_buy() })).toBeNull();
+    await expect(view.queryByRole('button', { name: m.status_retry() })).toBeNull();
+  },
 };
 export const KernelUnavailable: Story = {
   name: 'Kernel unavailable',
@@ -137,40 +138,60 @@ export const KernelUnavailable: Story = {
 export const ExposureOpen: Story = { ...exposureStory(pagePaths.offer), render: buyer };
 export const ExposureClosed: Story = exposureStory(pagePaths.offer, true);
 
-export const TermsChanged: Story = {
-  tags: ['interaction'],
-  name: 'Terms changed after review',
-  play: async ({ canvasElement }) => {
-    const originalFetch = window.fetch;
-    let starts = 0;
-    window.fetch = (async (input: Parameters<typeof window.fetch>[0], init?: Parameters<typeof window.fetch>[1]) => {
-      const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      const url = new URL(target, window.location.href);
-      const method = init?.method ?? (typeof input === 'string' || input instanceof URL ? 'GET' : input.method);
-      if (url.pathname === '/checkout' && method === 'POST') {
-        starts++;
-        return Response.json({ code: 'offer_revision_conflict' }, { status: 409 });
+function reviewedConflict(code: 'offer_revision_conflict' | 'offer_unavailable'): Story {
+  const withdrawn = code === 'offer_unavailable';
+  return {
+    tags: ['interaction'],
+    render: buyer,
+    async play(context) {
+      const originalFetch = window.fetch;
+      const attempts: Pick<OfferIntent, 'offerId' | 'expectedOfferRevision'>[] = [];
+      window.fetch = (async (input, init) => {
+        const target = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+        const method = init?.method ?? (typeof input === 'string' || input instanceof URL ? 'GET' : input.method);
+        if (new URL(target, window.location.href).pathname === '/checkout' && method === 'POST') {
+          const { offerId, expectedOfferRevision } = (await new Request(input, init).json()) as OfferIntent;
+          attempts.push({ offerId, expectedOfferRevision });
+          return problemResponse(problem(409, code, withdrawn ? 'Offer Unavailable' : 'Offer Terms Changed'));
+        }
+        return originalFetch(input, init);
+      }) as typeof window.fetch;
+      try {
+        const view = await reviewOffer(context);
+        view.getByRole('button', { name: m.offer_buy() }).focus();
+        await userEvent.keyboard('{Enter}');
+        const message = await view.findByText(withdrawn ? m.offer_unavailable() : m.offer_terms_changed());
+        await expect(message.closest('[role="status"]')).toHaveFocus();
+        await expect(view.queryByRole('button', { name: m.offer_retry() })).toBeNull();
+        if (withdrawn) {
+          await expect(view.getByRole('heading', { name: subjectOfferFixture.title })).toBeVisible();
+          await expect(view.getByRole('heading', { name: m.benefit_heading() })).toBeVisible();
+          await expect(view.getByRole('button', { name: m.offer_buy() })).toBeDisabled();
+          await expect(view.queryByRole('button', { name: m.offer_review_terms() })).toBeNull();
+        } else {
+          await userEvent.tab();
+          const review = view.getByRole('button', { name: m.offer_review_terms() });
+          await expect(review).toHaveFocus();
+          await expect(review).toBeEnabled();
+          await expect(view.queryByRole('button', { name: m.offer_buy() })).toBeNull();
+        }
+        await expect(attempts).toEqual([
+          { offerId: subjectOfferFixture.id, expectedOfferRevision: subjectOfferFixture.revision },
+        ]);
+      } finally {
+        window.fetch = originalFetch;
       }
-      return originalFetch(input, init);
-    }) as typeof window.fetch;
-    try {
-      const view = within(await within(canvasElement).findByRole('main'));
-      const buy = await readyToBuy(view);
-      buy.focus();
-      await userEvent.keyboard('{Enter}');
-      const message = await view.findByText(m.offer_terms_changed());
-      await expect(message.closest('[role="status"]')).toHaveFocus();
-      await userEvent.tab();
-      await expect(view.getByRole('button', { name: m.offer_review_terms() })).toHaveFocus();
-      await expect(await view.findByRole('button', { name: m.offer_review_terms() })).toBeEnabled();
-      await expect(view.queryByRole('button', { name: m.offer_buy() })).toBeNull();
-      await expect(view.queryByRole('button', { name: m.offer_retry() })).toBeNull();
-      await expect(starts).toBe(1);
-    } finally {
-      window.fetch = originalFetch;
-    }
-  },
-  render: buyer,
+    },
+  };
+}
+
+export const TermsChanged: Story = {
+  ...reviewedConflict('offer_revision_conflict'),
+  name: 'Terms changed after review',
+};
+export const WithdrawnAfterReview: Story = {
+  ...reviewedConflict('offer_unavailable'),
+  name: 'Withdrawn after review',
 };
 
 export const MappedFixedEdition: Story = {
