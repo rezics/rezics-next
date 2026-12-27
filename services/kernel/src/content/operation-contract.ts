@@ -22,7 +22,7 @@ export type AuthorErasureInput = Readonly<{
  */
 export type AuthorErasureReceipt = Readonly<{ operationId: string; durableInitiator: string }>;
 
-/** Native DBOS counters must be finite nonnegative safe integers (0..Number.MAX_SAFE_INTEGER).
+/** Committed Content counters must be finite nonnegative safe integers (0..Number.MAX_SAFE_INTEGER).
  * Producers enforce these bounds; the wire representation remains a number.
  */
 export type OperationCount = number;

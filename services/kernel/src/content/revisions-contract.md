@@ -286,22 +286,44 @@ expectations for Reylo `.run()` use its Standard Query text, including dispatch 
 observation in each phase, the original receipt operands, exact committed receipts and bounded cleanup; fixture
 repairs alone establish no production erasure defect.
 
-After the logical decisions, [`erasure-workflow.ts`](erasure-workflow.ts) cleans only the committed
-prefix. Each revision page and each revision's owned media still have separate
-native commands, immutable receipt keys and events. One registered step can
-now checkpoint up to 32 of those commands. It stops at the post-page boundary
-or immediately before a purge. The next post, revision cursor, remaining
-revision IDs and pending purge identities are the only continuation data.
-No cleanup cursor admits a new logical decision. Each storage purge still has
-its own checkpoint and a fenced result remains a failure.
+One [author workflow](erasure-workflow.ts) runs under the native ID of the original requested event.
+DBOS owns scheduling, execution, cancellation, terminal status, result and recovery. Content
+stores one [private checkpoint](author-erasure-checkpoint.ts) per operation, limited to 16 KiB.
+It contains the logical prefix and counters, denial flag, cleanup position, up to 100 pending
+revision IDs, up to 32 pending media IDs and the last confirmed deletion. The checkpoint
+cannot authorize a decision or prove completion. Only an authorized status read with the
+matching native workflow may use the counters before the single progress event.
 
-Between commands check the active step signals and the exact workflow's
-pending status. A retry can replay the attempted prefix from the durable
-command receipts. It checkpoints that prefix before spending a new command's
-retry allowance. The SDK patch marker preserves the function IDs of running
-executions that already entered cleanup. Charge every replay and status read.
-The [execution model](../../../../docs/development/performance/launch-costs.md#an-author-removes-their-own-posts)
-separates the per-step limit from the remaining whole-operation retention risk.
+On the active partition, [Work](../work/author-erasure-execution.ts) compares the running
+step's SDK owner token with the pending execution under lock. The pinned SDK's
+`internal/context` supplies that token. Require an open initial writer, the same restore
+domain and no recorded output for this step. Lock the original operation and compare
+the checkpoint version before advancing. A replacement executor, cancellation or
+retirement serializes with each guarded transaction. A late callback cannot advance
+a replacement's cursor. The source and first decision have separate recovery boundaries.
+The remaining logical loop and the cleanup loop each occupy one registered step.
+[Drain existing executions on their original SDK application version](../../docs/worker.md#roll-out-a-release) when changing this sequence.
+
+For each page of up to 100 posts within the original upper bound, restore the initiator
+and enforce current Access. Commit counters and continuation with tombstones, events and
+the exact command receipt. A rollback leaves the previous version. A lost reply reloads
+the committed version. On denial or a receipt replay that skips the command body, recheck
+the version, exact ordered IDs, receipt and every tombstone. Only the matching committed
+page counts. A refusal adds one decision, freezes the preceding prefix and stops selection.
+Fail on ambiguous evidence. After the barrier clean only that committed prefix, then
+return the named permission failure (code 7) on refusal.
+
+Each revision page and each revision's owned media retain independent command receipts
+and events. [Save](author-erasure-turn.ts) after at most 32 commands, at a page boundary,
+before a purge or after the successful prefix of a failed block. Re-seek only the current
+receipted page. A recovered command can save alone before another failure. Release the
+connection before deleting one immutable media prefix. A lost storage reply may repeat
+that prefix. Reacquire the guard before acknowledging `purged` or `already_absent` for
+that exact ID. Only `purged` permits suppressing another deletion of the same ID.
+A fenced purge cannot advance. Step cancellation and ownership conflicts escape the
+turn retry loop. Exhaustion leaves a native failure (sanitized code 13) and never
+implies that cleanup succeeded. The [execution model](../../../../docs/development/performance/launch-costs.md#an-author-removes-their-own-posts)
+prices retries, restarts and the remaining callback occupancy.
 
 Authenticated `GET /v1/threads/{id}` adds the private optional envelope field
 `authorErasure: { authorId: string, mayErase: boolean }`. Anonymous reads omit it. The acting account supplies

@@ -27,6 +27,7 @@ test('uncalled erasure entry points retain exact native kernel signatures', () =
       erasureJob?: ErasureJob;
       currentTime: () => Date;
       durableStep: NativeDurableStep;
+      retry: { maxAttempts: number; intervalSeconds: number; backoffRate: number };
       checkpoint: ErasureCheckpointAdapter;
     }>,
     operationId: string,
@@ -34,9 +35,6 @@ test('uncalled erasure entry points retain exact native kernel signatures', () =
   expectTypeOf<typeof erasePostLogical>().toEqualTypeOf<Erase>();
   expectTypeOf<typeof runAuthorErasure>().toEqualTypeOf<Workflow>();
   expectTypeOf<NativeDurableStep>().toEqualTypeOf<<T>(name: string, action: () => Promise<T>) => Promise<T>>();
-  expectTypeOf<ErasureCheckpointAdapter['read']>().toEqualTypeOf<
-    (operationId: string) => Promise<OperationProgress | null>
-  >();
   expectTypeOf<ErasureCheckpointAdapter['write']>().toEqualTypeOf<
     (operationId: string, progress: OperationProgress) => Promise<void>
   >();

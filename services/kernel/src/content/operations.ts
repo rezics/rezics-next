@@ -269,7 +269,7 @@ function view(operationId: string, threadId: string, authorId: string, status: N
 
 /** Resolve identity first, then authorize at the initiating account's own anchor.
  * PostgreSQL's transaction timestamp supplies the trusted read T to Access.
- * DBOS alone owns progress; an identity awaiting relay remains pending.
+ * DBOS owns status and outcomes. Only a bound execution may show committed page progress.
  */
 export async function readOperation(
   deps: AuthorErasureDependencies,

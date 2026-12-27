@@ -1,6 +1,15 @@
 import { nativeReceiptKeyCandidates } from '../command/receipt-key.ts';
 import { createHash } from 'node:crypto';
-import { DBOS } from '@dbos-inc/dbos-sdk';
+import { DBOS, DBOSWorkflowConflictError } from '@dbos-inc/dbos-sdk';
+import { setTimeout as delay } from 'node:timers/promises';
+import { erasureCheckpoints, type Checkpoint } from './author-erasure-checkpoint.ts';
+import {
+  acknowledgePurge,
+  cleanupTurn,
+  decideErasurePage,
+  initialErasureCursor,
+  type Boundary,
+} from './author-erasure-turn.ts';
 import type { Pool } from 'pg';
 import type { CurrentConsentReader } from '../access/auth-consent.ts';
 import { createInitiatorRestorer } from './access-port.ts';
@@ -22,7 +31,6 @@ import eraseMedia from './page-erasure-media.sql';
 export type NativeDurableStep = <T>(name: string, action: () => Promise<T>) => Promise<T>;
 
 export interface ErasureCheckpointAdapter {
-  read(operationId: string): Promise<OperationProgress | null>;
   write(operationId: string, progress: OperationProgress): Promise<void>;
 }
 
@@ -33,6 +41,7 @@ export type AuthorErasureWorkflowDependencies = Readonly<{
   currentTime: () => Date;
   durableStep: NativeDurableStep;
   checkpoint: ErasureCheckpointAdapter;
+  retry: { maxAttempts: number; intervalSeconds: number; backoffRate: number };
   /** The existing erasure job, composed by the governance workflow registration.
    * A missing job fails closed if a post actually has owned media to purge.
    */
@@ -117,52 +126,36 @@ export async function eraseRevisionMedia(client: AccessClient, input: (typeof er
   });
 }
 
-function add(value: number, increment = 1): number {
-  const next = value + increment;
-  if (!Number.isSafeInteger(next) || next < 0) throw new RangeError('Operation counter overflow');
-  return next;
+// DBOS owns cancellation and execution. Only transient failures at a stalled
+// owner boundary spend this retry allowance. Never nest SDK retry loops.
+async function retryTurn<T>(
+  retry: AuthorErasureWorkflowDependencies['retry'],
+  action: (attempt: number) => Promise<T>,
+) {
+  for (let attempt = 1; ; attempt++) {
+    const step = DBOS.stepStatus;
+    if (!step) throw new Error('Expected a registered erasure step');
+    step.cancelSignal.throwIfAborted();
+    step.timeoutSignal?.throwIfAborted();
+    try {
+      return await action(attempt);
+    } catch (error) {
+      if (
+        error instanceof ErasurePermissionDenied ||
+        error instanceof DBOSWorkflowConflictError ||
+        step.cancelSignal.aborted ||
+        step.timeoutSignal?.aborted ||
+        attempt >= retry.maxAttempts
+      )
+        throw error;
+      const wait = 1000 * retry.intervalSeconds * retry.backoffRate ** (attempt - 1);
+      await delay(wait, undefined, { signal: step.cancelSignal });
+    }
+  }
 }
 
-// One checkpoint covers a bounded sequence of independently committed mechanical
-// commands. The cursor is private to the workflow. It never supplies permission.
-const CLEANUP_COMMANDS = 32;
-type CleanupCursor = Readonly<{
-  post: number;
-  after: { at: string; id: string } | null;
-  pending: readonly string[];
-}>;
-type CleanupBlock = Readonly<{
-  next: CleanupCursor;
-  purge: { postId: string; revisionId: string; mediaIds: string[] } | null;
-}>;
-
-function cleanupName(postId: string, cursor: CleanupCursor) {
-  const revision = cursor.pending[0];
-  if (revision !== undefined) return `media:${postId}:${revision}`;
-  return `revisions:${postId}:${cursor.after?.at ?? '-infinity'}:${cursor.after?.id ?? postId}`;
-}
-
-async function requireCleanupExecution() {
-  // Inside a registered step this is an exact SDK read, with no new checkpoint.
-  // Preserve the cancellation check between successive native commands.
-  const id = DBOS.workflowID;
-  const active = DBOS.stepStatus;
-  if (!id || !active) throw new Error('Author cleanup requires a live native step');
-  active.cancelSignal.throwIfAborted();
-  active.timeoutSignal?.throwIfAborted();
-  const status = await DBOS.getWorkflowStatus(id);
-  if (status?.workflowID !== id || status.status !== 'PENDING')
-    throw new Error('Author cleanup execution is no longer active');
-  active.cancelSignal.throwIfAborted();
-  active.timeoutSignal?.throwIfAborted();
-}
-
-/** Native DBOS orchestration only. Each checkpoint covers one logical page action,
- * a bounded block of receipt-backed commands, or one prefix purge.
- * DBOS restores the cursor and counters. Source command receipts cover a
- * crash after native commit and before the SDK checkpoint.
- * Registration owns the sole worker launch and runs this on governance.
- */
+/** Four fixed driver calls and one barrier event. Content owns only the
+ * committed continuation inside the original, immutable workflow binding. */
 export async function runAuthorErasure(
   deps: AuthorErasureWorkflowDependencies,
   operationId: string,
@@ -171,7 +164,9 @@ export async function runAuthorErasure(
   if (route === null) throw new ErasurePermissionDenied();
   const partition = partitionOf(route);
   const prefix = `wf:${operationId}:`;
-  let progress: OperationProgress = { processedPosts: 0, erasedRevisions: 0, steps: 0 };
+  const workflowId = DBOS.workflowID;
+  if (!workflowId) throw new ErasurePermissionDenied();
+  const checkpoints = erasureCheckpoints(deps.pool, route, operationId, workflowId);
   const step: NativeDurableStep = (name, action) => deps.durableStep(prefix + name, action);
   const read = <T>(action: (client: AccessClient) => Promise<T>) =>
     withConnection(deps.pool, async (client) => {
@@ -189,26 +184,31 @@ export async function runAuthorErasure(
       }
     });
   const source = await step('source', () =>
-    read(async (client) => {
-      const row = await readWorkflowErasureOperation(client, {
-        partition_no: partition,
-        route,
-        operation_id: operationId,
+    retryTurn(deps.retry, async () => {
+      const identity = await read(async (client) => {
+        const row = await readWorkflowErasureOperation(client, {
+          partition_no: partition,
+          route,
+          operation_id: operationId,
+        });
+        if (!row || !row.native_workflow_id || row.native_workflow_id !== DBOS.workflowID)
+          throw new ErasurePermissionDenied();
+        return {
+          threadId: row.thread_id,
+          authorId: row.author_account_id,
+          accountId: row.initiator_account_id,
+          clientId: row.actor_client_id,
+          requestedBy: row.actor_requested_by,
+          upperAt: row.upper_created_at,
+          upperId: row.upper_post_id,
+          empty: row.empty_scope,
+        };
       });
-      if (!row || !row.native_workflow_id || row.native_workflow_id !== DBOS.workflowID)
-        throw new ErasurePermissionDenied();
-      return {
-        threadId: row.thread_id,
-        authorId: row.author_account_id,
-        accountId: row.initiator_account_id,
-        clientId: row.actor_client_id,
-        requestedBy: row.actor_requested_by,
-        upperAt: row.upper_created_at,
-        upperId: row.upper_post_id,
-        empty: row.empty_scope,
-      };
+      const domain = await checkpoints.start(initialErasureCursor(operationId, identity.empty));
+      return { ...identity, domain };
     }),
   );
+  const journal = checkpoints.bind(source.domain);
   const restorer = createInitiatorRestorer({
     pool: deps.pool,
     access: deps.access,
@@ -253,7 +253,11 @@ export async function runAuthorErasure(
   // Mechanical receipts retain the actual initiating person's receipt namespace,
   // with NULL command basis (platform attribution). No worker identity or grant
   // is invented; only already committed post tombstones authorize this work.
-  const cleanup = <T>(name: string, action: (client: AccessClient) => Promise<{ value: T; mediaIds: string[] }>) =>
+  const cleanup = <T>(
+    current: Checkpoint,
+    name: string,
+    action: (client: AccessClient) => Promise<{ value: T; mediaIds: string[] }>,
+  ) =>
     runCommand(
       deps.pool,
       {
@@ -270,6 +274,7 @@ export async function runAuthorErasure(
         },
       },
       async (tx) => {
+        await journal.guard(tx, current);
         const { value, mediaIds } = await action(tx);
         return {
           value,
@@ -283,153 +288,128 @@ export async function runAuthorErasure(
       },
     ).then((outcome) => outcome.value);
 
-  let denied = false;
-  let committedPages = 0;
-  const start = { at: '-infinity', id: operationId };
-  let after = start;
-  if (!source.empty && source.upperAt && source.upperId) {
-    for (;;) {
-      const posts = await step(`posts:${after.at}:${after.id}`, () =>
-        read((client) => pageAuthorErasurePosts(client, { ...pageInput, after_at: after.at, after_id: after.id })),
+  const logicalTurn = async (current: Checkpoint) => {
+    const { cursor } = current;
+    const after = cursor.committed;
+    const input = { ...pageInput, after_at: after.at, after_id: after.id };
+    const posts = await read((client) => pageAuthorErasurePosts(client, input));
+    if (!posts.length) throw new Error('Frozen erasure endpoint unavailable');
+    const name = `erase:${after.at}:${after.id}`;
+    let denied = false;
+    try {
+      const outcome = await erasePostLogicalPageAsInitiator(
+        commandDependencies,
+        initiator,
+        { postIds: posts.map((post) => post.post_id), threadId: source.threadId, reason: 'Author erasure' },
+        { deadline: Date.now() + 10_000, idempotencyKey: prefix + name, requestId: operationId },
+        (tx, revisions) =>
+          journal.commitPage(tx, current, decideErasurePage(cursor, posts, revisions, pageInput.upper_id)),
       );
-      if (!posts.length) break;
-      // Native completed steps are prior decisions. An executing retry restores
-      // the initiator and checks every point at its own T before receipt lookup.
-      const name = `erase:${after.at}:${after.id}`;
-      const logical = await step(name, async () => {
-        try {
-          const outcome = await erasePostLogicalPageAsInitiator(
-            commandDependencies,
-            initiator,
-            { postIds: posts.map((post) => post.post_id), threadId: source.threadId, reason: 'Author erasure' },
-            { deadline: Date.now() + 10_000, idempotencyKey: prefix + name, requestId: operationId },
-          );
-          return { committed: true, erasedRevisions: outcome.value.erasedRevisions };
-        } catch (error) {
-          if (!(error instanceof GrantDeniedError || error instanceof DurableInitiatorUnavailableError)) throw error;
-          // Exact page identity + own receipt + every tombstone fence a commit
-          // before DBOS checkpointing. This completes the old decision without
-          // admitting any new erasure under a now-revoked identity.
-          const rows = await read((client) =>
-            pageAuthorErasurePosts(client, { ...pageInput, after_at: after.at, after_id: after.id }),
-          );
-          const committed =
-            rows.length === posts.length &&
-            rows.every((row, index) => row.post_id === posts[index]!.post_id && row.committed);
-          return { committed, erasedRevisions: committed ? Number(rows[0]!.erased_revisions) : 0 };
-        }
-      });
-      progress = { ...progress, steps: add(progress.steps) };
-      if (logical.committed) {
-        committedPages++;
-        progress = {
-          ...progress,
-          processedPosts: add(progress.processedPosts, posts.length),
-          erasedRevisions: add(progress.erasedRevisions, logical.erasedRevisions),
-        };
-      } else denied = true;
-      await deps.checkpoint.write(operationId, progress);
-      if (denied || posts.length < 100) break;
-      const last = posts.at(-1)!;
-      after = { at: last.at, id: last.post_id };
+      if (!outcome.replayed) return;
+    } catch (error) {
+      if (!(error instanceof GrantDeniedError || error instanceof DurableInitiatorUnavailableError)) throw error;
+      denied = true;
     }
-  }
-
-  // A resumed workflow with old checkpoints must still consume each recorded
-  // revision/media result at its original function ID. New steps journal only
-  // the continuation. The underlying command names and receipts never change.
-  const grouped = committedPages > 0 && (await DBOS.patch('content.authorErase.cleanupCommands'));
-  const inline: NativeDurableStep = (_name, action) => action();
-  const checkpoint = grouped ? step : inline;
-  const command = grouped ? inline : step;
-
-  const cleanupBlock = async (
-    postIds: readonly string[],
-    start: CleanupCursor,
-    attempt: { limit: number },
-  ): Promise<CleanupBlock> => {
-    let next: CleanupCursor = start;
-    const limit = attempt.limit;
-    for (let used = 0; used < limit && next.post < postIds.length; used++) {
-      // A transient failure retries only the attempted prefix. Publish its
-      // cursor first so later commands get a fresh SDK retry allowance.
-      // A restarted executor can always reconstruct the block from receipts.
-      attempt.limit = used + 1;
-      if (grouped && used > 0) await requireCleanupExecution();
-      const current: CleanupCursor = next;
-      const postId = postIds[current.post]!;
-      const name = cleanupName(postId, current);
-      const revisionId = current.pending[0];
-      const following = { post: current.post + 1, after: null, pending: [] };
-      if (revisionId === undefined) {
-        const revisions = await command(name, () =>
-          cleanup(name, async (client) => ({
-            value: await nullErasedRevisionPage(client, {
-              route,
-              post_id: postId,
-              after_at: current.after?.at ?? '-infinity',
-              after_id: current.after?.id ?? postId,
-            }),
-            mediaIds: [],
-          })),
-        );
-        const last = revisions.at(-1);
-        next = last
-          ? {
-              post: current.post,
-              after: revisions.length === 100 ? { at: last.at, id: last.revision_id } : null,
-              pending: revisions.map((revision) => revision.revision_id),
-            }
-          : following;
-        continue;
-      }
-
-      const media = await command(name, () =>
-        cleanup(name, async (client) => {
-          const value = await eraseRevisionMedia(client, { route, post_id: postId, revision_id: revisionId });
-          return { value, mediaIds: value.map((row) => row.media_id) };
-        }),
-      );
-      const pending = current.pending.slice(1);
-      next = pending.length || current.after ? { ...current, pending } : following;
-      // Persist the exact purge identities before any storage I/O. A purge
-      // failure replays that one prefix, never the preceding block.
-      if (media.length) return { next, purge: { postId, revisionId, mediaIds: media.map((item) => item.media_id) } };
-    }
-    return { next, purge: null };
+    // A concurrently committed page wins the version race. A receipt replay
+    // skips the command body, so reconcile even when Access still permits it.
+    await journal.reconcile(current, async (tx) => {
+      const rows = await pageAuthorErasurePosts(tx, input);
+      if (rows.length !== posts.length || rows.some((row, i) => row.post_id !== posts[i]!.post_id))
+        throw new Error('Frozen erasure page changed');
+      const committed = rows.every((row) => row.committed);
+      if (!committed && (!denied || rows.some((row) => row.committed))) throw new Error('Incomplete erasure decision');
+      return decideErasurePage(cursor, posts, committed ? Number(rows[0]!.erased_revisions) : null, pageInput.upper_id);
+    });
   };
 
-  // Re-seek the committed prefix in bounded pages. All logical decisions finish
-  // before the first body is nulled. Cleanup does not affect logical counters.
-  after = start;
-  for (let index = 0; index < committedPages; index++) {
-    const posts = await step(`cleanup-posts:${after.at}:${after.id}`, () =>
-      read((client) => pageAuthorErasurePosts(client, { ...pageInput, after_at: after.at, after_id: after.id })),
-    );
-    const postIds = posts.map((post) => post.post_id);
-    let cursor: CleanupCursor = { post: 0, after: null, pending: [] };
-    while (cursor.post < postIds.length) {
-      const seed: CleanupCursor = cursor;
-      const attempt = { limit: CLEANUP_COMMANDS };
-      const { next, purge } = await checkpoint(cleanupName(postIds[seed.post]!, seed), () =>
-        cleanupBlock(postIds, seed, attempt),
-      );
-      if (purge) {
-        for (const mediaId of purge.mediaIds)
-          await step(`purge:${purge.postId}:${purge.revisionId}:${mediaId}`, async () => {
-            if (!deps.erasureJob) throw new Error('Content erasure job is not composed');
-            const result = await deps.erasureJob.purgeObject(mediaId);
-            if (result.outcome === 'fenced') throw new Error('Committed media purge is fenced');
-            return result;
-          });
-      }
-      cursor = next;
+  // Checkpoint the first decision separately so the initial page has an
+  // independent recovery boundary. Every further decision uses the same driver.
+  await step(`erase:-infinity:${operationId}`, () =>
+    retryTurn(deps.retry, async () => {
+      const current = await journal.load();
+      if (current.cursor.phase === 'logical' && current.cursor.progress.steps === 0) await logicalTurn(current);
+      return null;
+    }),
+  );
+  const decision = await step('logical', async () => {
+    for (;;) {
+      const final = await retryTurn(deps.retry, async () => {
+        const current = await journal.load();
+        const { phase, progress, denied } = current.cursor;
+        if (phase !== 'logical') return { progress, denied };
+        await logicalTurn(current);
+        return null;
+      });
+      if (final) return final;
     }
-    const last = posts.at(-1);
-    if (!last) throw new Error('Committed erasure page is missing');
-    after = { at: last.at, id: last.post_id };
-  }
-  await deps.checkpoint.write(operationId, progress);
-  if (denied) throw new ErasurePermissionDenied();
-  return { processedPosts: progress.processedPosts, erasedRevisions: progress.erasedRevisions };
+  });
+  await deps.checkpoint.write(operationId, decision.progress);
+
+  await step('cleanup', async () => {
+    let page: { after: Boundary; posts: Awaited<ReturnType<typeof pageAuthorErasurePosts>> } | undefined;
+    for (;;) {
+      const done = await retryTurn(deps.retry, async (attempt) => {
+        const current = await journal.load();
+        const { cursor } = current;
+        if (cursor.phase === 'complete') return true;
+        if (cursor.phase !== 'cleanup') throw new Error('Logical decisions are incomplete');
+        const mediaId = cursor.purge[0];
+        if (mediaId) {
+          if (!deps.erasureJob) throw new Error('Content erasure job is not composed');
+          // No transaction spans storage. A lost response can repeat only this
+          // prefix. An obsolete owner can never acknowledge a replacement.
+          const result = await deps.erasureJob.purgeObject(mediaId);
+          await journal.save(current, acknowledgePurge(cursor, result));
+          return false;
+        }
+        if (!page || page.after.at !== cursor.page.at || page.after.id !== cursor.page.id) {
+          const posts = await read((client) =>
+            pageAuthorErasurePosts(client, {
+              ...pageInput,
+              upper_at: cursor.committed.at,
+              upper_id: cursor.committed.id,
+              after_at: cursor.page.at,
+              after_id: cursor.page.id,
+            }),
+          );
+          if (!posts.length || posts.some((post) => !post.committed))
+            throw new Error('Committed erasure page unavailable');
+          page = { after: cursor.page, posts };
+        }
+        const next = await cleanupTurn(
+          cursor,
+          page.posts,
+          {
+            revisions: (postId, after) =>
+              cleanup(
+                current,
+                `revisions:${postId}:${after?.at ?? '-infinity'}:${after?.id ?? postId}`,
+                async (client) => ({
+                  value: await nullErasedRevisionPage(client, {
+                    route,
+                    post_id: postId,
+                    after_at: after?.at ?? '-infinity',
+                    after_id: after?.id ?? postId,
+                  }),
+                  mediaIds: [],
+                }),
+              ),
+            media: (postId, revisionId) =>
+              cleanup(current, `media:${postId}:${revisionId}`, async (client) => {
+                const value = await eraseRevisionMedia(client, { route, post_id: postId, revision_id: revisionId });
+                return { value, mediaIds: value.map((item) => item.media_id) };
+              }),
+            savePrefix: (next) => journal.save(current, next),
+          },
+          attempt > 1,
+        );
+        await journal.save(current, next);
+        return false;
+      });
+      if (done) return null;
+    }
+  });
+  if (decision.denied) throw new ErasurePermissionDenied();
+  const { processedPosts, erasedRevisions } = decision.progress;
+  return { processedPosts, erasedRevisions };
 }

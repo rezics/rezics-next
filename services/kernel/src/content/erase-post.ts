@@ -569,6 +569,7 @@ export async function erasePostLogicalPageAsInitiator(
   initiator: ErasureInitiator,
   input: Readonly<{ postIds: readonly string[]; threadId: string; reason: string }>,
   context: ErasePostContext,
+  checkpoint?: (tx: CommandTransaction, erasedRevisions: number) => Promise<void>,
 ): Promise<CommandOutcome<{ postIds: string[]; processedPosts: number; erasedRevisions: number }>> {
   const postIds = [...input.postIds];
   if (postIds.length < 1 || postIds.length > 100 || new Set(postIds).size !== postIds.length)
@@ -687,6 +688,8 @@ export async function erasePostLogicalPageAsInitiator(
           };
         });
         events.push(...(await applyDiscoveryMutation(tx, discovery)));
+        // A stale execution rolls the whole page back, including disclosure changes.
+        await checkpoint?.(tx, erasedRevisions);
         return { value: { postIds, processedPosts: postIds.length, erasedRevisions }, events };
       },
     );

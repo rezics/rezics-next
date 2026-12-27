@@ -79,12 +79,10 @@ describe('replay after the author erases the thread', () => {
                     durableStep: (name, action) =>
                       DBOS.runStep(() => action(), {
                         name,
-                        retriesAllowed: true,
-                        maxAttempts: 2,
-                        intervalSeconds: 0.001,
+                        retriesAllowed: false,
                       }),
+                    retry: { maxAttempts: 2, intervalSeconds: 0.001, backoffRate: 2 },
                     checkpoint: {
-                      read: (id) => DBOS.getEvent(id, 'progress', 0),
                       write: (_id, progress) => DBOS.setEvent('progress', progress),
                     },
                   },

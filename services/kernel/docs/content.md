@@ -55,7 +55,8 @@ R2 group.
 Image processing uses the partitioned `media` queue. Object purges and author erasure use the
 independently bounded governance queue. URL imports use the import queue. Content contributes its
 shared effects through the kernel registration. The enqueue-only operation client reads committed
-operation identities and native DBOS status and latest progress events without starting a runtime.
+operation identities and native DBOS status without starting a runtime. Before the author erasure
+progress event, it reads only the matching committed counters for an authorized request.
 
 Storage operations have a 30-second request deadline and a 20-MiB byte limit. Collection uses the
 persistent `content.collection.hourly` DBOS schedule in UTC. The
