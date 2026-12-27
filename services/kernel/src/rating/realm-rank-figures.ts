@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
-import type { Actor } from './dependencies.ts';
+import { snapshotReadActor, type Actor } from './dependencies.ts';
 import { storedScore, validName } from './realm-rank-canonical-order.ts';
 import { checkSelection, type SelectionEvidence } from './realm-rank-observation.ts';
 import type { RealmRankFigureProof, RealmRankOrderObservation } from './realm-rank.ts';
@@ -205,14 +205,14 @@ export function createFigureSource(io: {
   }
   return {
     async observeFigureScope(actor, input, { deadline }) {
-      return io.selection(structuredClone(actor), standard(input), deadline);
+      return io.selection(snapshotReadActor(actor), standard(input), deadline);
     },
     async proveFigureBatch(actor, input, scope, { deadline }) {
       const selected = standard(input);
       if (scope.question.id !== selected.questionId || scope.populationId !== selected.realmId)
         throw new ProblemError('invalid_request');
       const keys = figureKeys(input);
-      const authority = structuredClone(actor);
+      const authority = snapshotReadActor(actor);
       const expected = structuredClone(scope);
       const current = await io.selection(authority, selected, deadline);
       checkSelection(current, expected);

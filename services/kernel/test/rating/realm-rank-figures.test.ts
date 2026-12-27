@@ -5,7 +5,14 @@ import type { SelectionEvidence } from '../../src/rating/realm-rank-observation.
 import { STANDARD_QUESTION_ID } from '../../src/rating/standard-question.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 
-const actor = { kind: 'anonymous' } as const;
+const actor = Object.freeze({
+  kind: 'account' as const,
+  accountId: '018f0000-0000-7000-8000-00a000000800',
+  clientId: '018f0000-0000-7000-8000-00a000000801',
+  authnEpoch: 3,
+  requestedBy: null,
+  scopes: Object.freeze(['realm:read', 'definitions:read']),
+});
 const context = { deadline: 4200 };
 const selected = { realmId: '018f0000-0000-7000-8000-00c000000001', questionId: STANDARD_QUESTION_ID };
 const scope: SelectionEvidence = {
@@ -95,7 +102,8 @@ test('one exact Realm read preserves zero, missing, stale and four-vote answers 
   let rows: FigureRow[] = [eric, orchards, siege, mira];
   const calls: number[] = [];
   const source = createFigureSource({
-    async selection(_actor, _selected, deadline) {
+    async selection(reader, _selected, deadline) {
+      if (reader !== actor) throw new ProblemError('not_found');
       calls.push(deadline);
       return scope;
     },
@@ -107,6 +115,9 @@ test('one exact Realm read preserves zero, missing, stale and four-vote answers 
     },
   });
   const admitted = await source.observeFigureScope(actor, selected, context);
+  await expect(source.observeFigureScope(structuredClone(actor), selected, context)).rejects.toMatchObject({
+    code: 'not_found',
+  });
   const ids = [siege, mira, orchards, eric].map((row) => row.subjectId);
   const read = () => source.proveFigureBatch(actor, { ...selected, subjectIds: ids }, admitted, context);
   const first = await read();

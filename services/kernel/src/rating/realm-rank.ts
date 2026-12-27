@@ -4,6 +4,7 @@ import { createCipheriv, createDecipheriv, createHash } from 'node:crypto';
 import type { Pool, PoolClient } from 'pg';
 import {
   readRealm,
+  snapshotReadActor,
   accessCheck,
   type Access,
   type Actor,
@@ -362,6 +363,8 @@ export function createRealmRankSource(deps: Dependencies): RealmRankSource {
   const capabilities = ratingCapabilities(deps);
   return {
     async page(actor, input, { deadline }) {
+      actor = snapshotReadActor(actor);
+      input = { ...input };
       if (
         routeOf(input.realmId) === null ||
         input.realmId === GLOBAL_CONTEXT.id ||
@@ -739,6 +742,8 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
     ),
 
     async readCanonicalPartition(actor, input, observation, { deadline }) {
+      actor = snapshotReadActor(actor);
+      observation = structuredClone(observation);
       if (input.realmId !== observation.populationId || input.questionId !== observation.question.id)
         throw new ProblemError('invalid_request');
       const request = {
@@ -777,6 +782,9 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
     },
 
     async listScoredPartitions(actor, input, observation, { deadline }) {
+      actor = snapshotReadActor(actor);
+      input = { ...input };
+      observation = structuredClone(observation);
       if (
         routeOf(input.realmId) === null ||
         input.realmId === GLOBAL_CONTEXT.id ||
@@ -809,6 +817,9 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
     },
 
     async readScoredPartition(actor, input, observation, { deadline }) {
+      actor = snapshotReadActor(actor);
+      input = { ...input, after: input.after === null ? null : { ...input.after } };
+      observation = structuredClone(observation);
       if (
         routeOf(input.realmId) === null ||
         input.realmId === GLOBAL_CONTEXT.id ||
@@ -904,7 +915,7 @@ export function createRealmRankOrderSource(deps: Dependencies): RealmRankOrderSo
       const keys = figureKeys(input, partition);
       const expected = structuredClone(observation);
       return checked(
-        structuredClone(actor),
+        snapshotReadActor(actor),
         { realmId, questionId },
         expected,
         deadline,

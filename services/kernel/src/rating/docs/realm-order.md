@@ -8,7 +8,9 @@ Private Realm numbers stay outside the common Search index. The scored-only
 `createRealmRankSource` and `RealmRankSource` in
 [realm-rank.ts](../realm-rank.ts) use the production `{ pool, access, tokens }` dependencies and expose
 `page(actor, { realmId, questionId, partition, sort: 'score_desc', limit, cursor? }, { deadline })`.
-The actor comes from native credential verification. The factory performs current Realm authorization itself,
+All rank reads use [snapshotReadActor](../../access/check.ts) to preserve the frozen reader that carries
+native credential evidence. A copy cannot supply that evidence. Each selection checks current authority.
+The factory performs current Realm authorization itself,
 then checks every consumed candidate through native subject Access and current identity before release; an
 unreadable or redirected subject contributes no returned figure. Missing or denied Realm returns `not_found`.
 Unavailable authority, data or moved homes fail closed.

@@ -19,7 +19,13 @@ import {
 } from '../library/command-support.ts';
 import { ShelfReadUnavailableError } from '../library/shelf-reader-unavailable.ts';
 import { SubjectIdentityUnavailableError, readableSubjects, resolveSubject } from '../library/subject-anchor.ts';
-import { AuthenticationError, accessCheck, accessCommandAuthorization, actorOf } from '../request/access.ts';
+import {
+  AuthenticationError,
+  accessCheck,
+  accessCommandAuthorization,
+  actorOf,
+  snapshotReadActor,
+} from '../request/access.ts';
 import { readCurrentClassificationAssociation } from '../semantic/classification-association.ts';
 import { publicContextEligibility, readContext } from '../semantic/context.ts';
 import { currentRelationFacts, currentRelationKey } from '../semantic/current-relations.ts';
@@ -75,6 +81,7 @@ export function composeRatingDependencies(): void {
     requireRoute,
     resolveSubject,
     resourceAuthorization,
+    snapshotReadActor,
     subjectReadEligibility,
     withPublicStatementReader,
     withReadTransaction,

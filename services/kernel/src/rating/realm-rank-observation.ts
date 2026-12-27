@@ -1,7 +1,7 @@
 import type { PoolClient } from 'pg';
 import { ProblemError } from '../http/problem-error.ts';
 import { GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
-import type { Actor } from './dependencies.ts';
+import { snapshotReadActor, type Actor } from './dependencies.ts';
 import {
   copyScoredCanonicalRequest,
   copyScoredOpening,
@@ -66,7 +66,7 @@ export function createRankObservations(io: {
 }) {
   const observe: RealmRankOrderSource['observe'] = async (actor, input, { deadline }) => {
     const selected = { realmId: input.realmId, questionId: input.questionId };
-    const evidence = await io.selection(structuredClone(actor), selected, deadline);
+    const evidence = await io.selection(snapshotReadActor(actor), selected, deadline);
     return { ...evidence, ...(await io.inventories(selected, deadline)) };
   };
 
@@ -90,7 +90,7 @@ export function createRankObservations(io: {
   ) => {
     const request = copyScoredOpening(input);
     const expected = copyScoredObservation(request, observation);
-    const authority = structuredClone(actor);
+    const authority = snapshotReadActor(actor);
     const canonical = new Map(expected.canonicalPopulation.homes.map((home) => [home.partition, home]));
     const publications = new Map(expected.scoredHomes.map((home) => [home.partition, home]));
     const partitions = new Set([...canonical.keys(), ...publications.keys()]);
@@ -133,7 +133,7 @@ export function createRankObservations(io: {
   ) => {
     const request = copyScoredCanonicalRequest(input);
     const expected = copyScoredObservation(request, observation);
-    const authority = structuredClone(actor);
+    const authority = snapshotReadActor(actor);
     await reobserve(authority, request, expected, deadline);
     const canonical = expected.canonicalPopulation.homes.find((home) => home.partition === request.partition);
     const publication = expected.scoredHomes.find((home) => home.partition === request.partition);

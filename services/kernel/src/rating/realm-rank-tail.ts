@@ -2,7 +2,7 @@ import type { PoolClient } from 'pg';
 import { pg } from '../database/pg-fragment.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import type { Actor, SubjectCanonicalNameKey } from './dependencies.ts';
+import { snapshotReadActor, type Actor, type SubjectCanonicalNameKey } from './dependencies.ts';
 import type { RealmRankOrderObservation, RealmRankOrderSource } from './realm-rank.ts';
 import { STANDARD_QUESTION_ID } from './standard-question.ts';
 
@@ -211,7 +211,7 @@ export function createRankTailSource(
     )
       throw new ProblemError('invalid_request');
     if (after && (!validName(after.name) || routeOf(after.id) === null)) throw new ProblemError('invalid_cursor');
-    const authority = structuredClone(actor);
+    const authority = snapshotReadActor(actor);
     const expected = structuredClone(observation);
     const page = await read(authority, request, expected, deadline);
     const subjectIds = [...page.candidates.map((row) => row.id), ...page.skipped];

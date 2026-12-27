@@ -59,6 +59,7 @@ export interface RatingDependencies {
   readonly requireRoute: typeof LibraryCommands.requireRoute;
   readonly resolveSubject: typeof SubjectAnchors.resolveSubject;
   readonly resourceAuthorization: typeof Resources.resourceAuthorization;
+  readonly snapshotReadActor: typeof RequestAccess.snapshotReadActor;
   readonly subjectReadEligibility: typeof Eligibility.subjectReadEligibility;
   readonly withPublicStatementReader: typeof Statements.withPublicStatementReader;
   readonly withReadTransaction: typeof Reading.withReadTransaction;
@@ -110,6 +111,7 @@ export let readableSubjects: RatingDependencies['readableSubjects'];
 export let requireRoute: RatingDependencies['requireRoute'];
 export let resolveSubject: RatingDependencies['resolveSubject'];
 export let resourceAuthorization: RatingDependencies['resourceAuthorization'];
+export let snapshotReadActor: RatingDependencies['snapshotReadActor'];
 export let subjectReadEligibility: RatingDependencies['subjectReadEligibility'];
 export let withPublicStatementReader: RatingDependencies['withPublicStatementReader'];
 export let withReadTransaction: RatingDependencies['withReadTransaction'];
@@ -153,6 +155,7 @@ export function bindRatingDependencies(dependencies: RatingDependencies): void {
     requireRoute,
     resolveSubject,
     resourceAuthorization,
+    snapshotReadActor,
     subjectReadEligibility,
     withPublicStatementReader,
     withReadTransaction,

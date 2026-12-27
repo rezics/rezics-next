@@ -75,8 +75,9 @@ This costs at most `D(10 + A_R + A_Q) + 4 + 5U` statements including controls an
 
 Search refills with `source.readScoredCanonicalPartition(actor, { realmId, questionId, partition, after, limit },
 observation, { deadline })`. Each refill has its own two complete captures, adding `2F(P+S)` inventory entries
-for F refills. Both calls copy the actor, request, continuation and complete observation from `source.observe`
-before suspension. All reads and cleanup retain the original deadline.
+for F refills. Both calls retain the verified frozen actor via `snapshotReadActor` and copy the request,
+continuation and complete observation from `source.observe` before suspension. All reads and cleanup retain
+the original deadline.
 
 `after` is null or `{ score: string, name: string | null, subjectId: string }`. The merged continuation
 compares against every home, including those with no remaining rows. Only returned subjects must belong

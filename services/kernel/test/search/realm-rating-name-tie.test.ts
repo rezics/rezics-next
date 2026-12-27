@@ -17,6 +17,14 @@ import {
 import { createFakeSource } from './support/fake-source.ts';
 
 const id = (n: number) => `018f0000-0000-7000-8000-00a0${String(n).padStart(8, '0')}`;
+const member = Object.freeze({
+  kind: 'account' as const,
+  accountId: id(800),
+  clientId: id(801),
+  authnEpoch: 3,
+  requestedBy: null,
+  scopes: Object.freeze(['realm:read', 'definitions:read']),
+});
 const populationId = id(900);
 const context: RealmRatingContext = {
   questionId: STANDARD_QUESTION_ID,
@@ -242,8 +250,8 @@ function scoredOpening(
   // Fake the fixed authority, both inventories and the database results. Keep the
   // real capture boundary, home proof, row validation, merge and reservation calls.
   const native = createRankObservations({
-    async selection() {
-      if (++costs.selections === options.denyAt) throw new ProblemError('not_found');
+    async selection(reader) {
+      if (reader !== member || ++costs.selections === options.denyAt) throw new ProblemError('not_found');
       return observed;
     },
     async inventories() {
@@ -300,7 +308,7 @@ function scoredOpening(
     observed,
     query: {
       populationId,
-      authority: { actor: { kind: 'anonymous' } },
+      authority: { actor: member },
       deadline: Date.now() + 60_000,
     } as RealmRatingQuery,
     context,
@@ -446,7 +454,8 @@ for (const count of [14, 64])
     // A whole run is one step. A short packet must carry a real empty seek.
     const native: Pick<RealmRankOrderSource, 'readUnscoredCanonicalPartition'> = {
       readUnscoredCanonicalPartition: createRankTailSource(
-        async (_actor, request, expected) => {
+        async (reader, request, expected) => {
+          if (reader !== member) throw new ProblemError('not_found');
           const { partition, after, limit } = request;
           const home = homes[partition - 10]!;
           const position = BigInt(home.position);
@@ -484,7 +493,8 @@ for (const count of [14, 64])
           } as unknown as PoolClient;
           return readRankTail(client, request, expected, { epoch: 1, position });
         },
-        async (_actor, { partition, subjectIds }) => {
+        async (reader, { partition, subjectIds }) => {
+          if (reader !== member) throw new ProblemError('not_found');
           batches.push([...subjectIds]);
           return {
             partition,
@@ -505,7 +515,7 @@ for (const count of [14, 64])
           observed,
           query: {
             ...query,
-            authority: { actor: { kind: 'anonymous' } } as NonNullable<RealmRatingQuery['authority']>,
+            authority: { actor: member } as NonNullable<RealmRatingQuery['authority']>,
           },
           context,
           prefix: 'realm-',
