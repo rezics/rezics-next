@@ -177,6 +177,7 @@ export function LoansPage({
   const peers = loanPeers(page.items);
   const copyLinksAllowed = !page.inventoryState && canOpenCopy();
   const cursor = receipts.size ? null : address.cursor;
+  const reviewingReceipt = selected?.expanded && receipts.has(selected.item);
   const copyReturnSearch = {
     loanFilter: address.filter,
     ...(address.direction ? { loanDirection: address.direction } : {}),
@@ -187,7 +188,7 @@ export function LoansPage({
     if (!canOpenCopy()) event.preventDefault();
   };
   return (
-    <div className="@container/loans min-w-0 max-w-5xl space-y-4 text-foreground [overflow-wrap:anywhere]">
+    <div className="@container/loans min-w-0 max-w-5xl space-y-2 sm:space-y-4 text-foreground [overflow-wrap:anywhere]">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <PageHeading>{m.library_loans_heading()}</PageHeading>
         <Link to="/library/copies" className={canCreate ? loanButton : loanQuiet} preload={false}>
@@ -287,7 +288,7 @@ export function LoansPage({
             const identityId = `${listId}-identity-${index}`;
             const factsId = `${listId}-facts-${index}`;
             return (
-              <li key={item.loan.id} className="group/loan min-w-0 space-y-4 py-4">
+              <li key={item.loan.id} className="group/loan min-w-0 space-y-4 py-3 sm:py-4">
                 <div className="grid min-w-0 items-start gap-1 @min-[44rem]/loans:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)_9rem] @min-[44rem]/loans:gap-5">
                   {invalidCopies.has(item.copy.id) ? (
                     <LoanReferences loan={item.loan} id={identityId} />
@@ -366,7 +367,7 @@ export function LoansPage({
           })}
         </ul>
       ) : null}
-      {!page.inventoryState && (page.next || address.cursor) ? (
+      {!page.inventoryState && !reviewingReceipt && (page.next || address.cursor) ? (
         <nav className="flex flex-wrap gap-3" aria-label={m.library_loans_more()}>
           {receipts.size && page.next && !address.cursor ? (
             <Button

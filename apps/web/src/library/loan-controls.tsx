@@ -490,7 +490,7 @@ export function LoanControls({
               onChange={(value) => machine.current() && setDay(value)}
             />
           ) : null}
-          {operation === 'extend' && loan && today && extensionMin && (
+          {operation === 'extend' && loan && today && extensionMin && state.phase === 'idle' && (
             <ExtensionPlan
               locale={getLocale()}
               today={today}
