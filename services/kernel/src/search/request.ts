@@ -21,7 +21,16 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-const publicBookSearchFields = new Set(['filter', 'text', 'sort', 'limit', 'cursor', 'languages', 'descriptions']);
+const publicBookSearchFields = new Set([
+  'filter',
+  'text',
+  'sort',
+  'limit',
+  'cursor',
+  'languages',
+  'descriptions',
+  'bookPreviewDay',
+]);
 
 /** The public slice accepts one positive predicate over exact released bibliographic Types. */
 export function hasPublicBookSearchShape(request: { filter?: unknown; sort?: unknown }): boolean {
@@ -41,7 +50,7 @@ export function hasPublicBookSearchShape(request: { filter?: unknown; sort?: unk
   );
 }
 
-/** The preview explicitly requests index order. The ordinary Catalogue omits sort. */
+/** Only the opening of an explicit preview can request optional topic facts. */
 export function isBookTopicSample(request: object): boolean {
   return isRecord(request) && request.cursor === undefined && isBookPreviewWindow(request);
 }
@@ -49,9 +58,13 @@ export function isBookTopicSample(request: object): boolean {
 /** The same ordered Book window can continue, without requesting more optional facts. */
 export function isBookPreviewWindow(request: object): boolean {
   if (!isRecord(request) || !hasPublicBookSearchShape(request)) return false;
-  const { filter, sort, descriptions, languages, text, limit = 20 } = request;
+  const { filter, bookPreviewDay, sort, descriptions, languages, text, limit = 20 } = request;
   return (
-    sort === 'name' &&
+    typeof bookPreviewDay === 'number' &&
+    Number.isInteger(bookPreviewDay) &&
+    bookPreviewDay >= 0 &&
+    bookPreviewDay <= 100_000_000 &&
+    sort === undefined &&
     descriptions === true &&
     text === undefined &&
     Array.isArray(languages) &&
@@ -100,6 +113,7 @@ export function containsRealmPredicate(value: unknown): boolean {
 
 /** Parse and admit the caller's Search JSON once, before it reaches execution or cursor planning. */
 export function admitSearchRequest(request: SearchRequest): AdmittedSearchRequest {
+  if (request.bookPreviewDay !== undefined && !isBookPreviewWindow(request)) unsupported('/bookPreviewDay');
   const text = request.text === undefined ? undefined : admitText(request.text);
   let geo: AdmittedSearchRequest['geo'];
   if (request.geo !== undefined) {
@@ -179,6 +193,7 @@ export function admitSearchRequest(request: SearchRequest): AdmittedSearchReques
       ...(filter ? { filter } : {}),
       ...(geo === undefined ? {} : { geo }),
       sort,
+      ...(request.bookPreviewDay === undefined ? {} : { bookPreviewDay: request.bookPreviewDay }),
       ...(spoilerThreshold !== undefined ? { spoilerThreshold } : {}),
       ...(request.population ? { population: request.population } : {}),
       limit,
