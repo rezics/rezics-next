@@ -134,8 +134,12 @@ requesting service when needed.
 - A mutation acknowledgement must identify the reviewed account and the matching client in the expected
   state, including the declared scopes, exact links, listing preference and cleared feedback. An ambiguous,
   lost or malformed response leaves an unknown result. Clear the private view, offer a fresh list read and
-  keep a generic warning separate from current state. A refresh cannot settle a previous send. Signing out,
-  access loss and conflicting updates require fresh review.
+  keep a generic warning until the same account can inspect the same publisher again. Within that page,
+  remember only the operation and previously reviewed account, publisher, app and client IDs in memory.
+  Show the comparison next to the matching current client or, for an added client, the matching app.
+  A new app has no confirmed ID. Never infer a match from a name, callback or list position. No form data
+  belongs in the notice. A refresh or dismissal cannot settle a previous send. A different account or
+  publisher, sign-out or denial discards the comparison details. Conflicts require fresh review.
 - Page departure clears private display and draft fields and retires pending callbacks. Returning never restores
   an earlier form or confirmation. Changing interface language preserves the active form and sends no request.
 - At phone and desktop widths, check that long names and URLs wrap and IDs copy exactly. A keyboard
