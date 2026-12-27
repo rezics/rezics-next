@@ -13,7 +13,7 @@ import { day, journalDay } from './memo-days';
 import { firstMemos, type MemoPlace, type memoReturn } from './memo-return';
 import { DocumentBody } from '../document-body';
 import { MemoTagBatch } from './memo-tag-batch';
-import { MemoTemplates } from './memo-templates';
+import { MemoTemplates, TemplatePicker } from './memo-templates';
 import { MemoWeekReview } from './memo-week-review';
 import { MemoComposer } from './memo-composer';
 import { coverSrc } from '../media/cover-src';
@@ -111,11 +111,14 @@ function LinkSubject({ add, disabled }: { add: (id: string) => void; disabled: b
   );
 }
 
+export type MemoStart = 'journal' | 'templates';
+
 export function MemoWorkspace({
   operations,
   locale,
   returning,
   capture,
+  start,
   notebooks,
   canDevelop,
 }: {
@@ -123,13 +126,16 @@ export function MemoWorkspace({
   locale: string;
   returning: ReturnType<typeof memoReturn>;
   capture: boolean;
+  start: MemoStart | undefined;
   notebooks: ReactNode;
   canDevelop: boolean;
 }) {
+  const [previous] = useState(() => (capture ? undefined : returning.previous()));
+  const [choosing, setChoosing] = useState(start === 'templates' && !previous);
   const visitPlace = useRef<MemoPlace | null>(null);
   if (!visitPlace.current)
-    visitPlace.current = (!capture && returning.previous()) || {
-      active: firstMemos(),
+    visitPlace.current = previous ?? {
+      active: start === 'journal' ? journalDay(firstMemos(), day(new Date().toISOString())) : firstMemos(),
       trashed: firstMemos(),
       list: 'active',
     };
@@ -188,12 +194,19 @@ export function MemoWorkspace({
     saveWhenReady.current = false;
   };
   useLayoutEffect(() => {
+    if (choosing) return;
     if (!capture) returning.forget();
     return () => {
       retire();
       if (!capture || place.memoId) returning.remember(place);
     };
-  }, [capture, returning, place]);
+  }, [capture, returning, place, choosing]);
+  useLayoutEffect(() => {
+    if (start !== 'journal' || previous) return;
+    const heading = timelineRef.current?.querySelector('h2');
+    heading?.focus({ preventScroll: true });
+    heading?.scrollIntoView({ block: 'nearest' });
+  }, [start, previous]);
   const { requestNavigation } = useAuthoringDeparture(
     () => pending.current || dirty || unresolved,
     unresolved,
@@ -461,6 +474,37 @@ export function MemoWorkspace({
       else void read({ memoId: row.memoId, ...(hit ? { hit } : {}) });
     });
   }
+  function insertTemplate(value: DocumentSnapshot, tags: string[]) {
+    if (pending.current || dirty || locked.current || blocked || body.current !== base.current || !operations.current())
+      return false;
+    reset(value);
+    setBlank(findSnapshotPassages(value, '___', 0, 1).passages[0]);
+    setCopied('form');
+    setOrganization({ ...organize(), tags });
+    setChoosing(false);
+    focusEditor();
+    return true;
+  }
+  if (choosing) {
+    return (
+      <section className="mx-auto max-w-2xl space-y-3">
+        <ProductHeading product="notes" />
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-2">
+          <h2 className="text-xl font-semibold">{m.notes_form_title()}</h2>
+          <Link to="/knowledge" search={{}} preload={false} className={knowledgeActionLink}>
+            {m.editor_workbench_close()}
+          </Link>
+        </div>
+        <TemplatePicker
+          operations={operations}
+          locale={locale}
+          head={undefined}
+          disabled={false}
+          insert={insertTemplate}
+        />
+      </section>
+    );
+  }
   const actions = head && !blocked && !dirty;
   const readOnly =
     !writable ||
@@ -484,23 +528,7 @@ export function MemoWorkspace({
               head={head}
               disabled={dirty || blocked || body.current !== base.current}
               editor={() => focus.current?.querySelector<HTMLElement>('.ProseMirror') ?? false}
-              insert={(value, tags) => {
-                if (
-                  pending.current ||
-                  dirty ||
-                  locked.current ||
-                  blocked ||
-                  body.current !== base.current ||
-                  !operations.current()
-                )
-                  return false;
-                reset(value);
-                setBlank(findSnapshotPassages(value, '___', 0, 1).passages[0]);
-                setCopied('form');
-                setOrganization({ ...organize(), tags });
-                focusEditor();
-                return true;
-              }}
+              insert={insertTemplate}
             />
           )}
           {!capture && listAvailable && operations.can('read') && operations.can('revise') && (

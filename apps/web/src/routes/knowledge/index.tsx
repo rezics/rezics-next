@@ -9,13 +9,15 @@ export const Route = createFileRoute('/knowledge/')({
   gcTime: 0,
   shouldReload: true,
   head: ({ match }) => productHead('notes', pageHeadContext(match.pathname), { robots: 'noindex, nofollow' }),
-  validateSearch(search: Record<string, unknown>): { view?: 'notebooks' | 'table' } {
+  validateSearch(search: Record<string, unknown>): { view?: 'notebooks' | 'table' | 'journal' | 'templates' } {
     if (!Object.keys(search).length) return {};
-    if ((search.view !== 'notebooks' && search.view !== 'table') || Object.keys(search).length !== 1) throw notFound();
-    return { view: search.view };
+    const { view } = search;
+    if (Object.keys(search).length !== 1) throw notFound();
+    if (view === 'notebooks' || view === 'table' || view === 'journal' || view === 'templates') return { view };
+    throw notFound();
   },
   component: () => {
     const { view } = Route.useSearch();
-    return view === 'table' ? <ResearchTablePage /> : <KnowledgeHome notebooks={view === 'notebooks'} />;
+    return view === 'table' ? <ResearchTablePage /> : <KnowledgeHome view={view} />;
   },
 });
