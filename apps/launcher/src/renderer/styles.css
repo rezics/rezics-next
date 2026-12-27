@@ -332,7 +332,8 @@
 .form {
   margin-top: 20px;
 }
-.vn-settings .path {
+.vn-settings .path,
+.local-game-settings .path {
   white-space: normal;
   overflow-wrap: anywhere;
 }

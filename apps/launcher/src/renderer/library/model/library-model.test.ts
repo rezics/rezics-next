@@ -170,6 +170,10 @@ test('Installed includes every active source and saved source filters follow ind
   expect(labels.get(second.id)).toBe('Standalone');
   const sameStore = indexLibrary({ ...data, instances: [steam, { ...steam, id: second.id }] }).editionLabels;
   expect(sameStore.get(second.id)).toBe('Steam · ' + second.id);
+  const port: Instance = { ...steam, id: 'game-port', installSource: { platform: 'steam', steamAppId: '67890' } };
+  const versions = indexLibrary({ ...data, instances: [steam, { ...steam, id: second.id }, port] }).editionLabels;
+  expect(versions.get(port.id)).toBe('Steam · 67890');
+  expect(versions.get(second.id)).toBe('Steam · 12345 · ' + second.id);
   const installed = predicate({ setup: ['installed'] }, new Set(), {});
   expect(items.filter(installed)).toEqual([steam, standalone, game]);
   expect(items.filter(predicate({ installPlatforms: ['unknown', 'standalone'] }, new Set(), {}))).toEqual([
@@ -203,6 +207,8 @@ test('custom installation filters use stable IDs across duplicate names, renames
   const key = `platform:${id}` as const;
   expect(labels[key]).toContain(shortenIdentifier(id));
   expect(labels[`platform:${other}`]).toContain(shortenIdentifier(other));
+  expect(indexLibrary({ ...emptyLibrary, instances: entries }).editionLabels.get(first.id)).toBe(labels[key]);
+  expect(entries.filter(predicate({ query: other }, new Set(), {}))).toEqual([duplicate]);
   expect(entries.filter(predicate({ setup: ['installed'] }, new Set(), {}))).toEqual(entries);
   expect(entries.filter(predicate({ query: 'harbour' }, new Set(), {}))).toEqual([first, duplicate]);
   const filter = predicate({ installPlatforms: [key] }, new Set(), {});

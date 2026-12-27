@@ -112,6 +112,7 @@ export const hostDesktopCommands = [
   'uninstallPackage',
   'setPackageEnabled',
   'pickPath',
+  'reviewLocalGameLocations',
 ] as const satisfies readonly (keyof DesktopRpc)[];
 
 export type HostDesktopCommand = (typeof hostDesktopCommands)[number];

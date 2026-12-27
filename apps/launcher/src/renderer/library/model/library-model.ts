@@ -133,6 +133,7 @@ export function gameTerms(game: Instance) {
       ? installPlatforms[platform]
       : platform && installSourceLabel(game.installSource),
     game.installSource?.platform === 'steam' && game.installSource.steamAppId,
+    game.installSource?.platform === 'custom' && game.installSource.platformId,
   ]
     .filter(Boolean)
     .join(' ')
@@ -189,13 +190,14 @@ export function predicate(
 // Compare all copies before filtering. A recognisable edition should keep its label in a narrower view.
 export function editionNames(all: readonly Instance[], journals?: ReadingIndex) {
   const names = new Map<string, string>();
+  const platforms = installationLabels(all);
   for (const copies of Map.groupBy(all, (game) => game.name.normalize('NFKC').trim().toLowerCase()).values()) {
     if (copies.length < 2) continue;
-    for (const [platform, games] of Map.groupBy(copies, (game) =>
-      game.installSource && game.installSource.platform !== 'unknown' ? installSourceLabel(game.installSource) : '',
-    ).entries()) {
+    for (const [key, games] of Map.groupBy(copies, installedFrom)) {
+      const platform = key && key !== 'unknown' ? platforms[key] : '';
       const context = (game: Instance) =>
         [
+          game.installSource?.platform === 'steam' && game.installSource.steamAppId,
           game.minecraft &&
             [
               game.minecraft.version,

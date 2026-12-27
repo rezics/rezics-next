@@ -6,7 +6,7 @@ import type { DesktopApi } from '../shared/desktop';
 import type { PortableModApi, PortableModReview } from '../shared/manual-mods';
 import { Failure, Pending, useAction, useRemote } from './actions';
 import { InstallationPicker } from './installation-picker';
-import { instanceMetadata } from './library/shelf/installed-games';
+import { installationMetadata } from './library/shelf/installed-games';
 import { ManifestSummary } from './mod-manifest';
 
 type ListApi = PortableModApi & Pick<DesktopApi, 'workbenchContext'>;
@@ -97,9 +97,7 @@ export function PortableModList({
             <bdi>{instance.name}</bdi>
           </h3>
           <span className="muted">
-            {[...new Set([...instanceMetadata(instance), editionNames(games).get(instance.id)].filter(Boolean))].join(
-              ' · ',
-            )}
+            {installationMetadata(instance, editionNames(games).get(instance.id)).join(' · ')}
           </span>
         </div>
         <Button
