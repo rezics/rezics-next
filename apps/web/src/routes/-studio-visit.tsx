@@ -279,16 +279,7 @@ type AccountWorkspaceState =
       resumeIssue: string | null;
     };
 
-function StudioAccountVisit({
-  mode,
-  source,
-  accountId,
-  csrfToken,
-  locale,
-  cursor,
-  draftCursor,
-  resumePostId,
-}: {
+type StudioAccountProps = {
   mode: 'overview' | 'drafts' | 'create' | 'editor';
   source: HistoricalReaderSource | null;
   accountId: string | null | undefined;
@@ -297,14 +288,39 @@ function StudioAccountVisit({
   cursor: string | null;
   draftCursor: string | null;
   resumePostId: string | null;
-}) {
-  const router = useRouter();
+};
+
+function StudioAccountVisit(props: StudioAccountProps) {
+  // A cached document returns at the same URL, but pagehide closed its reader permanently.
+  const [restoration, setRestoration] = useState(0);
+  useEffect(() => {
+    const restore = (event: PageTransitionEvent) => {
+      if (event.persisted) setRestoration((previous) => previous + 1);
+    };
+    window.addEventListener('pageshow', restore);
+    return () => window.removeEventListener('pageshow', restore);
+  }, []);
   const localWritingReader = useMemo(() => ownDraftBrowserWritingReader(() => window.localStorage), []);
   const visit = useOwnDraftVisit(ownDraftNativeReader, localWritingReader, ownDraftNativeCommandTransport, {
-    scope: 'studio-account-drafts',
+    scope: `studio-account-drafts:${restoration}`,
     source: 'content',
     address: '/studio',
   });
+  return <StudioAccountWorkspace key={visit.identity.callerEpoch} {...props} visit={visit} />;
+}
+
+function StudioAccountWorkspace({
+  visit,
+  mode,
+  source,
+  accountId,
+  csrfToken,
+  locale,
+  cursor,
+  draftCursor,
+  resumePostId,
+}: StudioAccountProps & { visit: ReturnType<typeof useOwnDraftVisit> }) {
+  const router = useRouter();
   const requestedCursor = draftCursor ?? cursor;
   const [attempt, setAttempt] = useState(0);
   const [loaded, setLoaded] = useState<AccountWorkspaceState | null>(null);
@@ -315,11 +331,10 @@ function StudioAccountVisit({
     }
     const controller = new AbortController();
     const origin = source.read();
-    const isCurrent = () => {
+    const sameSource = () => {
       const now = source.read();
       return (
         !controller.signal.aborted &&
-        visit.current() &&
         now.healthy &&
         now.sourceId === origin.sourceId &&
         now.generation === origin.generation &&
@@ -327,6 +342,7 @@ function StudioAccountVisit({
         now.subject === accountId
       );
     };
+    const isCurrent = () => sameSource() && visit.current();
     setLoaded({ state: 'loading', cursor: requestedCursor });
     void (async () => {
       const page = await visit.reader.list(
@@ -352,7 +368,7 @@ function StudioAccountVisit({
         return;
       }
       if (mode === 'overview' || mode === 'drafts') {
-        setLoaded({ state: 'listed', page, current: isCurrent });
+        setLoaded({ state: 'listed', page, current: sameSource });
         return;
       }
       const identity = { ...visit.identity, accountId, authnEpoch: page.viewer.authnEpoch };
