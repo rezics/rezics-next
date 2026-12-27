@@ -9,14 +9,34 @@ const date = (index: number) => new Date(Date.UTC(2026, 9, 28 - index)).toISOStr
 
 function population() {
   const releases = gameReleases.slice(0, 3).map((item) => gameSummary(item.id));
-  const other = Array.from({ length: 18 }, (_, index) => ({
+  const other = [
+    'Bridge watch',
+    'Bridge watch',
+    'Paper kites',
+    'Linden grove',
+    'Orchid post',
+    'Loam',
+    'A postcard from the pier',
+    'Cinder basin',
+    'The castle below',
+    'A tray of pears',
+    'After the thaw',
+    'Skyport',
+    'Treasure registry',
+    'Ferry line',
+    'Postal routes',
+    'Upstream',
+    'Fogbound',
+    'Snowmelt',
+  ].map((title, index) => ({
     id: gameId(8700 + index),
     type: 'wd:Q20631656',
     types: ['wd:Q20631656'],
     creativeWork: true,
-    label: { value: index === 17 ? 'Snowmelt' : 'Bridge watch', language: 'en' },
+    label: { value: title, language: 'en' },
     description: {
-      value: index === 17 ? 'Winter edition' : index < 2 ? 'Digital edition' : 'Field edition ' + (index + 1),
+      value:
+        index === 17 ? 'Winter edition' : index < 2 ? 'Digital edition' : ['Linux', 'Windows', 'Switch'][index % 3]!,
       language: 'en',
     },
     cover: null,
@@ -73,7 +93,7 @@ function playlog() {
     id: session.id + ':2',
     revision: 2,
     createdAt: session.startedAt,
-    intent: { amount: session.amount } as object,
+    intent: { amount: session.amount } as { amount: string | null } | { clear: true },
   }));
   return { entries, sessions, changes, lost: false, receipts: new Map<string, KernelRecording>() };
 }
@@ -90,6 +110,8 @@ function read(request: Request) {
   if (!current) return;
   const { entries, sessions, changes } = current;
   const { pathname, searchParams: q } = new URL(request.url);
+  if (pathname === '/v1/publishedLogs')
+    return { status: 200, publishedLogs: [], next: null, headers: { 'cache-control': 'private, no-store' } };
   const profile = (type: string) => (type === 'schema:VideoGame' ? 'game.playing' : 'game.release');
   const presented = sessions.map((session) => ({
     ...session,
@@ -134,12 +156,10 @@ function read(request: Request) {
     const pages = Math.ceil(selected.length / limit);
     return {
       status: 200,
-      libraryEntries: selected
-        .slice((page - 1) * limit, page * limit)
-        .map((entry) => ({
-          ...entry,
-          activeProgressSession: presented.find((s) => s.subjectId === entry.subjectId && s.state === 'active') ?? null,
-        })),
+      libraryEntries: selected.slice((page - 1) * limit, page * limit).map((entry) => ({
+        ...entry,
+        activeProgressSession: presented.find((s) => s.subjectId === entry.subjectId && s.state === 'active') ?? null,
+      })),
       ...(q.has('page') && { navigation: { page, pages, through: pages, sparse: false } }),
       next: page < pages ? String(page + 1) : null,
     };
@@ -186,7 +206,7 @@ function read(request: Request) {
 export const routes: FakeRoute[] = [
   {
     method: 'GET',
-    path: /^\/v1\/(?:libraryEntries(?:\/[^/]+)?|libraryShelfSummary|libraryShelfTypes|progressSessionDiscovery|progressSessions(?:\/[^/]+(?:\/(?:changes|completedUnits|journal))?)?)$/,
+    path: /^\/v1\/(?:publishedLogs|libraryEntries(?:\/[^/]+)?|libraryShelfSummary|libraryShelfTypes|progressSessionDiscovery|progressSessions(?:\/[^/]+(?:\/(?:changes|completedUnits|journal))?)?)$/,
     story: ({ request }) => read(request),
   },
   {
@@ -223,7 +243,7 @@ export const routes: FakeRoute[] = [
         id: session.id + ':' + session.revision,
         revision: session.revision,
         createdAt: new Date().toISOString(),
-        intent: body,
+        intent: body.clear ? { clear: true } : { amount: session.amount },
       });
       const response = { status: 200, progressSession: structuredClone(session) };
       visit.receipts.set(key, response);

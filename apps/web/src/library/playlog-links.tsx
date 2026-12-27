@@ -46,12 +46,14 @@ export function GamePlayLinks({
   locale,
   isCurrent,
   progressAdmitted,
+  measure,
 }: {
   entry: PersonalLibraryEntry;
   name: string;
   locale: string;
   isCurrent: () => boolean;
   progressAdmitted: () => boolean;
+  measure?: string | undefined;
 }) {
   const readable = useOperation('progress_session.read');
   const { subject, subjectId } = entry;
@@ -75,7 +77,10 @@ export function GamePlayLinks({
     </a>
   );
   return (
-    <span className="flex min-w-0 flex-wrap gap-x-4 text-[13px] empty:hidden" data-game-playlog="">
+    <span
+      className="flex min-w-0 flex-wrap items-center gap-x-3 text-[13px] empty:hidden [[data-slot=cover-card]_&]:justify-center"
+      data-game-playlog=""
+    >
       {progressAdmitted() &&
         progressAddressId.test(subjectId) &&
         destination(
@@ -83,6 +88,7 @@ export function GamePlayLinks({
           session ? m.library_playlog_current() : m.library_playlog(),
           true,
         )}
+      {measure && <span className="tabular-nums wrap-anywhere">{measure}</span>}
       {subject.type === gameWork &&
         destination(
           subjectViewHref(

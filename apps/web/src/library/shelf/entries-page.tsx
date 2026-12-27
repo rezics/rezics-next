@@ -375,7 +375,9 @@ export function PersonalLibraryPage({
   const showFilterRecovery = emptyPage && !windowEmpty && !unfilteredStart;
   const heading = page.state
     ? m.library_tracked_entries_state({ status: page.stateLabel ?? m.library_other() })
-    : m.library_tracked_entries();
+    : page.gameScope
+      ? m.library_playlog()
+      : m.library_tracked_entries();
   const landing = !titleTerm && !pageNumber && !effectiveCursor && !page.type && !page.state;
   const activity =
     continueAbsent || !continueAdmitted ? null : (
