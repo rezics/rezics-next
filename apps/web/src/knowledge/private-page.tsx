@@ -40,7 +40,13 @@ import type { PrivateTransferState } from './transfer-panel';
 import { useKnowledgeLifecycle } from './lifecycle-controller';
 import { KnowledgeLifecyclePanel } from './lifecycle-panel';
 import type { KnowledgeLifecycleOperations } from './lifecycle';
-import { fromPlainText, hasDocumentContent, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
+import {
+  fromPlainText,
+  hasDocumentContent,
+  normalizeDocument,
+  type DocumentNode,
+  type DocumentSnapshot,
+} from '@rezics/document';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
 import type { EditorEditPosition, EditorEditPositionRestorer } from '@rezics/editor';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -710,7 +716,8 @@ function admitVisitRead(
   if (!binding || head.accountId !== binding.viewer) return { state: 'retired' };
   if (head.notebookId !== address.notebookId || head.documentId !== address.documentId)
     return { state: 'unavailable', status: 502 };
-  return { state: 'ready', head, binding };
+  // Compare drafts in the editor's key and mark order, including after Undo to the saved version.
+  return { state: 'ready', head: { ...head, body: normalizeDocument(head.body) }, binding };
 }
 
 function PrivateKnowledgeEditor({
@@ -2994,7 +3001,9 @@ function PrivateKnowledgeEditor({
             label={m.library_entry_actions({ title: head.title }, options)}
             className="sticky top-[var(--shell-header-height,0px)] z-10 justify-between gap-1 border-b border-border bg-background py-1"
           >
-            <div className="flex min-w-0 flex-1 basis-24 flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
+            <div
+              className={`flex min-w-0 flex-1 basis-24 flex-wrap items-center gap-x-4 gap-y-1 empty:hidden ${versionRestored === 'paragraph' ? 'max-sm:basis-full' : ''}`}
+            >
               {((!reviewHead && (requiresHeadReview || showRevisionFailure)) || readbackIssue) && (
                 <Button
                   type="button"
@@ -3192,7 +3201,7 @@ function PrivateKnowledgeEditor({
             <article
               ref={previewArticle}
               aria-label={readOnly ? head.title : m.authored_draft_preview({}, options)}
-              className="mx-auto min-w-0 max-w-prose space-y-6 py-3 text-lg leading-relaxed"
+              className={`mx-auto min-w-0 max-w-prose space-y-6 py-3 text-lg leading-relaxed ${versionRestored === 'paragraph' ? '[&_[data-block-id]:focus]:bg-muted [&_[data-block-id]:focus]:ring-2 [&_[data-block-id]:focus]:ring-ring' : ''}`}
               lang={draft.language ?? undefined}
             >
               <PageHeading tabIndex={-1}>

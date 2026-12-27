@@ -6704,6 +6704,7 @@
   "revisiondesk_scope": "Remplacer le bloc {target} du brouillon basé sur {to} par le bloc {source} de {from}. Les autres modifications sont conservées. Enregistrez ensuite pour créer une révision privée.",
   "revisiondesk_apply": "Utiliser dans le brouillon",
   "revisiondesk_applied": "Paragraphe restauré dans le brouillon. Vérifiez avant d’enregistrer.",
+  "revisiondesk_retry": "Impossible de vérifier la version actuelle ou d’appliquer le paragraphe. Vérifiez le brouillon et réessayez.",
   "revisiondesk_invalid": "Ce paragraphe est incompatible avec le document actuel. Votre brouillon reste intact.",
   "knowledge_history_back": "Retour aux révisions",
   "knowledge_history_changed": "Bloc modifié",

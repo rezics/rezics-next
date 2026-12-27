@@ -50,7 +50,9 @@ read and revision access can use it. Pending snapshots, unresolved commands and 
 **Use in draft** validates the resulting document and current reference manifest, rereads one private
 head and compares the base ID and digest. A changed head opens current-version review. A temporary
 failure keeps the choice for retry. Cancellation, replacement or a concurrent edit retires the pending
-application. On success, check the focused paragraph in Preview, then **Save revision**. The conditional
+application. On success, check the focused paragraph in Preview. **Back to editing** and Undo reverse
+the replacement in one step. A second Undo still reaches the earlier edit. Choose **Save revision**
+to append a private revision. The conditional
 write and readback belong to the [existing editor](private-page.tsx). Reopen history to compare again.
 
 In [Paragraph recovery](../stories/content/knowledge/knowledge-history.stories.tsx) edit the title and

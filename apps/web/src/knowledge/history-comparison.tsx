@@ -242,15 +242,25 @@ export function KnowledgeHistoryComparisonView({
     () => compareIndexedBlocks(indexBlocks(comparison.left.body), indexBlocks(comparison.right.body)),
     [comparison.left.body, comparison.right.body],
   );
-  const local = useMemo(() => (draft && recovery ? indexBlocks(draft) : null), [draft, !!recovery]);
+  const references = recovery?.references;
+  const local = useMemo(() => (draft && references ? indexBlocks(draft) : null), [draft, references]);
+  const linked = useMemo(
+    () =>
+      new Set(
+        [...comparison.left.references, ...comparison.right.references, ...(references ?? [])].map(
+          (ref) => ref.sourceBlockId,
+        ),
+      ),
+    [comparison, references],
+  );
   const { left, right } = comparison;
   const current = left.revisionId === workingRevisionId ? left : right.revisionId === workingRevisionId ? right : null;
   const source = current === left ? right : left;
-  function blockLabel(revision: KnowledgeHistoryRevision) {
+  function blockLabel(revision: KnowledgeHistoryRevision, difference: BlockChange) {
     if (!current || !selected.length) return;
     const row = selected.find((item) => item.revisionId === revision.revisionId);
     const version = revision === current ? m.revisiondesk_current({}, options) : m.revisiondesk_selected({}, options);
-    return row ? version + ' · ' + saver(row, locale) : version;
+    return row && difference !== 'same' ? version + ' · ' + saver(row, locale) : version;
   }
   const controlsId = `${viewId}-controls`;
   const differenceId = (index: number) => `${viewId}-difference-${index}`;
@@ -392,7 +402,7 @@ export function KnowledgeHistoryComparisonView({
                   <RevisionBlock
                     revision={comparison.left}
                     entry={pair.left}
-                    label={blockLabel(left)}
+                    label={blockLabel(left, difference)}
                     side="left"
                     renderImage={leftImage.renderImage}
                     difference={difference}
@@ -404,7 +414,7 @@ export function KnowledgeHistoryComparisonView({
                     <RevisionBlock
                       revision={comparison.right}
                       entry={pair.right}
-                      label={blockLabel(right)}
+                      label={blockLabel(right, difference)}
                       side="right"
                       renderImage={rightImage.renderImage}
                       difference={difference}
@@ -428,6 +438,7 @@ export function KnowledgeHistoryComparisonView({
                     source={source}
                     current={current}
                     local={local?.get(pair.id)}
+                    linked={linked.has(pair.id)}
                     draft={draft}
                     recovery={recovery}
                     onDone={onRecovered}

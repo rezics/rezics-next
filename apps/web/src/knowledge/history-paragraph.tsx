@@ -43,6 +43,7 @@ export function HistoryParagraph({
   current,
   draft,
   recovery,
+  linked,
   locale,
   onDone,
 }: {
@@ -53,6 +54,7 @@ export function HistoryParagraph({
   current: KnowledgeHistoryRevision;
   draft: DocumentSnapshot;
   recovery: ParagraphRecovery;
+  linked: boolean;
   locale: string;
   onDone: () => void;
 }) {
@@ -80,13 +82,7 @@ export function HistoryParagraph({
     !schema.nodeFromJSON(local.block).eq(schema.nodeFromJSON(base.block))
   )
     return <p className="text-sm text-muted-foreground">{m.revisiondesk_local({}, options)}</p>;
-  if (
-    !standalone(earlier.block) ||
-    !standalone(base.block) ||
-    [source.references, current.references, recovery.references].some((refs) =>
-      refs.some((ref) => ref.sourceBlockId === id),
-    )
-  )
+  if (!standalone(earlier.block) || !standalone(base.block) || linked)
     return <p className="text-sm text-muted-foreground">{m.revisiondesk_linked({}, options)}</p>;
 
   async function apply() {
@@ -142,7 +138,7 @@ export function HistoryParagraph({
             )}
           </p>
           {state === 'invalid' && <p role="alert">{m.revisiondesk_invalid({}, options)}</p>}
-          {state === 'failed' && <p role="alert">{m.knowledge_history_compare_unavailable({}, options)}</p>}
+          {state === 'failed' && <p role="alert">{m.revisiondesk_retry({}, options)}</p>}
           <div className="flex flex-wrap gap-2">
             <Button
               type="button"
@@ -150,7 +146,11 @@ export function HistoryParagraph({
               disabled={state === 'checking' || state === 'invalid'}
               onClick={() => void apply()}
             >
-              {state === 'checking' ? m.knowledge_private_preparing({}, options) : m.revisiondesk_apply({}, options)}
+              {state === 'checking'
+                ? m.knowledge_private_preparing({}, options)
+                : state === 'failed'
+                  ? m.exact_revision_retry({}, options)
+                  : m.revisiondesk_apply({}, options)}
             </Button>
             <Button
               type="button"
