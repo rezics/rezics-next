@@ -155,11 +155,13 @@ test('Continue keeps native preparation, credential, cursor and readiness failur
     const client = createKernelClient('https://kernel.example.test', {
       fetch: (async (input, init) => {
         calls.push(new Request(input, init));
-        return Response.json({}, { status, headers: { 'retry-after': '2' } });
+        return Response.json({}, { status, headers: { 'retry-after': '2', 'x-rezics-continue-cursor': 'hold' } });
       }) as typeof fetch,
     });
 
-    expect(await nativeContinueSource(client, 'Bearer owner', { limit: 6 })).toEqual(continueFailure(status, '2'));
+    expect(await nativeContinueSource(client, 'Bearer owner', { limit: 6 })).toEqual(
+      status === 202 ? { state: 'preparing', retryAfter: 2, position: 'hold' } : continueFailure(status, '2'),
+    );
     expect(calls).toHaveLength(1);
     expect(calls[0]!.headers.get('authorization')).toBe('Bearer owner');
   }

@@ -4,8 +4,6 @@ import { ProblemError } from '../http/problem-error.ts';
 import { AuthenticationError } from '../request/authentication-error.ts';
 import type { Actor } from '../request/access.ts';
 import { routeOf } from '../route/route.ts';
-import { decodeListCursor } from '../tokens/list-cursor.ts';
-import { systemClock } from '../clock.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { OwnerQueryDependencies } from './builtin-runtime-query.ts';
 import { readContinueOwnerPage } from './continue-query.ts';
@@ -101,19 +99,6 @@ export function createContinueReads(
       if (!presence.entry && !presence.session && query.cursor === undefined) {
         await realmPopulation?.finish();
         return { subjects: [], next: null };
-      }
-      if (query.cursor !== undefined) {
-        const decoded = await decodeListCursor(
-          deps.tokens,
-          {
-            route: 'GET /v1/libraryContinue',
-            viewer: accountActor.accountId,
-            query: { limit, source: 'owner-active-state-session' },
-          },
-          query.cursor,
-          (deps.clock ?? systemClock)(),
-        );
-        if (!decoded.ok) throw new ProblemError('invalid_cursor');
       }
       if (!deps.access)
         throw new ProblemError('dependency_unavailable', {

@@ -569,7 +569,8 @@ export function CANONICAL_SOURCE_STATEMENTS() {
         maxInsertValues,
         0,
         0,
-        point(CANONICAL_SOURCE_SQL.insertReference, maxInsertValues, 0, 0, 4),
+        // An alias may also read its generation and both originals' activity and update two sparse indexes.
+        point(CANONICAL_SOURCE_SQL.insertReference, maxInsertValues, 0, 0, 64, 14),
       ),
       updateFrontier: statement(
         'canonical-source-update-frontier',
@@ -695,21 +696,46 @@ export function CANONICAL_SOURCE_STATEMENTS() {
   );
 }
 
-export function canonicalSourceGroupStatement(limit: number): CanonicalSourceStatement {
+// Continue needs every original once, regardless of how many previous sessions or copies it owns.
+// Jump over the entire preceding original in the generation's primary key. A representative fact
+// only locates the original. The native membership probe still selects its own current witness.
+const continueOriginals = `WITH RECURSIVE originals AS (
+  (SELECT stored_subject_id,driver,fact_id,1 AS n FROM library.canonical_source_reference
+   WHERE route=$1 AND collection_id=$2 AND generation=$3 AND canonical_subject_id=$4
+   ORDER BY stored_subject_id,driver,fact_id LIMIT 1)
+  UNION ALL
+  SELECT next.*,prev.n+1 FROM originals prev CROSS JOIN LATERAL (
+    SELECT stored_subject_id,driver,fact_id FROM library.canonical_source_reference
+    WHERE route=$1 AND collection_id=$2 AND generation=$3 AND canonical_subject_id=$4
+      AND stored_subject_id>prev.stored_subject_id
+    ORDER BY stored_subject_id,driver,fact_id LIMIT 1
+  ) next WHERE prev.n<$5
+)
+SELECT stored_subject_id::text AS original,driver,fact_id::text AS fact,
+  CASE WHEN n=$5 THEN EXISTS (
+    SELECT 1 FROM library.canonical_source_reference
+    WHERE route=$1 AND collection_id=$2 AND generation=$3 AND canonical_subject_id=$4
+      AND stored_subject_id>originals.stored_subject_id
+  ) ELSE false END AS more
+FROM originals ORDER BY n`;
+
+export function canonicalSourceGroupStatement(limit: number, forContinue = false): CanonicalSourceStatement {
   if (!Number.isSafeInteger(limit) || limit < 1 || limit > CANONICAL_SOURCE_RAW_KEY_LIMIT)
     throw new RangeError('Canonical Source group limit must be 1..100');
-  const resultBytes = maxReferenceRow * limit;
+  const resultBytes = (maxReferenceRow + (forContinue ? 16 : 0)) * limit;
+  const sql = forContinue ? continueOriginals : CANONICAL_SOURCE_SQL.group;
   const bound = sqlBound({
     candidateKeys: limit,
     nativeRows: 8 * limit + 8,
     identityMetadataRows: 0,
     emptySeeks: 1,
-    nativePoints: 1,
+    nativePoints: forContinue ? limit + 1 : 1,
     witnessKeys: 0,
     statements: 1,
-    bytes: bytesOf(CANONICAL_SOURCE_SQL.group, maxGroupValues, resultBytes),
+    bytes: bytesOf(sql, maxGroupValues, resultBytes),
   });
-  return statement('canonical-group-page', CANONICAL_SOURCE_SQL.group, maxGroupValues, resultBytes, limit, bound, true);
+  const name = forContinue ? 'canonical-continue-originals' : 'canonical-group-page';
+  return statement(name, sql, maxGroupValues, resultBytes, limit, bound, true);
 }
 
 function metadataBound() {

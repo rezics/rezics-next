@@ -128,6 +128,9 @@ checkpoints with a failed response and verify that retry leaves the shelf in sel
 The mixed example uses one measured Progress record for both the session preview and its destination.
 Keep the primary measure's exact label on the preview. Only the record gives the other measures. A
 missing label never permits inferring the historical meaning from a current definition or the unit ID.
+Keep a native Continue preparation position within the current reader and page. Use it for the two
+timed retries and deliberate retry. Keep it out of shelf history and discard it when the address or
+reader changes, a cursor goes stale or access ends.
 Back from Progress to Continue restores the exact link only on a matching mounted list for the same
 reader. Never select an adjacent work when the original row disappears. The session page owns
 [editing independent units](../../../../docs/library/progress-measures.md#web-consumer). Use Progress across

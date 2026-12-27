@@ -10,7 +10,7 @@ import { deadlineFor } from '../request/deadline.ts';
 import { WORK_STEP_DEADLINE_MS } from './work-step-deadline.ts';
 import { routeOf } from '../route/route.ts';
 import { readCanonicalSourceGroup, readCanonicalSourceState, type CanonicalWork } from './canonical-source-store.ts';
-import { CANONICAL_SOURCE_COMPLETED_READBACK, CANONICAL_SOURCE_RECEIVING_COST } from './canonical-source-bounds.ts';
+import { CANONICAL_SOURCE_COMPLETED_READBACK, canonicalSourceGroupStatement } from './canonical-source-bounds.ts';
 import { CANONICAL_SOURCE_RAW_KEY_LIMIT } from './canonical-source-limits.ts';
 import { collectionAuthorizationPreparationWork } from './access-port.ts';
 import { createCollectionSource, createOrdinaryCollectionPageSource } from './collection-source.ts';
@@ -91,9 +91,10 @@ export function ownerQueryWork(
 }
 
 /** Continue reads chronological candidates, resolves whole Source groups, and verifies shown rows again. */
-export function continueOwnerQueryWork(limit: number, deadline = deadlineFor(WORK_STEP_DEADLINE_MS)) {
+export function continueOwnerQueryWork(limit: number, deadline = deadlineFor(WORK_STEP_DEADLINE_MS), held = 0) {
+  if (!Number.isInteger(held) || held < 0 || held > limit) throw new RangeError('Invalid Continue preparation size');
   const page = ordinaryCollectionPagePlan(limit);
-  const checks = page.candidateLimit + limit;
+  const checks = page.candidateLimit + limit + held;
   const sourceReads = 2 + 3 * checks;
   const cost = (axes: Partial<Bound>) => declareBound({ ...zeroWorkDimensions(), engineRequests: 0, ...axes });
   const sourceBound = sumBounds(
@@ -106,15 +107,15 @@ export function continueOwnerQueryWork(limit: number, deadline = deadlineFor(WOR
       ),
       sourceReads,
     ),
-    repeatBound(
-      cost({ ...CANONICAL_SOURCE_RECEIVING_COST().group(CANONICAL_SOURCE_RAW_KEY_LIMIT), candidateKeys: 0 }),
-      2 * checks,
-    ),
+    // The page already charges one arm. The other five seeks and both canonical reads
+    // (membership and complete originals) have independent physical keys.
+    cost({ candidateKeys: 5 * page.candidateLimit }),
+    repeatBound(canonicalSourceGroupStatement(CANONICAL_SOURCE_RAW_KEY_LIMIT, true).bound, 2 * checks),
     // Membership may probe, resolve and recheck each original. Eligibility also resolves the original,
     // reads its owner facts and interprets both accepted pins, all settled against the same raw-key cap.
     repeatBound(
-      cost({ nativeRows: 16_640, nativePoints: 300, statements: 300, emptySeeks: 24, bytes: 3 * 1024 * 1024 }),
-      page.candidateLimit,
+      cost({ candidateKeys: 1, nativeRows: 16_640, nativePoints: 300, statements: 300, emptySeeks: 24, bytes: 3 * 1024 * 1024 }),
+      checks,
     ),
   );
   return new OwnerQueryWorkLedger({ ...page, sourceBound, total: sourceBound }, deadline);
@@ -249,6 +250,7 @@ export async function openOwnerQuery(
         if (state.state !== 'ready' || state.basis.digest !== source.observation.basis.digest)
           throw new ProblemError('semantic_not_ready');
         const group = await readCanonicalSourceGroup(deps.pool, {
+          forContinue: true,
           route,
           collectionId: input.collectionId,
           deadline: input.deadline,

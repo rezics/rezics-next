@@ -81,6 +81,7 @@ export type CollectionSourceCall = CollectionSourceContext & {
 
 export type ContainsCollectionSubject = CollectionSourceCall & {
   readonly subjectId: string;
+  readonly forContinue?: true;
   readonly progress?: CollectionAliasProgress;
   readonly positiveEvidence?: CollectionSourceEvidence;
 };
@@ -525,6 +526,7 @@ function createCollectionSourceRuntime(
               semanticObservations: semanticObservations(),
               allowance: canonicalAllowance(l.allowance(), raw),
               basis: saved.basis,
+              ...(input.forContinue && saved.metadata.builtinKind === 'everything' ? { forContinue: true } : {}),
               progress: { pendingSubjectId: input.subjectId, after, generation: saved.generation, basis: saved.basis },
             }),
           );

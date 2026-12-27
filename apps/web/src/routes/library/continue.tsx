@@ -102,9 +102,9 @@ function ContinuePage() {
   const initial = loaderAddressMatches && loaderOwnerMatches && !savedVisitOwnerChanged ? loaderData.result : undefined;
   const ownerChangedForLoader = !loaderOwnerMatches || savedVisitOwnerChanged;
 
-  const read = useCallback(() => {
+  const read = useCallback((position?: string) => {
     if (address.malformed) return Promise.resolve({ state: 'unavailable', reason: 'invalid-address' } as const);
-    return readContinueEntries({ data: { cursor: address.cursor } });
+    return readContinueEntries({ data: { cursor: position ?? address.cursor } });
   }, [address.cursor, address.malformed]);
   const scope = useMemo(
     () => ({ queryClient, owner, address: `${locale}:${location.searchStr}` }),

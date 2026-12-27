@@ -116,7 +116,7 @@ export async function evaluateContinueGroup(
   }
   // Validate every contributing session's accepted mode/unit, including an older support that is not displayed.
   for (const original of originals)
-    if (original.session !== null)
+    if (original !== active && original.session !== null)
       await evaluateContinueSupports(pool, { status: 'complete', state: null }, original.session, original.sessionPin);
   const supports = await evaluateContinueSupports(
     pool,

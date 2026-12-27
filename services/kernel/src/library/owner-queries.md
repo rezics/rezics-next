@@ -21,9 +21,16 @@ Admitted built-in filters use `createSearchScopeForService`, native id/source or
 without changing its existing opaque result shapes. The read-only option requires an already published scope and
 never retains a definition, prepares a scope or saves evaluation progress. All refill, negative, lookahead and final-disclosure work shares
 one reservation. Final reads mint a fresh native time and compare source, identity and exact source-version fences.
-Continue consumes native chronological original seeks and complete Source groups, completes timestamp ties before
-canonical ordering, and evaluates the existing accepted-state/session supports after releasing the owner snapshot.
-It creates no preparation, persistent source header or grant, touch, receipt or work intent.
+Continue seeks originals with active pinned entry roles or active sessions. The owner writer updates that
+support with the original's activity. An unresolved role is pending until the release worker settles it.
+Private Everything also carries both possible activity keys for each non-self reference in its published
+generation. This covers a more recent inactive alias or terminal when another original supplies eligibility.
+Each index seeks the rest of an exact timestamp by ascending ID and then earlier timestamps. Merge only
+through the first saturated range. Repeated references at that pair are skipped together on the next seek.
+For each terminal, seek distinct stored originals using the generation key, probe actual current membership
+and fold only disclosed facts under the existing state and session precedence. A candidate must match the
+resulting activity exactly. An incomplete group cannot prove absence. See [Continue costs](cost-progress.md#signed-continue).
+GET creates no persistent source header or grant, touch, receipt or work intent.
 
 Continue HTTP SQL observation attaches once to each physical client on the Pool's `connect` event and captures its current
 query implementation. Preserve real Pool/client identities and method replacement: native work accounting wraps
@@ -42,8 +49,9 @@ calls the existing `readSubjectSummaries` once with only the shown canonical IDs
 current Access binding, deadline, trusted route key and `Accept-Language` ranges. The summary reader retains its
 per-partition anchored batches and 256-ID ceiling. Unknown or currently withheld summaries remain `null`. The existing
 final owner, complete Source, disclosure and version comparisons run after this batch; a changed source returns the
-existing unavailable response without delivering either the page or its headers. The cursor binding, activity order,
-readiness, and BASIC shape are unchanged.
+existing unavailable response without delivering either the page or its headers. Successful BASIC pages keep
+their existing shape and order. A bounded scan still seeking lookahead can return a
+[private preparation position](../../../../docs/library/continue.md) after comparing the same source fences.
 
 For revision-zero private Everything, the owner's current shelf count can admit an ID-ordered direct read of up
 to two requested pages of explicit Entries. Indexed probes must establish that Entries cover the whole

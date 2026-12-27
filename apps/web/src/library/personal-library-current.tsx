@@ -449,10 +449,11 @@ function PersonalLibraryRead({
   const readContinue = useMemo(() => {
     const currentRead = () =>
       continueCurrent() && client.getQueryData(queryKey) === accepted && !!accepted && regionAdmitted('continue');
-    return async () => {
+    return async (position?: string) => {
       if (!currentRead()) return { state: 'unavailable' } as const;
       const result = await readPersonalLibraryContinue({
         data: {
+          ...(position ? { continuePosition: position } : {}),
           ...shelfTitleFilter(address),
           type: address.type ?? undefined,
           state: address.state ?? undefined,

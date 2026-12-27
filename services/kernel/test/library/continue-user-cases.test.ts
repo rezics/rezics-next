@@ -333,6 +333,30 @@ test(
 );
 
 test(
+  'Continue reaches a session behind 39 newer planned entries and exhausts after completion',
+  () =>
+    world(async (f) => {
+      const type = 'schema:Book';
+      const planned = stateChoice(f, type, 'planned');
+      const reading = await f.createSubject(type, 'Reading before the wish list');
+      const session = await start(f, reading, type);
+      for (let index = 0; index < 39; index++) {
+        await put(f, await f.createSubject(type, `Planned book ${index}`), planned);
+      }
+      await f.prepareOwnerIndex('alice');
+      const full = await f.request('alice', 'GET', '/v1/libraryContinue?view=FULL&limit=6');
+      status(full, 200, 'Tracked shelf Continue');
+      expect(full.body.subjects).toMatchObject([
+        { subjectId: reading.id, state: null, activeProgressSession: { id: session.id } },
+      ]);
+      expect(full.body.next).toBeNull();
+      await transition(f, session, 'complete');
+      expect(await read(f, '?limit=6')).toEqual({ subjects: [], next: null });
+    }),
+  180_000,
+);
+
+test(
   'Continue returns raw first and final signed pages ordered by native activity and isolates viewer and effective limit',
   () =>
     world(async (f) => {

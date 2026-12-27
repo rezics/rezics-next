@@ -24,7 +24,8 @@ export async function stepOwnerChronology(tx: OperationalTransaction, accountId:
   const rows = (
     await tx.query<{ subject: string }>(
       `SELECT subject_id AS subject FROM library.owner_member_index
-      WHERE route=$1 AND account_id=$2 AND ($3::uuid IS NULL OR subject_id>$3)
+      WHERE route=$1 AND account_id=$2 AND activity_unknown
+        AND subject_id>COALESCE($3::uuid,'00000000-0000-0000-0000-000000000000')
       ORDER BY subject_id LIMIT 100`,
       [...key, control.after],
     )
@@ -41,38 +42,95 @@ export async function stepOwnerChronology(tx: OperationalTransaction, accountId:
   );
 }
 
-/** Raw chronological ORIGINAL candidates, never canonical/public membership or a successful useful page. */
-export async function readOwnerOriginalActivityPrefix(
+/** Finish only pending keys. Never fan out from a role or release to every retained entry on a save. */
+export async function settleContinueCandidates(tx: OperationalTransaction, accountId: string) {
+  if (!hasLiveOperationalTransaction(tx)) throw new TypeError('Continue preparation needs the owner transaction');
+  await tx.query(
+    `WITH pending AS MATERIALIZED (
+       SELECT subject_id FROM library.owner_member_index
+       WHERE route=$1 AND account_id=$2 AND continue_candidate IS NULL
+         AND NOT EXISTS (SELECT 1 FROM library.owner_index_pin WHERE route=$1 AND account_id=$2
+           AND (NOT meaning_ready OR continue_roles IS NULL))
+       ORDER BY subject_id LIMIT 100
+     )
+     SELECT library.refresh_owner_activity($1,$2,subject_id) FROM pending`,
+    [routeOf(accountId), accountId],
+  );
+}
+
+// Each ordered index has two disjoint seeks. Avoid walking a large equal-time prefix on a deep page.
+// A terminal's latest disclosed activity may come from an inactive alias or the terminal itself.
+function activityRange(lane: number, source: string, time: string, subject: string) {
+  const select = `SELECT ${lane} AS lane, ${subject} AS "subjectId",
+    to_char(${time} AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "lastActivityAt"
+    FROM ${source} AND ${time} IS NOT NULL`;
+  const order = `ORDER BY ${time} DESC,${subject} ASC LIMIT $7`;
+  return `(${select} AND ${time}=$3::timestamptz AND ${subject}>$4::uuid ${order})
+    UNION ALL (${select} AND ${time}<COALESCE($3::timestamptz,'infinity'::timestamptz) ${order})`;
+}
+
+const owner = 'library.owner_member_index WHERE route=$1 AND account_id=$2 AND continue_candidate';
+const aliases = 'library.canonical_source_reference WHERE route=$1 AND collection_id=$5 AND generation=$6';
+const activityPrefix = [
+  activityRange(0, owner, 'activity_at', 'subject_id'),
+  activityRange(1, aliases, 'continue_original_at', 'canonical_subject_id'),
+  activityRange(2, aliases, 'continue_terminal_at', 'canonical_subject_id'),
+].join(' UNION ALL ');
+
+export function activityOrder(a: OwnerActivitySeek, b: OwnerActivitySeek) {
+  if (a.lastActivityAt !== b.lastActivityAt) return a.lastActivityAt > b.lastActivityAt ? -1 : 1;
+  return a.subjectId === b.subjectId ? 0 : a.subjectId < b.subjectId ? -1 : 1;
+}
+
+/** A duplicate support is not a missing row. A full arm certifies only through its last distinct pair. */
+export function mergeContinuePrefix(rows: readonly (OwnerActivitySeek & { lane: number })[], limit: number) {
+  const counts = [0, 0, 0];
+  const candidates: OwnerActivitySeek[] = [];
+  let exhausted = true;
+  for (const row of [...rows].sort(activityOrder)) {
+    const previous = candidates.at(-1);
+    if (!previous || activityOrder(previous, row) !== 0)
+      candidates.push({ lastActivityAt: row.lastActivityAt, subjectId: row.subjectId });
+    const count = (counts[row.lane] ?? 0) + 1;
+    counts[row.lane] = count;
+    if (candidates.length === limit || count === limit) {
+      exhausted = false;
+      break;
+    }
+  }
+  return { candidates, exhausted };
+}
+
+/** Candidate addresses never establish eligibility, activity, membership or permission. */
+export async function readContinueCandidatePrefix(
   client: Client,
   accountId: string,
+  collectionId: string,
+  generation: string,
   after: OwnerActivitySeek | null,
   limit: number,
-): Promise<OwnerActivitySeek[]> {
+) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw new RangeError('Owner activity limit must be 1..100');
   const route = routeOf(accountId);
-  if (route === null) throw new TypeError('Invalid owner account');
+  if (route === null || routeOf(collectionId) !== route) throw new TypeError('Invalid owner account');
   const key = [route, accountId];
-  const control = (
-    await client.query<{ ready: boolean }>(
-      `SELECT chronology_ready AND phase='ready' AS ready FROM library.owner_index_control
-      WHERE route=$1 AND account_id=$2`,
-      key,
-    )
-  ).rows[0];
-  if (!control?.ready) throw new ProblemError('semantic_not_ready');
-  const unknown = await client.query(
-    `SELECT 1 FROM library.owner_member_index WHERE route=$1 AND account_id=$2 AND activity_unknown LIMIT 1`,
+  const control = await client.query(
+    `SELECT 1 FROM library.owner_index_control
+      WHERE route=$1 AND account_id=$2 AND chronology_ready AND phase='ready'
+        AND NOT EXISTS (SELECT 1 FROM library.owner_member_index
+          WHERE route=$1 AND account_id=$2 AND activity_unknown)
+        AND NOT EXISTS (SELECT 1 FROM library.owner_member_index
+          WHERE route=$1 AND account_id=$2 AND continue_candidate IS NULL)`,
     key,
   );
-  if (unknown.rows.length) throw new ProblemError('semantic_not_ready');
-  return (
-    await client.query<OwnerActivitySeek>(
-      `SELECT subject_id AS "subjectId",to_char(activity_at AT TIME ZONE 'UTC',
-      'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "lastActivityAt" FROM library.owner_member_index
-      WHERE route=$1 AND account_id=$2 AND activity_at IS NOT NULL
-        AND ($3::timestamptz IS NULL OR activity_at<$3 OR (activity_at=$3 AND subject_id>$4::uuid))
-      ORDER BY activity_at DESC,subject_id ASC LIMIT $5`,
-      [...key, after?.lastActivityAt ?? null, after?.subjectId ?? null, limit],
-    )
-  ).rows;
+  if (!control.rows.length) throw new ProblemError('semantic_not_ready');
+  const result = await client.query<OwnerActivitySeek & { lane: number }>(activityPrefix, [
+    ...key,
+    after?.lastActivityAt ?? null,
+    after?.subjectId ?? null,
+    collectionId,
+    generation,
+    limit,
+  ]);
+  return mergeContinuePrefix(result.rows, limit);
 }

@@ -7,6 +7,7 @@ import { builtinCollectionId } from './builtin-identity.ts';
 import { decodeLibraryProfilePin } from './profile-pin.ts';
 import { resolveLibraryProfilePin } from './profile.ts';
 import { ProblemError } from '../http/problem-error.ts';
+import { settleContinueCandidates } from './owner-index-continue.ts';
 
 type Client = Pick<PoolClient, 'query'>;
 export type OwnerPinMeaning = Readonly<{
@@ -16,6 +17,7 @@ export type OwnerPinMeaning = Readonly<{
     profileId: string;
     stateSetId: string;
     stateId: string;
+    active: boolean;
     labels: Readonly<Record<string, string>>;
   }[];
 }>;
@@ -23,7 +25,7 @@ export type OwnerPinMeaning = Readonly<{
 export async function nextOwnerPin(client: Client, accountId: string): Promise<unknown | undefined> {
   const { rows } = await client.query<{ pin: unknown }>(
     `SELECT pin FROM library.owner_index_pin
-    WHERE route=$1 AND account_id=$2 AND NOT meaning_ready ORDER BY pin LIMIT 1`,
+    WHERE route=$1 AND account_id=$2 AND (NOT meaning_ready OR continue_roles IS NULL) ORDER BY pin LIMIT 1`,
     [routeOf(accountId), accountId],
   );
   return rows[0]?.pin;
@@ -52,6 +54,7 @@ export async function loadOwnerPinMeaning(pool: Pool, accountId: string, value: 
       profileId: pin.profileId,
       stateSetId: set.id,
       stateId: state.id,
+      active: state.role === 'active',
       labels: state.labels ?? {},
     })),
   };
@@ -64,7 +67,7 @@ export async function applyOwnerPinMeaning(tx: OperationalTransaction, accountId
   await tx.query('SELECT 1 FROM library.fact_source_head WHERE route=$1 AND account_id=$2 FOR UPDATE', key);
   const found = await tx.query(
     `SELECT 1 FROM library.owner_index_pin
-    WHERE route=$1 AND account_id=$2 AND pin=$3::jsonb AND NOT meaning_ready FOR UPDATE`,
+    WHERE route=$1 AND account_id=$2 AND pin=$3::jsonb AND (NOT meaning_ready OR continue_roles IS NULL) FOR UPDATE`,
     [...key, JSON.stringify(meaning.pin)],
   );
   if (!found.rows.length) return false;
@@ -86,9 +89,14 @@ export async function applyOwnerPinMeaning(tx: OperationalTransaction, accountId
     );
   }
   await tx.query(
-    `UPDATE library.owner_index_pin SET meaning_ready=true
+    `UPDATE library.owner_index_pin SET meaning_ready=true,continue_roles=$4::jsonb
     WHERE route=$1 AND account_id=$2 AND pin=$3::jsonb`,
-    [...key, JSON.stringify(meaning.pin)],
+    [
+      ...key,
+      JSON.stringify(meaning.pin),
+      JSON.stringify(Object.fromEntries(meaning.states.map((s) => [s.stateId, s.active]))),
+    ],
   );
+  await settleContinueCandidates(tx, accountId);
   return true;
 }

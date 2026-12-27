@@ -1,13 +1,11 @@
 import { expect, test } from 'bun:test';
-import { createKernelClient, type KernelClient } from '@rezics/client';
+import { createKernelClient } from '@rezics/client';
 import recording from '../src/kernel/recorded/library-continue-progress-sessions.json';
-import { nativeContinueSource } from '../src/library/continue-adapter';
+import { nativeContinueSource, type NativeContinuePage } from '../src/library/continue-adapter';
 import { progressView } from '../src/library/progress-label';
 
-type NativePage = NonNullable<Awaited<ReturnType<KernelClient['libraryContinue']['get']>>['data']>;
-
 /** Retained presentation inputs projected onto the actual generated FULL DTO; this is no native readiness proof. */
-const subjects: NativePage['subjects'] = recording.progressSessions.map((session) => {
+const subjects: NativeContinuePage['subjects'] = recording.progressSessions.map((session) => {
   const { mode, state } = session;
   if (mode !== 'scalar_amount' && mode !== 'cursor_position' && mode !== 'completed_units')
     throw new Error('Unknown recorded progress mode');
@@ -39,7 +37,7 @@ const subjects: NativePage['subjects'] = recording.progressSessions.map((session
 test('Continue uses one actual native FULL libraryContinue response with embedded currently authorized subjects and preserved cursor status and progress meaning', async () => {
   const calls: Request[] = [];
   const next = 'opaque+/next==';
-  const page: NativePage = { subjects, next };
+  const page: NativeContinuePage = { subjects, next };
   const client = createKernelClient('https://kernel.example.test', {
     fetch: (async (input, init) => {
       const request = new Request(input, init);
@@ -85,7 +83,7 @@ test('Continue uses one actual native FULL libraryContinue response with embedde
 
 test('FULL keeps accepted decimal text, native original session references and opaque positions without repinning meaning', async () => {
   const active = subjects[0]!.activeProgressSession!;
-  const page: NativePage = {
+  const page: NativeContinuePage = {
     subjects: [
       {
         ...subjects[0]!,

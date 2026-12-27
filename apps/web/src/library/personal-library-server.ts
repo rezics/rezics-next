@@ -13,6 +13,7 @@ import {
   type PersonalLibraryView,
 } from './entries-read';
 import { loadContinueState, type ContinueResult } from './continue-read';
+import { continueAddress } from './continue-address';
 import { loadLibraryNavigation, type LibraryNavigationRead } from './pins-read';
 import {
   shelfAddressIssues,
@@ -306,13 +307,22 @@ export const preparePersonalLibraryScore = createServerFn({ method: 'POST' })
 
 /** Refresh only the existing bounded Continue source, with that reader's actual preparation. */
 export const readPersonalLibraryContinue = createServerFn({ method: 'GET' })
-  .validator(validateInput)
+  .validator((input: unknown) => {
+    const raw: Record<string, unknown> =
+      input && typeof input === 'object' && !Array.isArray(input) ? (input as Record<string, unknown>) : {};
+    const { continuePosition, ...shelf } = raw;
+    const position = continueAddress({ cursor: continuePosition });
+    if (position.malformed) throw new Error('Invalid Continue position');
+    return { ...validateInput(shelf), ...(position.cursor ? { continuePosition: position.cursor } : {}) };
+  })
   .handler(async ({ data }): Promise<PersonalContinueRead> => {
     setResponseHeader('cache-control', 'private, no-store');
     const request = getRequest().clone() as Request;
     const locale = requestLocale(request) ?? 'en';
     const requested = personalLibraryAddress(data, locale);
-    const result = await loadContinueState(kernelClient(locale), request, env as Partial<SessionEnv>);
+    const result = await loadContinueState(kernelClient(locale), request, env as Partial<SessionEnv>, {
+      cursor: data.continuePosition,
+    });
     const origin = prepared(request);
     return {
       sessionSubject: origin?.subject ?? null,

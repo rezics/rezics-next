@@ -19,7 +19,7 @@ export type ContinueEntry = {
 export type ContinueFailure =
   | { state: 'unavailable'; status?: number; reason?: 'missing-binding' | 'invalid-address' | 'stale-address' }
   | { state: 'closed' }
-  | { state: 'preparing'; retryAfter?: number }
+  | { state: 'preparing'; retryAfter?: number; position?: string }
   | { state: 'denied'; status: 401 | 403 }
   | { state: 'signed-out' };
 export type ContinueResult = { state: 'loaded'; entries: ContinueEntry[]; next: string | null } | ContinueFailure;
