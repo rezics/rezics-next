@@ -68,6 +68,15 @@ Review the four positions, then open the resulting selection in **Corrected gues
 Compare the second result with the one in the original visit. These are local
 fixtures, independent of the vendor observations above.
 
+I also opened **Republished revision** as a guest. The first note's second
+reference named a revision, its digest and the errata block. Next reached a closed
+position two, then a readable third note. In the editor I used that reference
+address as a proposed replacement for the gap. The passage resolved under a
+different publication. The comparison showed the new publication alone and the
+old side remained unavailable. After confirmation, the reviewed link named the
+whole new publication at position two. This exercises the Web distinction using
+a constructed public manifest. It cannot establish how soon a live index changes.
+
 **Counterexample.** Print a QR code on every lab door with today's evacuation
 instructions. Correct the assembly point tomorrow. If every printed code has to
 lead to the correction, distributing another exact link fails the job. Keep an
