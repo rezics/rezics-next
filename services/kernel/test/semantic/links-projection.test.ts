@@ -8,6 +8,7 @@ import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
 import deleteMovedAgentLinks from '../../src/semantic/account-agent-reversal-delete-links.sql';
 import { runSemanticCopyCommand } from '../../src/semantic/erasure-producer.ts';
 import listOutboundKeyReemit from '../../src/semantic/list-outbound-key-reemit.sql';
+import readOutboundForTargetReemit from '../../src/semantic/read-outbound-for-target-reemit.sql';
 import { linkCursor } from '../../src/semantic/link-cursor.ts';
 import { linkPageBinding } from '../../src/semantic/link-page-binding.ts';
 import { linkScanLimit } from '../../src/semantic/link-window.ts';
@@ -502,8 +503,7 @@ test('holder key source pages preserve payloads and every filter and Context cur
     }
     return 0;
   });
-  await admin.query(
-    `INSERT INTO semantic.outbound_link
+  const insert = `INSERT INTO semantic.outbound_link
        (route,subject_id,context_id,suppressed,property,filter_value,order_key,target_subject_id,statement_id,slot_id,
         relation,source_type,source_order_key,outbound_order,source_revision,source_security_revision,target_revision,
         target_type,external,value,present,recorded_transaction_id)
@@ -513,9 +513,33 @@ test('holder key source pages preserve payloads and every filter and Context cur
      FROM jsonb_to_recordset($3::jsonb) r(context_id uuid,suppressed boolean,property text,filter_value uuid,
        order_key text,target uuid,statement_id uuid,slot_id uuid,relation boolean,source_type text,
        source_order_key text,outbound_order text,source_revision integer,source_security_revision bigint,
-       target_revision integer,target_type text,external text,value text)`,
-    [route, subject, JSON.stringify(rows), nil, Bun.randomUUIDv7()],
-  );
+       target_revision integer,target_type text,external text,value text)`;
+  await admin.query(insert, [route, subject, JSON.stringify(rows), nil, Bun.randomUUIDv7()]);
+  // A target page may see the higher route first. A mismatched route must never borrow a matching holder.
+  const seed = rows.find((row) => row.target === target && row.filter_value !== nil && row.context_id === context)!;
+  const other = newId(route + 1);
+  const peer = { ...seed, statement_id: newId(route + 1), slot_id: newId(route + 1) };
+  await admin.query(insert, [route + 1, other, JSON.stringify([peer]), nil, Bun.randomUUIDv7()]);
+  const key = {
+    route,
+    route_order: 1,
+    subject_id: subject,
+    context_id: context,
+    property: seed.property,
+    statement_id: seed.statement_id,
+    filter_value: seed.filter_value,
+  };
+  const resolved = await readOutboundForTargetReemit.run(pool, {
+    links: [
+      key,
+      { ...key, route: route + 1, route_order: 0 },
+      { ...key, route: route + 1, route_order: 0, subject_id: other, statement_id: peer.statement_id },
+    ],
+  });
+  expect(resolved.map((row) => [row.subject_id, row.statement_id, row.context_id, row.filter_value])).toEqual([
+    [other, peer.statement_id, context, seed.filter_value],
+    [subject, seed.statement_id, context, seed.filter_value],
+  ]);
   // Exercise the nil target, filter and Context ties as well as the native 100-row continuation boundary.
   for (const after of [-1, 0, 1, 99, 199, 219]) {
     const cursor = after < 0 ? ['', nil, nil, nil, nil] : tuple(rows[after]!);

@@ -464,9 +464,12 @@ async function applyChangesAtHome(
           .map((change) => change.sourceSubjectId),
       ),
     ];
-    for (const id of quotationIds) {
-      const source = await quotationOriginalPublication.run(pool, { route: routeOf(id)!, subject_id: id });
-      if (source?.published_at) quotations.set(id, source.published_at);
+    if (quotationIds.length) {
+      const originals = await quotationOriginalPublication.run(pool, {
+        routes: quotationIds.map((id) => routeOf(id)!),
+        subjects: quotationIds,
+      });
+      for (const row of originals) if (row.published_at) quotations.set(row.subject_id!, row.published_at);
     }
     const roleSources = page.map(({ sourceSubjectId, statementId }) => ({
       subjectId: sourceSubjectId,
@@ -519,33 +522,33 @@ async function applyChangesAtHome(
           local.map(({ route, subjectId: subject, property }) => ({ route, subject, property, inbound: true })),
         );
       if (publication?.source) await requireProjectionSources(tx, publication, local);
-      // One upsert per target route: the statement binds a single route parameter.
-      for (const route of [...new Set(local.map((change) => change.route))].sort((a, b) => a - b))
+      // Redirects change local indices. Keep roles attached to the exact input row.
+      const byChange = new Map(page.map((change, index) => [change, roles[index]] as const));
+      const byRoute = Map.groupBy(local, (change) => change.route);
+      for (const route of [...byRoute.keys()].sort((a, b) => a - b))
         await upsertInboundLinks.run(tx, {
           route,
           transaction_id: transactionId,
-          changes: local
-            .filter((change) => change.route === route)
-            .map((change) => ({
-              erasure_roles: roles[page.indexOf(change)] ?? [],
-              subject_id: change.subjectId,
-              context_id: change.context_id ?? GLOBAL_CONTEXT,
-              suppressed: change.suppressed ?? false,
-              property: change.property,
-              source_subject_id: change.sourceSubjectId,
-              statement_id: change.statementId,
-              source_revision: change.sourceRevision,
-              source_security_revision: change.sourceSecurityRevision,
-              source_key_revision: change.sourceKeyRevision,
-              outbound_order: change.outboundOrder,
-              source_date_version: change.sourceDateVersion,
-              refresh_keys: change.refreshKeys,
-              present: change.present,
-              source_type: change.sourceType,
-              source_published_at: quotations.get(change.sourceSubjectId) ?? null,
-              order_key: change.orderKey,
-              filter_value: change.filterValue,
-            })),
+          changes: byRoute.get(route)!.map((change) => ({
+            erasure_roles: byChange.get(change) ?? [],
+            subject_id: change.subjectId,
+            context_id: change.context_id ?? GLOBAL_CONTEXT,
+            suppressed: change.suppressed ?? false,
+            property: change.property,
+            source_subject_id: change.sourceSubjectId,
+            statement_id: change.statementId,
+            source_revision: change.sourceRevision,
+            source_security_revision: change.sourceSecurityRevision,
+            source_key_revision: change.sourceKeyRevision,
+            outbound_order: change.outboundOrder,
+            source_date_version: change.sourceDateVersion,
+            refresh_keys: change.refreshKeys,
+            present: change.present,
+            source_type: change.sourceType,
+            source_published_at: quotations.get(change.sourceSubjectId) ?? null,
+            order_key: change.orderKey,
+            filter_value: change.filterValue,
+          })),
         });
       const dependencies = direct && ('claim' in direct ? await direct.claim(tx, transactionId) : direct.dependencies);
       if (dependencies?.length) {
@@ -663,7 +666,7 @@ async function applyOutboundChanges(
         await upsertOutboundLinks.run(writer, {
           route,
           transaction_id: transactionId,
-          changes: page.map((change) => {
+          changes: page.map((change, index) => {
             const target = change.target;
             const namedTarget = target === null ? undefined : namedTargets.get(target);
             const unresolved = target === null;
@@ -680,7 +683,7 @@ async function applyOutboundChanges(
                       ? '1'
                       : target);
             return {
-              erasure_roles: roles[page.indexOf(change)] ?? [],
+              erasure_roles: roles[index] ?? [],
               subject_id: change.subjectId,
               context_id: change.context_id ?? GLOBAL_CONTEXT,
               suppressed: change.suppressed ?? false,
@@ -864,8 +867,9 @@ async function reconcileInstalledDate(pool: Pool, data: LinkKeysChanged, copy: D
   const forward = stale.find((row) => row.side === 'outbound');
   if (!forward) return;
   const [raw] = (await readOutboundForTargetReemit.run(pool, {
-    route: routeOf(copy.holder)!,
     links: [{
+      route: routeOf(copy.holder)!,
+      route_order: 0,
       subject_id: copy.holder,
       context_id: copy.context,
       property: copy.property,
@@ -1005,22 +1009,18 @@ async function reemitTargetKeys(pool: Pool, data: LinkKeysChanged): Promise<void
     group.push(row);
     byRoute.set(holderRoute, group);
   }
-  const found = (
-    await Promise.all(
-      [...byRoute].map(([holderRoute, rows]) =>
-        readOutboundForTargetReemit.run(pool, {
-          route: holderRoute,
-          links: rows.map((row) => ({
-            subject_id: row.source,
-            context_id: row.context_id,
-            property: row.property,
-            statement_id: row.statement,
-            filter_value: row.filter_value,
-          })),
-        }),
-      ),
-    )
-  ).flat() as OutboundProjectionRow[];
+  const links = [...byRoute].flatMap(([holderRoute, rows], order) =>
+    rows.map((row) => ({
+      route: holderRoute,
+      route_order: order,
+      subject_id: row.source,
+      context_id: row.context_id,
+      property: row.property,
+      statement_id: row.statement,
+      filter_value: row.filter_value,
+    })),
+  );
+  const found = links.length ? ((await readOutboundForTargetReemit.run(pool, { links })) as OutboundProjectionRow[]) : [];
   const current = found.filter(
     (row) => row.target === data.subject && (data.cause === 'type' || row.outbound_order === data.cause),
   );
@@ -1596,9 +1596,10 @@ async function reconcileInitialTarget(pool: Pool, envelope: Envelope, sparse?: S
   const link = initialLink([envelope]);
   if (!link) return;
   const [row] = (await readOutboundForTargetReemit.run(pool, {
-    route: link.route,
     links: [
       {
+        route: link.route,
+        route_order: 0,
         subject_id: link.subject,
         context_id: GLOBAL_CONTEXT,
         property: link.edge.property,

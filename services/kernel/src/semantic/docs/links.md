@@ -10,6 +10,11 @@ Use the original Subject and revision to check outbound and inverse assertions. 
 - Bound: O(changed statements × (1 + values of both qualifiers)) per event. Key changes enqueue [bounded re-emission](cost-reads.md#key-change-re-emission-page) over the matching degree. Tombstones retain source revision and security revision so replay cannot resurrect removed rows or double-count them. Merge pages carry all keys and resume through the filter value and Context. Global adoption reconciles the Contexts registered for that slot in the holder command. It pages native defaults and overlay intent by 64 keys, shares both disclosed Global views, and deduplicates replacement candidate reads within each page. Contexts inheriting both views without rejection produce no sparse diff. The command still emits and enrolls actual affected link and Source records.
 - Growth check: `test/semantic/growth-inverse-projection.test.ts`: `links projection work grows with changed links and stays flat in in-degree`, three projection rows per changed statement (base, role and arc), a measured loop over 10, 100 and 500 changed links and an in-degree check at scales `[64, 512, 4096]`.
 
+Each inverse page reads the [creation timestamps](../quotation-original-publication.sql) of all
+distinct Quotation holders in one statement, using at most 100 exact route and Subject pairs.
+It makes no such read for other holders. Group local writes once by route. Match erasure roles
+by original page position before filtering redirected rows. A forwarded page resolves its own roles.
+
 ### Date order and membership
 
 For a date-ordered inverse such as a Work's editions, the earliest disclosed, nondeprecated Global publication date of each holder determines its position. A missing date sorts last. The forward order uses the target's corresponding key. The [native Page diff](../subject-page-publication-native.ts) advances the owning Subject's date clock with the public minimum. Whole-Subject visibility changes and the first delivery of a relevant imported Source withdrawal also advance that clock. Removal of an already fenced date covers a concurrent loss of the reverse dependency. Creation starts at zero.
