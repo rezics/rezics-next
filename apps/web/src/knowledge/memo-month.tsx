@@ -3,6 +3,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { Calendar, CalendarDayButton } from '@rezics/ui/shadcn/calendar';
 import { m } from '../paraglide/messages.js';
 import { midnight, shiftDay } from './memo-days';
+import type { MemoPage } from './memo';
 import type { MemoOperations } from './memo-workspace';
 import { knowledgeControl } from './workspace';
 
@@ -23,8 +24,8 @@ function label(value: Date) {
 }
 
 function intervals(month: string, today: string) {
-  const dates = [];
-  const dayBounds = [];
+  const dates: string[] = [];
+  const dayBounds: string[] = [];
   const end = nextMonth(month);
   for (let date = month; date < end && date <= today; date = shiftDay(date, 1)) {
     if (date < firstDate || midnight(date) >= midnight(date, true)) continue;
@@ -59,7 +60,8 @@ export function MemoMonth({
   browse,
   choose,
   operations,
-  firstPage,
+  dayPage,
+  unfilteredStart,
   refresh,
   revision,
 }: {
@@ -70,14 +72,15 @@ export function MemoMonth({
   browse: (month: string) => void;
   choose: (date: string) => void;
   operations: Pick<MemoOperations, 'read' | 'current'>;
-  firstPage: number | undefined;
+  dayPage: MemoPage | undefined;
+  unfilteredStart: boolean;
   refresh: () => void;
   revision: number;
 }) {
   const [retry, setRetry] = useState(0);
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const range = useMemo(() => intervals(month, today), [month, today, zone, revision, retry]);
-  const [result, setResult] = useState<{ range: typeof range; counts: number[] | null }>();
+  const [result, setResult] = useState<{ range: typeof range; counts: number[] | null | 'changed' }>();
   useEffect(() => {
     let active = true;
     void operations.read({ kind: 'days', dayBounds: range.dayBounds }).then((value) => {
@@ -90,12 +93,17 @@ export function MemoMonth({
 
   const counts = result?.range === range ? result.counts : undefined;
   const values = new Map<string, number>();
-  let changed = false;
-  counts?.forEach((count, index) => {
-    const key = range.dates[index]!;
-    if (key === date && firstPage !== undefined && firstPage !== count) changed = true;
-    else values.set(key, count);
-  });
+  if (Array.isArray(counts)) {
+    counts.forEach((count, index) => values.set(range.dates[index]!, count));
+    const selected = values.get(date);
+    // A later page or text match can disprove zero, but cannot establish a total.
+    // Retire the snapshot permanently, including after selecting another day.
+    if (dayPage && selected !== undefined) {
+      const size = dayPage.items.length;
+      const conflict = unfilteredStart ? (dayPage.next ? selected !== 21 : selected !== size) : selected < size;
+      if (conflict) setResult({ range, counts: 'changed' });
+    }
+  }
   const full = new Intl.DateTimeFormat(locale, { dateStyle: 'full', timeZone: 'UTC' });
   const caption = new Intl.DateTimeFormat(locale, { year: 'numeric', month: 'long', timeZone: 'UTC' });
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' });
@@ -108,8 +116,37 @@ export function MemoMonth({
 
   return (
     <div>
+      <div
+        role="status"
+        className="flex items-center justify-between gap-1 px-1 py-1 text-sm text-muted-foreground [&_button]:text-foreground"
+      >
+        {counts === 'changed' ? (
+          <>
+            {m.notes_month_changed()}
+            <Button variant="outline" className={knowledgeControl} onClick={refresh}>
+              {m.notes_workspace_refresh()}
+            </Button>
+          </>
+        ) : counts === null ? (
+          <>
+            {m.notes_month_error()}
+            <Button variant="outline" className={knowledgeControl} onClick={() => setRetry((n) => n + 1)}>
+              {m.knowledge_navigation_retry()}
+            </Button>
+          </>
+        ) : counts ? (
+          counts.some(Boolean) ? (
+            m.notes_month_scope({ zone })
+          ) : (
+            m.notes_month_empty({ zone })
+          )
+        ) : (
+          m.knowledge_navigation_preparing()
+        )}
+      </div>
       <Counts.Provider value={values}>
         <Calendar
+          lang={locale}
           mode="single"
           required
           timeZone="UTC"
@@ -145,31 +182,6 @@ export function MemoMonth({
           }}
         />
       </Counts.Provider>
-      <div role="status" className="flex items-center justify-between gap-1 px-1 pt-1 text-sm text-muted-foreground">
-        {changed ? (
-          <>
-            {m.notes_month_changed()}
-            <Button variant="outline" className={knowledgeControl} onClick={refresh}>
-              {m.notes_workspace_refresh()}
-            </Button>
-          </>
-        ) : counts === null ? (
-          <>
-            {m.notes_month_error()}
-            <Button variant="outline" className={knowledgeControl} onClick={() => setRetry((n) => n + 1)}>
-              {m.knowledge_navigation_retry()}
-            </Button>
-          </>
-        ) : counts ? (
-          counts.some(Boolean) ? (
-            m.notes_month_scope({ zone })
-          ) : (
-            m.notes_month_empty({ zone })
-          )
-        ) : (
-          m.knowledge_navigation_preparing()
-        )}
-      </div>
     </div>
   );
 }
