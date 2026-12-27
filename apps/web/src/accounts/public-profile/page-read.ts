@@ -17,6 +17,8 @@ import { subjectTabs } from '../../features/pages/views';
 import { readPageAuthors } from '../../identity/read';
 import { keepSearch } from '../../subject/subject-href';
 import { profileActivityAddress } from './activity-search/model';
+import { profileAuthor } from './book-credits';
+import { readBookCredits } from './book-credits-read';
 import { readPublicRealms } from './read';
 import { OPERATOR_READ_MS, publicAccountRead } from './request';
 
@@ -153,6 +155,11 @@ export async function loadPublicAccountJourney(
     signal?.throwIfAborted();
     const publicOverview = hideUnavailableOperatorIds(shown.page, shown.page.account.id);
     const publicPage = hideUnavailableOperatorIds(page, shown.page.account.id);
+    const params = new URLSearchParams(search);
+    const selected = params.getAll('booksBy');
+    const author = !view && selected.length === 1 ? profileAuthor(publicOverview) : undefined;
+    const bookCredits =
+      author && selected[0] === author.id ? await readBookCredits(client, author, params, locale, signal) : undefined;
     const accountProfileSource = compositionView ? plannedAccountProfileSource(publicOverview) : undefined;
     return {
       kind: 'page' as const,
@@ -160,6 +167,7 @@ export async function loadPublicAccountJourney(
       handle,
       page: accountProfileSource ? { ...publicPage, accountProfileSource } : publicPage,
       overview: publicOverview,
+      bookCredits,
       ...(operator ? { operator } : {}),
       ...(cursor ? { cursor } : {}),
       ...(view === 'realms' && profile ? { realms: await readPublicRealms(client, profile, cursor, signal) } : {}),

@@ -1,0 +1,198 @@
+import { useEffect, useRef, useState } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react';
+import { buttonVariants, Button } from '@rezics/ui/shadcn/button';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { subjectVisitReturn } from '../../features/pages/subject-visit-navigation';
+import { m } from '../../paraglide/messages.js';
+import { subjectHref } from '../../subject/subject-href';
+import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../shell/history-return-focus';
+import { authorHref, type ProfileAuthor } from './book-credits';
+import type { BookCredits } from './book-credits-read';
+import { PublicAccountState } from './view';
+
+const linkStyle =
+  'inline-flex ui-control max-w-full items-center gap-2 text-sm font-medium wrap-anywhere hover:underline underline-offset-4';
+
+export function literaryOrigin(params: URLSearchParams, locale: string) {
+  const values = params.getAll('via');
+  const origin = values.length === 1 && subjectVisitReturn(values[0], locale);
+  return origin && origin.startsWith('/' + locale + '/subjects/') && origin.endsWith('#literary-reader')
+    ? origin
+    : undefined;
+}
+
+function WorkReturn({ via }: { via: string }) {
+  return (
+    <a className={linkStyle} href={via}>
+      <ArrowLeft aria-hidden className="size-4 shrink-0" />
+      {m.literary_visit_return()}
+    </a>
+  );
+}
+
+type Visit = { author: ProfileAuthor; locale: string; via: string | undefined };
+
+export function AuthorBooksLink({ author, locale, via }: Visit) {
+  const router = useRouter();
+  const origin = useRef<HTMLAnchorElement>(null);
+  const href = authorHref(locale, author.handle, via, author.id);
+  useEffect(() => {
+    if (origin.current)
+      restoreHistoryReturnFocus(
+        router,
+        'book-relations',
+        origin.current,
+        author.account,
+        () => origin.current ?? undefined,
+      );
+  }, [router, author.account]);
+  return (
+    <>
+      {via && <WorkReturn via={via} />}
+      <a
+        ref={origin}
+        className={linkStyle}
+        href={href}
+        data-history-return-key={author.id}
+        onClick={(event) => {
+          if (!rememberHistoryReturnFocus(router, 'book-relations', event, author.account)) return;
+          event.preventDefault();
+          void router.navigate({ href });
+        }}
+      >
+        <BookOpen aria-hidden className="size-4 shrink-0" />
+        {m.profile_books_by({ name: author.label })}
+      </a>
+    </>
+  );
+}
+
+/** The owner and specific assertion must survive a new public read before a return can focus it. */
+export function BookDirectory({
+  author,
+  locale,
+  via,
+  credits,
+  later,
+}: Visit & { credits: BookCredits; later: boolean }) {
+  const router = useRouter();
+  const root = useRef<HTMLElement>(null);
+  const [withdrawn, setWithdrawn] = useState(false);
+  const owner = JSON.stringify([author.account, author.id, locale]);
+  const page = (cursor?: string) => authorHref(locale, author.handle, via, author.id, cursor);
+  const retry = () => void router.invalidate();
+  useEffect(() => {
+    const section = root.current;
+    if (!section) return;
+    restoreHistoryReturnFocus(router, 'book-directory', section, owner, (key) => {
+      const match = Array.from(section.querySelectorAll<HTMLAnchorElement>('a[data-history-return-key]')).find(
+        (link) => link.dataset.historyReturnKey === key,
+      );
+      if (match) return match;
+      if (credits.state === 'ready') setWithdrawn(true);
+      return section.querySelector('h1') ?? undefined;
+    });
+  }, [router, owner, credits]);
+  const navigate = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    if (!rememberHistoryReturnFocus(router, 'book-directory', event, owner)) return;
+    event.preventDefault();
+    void router.navigate({ href: event.currentTarget.getAttribute('href')! });
+  };
+  return (
+    <section ref={root} className="mx-auto grid w-full max-w-2xl min-w-0 gap-5 py-4" data-slot="profile-books">
+      <nav className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+        <a className={linkStyle} href={authorHref(locale, author.handle, via)}>
+          <ArrowLeft aria-hidden className="size-4 shrink-0" />
+          <bdi>@{author.handle}</bdi>
+        </a>
+        {via && <WorkReturn via={via} />}
+      </nav>
+      <header className="grid gap-2">
+        <h1 tabIndex={-1} className="text-3xl font-semibold tracking-tight wrap-anywhere sm:text-4xl">
+          {m.profile_books_by({ name: author.label })}
+        </h1>
+        <p className="text-sm text-muted-foreground">{m.profile_books_scope()}</p>
+        {withdrawn && (
+          <p role="status" className="text-sm">
+            {m.profile_books_changed()}
+          </p>
+        )}
+      </header>
+      {credits.state === 'ready' ? (
+        <>
+          {credits.partial && (
+            <p role="status" className="text-sm">
+              {m.profile_books_partial()}
+            </p>
+          )}
+          {!credits.books.length ? (
+            <p role="status">{credits.next ? m.public_read_sparse() : m.subject_relation_empty_page()}</p>
+          ) : (
+            <ol className="divide-y divide-border">
+              {credits.books.map((book) => {
+                const title = book.label || m.subject_value_unlabelled();
+                const same = credits.books.filter((row) => row.label === book.label);
+                const repeated = same.some((row) => row.id === book.id && row.statement !== book.statement);
+                const detail = repeated
+                  ? shortenIdentifier(
+                      book.statement,
+                      same.map((row) => row.statement),
+                    )
+                  : same.length > 1 || !book.label
+                    ? shortenIdentifier(
+                        book.id,
+                        same.map((row) => row.id),
+                      )
+                    : null;
+                const href = subjectHref({ id: book.id, label: title }, locale).href;
+                return (
+                  <li key={book.statement}>
+                    <a
+                      className="group flex min-h-14 items-center gap-3 rounded-sm py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                      data-history-return-key={book.statement + '/' + book.id}
+                      href={href}
+                      onClick={navigate}
+                    >
+                      <span className="min-w-0 flex-1 wrap-anywhere">
+                        <bdi className="font-medium underline-offset-4 group-hover:underline">{title}</bdi>
+                        {detail && <bdi className="block text-sm text-muted-foreground">{detail}</bdi>}
+                      </span>
+                      {book.year && <span className="text-sm text-muted-foreground tabular-nums">{book.year}</span>}
+                      <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+                    </a>
+                  </li>
+                );
+              })}
+            </ol>
+          )}
+        </>
+      ) : (
+        <PublicAccountState state={credits.state} retry={retry} />
+      )}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        {later && (
+          <a className={linkStyle} href={page()}>
+            {m.public_account_start_again()}
+          </a>
+        )}
+        {credits.state === 'ready' && credits.next && (
+          <a
+            className={buttonVariants({ variant: 'outline', className: 'ui-control ms-auto' })}
+            href={page(credits.next)}
+            data-history-return-key={'next/' + credits.next}
+            onClick={navigate}
+          >
+            {m.public_account_next()}
+            <ArrowRight aria-hidden />
+          </a>
+        )}
+        {(credits.state === 'preparing' || (credits.state === 'ready' && credits.partial)) && (
+          <Button className="ui-control" variant="outline" onClick={retry}>
+            {m.public_account_retry()}
+          </Button>
+        )}
+      </div>
+    </section>
+  );
+}
