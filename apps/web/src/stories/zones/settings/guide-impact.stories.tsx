@@ -64,6 +64,7 @@ const pages: ZonePage[] = [
           type: 'Stack',
           props: {
             id: 'more',
+            gap: 'md',
             children: [
               {
                 type: 'LinkGrid',

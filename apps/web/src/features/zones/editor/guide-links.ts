@@ -30,14 +30,15 @@ function pageIndex(page: ZonePage, locale: string) {
     anchors.add('#' + heading.id);
     if (validZoneFocus(heading.node)) anchors.add('?focus=' + heading.node);
   }
-  return { page, layout, headings, anchors };
+  const proseOnly = [...layout.nodes.values()].every((node) => prose.has(node.type));
+  return { page, layout, headings, anchors, proseOnly };
 }
 
 function anchorState(suffix: string, target: ReturnType<typeof pageIndex>) {
   if (!suffix || target.anchors.has(suffix)) return;
   if (/^#(?:section|zone-heading)-[a-zA-Z0-9_-]+$/.test(suffix)) return 'heading';
   // Other focus locators can target a list, row or subject selected only at read time.
-  if (/^\?focus=[a-zA-Z0-9_-]+$/.test(suffix) && [...target.layout.nodes.values()].every((n) => prose.has(n.type)))
+  if (/^\?focus=[a-zA-Z0-9_-]+$/.test(suffix) && target.proseOnly)
     return 'heading';
   return 'unchecked';
 }
