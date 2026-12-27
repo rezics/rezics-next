@@ -102,6 +102,7 @@ export type BookListScenario =
       accountId: string;
       query: string;
       outcome: CollectionSearchOutcome;
+      pageTags?: boolean;
       sharedVisit?: (visit: string) => 'changed' | 'progress' | 'interrupted' | 'ready';
       privateReads?: PrivateCollectionReads | undefined;
       releaseResponse?: Promise<void> | undefined;
@@ -122,11 +123,17 @@ function collectionSearch() {
 // The two adjacent authors have identically titled books across the first page boundary.
 export function preparedBook(index: number): ReviewItem {
   const book = reviewArchiveBook(index);
+  const group = Math.floor(index / 100);
+  const label = ['Lighthouses', 'Ferries', 'Islands', 'Sea charts', 'Harbours'][group]!;
   return {
     ...book,
     id: reviewId(6000 + index),
     labels: { en: `Harbour Journal ` + String(index === 100 ? 100 : index + 1).padStart(3, '0') },
     words: 115600 + index,
+    ...(collectionSearch()?.pageTags && {
+      chapters: 101,
+      keywords: [{ id: reviewId(7100 + group), label, scheme: { id: reviewId(7001), label: 'Themes' } }],
+    }),
     description: `A year on the waterfront, told through the harbour keeper’s letters.`,
   };
 }
@@ -459,6 +466,7 @@ function rating(entry: ReviewItem) {
   };
 }
 type SearchInput = {
+  properties?: string[];
   collectionDirectory?: { presentationKind?: string; curator?: string; subject?: string; order: 'recent' | 'popular' };
   representation?: string;
   prepareShare?: boolean;
@@ -797,6 +805,13 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
     const page = input.cursor ? (prepared ? preparedCursors.indexOf(input.cursor) + 1 : 1) : 0;
     const rows = ordered.slice(page * size, (page + 1) * size);
     if (scoped.releaseResponse) await scoped.releaseResponse;
+    const factsFor = (entry: ReviewItem) => {
+      const facts = reviewFacts(entry);
+      if (!scoped.pageTags) return facts;
+      facts['schema:keywords'] =
+        entry.keywords?.map(({ id, label }) => ({ kind: 'item' as const, id, labels: { en: label } })) ?? [];
+      return Object.fromEntries((input.properties ?? []).map((key) => [key, facts[key] ?? []]));
+    };
     return {
       status: 200,
       subjects: rows.map((entry) => ({
@@ -806,7 +821,7 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
         // In this sample the indexed description includes a byline. No creator-only search is implied.
         descriptions: { en: [entry.description, entry.creator?.label].filter(Boolean).join(' — ') },
         summary: reviewSummary(entry, locale),
-        facts: reviewFacts(entry),
+        facts: factsFor(entry),
         figure: rating(entry),
       })),
       next: ordered.length > (page + 1) * size ? (prepared ? preparedCursors[page]! : bookReviewCursor) : null,
@@ -907,6 +922,7 @@ const facetsAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as SearchInput;
   const scope = input.scope?.kind === 'collection' ? input.scope.id : scopedCollection(input.filter);
   if (!canReadCollection(request, input)) return { status: 403, code: 'forbidden' };
+  if (collectionSearch()?.pageTags) return { status: 503, code: 'semantic_not_ready', headers: { 'retry-after': '1' } };
   const kind = scope ? collectionKinds.get(scope) : undefined;
   if (!activeBookList && kind === undefined) return;
   const entries = collectionSearch()

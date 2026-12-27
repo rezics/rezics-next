@@ -24,7 +24,7 @@ import {
   prepareRealmParticipationFixture,
 } from '../../../kernel/fake/realm-home-interface';
 import { prepareSearchHistory, searchHistoryAccount } from '../../../kernel/fake/search-history';
-import { bookReviewMembers, reviewBooks, reviewCreators } from '../../../kernel/fixtures/collection-showcase';
+import { bookReviewMembers, reviewBooks, reviewCreators, reviewId } from '../../../kernel/fixtures/collection-showcase';
 import { prepareStoryServerRequests, setStoryRequestContext } from '../../../../.storybook/react-start';
 import { prepareRoutedReadingFixture, readingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import { defaultSidebar } from '../../../shell/sidebar-model';
@@ -725,7 +725,9 @@ export const PreparedCollectionReturn: Story = {
 
 // Retain only a count for the story. The synthetic server checks continuity without printing the visit.
 let sharedReads = 0;
-function prepareSharedVisit() {
+const prepareSharedVisit = () => startSharedVisit(false);
+const prepareTagVisit = () => startSharedVisit(true);
+function startSharedVisit(pageTags: boolean) {
   const requests = prepareStoryServerRequests();
   const close = prepareCollectionVisit('books', getLocale());
   sharedReads = 0;
@@ -733,9 +735,11 @@ function prepareSharedVisit() {
   selectBookListReview({
     collection: 'books',
     accountId: searchHistoryAccount,
-    query: '',
+    query: pageTags ? 'Harbour Journal' : '',
     outcome: 'prepared',
+    pageTags,
     sharedVisit(visit) {
+      if (pageTags) return 'ready';
       first ??= visit;
       if (visit !== first) return 'changed';
       sharedReads++;
@@ -756,6 +760,66 @@ export const SharedCollectionVisit: Story = {
   render: () => (
     <PageStory visitor="Signed Out" path={preparedPath} prepareFixture={prepareSharedVisit} onReady={enter} />
   ),
+};
+
+const tagQuery = {
+  ...preparedQuery,
+  q: 'Harbour Journal',
+  'r.schema:wordCount': JSON.stringify({ type: 'quantity', unit: '1', gte: '80000', lte: '120000' }),
+  'r.rezics:chapterCount': JSON.stringify({ type: 'quantity', unit: '1', gte: '101' }),
+};
+
+export const SharedBookTags: Story = {
+  name: 'Tags from this page while Collection choices are preparing',
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={'/search?' + new URLSearchParams(tagQuery)}
+      prepareFixture={prepareTagVisit}
+      onReady={enter}
+    />
+  ),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const next = () => canvas.getAllByRole('link', searchPageAction(m.search_window_next()))[0]!;
+    const search = () => new URL(visit!.router.state.location.publicHref, location.origin).searchParams;
+    await preparedRows(canvasElement, 0);
+    const first = within(await openStoryFilters(canvasElement));
+    await expect(await first.findByText(m.search_collection_page_tags())).toBeVisible();
+    expect(first.getAllByRole('checkbox', { name: /Lighthouses/ })).toHaveLength(1);
+    expect(first.queryByRole('checkbox', { name: /Ferries/ })).toBeNull();
+    expect(first.getByDisplayValue('80000')).toBeEnabled();
+    expect(first.getByDisplayValue('101')).toBeEnabled();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(next());
+    await preparedRows(canvasElement, 100);
+    const second = within(await openStoryFilters(canvasElement));
+    expect(second.queryByRole('checkbox', { name: /Lighthouses/ })).toBeNull();
+    await userEvent.click(await second.findByRole('button', { name: /Ferries/ }));
+    const retry = second.getByRole('button', { name: m.search_facet_retry() });
+    await waitFor(() => expect(retry).toBeEnabled(), { timeout: 4000 });
+    await userEvent.click(retry);
+    await waitFor(() => expect(retry).toBeEnabled(), { timeout: 4000 });
+    expect(search().has('condition')).toBe(false);
+    expect(search().has('cursor')).toBe(true);
+    await userEvent.click(second.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
+    await preparedRows(canvasElement, 0);
+    const excluded = { not: { statement: { property: 'schema:keywords', in: [reviewId(7101)] } } };
+    expect(JSON.parse(String(search().get('condition')))).toEqual(excluded);
+    expect(search().has('cursor')).toBe(false);
+    for (const [key, value] of Object.entries(tagQuery)) expect(search().get(key)).toBe(value);
+    await userEvent.click(next());
+    await preparedRows(canvasElement, 200);
+    const filtered = within(await openStoryFilters(canvasElement));
+    expect(filtered.getByRole('checkbox', { name: /Islands/ })).toBeDisabled();
+    const remove = filtered.getByRole('button', { name: /007101/ });
+    expect(remove).not.toHaveAccessibleName(/Ferries/);
+    await userEvent.click(remove);
+    await userEvent.click(filtered.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
+    await preparedRows(canvasElement, 0);
+    expect(search().has('condition')).toBe(false);
+    expect(search().has('cursor')).toBe(false);
+    for (const [key, value] of Object.entries(tagQuery)) expect(search().get(key)).toBe(value);
+  },
 };
 
 export const SharedCollectionContinuation: Story = {

@@ -45,6 +45,7 @@ import { useLocation, useRouter } from '@tanstack/react-router';
 import { createServerFn } from '@tanstack/react-start';
 import { getRequest } from '@tanstack/react-start/server';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { BottomSheet } from '@rezics/ui/bottom-sheet';
 
 import { PencilIcon, SlidersHorizontalIcon, XIcon } from 'lucide-react';
@@ -170,6 +171,9 @@ import {
   bookConditions,
   bookCriteriaType,
   bookFields,
+  bookKeywords,
+  collectionResultTags,
+  excludedCollectionTag,
   isBookCount,
   isBookCountRange,
   plainBookSearch,
@@ -686,6 +690,30 @@ export function SearchPage({
     setDraft(createFilterDraft(stateKey, baseline));
   }
   const draftFacets = draft.facets ?? {};
+  const collection = (standalone || !!localEditor) && currentScope?.kind === 'collection';
+  const collectionBook = collection && bookCriteriaType(committedState) === 'schema:Book';
+  const readyCollectionBook =
+    collectionBook &&
+    standalone &&
+    !filtersOnly &&
+    !!session &&
+    data?.recovery?.status === 'ready' &&
+    !!result &&
+    isCurrent();
+  const release = data?.conditionMetadata;
+  const pageTags = useMemo(
+    () => (readyCollectionBook && result && release ? collectionResultTags(result, release) : undefined),
+    [readyCollectionBook, result, release],
+  );
+  const draftBookType = bookCriteriaType({ type: draft.type, facets: draftFacets, kinds: draft.kinds });
+  const excludedTag = collection ? excludedCollectionTag(draft.condition) : undefined;
+  const exactTags =
+    collection &&
+    !editingResource &&
+    !conditionEditorHasRawEdits(conditionDraftState.current) &&
+    draftBookType === 'schema:Book' &&
+    bookFields(draftBookType, data?.conditionMetadata)?.tags &&
+    (!draft.condition || (excludedTag && !draftFacets[bookKeywords]?.length));
   const publicCatalogue =
     (standalone || !!localEditor) && !currentScope && !searchRequiresCurrentReader(committedState);
   const bookType = publicCatalogue ? bookCriteriaType(committedState) : undefined;
@@ -697,10 +725,7 @@ export function SearchPage({
     statementRefinementAvailable &&
     !presentationPending &&
     (!data?.recovery || data.recovery.status === 'ready')
-      ? bookFields(
-          bookCriteriaType({ type: draft.type, facets: draftFacets, kinds: draft.kinds }),
-          data?.conditionMetadata,
-        )
+      ? bookFields(draftBookType, data?.conditionMetadata)
       : undefined;
   const counts =
     fields?.counts.filter((key) => {
@@ -748,9 +773,11 @@ export function SearchPage({
     !conditionEditorHasRawEdits(conditionDraftState.current);
   const compactBooks = !!(fields?.tags || counts.length);
   const compact = compactBooks || !!assets?.choices;
+  // The facet owns this one bare NOT. Don't start a scoped entity lookup just to show it again.
+  const manualAdvanced = compact || (exactTags && !!excludedTag);
   const [advancedOwner, setAdvancedOwner] = useState<string>();
   const advancedNeeded =
-    !compact || advancedOwner === conditionDraftOwner || conditionEditorHasRawEdits(conditionDraftState.current);
+    !manualAdvanced || advancedOwner === conditionDraftOwner || conditionEditorHasRawEdits(conditionDraftState.current);
   const draftRanges = { ...committedState.ranges };
   const grid =
     draft.grid !== undefined
@@ -917,7 +944,26 @@ export function SearchPage({
   // An explicit Browse selection survives a failed read. It grants no refinement capability.
   const pendingCatalogue = standalone && publicCatalogue && (recoverable || data?.recovery?.status === 'loading');
   const appliedAssetTypes = assetTypes ?? (pendingCatalogue ? assetScope(committedState) : undefined);
+  const collectionTagName = (id: string) => {
+    const page = data?.refinement?.initial;
+    const values =
+      page?.status === 'ready'
+        ? (page.page.facets.find((facet) => facet.property === bookKeywords)?.values ?? pageTags)
+        : page?.status === 'preparing' || (page?.status === 'unavailable' && page.code !== 'invalid_facet_response')
+          ? pageTags
+          : undefined;
+    const name = label(
+      values?.find((entry) => entry.value === id)?.labels,
+      data?.selectedFacetLabels[bookKeywords]?.[id]?.text.trim() ?? '',
+    );
+    const peers = values?.map((entry) => entry.value);
+    return [name, shortenIdentifier(id, peers)].filter(Boolean).join(' · ');
+  };
   const addFacet = (key: string, property: string, value: string, remaining: SearchLoaderDeps) => {
+    if (collectionBook && property === bookKeywords && selectedFacets[property]?.length === 1) {
+      add(key, m.search_book_tag_required({ tag: collectionTagName(value) }, options), remaining, { property, value });
+      return;
+    }
     if (property === 'rezics:assetKind' && standalone && publicCatalogue) {
       const definition = data?.conditionMetadata?.properties[property];
       const choices: readonly string[] =
@@ -1037,7 +1083,15 @@ export function SearchPage({
     const label = m.search_constraint_expression({}, options);
     add(key, operator ? `${label} · ${operator({}, options)}` : label, remaining, details);
   };
-  if (appliedBookTags.tags.length) {
+  const appliedExcluded = collectionBook ? excludedCollectionTag(committedState.condition) : undefined;
+  if (appliedExcluded) {
+    add(
+      'collection-exclusion',
+      m.search_book_tag_excluded({ tag: collectionTagName(appliedExcluded) }, options),
+      { ...committedState, condition: undefined },
+      committedState.condition,
+    );
+  } else if (appliedBookTags.tags.length) {
     const tagLabel = tagLabels(appliedBookTags.tags, tagNames, options);
     for (const tag of appliedBookTags.tags) {
       add(
@@ -1845,9 +1899,12 @@ export function SearchPage({
   // Keep applied properties inside Refinement's bounded first page, even on
   // shared links that initially load the catalogue-wide property directory.
   const refinementPriority = (property: string) =>
-    pageValues?.has(property)
+    pageValues?.has(property) || (collection && (!type || collectionBook) && property === bookKeywords)
       ? -1
-      : standalone && (baseline.facets[property]?.length || committedState.ranges?.[property])
+      : standalone &&
+          (baseline.facets[property]?.length ||
+            committedState.ranges?.[property] ||
+            (collectionBook && isBookCount(property)))
         ? 0
         : property === RESOURCE_LANGUAGE_PROPERTY
           ? 1
@@ -1915,10 +1972,11 @@ export function SearchPage({
           Object.entries(draftFacets).filter(([key]) => featured === (key === assetFormat || key === assetLicence)),
         )
       : draftFacets;
+    const windowKey = collectionBook ? JSON.stringify([refinement.key, committedState.cursor]) : refinement.key;
     return (
       <section aria-label={m.refinement_property({}, options)} className="min-w-0 border-t border-border/60 pt-5">
         <Refinement
-          key={`${surface}-${featured}-${!!assets?.choices}-${!featured && !!grid}-${refinement.key}`}
+          key={`${surface}-${featured}-${!!assets?.choices}-${!featured && !!grid}-${windowKey}`}
           fixedProperties={featured}
           rangeDraftKey={stateKey}
           rangeDraftState={rangeDraftState}
@@ -1938,6 +1996,25 @@ export function SearchPage({
           )}
           showSummary={false}
           deferNavigation
+          collectionBook={readyCollectionBook && draftBookType === 'schema:Book'}
+          collectionTag={
+            exactTags
+              ? {
+                  excluded: excludedTag,
+                  pageTags: (draftFacets[bookKeywords]?.length ?? 0) <= 1 ? pageTags : undefined,
+                  onExclude: (id) =>
+                    setDraft((previous) => {
+                      if (previous !== draft) return previous;
+                      const { [bookKeywords]: _required, ...facets } = previous.facets ?? {};
+                      return {
+                        ...previous,
+                        facets,
+                        condition: id ? { not: { statement: { property: bookKeywords, in: [id] } } } : undefined,
+                      };
+                    }),
+                }
+              : undefined
+          }
           onConditionsChange={(next) =>
             setDraft((previous) => ({
               ...previous,
@@ -2200,11 +2277,11 @@ export function SearchPage({
         <details
           ref={advancedDetails}
           onToggle={(event) => {
-            if (compact && event.currentTarget.open) setAdvancedOwner(conditionDraftOwner);
+            if (manualAdvanced && event.currentTarget.open) setAdvancedOwner(conditionDraftOwner);
           }}
           open={
             (surface === 'desktop' && !standalone && !editor) ||
-            (!compact && Boolean(draft.condition || draft.languages?.length)) ||
+            (!manualAdvanced && Boolean(draft.condition || draft.languages?.length)) ||
             issues.length > 0 ||
             !data?.conditionMetadata
           }

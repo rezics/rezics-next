@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type MouseEvent as ReactMouseEvent } from 'react';
 import { useRouter } from '@tanstack/react-router';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldLegend, FieldSet } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -26,6 +27,7 @@ import {
 } from './range-draft';
 import { type FacetPage, type FacetState, type RequestedFacet } from './request';
 import { RESOURCE_LANGUAGE_PROPERTY } from '../language-refinement';
+import { bookKeywords, isBookCount } from '../book-criteria-model';
 
 export type { RefinementData } from './model';
 
@@ -83,6 +85,14 @@ type RefinementProps = {
   ) => void;
   selectedLabels?: Record<string, string>;
   clearActions?: Record<string, string>;
+  collectionBook?: boolean;
+  collectionTag?:
+    | {
+        excluded: string | undefined;
+        pageTags: FacetPage['facets'][number]['values'] | undefined;
+        onExclude(value: string | undefined): void;
+      }
+    | undefined;
   preserveSelectedWhenUnavailable?: readonly string[];
   resultChoices?: ReadonlyMap<string, readonly string[]> | undefined;
   selectionLimits?: Record<string, number>;
@@ -127,6 +137,8 @@ function RefinementInstance({
   onValueSelectionChange,
   selectedLabels = {},
   clearActions = {},
+  collectionBook = false,
+  collectionTag,
   preserveSelectedWhenUnavailable = [],
   resultChoices,
   selectionLimits = {},
@@ -144,6 +156,7 @@ function RefinementInstance({
     });
   const initialShown = data.properties.slice(0, MAX_CACHED_FACET_PROPERTIES).map((entry) => entry.property);
   const [shown, setShown] = useState(initialShown);
+  const [tagLimit, setTagLimit] = useState(10);
   const shownRef = useRef(initialShown);
   const initialFacetState = data.initial;
   const [pages, setPages] = useState<FacetPage['facets']>(
@@ -438,10 +451,13 @@ function RefinementInstance({
   }
 
   // Only suggestions for a missing first page can be edited while the native options wait.
-  const suggestions =
+  const waitingForChoices =
     !pages.length &&
-    (state?.status === 'preparing' || (state?.status === 'unavailable' && state.code !== 'invalid_facet_response'))
-      ? resultChoices
+    (state?.status === 'preparing' || (state?.status === 'unavailable' && state.code !== 'invalid_facet_response'));
+  const suggestions = waitingForChoices ? resultChoices : undefined;
+  const pageTags =
+    waitingForChoices || (state?.status === 'ready' && !pages.some(({ property }) => property === bookKeywords))
+      ? collectionTag?.pageTags
       : undefined;
   const picker = !fixedProperties && (
     <PropertyPicker
@@ -635,7 +651,7 @@ function RefinementInstance({
         .filter(
           ({ property, value }) =>
             !shown.includes(property) ||
-            ((!suggestions?.has(property) || busy) &&
+            ((!(suggestions?.has(property) || (property === bookKeywords && pageTags)) || busy) &&
               !perPropertyState &&
               (disabled ||
                 !pages.find((entry) => entry.property === property)?.values.some((entry) => entry.value === value))),
@@ -648,15 +664,24 @@ function RefinementInstance({
         const page = pages.find((entry) => entry.property === property);
         const currentState = propertyState(property);
         const selectedValues = [...new Set(conditions.facetValues[property] ?? [])];
-        const suggested = suggestions?.get(property);
-        const visibleValues = page?.values ?? suggested?.map((value) => ({ value, labels: {} })) ?? [];
-        const keepSelectedEditable = preserveSelectedWhenUnavailable.includes(property) && selectedValues.length > 0;
-        const values = [
-          ...visibleValues,
-          ...selectedValues
-            .filter((value) => !visibleValues.some((entry) => entry.value === value))
-            .map((value) => ({ value, labels: {} })),
-        ];
+        const tag = property === bookKeywords && definition.mode === 'values' ? collectionTag : undefined;
+        const excluded = tag?.excluded;
+        const fromPage = tag && pageTags;
+        const codes = suggestions?.get(property);
+        const suggested = fromPage || codes;
+        const visibleValues = page?.values ?? fromPage ?? codes?.map((value) => ({ value, labels: {} })) ?? [];
+        const keepSelectedEditable =
+          !!excluded || (preserveSelectedWhenUnavailable.includes(property) && selectedValues.length > 0);
+        const missing = (excluded ? [excluded] : selectedValues)
+          .filter((value) => !visibleValues.some((entry) => entry.value === value))
+          .map((value) => ({ value, labels: {} }));
+        const choices = fromPage
+          ? fromPage.filter(
+              ({ value }, index) => index < tagLimit || value === excluded || selectedValues.includes(value),
+            )
+          : visibleValues;
+        const values = excluded ? [...missing, ...choices] : [...choices, ...missing];
+        const identities = tag ? [...visibleValues, ...missing].map((entry) => entry.value) : [];
         const title =
           definition.mode === 'types' ? m.search_subject_types({}, options) : label(definition.labels) || property;
         const compactLoad =
@@ -664,6 +689,8 @@ function RefinementInstance({
           definition.mode === 'values' &&
           !definition.help &&
           !page &&
+          !fromPage &&
+          !excluded &&
           !selectedValues.length &&
           !failed &&
           !propertyFailed(property);
@@ -674,7 +701,7 @@ function RefinementInstance({
             !keepSelectedEditable &&
             (state?.status === 'refused' ||
               state?.status === 'restart' ||
-              state?.status === 'preparing' ||
+              (state?.status === 'preparing' && !(collectionBook && isBookCount(property))) ||
               (definition.mode !== 'range' && disabled)));
         return (
           <FieldSet
@@ -727,8 +754,16 @@ function RefinementInstance({
               <p className="text-sm text-muted-foreground">{m.refinement_unsupported({}, options)}</p>
             ) : (
               <>
+                {tag && values.length > 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    {fromPage
+                      ? m.search_collection_page_tags({}, options)
+                      : m.search_collection_exact_tags({}, options)}
+                  </p>
+                )}
                 {values.map((entry, index) => {
                   const picked = localizedLabel(entry.labels, locale);
+                  const code = tag ? shortenIdentifier(entry.value, identities) : undefined;
                   const assetLabel = assetValueLabel(property, entry.value, locale);
                   const text =
                     assetLabel ||
@@ -745,7 +780,7 @@ function RefinementInstance({
                       ? entry.value
                       : undefined) ||
                     (perPropertyState ? entry.value : m.refinement_selected_value({}, options));
-                  return (
+                  const choice = (
                     <Label
                       key={entry.value}
                       htmlFor={`${id}-${property}-${index}`}
@@ -760,11 +795,13 @@ function RefinementInstance({
                         value={entry.value}
                         checked={selectedValues.includes(entry.value)}
                         disabled={
+                          !!excluded ||
                           (busy && !(keepSelectedEditable && selectedValues.includes(entry.value))) ||
                           (disabled && !suggested && !(keepSelectedEditable && selectedValues.includes(entry.value))) ||
                           (perPropertyState && propertyFailed(property) && !selectedValues.includes(entry.value)) ||
                           (!selectedValues.includes(entry.value) &&
-                            selectedValues.length >= (selectionLimits[property] ?? Number.POSITIVE_INFINITY))
+                            selectedValues.length >=
+                              (fromPage ? 1 : (selectionLimits[property] ?? Number.POSITIVE_INFINITY)))
                         }
                         onChange={(event) => {
                           const nextValues = event.currentTarget.checked
@@ -806,13 +843,72 @@ function RefinementInstance({
                       />
                       <span
                         className="min-w-0 wrap-anywhere"
-                        lang={property === RESOURCE_LANGUAGE_PROPERTY ? picked.lang : undefined}
+                        lang={tag || property === RESOURCE_LANGUAGE_PROPERTY ? picked.lang : undefined}
                       >
-                        {text}
+                        {code ? picked.text.trim() : text}
+                        {code && <bdi className="ms-1 text-xs text-muted-foreground">{code}</bdi>}
                       </span>
                     </Label>
                   );
+                  if (!tag) return choice;
+                  const active = excluded === entry.value;
+                  const name = [picked.text.trim(), code].filter(Boolean).join(' · ');
+                  const action = active
+                    ? m.refinement_remove({ value: m.search_book_tag_excluded({ tag: name }, options) }, options)
+                    : m.search_book_exclude({}, options) + ' · ' + name;
+                  const available = !missing.some((other) => other.value === entry.value);
+                  return (
+                    <div key={entry.value} className="flex min-w-0 flex-wrap items-center gap-x-2">
+                      {active ? (
+                        <span className="min-w-0 flex-1 text-sm wrap-anywhere">
+                          {m.search_book_tag_excluded({ tag: name }, options)}
+                        </span>
+                      ) : (
+                        <div className="min-w-0 flex-1">{choice}</div>
+                      )}
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="ui-touch-target h-auto max-w-full whitespace-normal wrap-anywhere"
+                        aria-label={action}
+                        disabled={
+                          !active &&
+                          (!available ||
+                            (disabled && !fromPage) ||
+                            !!excluded ||
+                            selectedValues.some((value) => value !== entry.value))
+                        }
+                        onClick={() => {
+                          if (!available) propertyRegions.current.get(property)?.focus();
+                          tag.onExclude(active ? undefined : entry.value);
+                        }}
+                      >
+                        {active ? <XIcon aria-hidden="true" /> : m.search_book_exclude({}, options)}
+                      </Button>
+                    </div>
+                  );
                 })}
+                {fromPage && !excluded && !selectedValues.length && choices.length < fromPage.length && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="ui-touch-target"
+                    onClick={(event) => {
+                      const trigger = event.currentTarget;
+                      const region = propertyRegions.current.get(property);
+                      setTagLimit((limit) => limit + 10);
+                      requestAnimationFrame(() => {
+                        if (!isCurrent() || !region?.isConnected) return;
+                        const active = region.ownerDocument.activeElement;
+                        if (active !== trigger && !isDocumentFallback(active)) return;
+                        region.ownerDocument.getElementById(`${id}-${property}-${tagLimit}`)?.focus();
+                      });
+                    }}
+                  >
+                    {m.refinement_more_values({}, options)}
+                  </Button>
+                )}
                 {clearActions[property] && selectedValues.length > 0 && (
                   <Button
                     type="button"
@@ -829,9 +925,12 @@ function RefinementInstance({
                     {clearActions[property]}
                   </Button>
                 )}
-                {page?.values.length === 0 && !selectedValues.length && currentState?.status === 'ready' && (
-                  <p className="text-sm text-muted-foreground">{m.refinement_no_values({}, options)}</p>
-                )}
+                {page?.values.length === 0 &&
+                  !selectedValues.length &&
+                  !excluded &&
+                  currentState?.status === 'ready' && (
+                    <p className="text-sm text-muted-foreground">{m.refinement_no_values({}, options)}</p>
+                  )}
                 {perPropertyState && propertyFailed(property) && (
                   <PropertyFacetStatus
                     state={currentState as Exclude<FacetState, { status: 'ready' }>}

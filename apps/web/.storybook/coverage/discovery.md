@@ -135,6 +135,7 @@ each have their own recovery.
 | apps/web/src/routes/search.tsx | Review a selected genre and stage a result kind in the filter editor | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#ResultFilters |
 | apps/web/src/routes/search.tsx | Load available genres on demand | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#Facets |
 | apps/web/src/routes/search.tsx | Recognize a preparing facet index in the refinement region | anonymous | apps/web/src/stories/discover/search/search-refinement.stories.tsx#Preparing |
+| apps/web/src/routes/search.tsx | Exclude a same-name Book tag in Collection filters and clear it after the simulated choices change | anonymous | apps/web/src/stories/discover/search/search-refinement.stories.tsx#ExactCollectionTag |
 | apps/web/src/routes/search.tsx | Keep usable asset hits and edit the grid while facet choices prepare | anonymous | apps/web/src/stories/discover/search/creative-assets.stories.tsx#SheetWhilePreparing |
 | apps/web/src/routes/search.tsx | Work with model hits while options are unavailable | anonymous | apps/web/src/stories/discover/search/creative-assets.stories.tsx#ModelWithoutOptions |
 | apps/web/src/routes/search.tsx | Wait for the result index | anonymous | apps/web/src/stories/discover/search/search-rating.stories.tsx#MixedPreparing |
@@ -152,6 +153,7 @@ each have their own recovery.
 | apps/web/src/routes/search.tsx | Open standard Realm order without a discussion or Collection filter | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#RealmTopRated |
 | apps/web/src/routes/search.tsx | Resume a saved Collection search and edit the same ranked criteria | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#SavedCollectionOrder |
 | apps/web/src/routes/search.tsx | Choose how to check a shared Collection while signed out | anonymous | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#SharedCollectionVisit |
+| apps/web/src/routes/search.tsx | Exclude an exact tag from the second page while full choices wait, then remove the absent ID after Next | anonymous | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#SharedBookTags |
 | apps/web/src/routes/search.tsx | Stop on an unmarked outage, resume 120 steps with one opt-in, then open and return to the second namesake | anonymous | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#SharedCollectionContinuation |
 | apps/web/src/routes/search.tsx | Choose a single check or continued checks for a large private Collection | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#PreparingCollection |
 | apps/web/src/routes/search.tsx | Pause while hidden, cross a 100-result boundary and return to the second same-title Work | member | apps/web/src/stories/discover/search/search-scoped-session.stories.tsx#PreparedCollectionReturn |

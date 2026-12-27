@@ -27,6 +27,19 @@ opaque cursor history; retries after restart begin at that property's first page
 observation pages. The UI never derives counts from result rows or invents numeric buckets, and range controls preserve
 the released units and authored correction state.
 
+For a Collection limited to Books, checking Keywords matches any selected exact ID. Excluding one disclosed tag
+instead writes a single `NOT` around its bare `schema:keywords in [id]` statement. The two directions share the
+filter draft. A missing excluded ID stays removable without a fresh label. Only a standalone bare exclusion can
+be edited this way. Keep groups, qualified statements and scheme-bound Concept filters in their original form.
+The Collection rejects scheme selection even when descendants are off.
+
+On the standalone Book route, request `schema:keywords` in the free card slot on every Collection page, including
+Next. While complete choices wait, offer one exact tag from the current page's disclosed item facts. Use only the
+returned labels, distinguish same-name IDs and retire the choices with their page. Each hit can supply up to three
+tags. These samples give no evidence of absence or frequency. More page choices are already local. Retry still
+asks for the native scoped facet and a ready value page takes precedence. The released Book count inputs need no
+enumeration and remain editable while the facet prepares. Applying changes starts at the first result.
+
 A successful empty terminal page is the native absence of eligible values. Withheld coverage, preparation, malformed
 or rejected requests, and stale continuations remain separate states; an unavailable or withheld page is never
 presented as exhaustion. Short terminal pages retain their exact native values and order. Desktop and narrow layouts
