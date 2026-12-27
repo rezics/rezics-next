@@ -5,6 +5,7 @@ import type { WorkClient } from '../../work/client.ts';
 import type { Bound } from '@rezics/bounds';
 import type { Access } from '../../request/access.ts';
 import { currentOperationalResources } from '../../command/operational.ts';
+import type { UnbuiltCollectionSource } from '../canonical-source-wake.ts';
 import { readCollectionPopulation, readCompleteCollection } from '../direct-collection.ts';
 import { openOrderedCollection } from '../ordered-collection.ts';
 import { createCollectionSource } from '../collection-source.ts';
@@ -54,7 +55,9 @@ export type ScopedCollectionSourceWorkGroup = Awaited<ReturnType<typeof readColl
 
 export type ScopedSearchLibraryOperations = Readonly<{
   source: Readonly<{
-    readPopulation: (input: ScopedCollectionSourceDeps & ReadCompleteCollection) => Promise<CollectionPopulation>;
+    readPopulation: (
+      input: ScopedCollectionSourceDeps & ReadCompleteCollection,
+    ) => Promise<CollectionPopulation | UnbuiltCollectionSource>;
     readComplete: (input: ScopedCollectionSourceDeps & ReadCompleteCollection) => Promise<CompleteCollectionPopulation>;
     open: (deps: ScopedCollectionSourceDeps) => CollectionSource;
     readWorkState: (

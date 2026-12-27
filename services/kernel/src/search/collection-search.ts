@@ -12,6 +12,7 @@ import {
   type OrderedCollectionTurn,
   type WorkReceipt,
 } from '../library/contract/index.ts';
+import type { UnbuiltCollectionSource } from './library-scope-port.ts';
 import { observePublicFigureViews } from '../rating/public-figure-http.ts';
 import { createRealmRankOrderSource, type RealmRankFigureScope } from '../rating/realm-rank.ts';
 import { STANDARD_QUESTION_ID } from '../rating/standard-question.ts';
@@ -111,6 +112,7 @@ function meter(client: OpenSearch, current: () => ScopeWork, deadline: number): 
 }
 
 type Staged =
+  | UnbuiltCollectionSource
   | { kind: 'direct'; response: PublicSearchPage }
   | { kind: 'ready'; turn: OrderedCollectionRead; response: PublicSearchPage; watermark: string; requireLive(): void }
   | {
@@ -252,9 +254,23 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
       visitorLimit: visitorWindow,
       allowance: work.remaining(),
     };
-    const population: CollectionPopulation = sourcePort.readPopulation
+    const population: CollectionPopulation | UnbuiltCollectionSource = sourcePort.readPopulation
       ? await sourcePort.readPopulation(requestSource).catch(settleFailure)
       : { kind: 'direct', population: await sourcePort.readComplete(requestSource).catch(settleFailure) };
+    if (population.kind === 'unbuilt') {
+      attempt.preparing = true;
+      work = orderedWork(candidates, reservation, population.work);
+      if (!route?.wakeSource || !ordered || actor.kind !== 'account' || request.cursor !== undefined || page.cursor)
+        unavailable();
+      // Close the exact selection even though the missing source cannot supply rows.
+      if (rank) {
+        if (!rank.durableBasis) unavailable();
+        await rank.read([]);
+        await rank.read([]);
+      }
+      await options.observeRelease();
+      return population;
+    }
     if (population.kind === 'direct') {
       work.native(population.population.work);
       const { expanded, subjectIds } = population.population;
@@ -477,6 +493,11 @@ export async function readCollectionSearch(options: Options): Promise<PublicSear
     if (result.kind === 'direct') return result.response;
     if (!route) unavailable();
     await route.authorize(result.requireLive);
+    if (result.kind === 'unbuilt') {
+      work.native(await result.wake(await route.workClient(), work.remaining()).catch(settleFailure));
+      // Queue admission or reuse proves no advancement of the ordered result.
+      unavailable();
+    }
     // Each owner command consumes its handle even on a failed compare-and-set.
     // An obsolete command cannot then retire a newer episode.
     delete attempt.turn;

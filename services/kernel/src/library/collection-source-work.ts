@@ -36,6 +36,7 @@ import {
   CANONICAL_SOURCE_REPAIR_STEP,
   canonicalSourceCallAllowance,
 } from './canonical-source-bounds.ts';
+import { runSourceSegment, type RegistrationAdvance, type SourceTurn } from './canonical-source-registration.ts';
 import { builtinCollectionId } from './builtin-identity.ts';
 import { advanceScheduledLibraryIdentityOwnerPublication } from './identity-owner-canonical-publication.ts';
 import { releaseForeignLibrarySourceWriterGuard } from './identity-foreign-source-writer-guard-release.ts';
@@ -73,17 +74,17 @@ export async function advanceCollectionSourceWork(
   input: SourceLocator,
 ): Promise<'ready' | 'more' | 'unavailable'> {
   const result = await advanceCollectionSourceTurn(context, input, true);
-  return result === 'registration_pending' ? 'more' : result;
+  return typeof result === 'string' ? result : 'more';
 }
-type SourceTurn = 'ready' | 'more' | 'unavailable' | 'registration_pending';
 async function advanceCollectionSourceTurn(
   context: WorkContext,
   input: SourceLocator,
   continueRegistration: boolean,
+  previous?: RegistrationAdvance,
 ): Promise<SourceTurn> {
   const active = activeIdentitySourceConsumerMaintenance(context.pool);
   const deadline = Math.min(Date.now() + 30000, active?.deadline ?? Infinity);
-  const run = () => advanceSourceStep(context, input, deadline, continueRegistration);
+  const run = () => advanceSourceStep(context, input, deadline, continueRegistration, previous);
   return active
     ? run()
     : withIdentitySourceConsumerMaintenance({ pool: context.pool, env: context.env }, { deadline }, run);
@@ -93,6 +94,7 @@ async function advanceSourceStep(
   input: SourceLocator,
   deadline: number,
   continueRegistration: boolean,
+  previous?: RegistrationAdvance,
 ): Promise<SourceTurn> {
   const route = routeOf(input.collectionId);
   if (
@@ -112,9 +114,9 @@ async function advanceSourceStep(
     semanticObservations,
     allowance: sourceStepAllowance(semanticObservations),
   };
-  const observed = await advanceCanonicalSourceCapture(context.pool, call, continueRegistration);
+  const observed = await advanceCanonicalSourceCapture(context.pool, call, continueRegistration, previous);
   if (observed.state !== 'admitted') {
-    if (observed.reason === 'registration_pending') return 'registration_pending';
+    if (observed.reason === 'registration_pending') return observed.registration ?? 'more';
     return observed.reason === 'incomplete' ? 'more' : 'unavailable';
   }
   const ready = await readCanonicalSourceState(context.pool, call);
@@ -290,25 +292,16 @@ export async function registerCollectionSourceWork(context: WorkContext): Promis
   bindCanonicalSourceWork(context);
   const page = (input: SourceLocator) => advanceCollectionSourceWork(context, input);
   const step = DBOS.registerStep(
-    (input: SourceLocator, continueRegistration: boolean = false) =>
-      advanceCollectionSourceTurn(context, input, continueRegistration),
+    (input: SourceLocator, last: boolean, previous?: RegistrationAdvance) =>
+      advanceCollectionSourceTurn(context, input, last, previous),
     {
       name: 'library.canonicalSourcePage',
       ...COMMAND_STEP_RETRIES,
     },
   );
-  DBOS.registerWorkflow(
-    async (input: SourceLocator) => {
-      // Only the last registration turn may hand a committed advance to a successor.
-      // A pending dependency without progress waits for the existing sweep.
-      for (let turn = 0; turn < 16; turn++) {
-        const result = await step(input, turn === 15);
-        if (result !== 'registration_pending') return result;
-      }
-      return 'more';
-    },
-    { name: CANONICAL_SOURCE_WORKFLOW },
-  );
+  DBOS.registerWorkflow((input: SourceLocator) => runSourceSegment((last, previous) => step(input, last, previous)), {
+    name: CANONICAL_SOURCE_WORKFLOW,
+  });
   const sweepPage = DBOS.registerStep(
     async (input: SourceSweep): Promise<SourceSweep> => {
       // Without a row cursor, seek past the greatest key of the preceding route.

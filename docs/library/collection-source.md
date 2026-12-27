@@ -364,6 +364,24 @@ erasure remains composed through Accounts 27af; this operation does not grant an
 
 ### Preparation and canonical maintenance
 
+When the [direct Collection search](../search/sources.md#search-within-one-collection) exceeds its raw
+window, an authenticated curator's initial search POST can wake the existing canonical Source worker.
+The request must close its route and optional Realm selection first. Library then takes one request
+command attempt with current Collection read authority and account fences. It locks the active stored
+curated Collection, verifies the same owner, source, epoch and overflow, and probes at most two scopes,
+generations and identity plans apiece. A full store needs a possible unpinned predecessor. Only the
+worker can determine whether custody allows release.
+
+The maintenance intent carries only the fenced account and Collection ID. Its workflow ID groups
+requests by native source fence. An obsolete head for the same fence also binds the current scoped
+capture and revision. Queue admission and reuse return ordinary unavailability without a Search
+preparation marker or rows. GET, guest, other-reader, share and cursor requests never wake this task.
+
+A canonical segment takes at most 16 steps. During registration only a committed advance, including
+predecessor retirement, can fund one successor for the same fence. The successor starts without a
+receipt. A stall with no advance waits for maintenance recovery. Search must reopen a current,
+complete head before ordered preparation can begin.
+
 - Touches: bounded input/frontier/result writes, actual source changes/dependencies, shared durable work/outbox and
   canonical mapping/index changes within the actual source/query dependency scope.
 - Bound: each step admits keys/rows/points/bytes/statements/engine operations and retains settled work. Finite total

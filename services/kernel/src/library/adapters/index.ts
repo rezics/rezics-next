@@ -29,6 +29,7 @@ export {
   type CollectionSourceWorkState,
   type CollectionSourceRawKey,
 } from './scoped-source.ts';
+export type { UnbuiltCollectionSource } from '../canonical-source-wake.ts';
 export { createCollectionSource } from '../collection-source.ts';
 export { nativeCollectionOrdinalPageBound } from '../collection-source-native.ts';
 export type { NativeCollectionOrdinalPageBound } from '../collection-source-native.ts';

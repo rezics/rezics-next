@@ -2,6 +2,7 @@
  * observation at close. Only owner overflow can open an ordered request. */
 import type { AuthoritativeTime } from '../command/command.ts';
 import { visitorDisclosure } from './direct-collection-visitor.ts';
+import type { UnbuiltCollectionSource } from './canonical-source-wake.ts';
 import { openOrderedSource } from './direct-collection-ordered.ts';
 import { observeAnchors, visitCollection, type CollectionInput as Input } from './direct-collection-read.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
@@ -245,8 +246,11 @@ export function readCompleteCollection(input: Input): Promise<CompleteCollection
 }
 
 /** Only a count overflow on the authorized owner path can select derived work. */
-export async function readCollectionPopulation(input: Input): Promise<CollectionPopulation> {
+export async function readCollectionPopulation(input: Input): Promise<CollectionPopulation | UnbuiltCollectionSource> {
   const sample = await observe(input, input.allowance, true);
-  if ('ordered' in sample) return { kind: 'ordered', source: sample.ordered };
+  if ('ordered' in sample) {
+    if ('kind' in sample.ordered) return sample.ordered;
+    return { kind: 'ordered', source: sample.ordered };
+  }
   return { kind: 'direct', population: await completeCollection(input.allowance, repeat(input), sample.direct) };
 }

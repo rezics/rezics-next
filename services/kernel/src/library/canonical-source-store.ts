@@ -1,4 +1,5 @@
 import publication from './logical-everything-publication.sql';
+import { registrationHandoff, type RegistrationAdvance } from './canonical-source-registration.ts';
 import { nativeSourceFence } from './native-source-fence.ts';
 export { nativeSourceFence } from './native-source-fence.ts';
 /** Derived native access paths. References and ready pointers never grant membership or Access. */
@@ -131,6 +132,7 @@ export interface CanonicalGroupProgress {
 }
 
 export type CanonicalNotReady = {
+  readonly registration?: RegistrationAdvance;
   readonly state: 'not_ready';
   readonly reason: 'source' | 'identity' | 'unbuilt' | 'incomplete' | 'registration_pending' | 'stale' | 'allowance';
   readonly work: CanonicalWork;
@@ -1160,6 +1162,7 @@ export async function advanceCanonicalSourceCapture(
   pool: Pool,
   input: CanonicalCall,
   continueRegistration = false,
+  previous?: RegistrationAdvance,
 ): Promise<CanonicalAuthorityRead> {
   input = bindSemanticObservations(input);
   const l = ledger(input);
@@ -1308,13 +1311,19 @@ export async function advanceCanonicalSourceCapture(
     });
     takeScopeWork(l, registered.work);
     if (registered.status === 'pending') {
-      const progress = registered.progressTransaction;
-      if (continueRegistration && metadata.createdAt === null && progress) {
+      const { step, successor } = registrationHandoff(
+        fence,
+        registered.progressTransaction,
+        continueRegistration,
+        previous,
+      );
+      if (step) return { ...notReady(l, 'registration_pending'), registration: step };
+      if (successor && (metadata.createdAt === null || metadata.authority === 'curated')) {
         await mutate(pool, input, l, metadata, (tx) =>
           enqueueIntent(tx, {
             queue: 'maintenance',
             workflowName: CANONICAL_SOURCE_WORKFLOW,
-            workflowId: `${CANONICAL_SOURCE_WORKFLOW}:${input.collectionId}:registration:${progress}`,
+            workflowId: `${CANONICAL_SOURCE_WORKFLOW}:${input.collectionId}:registration:${successor}`,
             input: { accounts: [metadata.curatorAccountId!], collectionId: input.collectionId },
           }),
         );

@@ -29,8 +29,11 @@ import type {
   NativeCollectionWork,
   PreparationLocator,
   ScopeWorkContext,
+  UnbuiltCollectionSource,
 } from '../library/adapters/index.ts';
 import type { Access } from '../request/access.ts';
+
+export type { UnbuiltCollectionSource };
 
 /** Native source locator only. It does not grant authority or define a public Search sort. */
 export type SearchScopeOrder =
@@ -68,7 +71,9 @@ export type SearchScopeWorkDefinition = Readonly<{
 /** The complete Library capability used by one scoped Search application. */
 export type SearchLibraryScopePort = Readonly<{
   source: Readonly<{
-    readPopulation?: (input: SearchCollectionSourceDeps & ReadCompleteCollection) => Promise<CollectionPopulation>;
+    readPopulation?: (
+      input: SearchCollectionSourceDeps & ReadCompleteCollection,
+    ) => Promise<CollectionPopulation | UnbuiltCollectionSource>;
     readComplete: (input: SearchCollectionSourceDeps & ReadCompleteCollection) => Promise<CompleteCollectionPopulation>;
     open: (deps: SearchCollectionSourceDeps) => CollectionSource;
     readWorkState: (
