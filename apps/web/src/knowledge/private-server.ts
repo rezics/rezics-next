@@ -484,6 +484,8 @@ function createDocumentInput(value: unknown): Omit<KnowledgeDocumentCommand, 'au
 } {
   if (!record(value) || !isKnowledgeId(value.subjectId) || !isKnowledgeId(value.notebookId))
     throw new Error('Invalid Knowledge document command');
+  if (value.requireUnshared !== undefined && value.requireUnshared !== true)
+    throw new Error('Invalid notebook audience');
   const subjectIds = value.subjectIds;
   if (
     subjectIds !== undefined &&
@@ -503,6 +505,7 @@ function createDocumentInput(value: unknown): Omit<KnowledgeDocumentCommand, 'au
     idempotencyKey: commandKey(value.idempotencyKey),
     subjectId: value.subjectId,
     ...(subjectIds === undefined ? {} : { subjectIds }),
+    ...(value.requireUnshared === true ? { requireUnshared: true } : {}),
     notebookId: value.notebookId,
     structureRevisionId: boundedId(value.structureRevisionId, 'structure revision'),
     parentPlacementId: parentPlacement(value.parentPlacementId),

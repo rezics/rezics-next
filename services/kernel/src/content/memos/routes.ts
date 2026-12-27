@@ -81,6 +81,7 @@ const summary = t.Object(
     ...receipt.properties,
     ...organization,
     createdAt: t.String(),
+    originalCapturedAt: t.Union([instant, t.Null()]),
     deletedAt: nullableText,
     restoreUntil: nullableText,
   },
@@ -91,6 +92,7 @@ const detail = t.Object(
     ...receipt.properties,
     ...organization,
     createdAt: t.String(),
+    originalCapturedAt: t.Union([instant, t.Null()]),
     savedAt: t.String(),
     body: snapshot,
     sha256: t.String({ pattern: '^[0-9a-f]{64}$' }),
@@ -228,7 +230,9 @@ export function memoRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDep
       {
         params: owner,
         headers,
-        body: strictContentSchema(t.Object({ body: snapshot, ...changes }, closed)),
+        body: strictContentSchema(
+          t.Object({ body: snapshot, originalCapturedAt: t.Optional(instant), ...changes }, closed),
+        ),
         response: response(receipt),
         detail: metadata('create', true),
       },

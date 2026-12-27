@@ -1,0 +1,319 @@
+import { useMemo, useState } from 'react';
+import { ExternalLink } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { m } from '../../paraglide/messages.js';
+import { passageLabel } from '../../passage-label';
+import { PassagePreview } from '../passage-preview';
+import { KnowledgeDetails, knowledgeControl, knowledgeLink } from '../workspace';
+import { KnowledgeReferenceList } from '../reference-view';
+import { knowledgeExactHref, type KnowledgePublicDocument } from '../public-read';
+import { passages, sourceHref, type Finding, type Source } from './evidence';
+
+export function findingLabels(): Record<Finding, string> {
+  return { supports: m.research_supports(), challenges: m.research_challenges(), unclear: m.research_unclear() };
+}
+
+function CitedSources({
+  document,
+  locale,
+  add,
+}: {
+  document: KnowledgePublicDocument;
+  locale: string;
+  add: (link: string) => void;
+}) {
+  const [opened, setOpened] = useState(false);
+  const references = document.references;
+  const numbers = useMemo(() => new Map(references?.map((row, index) => [row.id, index + 1] as const)), [references]);
+  if (!references?.some(({ target }) => !target || target.kind === 'revision')) return null;
+  return (
+    <KnowledgeDetails label={m.research_follow()} onReveal={() => setOpened(true)}>
+      {opened && (
+        <KnowledgeReferenceList
+          body={document.body}
+          references={references}
+          locale={locale}
+          embedded
+          openInNewTab
+          inspectable={false}
+          actions={(item) => {
+            const target = item.target;
+            if (target?.kind !== 'revision') return null;
+            const href = knowledgeExactHref(locale, target.documentId, target.revisionId, target);
+            return (
+              <Button type="button" variant="outline" className={knowledgeControl} onClick={() => add(href)}>
+                {m.research_add()} [{numbers.get(item.id)}]
+                <span className="sr-only">
+                  {' '}
+                  {target.blockId ? m.knowledge_public_compare_passage() : m.knowledge_reference_whole()}
+                </span>
+              </Button>
+            );
+          }}
+        />
+      )}
+    </KnowledgeDetails>
+  );
+}
+
+// Keep a long document searchable without mounting a menu for every paragraph.
+// Browsing another range never changes which passage is being cited.
+function SourcePassage({
+  choices,
+  blockId,
+  onSelect,
+}: {
+  choices: ReturnType<typeof passages>;
+  blockId: string | undefined;
+  onSelect: (value: string) => void;
+}) {
+  const size = 40;
+  const [filter, setFilter] = useState('');
+  const [start, setStart] = useState(
+    () =>
+      Math.floor(
+        Math.max(
+          choices.findIndex((p) => p.id === blockId),
+          0,
+        ) / size,
+      ) * size,
+  );
+  const options = useMemo(
+    () =>
+      choices.map(({ id, text }, i) => ({
+        value: id,
+        label: (
+          <bdi>
+            {i + 1}. {passageLabel(text)}
+          </bdi>
+        ),
+        text,
+      })),
+    [choices],
+  );
+  const matches = useMemo(() => {
+    const term = filter.trim().toLocaleLowerCase();
+    return term ? options.filter((option) => option.text.toLocaleLowerCase().includes(term)) : options;
+  }, [options, filter]);
+  const page = matches.slice(start, start + size);
+  const current = options.find((item) => item.value === blockId);
+  if (current && !page.includes(current)) page.unshift(current);
+  return (
+    <div className="min-w-0 space-y-2">
+      {choices.length > size && (
+        <Input
+          type="search"
+          maxLength={128}
+          placeholder={m.search_label()}
+          aria-label={m.search_label()}
+          value={filter}
+          onChange={(e) => {
+            setFilter(e.target.value);
+            setStart(0);
+          }}
+        />
+      )}
+      {matches.length > size && (
+        <ChoiceField
+          aria-label={m.knowledge_block_citation_choose()}
+          value={String(start)}
+          items={Array.from({ length: Math.ceil(matches.length / size) }, (_, index) => ({
+            value: String(index * size),
+            label: index * size + 1 + '–' + Math.min(matches.length, (index + 1) * size) + ' / ' + matches.length,
+          }))}
+          onValueChange={(value) => setStart(Number(value))}
+        />
+      )}
+      <ChoiceField
+        wrap
+        label={m.knowledge_block_citation_choose()}
+        value={blockId ?? ''}
+        onValueChange={onSelect}
+        items={[{ value: '', label: m.knowledge_reference_whole() }, ...page]}
+      />
+      {!matches.length && (
+        <p role="status" className="text-sm">
+          {m.knowledge_block_citation_empty()}
+        </p>
+      )}
+    </div>
+  );
+}
+
+type Props = {
+  source: Source;
+  number: number;
+  revisionPeers: string[];
+  writable: boolean;
+  review: boolean;
+  onAdd: ((link: string) => void) | undefined;
+  onRemove: () => void;
+  onRetry: () => void;
+  onSelect: (id: string) => void;
+  onAssess: (finding: Finding) => void;
+  onComment: (text: string) => void;
+};
+
+export function ResearchSource({
+  source,
+  number,
+  revisionPeers,
+  writable,
+  review,
+  onAdd,
+  onRemove,
+  onRetry,
+  onSelect,
+  onAssess,
+  onComment,
+}: Props) {
+  const { document, request, finding, comment } = source;
+  const blockId = request.citation?.blockId;
+  const choices = useMemo(() => (document ? passages(document) : []), [document]);
+  const selected = blockId ? choices.find((p) => p.id === blockId) : undefined;
+  const preview =
+    selected?.text ??
+    (!blockId
+      ? choices
+          .slice(0, 3)
+          .map((p) => p.text)
+          .join(' … ')
+      : '');
+  const labels = findingLabels();
+  return (
+    <article
+      tabIndex={-1}
+      data-source={number}
+      className="min-w-0 space-y-3 self-start border-t border-border pt-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
+    >
+      <header className="flex items-start gap-3">
+        <span className="mt-1 text-sm tabular-nums text-muted-foreground">[{number}]</span>
+        <div className="min-w-0 grow space-y-1">
+          <h3 className="text-lg font-semibold leading-snug">
+            {document ? (
+              <a href={sourceHref(request)} rel="noreferrer" target="_blank" className={knowledgeLink + ' gap-1'}>
+                <bdi>{document.title}</bdi>
+                <span className="sr-only">
+                  {blockId ? m.knowledge_block_citation_link() : m.knowledge_reference_exact()}
+                </span>
+                <ExternalLink aria-hidden className="size-4 shrink-0" />
+              </a>
+            ) : source.failure ? (
+              m.knowledge_history_reference_unavailable()
+            ) : (
+              m.knowledge_reference_loading()
+            )}
+          </h3>
+          {document && (
+            <p className="text-sm text-muted-foreground">
+              <time dateTime={document.publishedAt}>
+                {new Intl.DateTimeFormat(request.locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(
+                  new Date(document.publishedAt),
+                )}
+              </time>
+              {' · '}
+              <bdi dir="ltr" className="font-mono text-xs">
+                {shortenIdentifier(document.revisionId, revisionPeers)}
+              </bdi>
+              {' · '}
+              <bdi>{document.licence}</bdi>
+            </p>
+          )}
+        </div>
+      </header>
+      {source.failure && (
+        <div className="space-y-2">
+          <p className="text-sm">
+            {source.failure === 'missing' ? m.research_missing() : m.knowledge_reference_pasteUnavailable()}
+          </p>
+          <Button type="button" variant="outline" className={knowledgeControl} onClick={onRetry}>
+            {m.knowledge_retry()}
+          </Button>
+        </div>
+      )}
+      {document && (
+        <>
+          {review || !choices.length || (blockId && !selected) ? (
+            <p className="text-sm font-medium">
+              {blockId ? m.knowledge_public_compare_passage() : m.knowledge_reference_whole()}
+              {blockId && (
+                <>
+                  {' '}
+                  · <bdi>{blockId}</bdi>
+                </>
+              )}
+            </p>
+          ) : (
+            <SourcePassage choices={choices} blockId={blockId} onSelect={onSelect} />
+          )}
+          {preview && (
+            <div className="space-y-1">
+              <p className="text-xs text-muted-foreground">{m.research_preview()}</p>
+              <PassagePreview text={preview} />
+            </div>
+          )}
+          {onAdd && <CitedSources add={onAdd} document={document} locale={request.locale} />}
+        </>
+      )}
+      {writable &&
+        (review ? (
+          <div className="space-y-1">
+            {finding && <p className="font-semibold">{labels[finding]}</p>}
+            {comment && (
+              <p dir="auto" className="whitespace-pre-wrap">
+                {comment}
+              </p>
+            )}
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {document && (
+              <div role="group" aria-label={m.research_assessment()} className="space-y-1">
+                <p className="text-sm font-medium">{m.research_assessment()}</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {(Object.keys(labels) as Finding[]).map((key) => (
+                    <Button
+                      type="button"
+                      key={key}
+                      aria-pressed={finding === key}
+                      variant={finding === key ? 'default' : 'outline'}
+                      className={knowledgeControl}
+                      onClick={() => onAssess(key)}
+                    >
+                      {labels[key]}
+                    </Button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {(document || comment) && (
+              <label className="grid gap-1.5 text-sm font-medium">
+                {m.research_comment()}
+                <Textarea
+                  rows={2}
+                  className="min-h-16 font-normal"
+                  maxLength={1200}
+                  value={comment}
+                  onChange={(e) => onComment(e.target.value)}
+                />
+              </label>
+            )}
+          </div>
+        ))}
+      {!review && (document || source.failure) && (
+        <Button
+          type="button"
+          variant="ghost"
+          className={knowledgeControl + ' text-muted-foreground'}
+          onClick={onRemove}
+        >
+          {m.knowledge_reference_remove()}
+        </Button>
+      )}
+    </article>
+  );
+}

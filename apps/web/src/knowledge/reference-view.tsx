@@ -7,6 +7,7 @@ import type { KnowledgeMediaSelection } from '@rezics/definitions/knowledge-medi
 import { useKnowledgeImageRenderer } from './media-view';
 import {
   useLayoutEffect,
+  useMemo,
   useId,
   useRef,
   useState,
@@ -421,8 +422,14 @@ export function KnowledgeReferenceList({
     if (event.detail === 0) origin.control.focus();
     else origin.control.scrollIntoView?.({ block: 'center' });
   }
+  const selectingPublic = embedded && !privateTargets && !!actions;
+  const labels = useMemo(
+    () => places?.labels ?? (selectingPublic ? readingPlaces(body, references).labels : undefined),
+    [places, selectingPublic, body, references],
+  );
   if (!references.length) return null;
-  const distinguish = onRecheckReference && places && sourceChoices(places.labels, references, copy.open);
+  const distinguish =
+    (onRecheckReference || selectingPublic) && labels ? sourceChoices(labels, references, copy.open) : undefined;
   const evidenceHref =
     linkToPublicFact && openInNewTab && result?.state === 'fact'
       ? valueExplanationHref(
@@ -458,8 +465,8 @@ export function KnowledgeReferenceList({
             ? copy.fact
             : !item.target
               ? ''
-              : places
-                ? places.labels.get(item.id)
+              : labels
+                ? labels.get(item.id)
                 : referenceLabel(body, item.id);
           const number = index + 1;
           const distinction = item.target?.kind === 'revision' && distinguish?.(item.target);

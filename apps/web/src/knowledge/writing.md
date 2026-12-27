@@ -71,6 +71,39 @@ change must be resolved first. Rename, trash, backup and restore live under Mana
 history remain a separate disclosure. Move review names the note, old and new paths and position.
 Placement identifiers remain in details for checking duplicate titles. A confirmed move offers a fresh outline read.
 
+### Write from a saved memo
+
+Start a new note in an owned notebook. Choose the destination first, then **Use a saved memo**
+while the body is blank. Select a passage or all the text. Check the preview, notebook, parent
+and Subject before **Insert into draft**. Edit the title and body and choose **Save** separately.
+Changing the location keeps the draft open and asks for a new confirmation. A notebook already
+created remains in the directory even if the writer saves the note elsewhere.
+
+The [picker](memo-insert.tsx) reuses the active timeline and its admitted filters. It requests no
+memo data until opened. The [reader](memo-source.ts) checks the current session and permissions
+for one page or one active head at a time. Both selection and confirmation read the current
+digest-checked memo without resolving links. Match its identity, version and revision to the row.
+A newer, trashed or unavailable memo cannot silently substitute a different passage. Only the
+confirmed plain text enters the editor, with fresh block IDs. No clipboard, saved handoff, URL
+or automatic write connects the draft and memo. The memo, links, organization and history stay intact.
+
+Inspect the [full source](memo-selection.ts) before offering a range. Keep literal text and line
+breaks, dropping formatting and link targets. Decline a whole source with concealed text, mentions,
+annotations, task state or other elements that plain text cannot faithfully represent. Even an
+unsupported last paragraph after the excerpt matters. Work is linear in one admitted 2 MiB memo
+and one selection. A single code block can contain enough newlines to expand beyond the notebook
+limit. Bound that expansion before creating paragraphs, then measure the complete normalized
+result and refuse oversized selections without truncation.
+
+The [editor](private-page.tsx) keeps the first-save condition through edits and changes of location.
+A list of collaborators can go stale without any structure change. Only the native insertion can
+check for grants at commit. A shared notebook blocks this save and leaves the editable draft in
+place. An unknown outcome retries the same guarded command and key. A receipt confirms the
+audience at insertion only. Anyone subsequently granted notebook access may read the saved note.
+Ordinary new notes and later revisions follow the existing [collaboration rules](../../../../docs/knowledge/access.md).
+[Mounted examples](../stories/content/knowledge/knowledge-memo-insert.stories.tsx) include an
+intervening grant and a lost response.
+
 ### Open an admitted document
 
 An admitted document provides a notebook return link in the main canvas even with navigation collapsed. Directory

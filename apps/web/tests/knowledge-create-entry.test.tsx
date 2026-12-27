@@ -136,6 +136,8 @@ test.each([viewer, '0192f3a0-6c1e-7b2a-9d4e-000000000091'])(
                 deletedAt: null,
                 restoreUntil: null,
                 excerpt: 'Previous private text',
+                tags: [],
+                pinned: false,
               },
             ],
             next: 'old-cursor',
@@ -150,6 +152,24 @@ test.each([viewer, '0192f3a0-6c1e-7b2a-9d4e-000000000091'])(
     }
   },
 );
+
+test('returning from a notebook cannot recall a private filter after the same viewer signs in again', async () => {
+  const { memoReturn, firstMemos } = await import('../src/knowledge/memo-return');
+  const client = new QueryClient();
+  const session = { state: 'signed-in' as const, subject: viewer, csrfToken: 'first' };
+  client.setQueryData(sessionQuery.queryKey, session);
+  const visit = memoReturn(client, viewer, () => true);
+  const active = firstMemos({ tag: 'Outline', q: 'ending' });
+  try {
+    visit.remember({ active, trashed: firstMemos(), list: 'active', memoId: crypto.randomUUID() });
+    expect(visit.previous()?.active).toEqual(active);
+    client.setQueryData(sessionQuery.queryKey, { ...session, csrfToken: 'second' });
+    expect(visit.previous()).toBeUndefined();
+  } finally {
+    visit.forget();
+    client.clear();
+  }
+});
 
 test('only a bare request opens capture, including when a chapter has no Subject yet', async () => {
   const { knowledgeCreationSearch, knowledgeCreationIntent } = await import('../src/knowledge/create-intent');

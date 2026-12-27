@@ -26,6 +26,7 @@ const exactHeadPath = `/v1/accounts/${knowledgeCreateAccount}/knowledge/notebook
 
 type Fixture = {
   admitted: boolean;
+  loseFirstResponse: boolean;
   subjectId: string;
   calls: ('create-notebook' | 'create-document' | 'read-exact-head' | 'read-lifecycle')[];
   notebook?: { key: string; title: string };
@@ -35,13 +36,18 @@ type Fixture = {
     language: string | null;
     licence: string;
     canonical: string;
+    requireUnshared: boolean;
     references: readonly KnowledgeReference[];
   };
 };
 let active: Fixture | undefined;
 
-export function prepareKnowledgeCreateFixture(admitted: boolean, subjectId: string = knowledgeCreateSubject.id) {
-  const fixture: Fixture = { admitted, subjectId, calls: [] };
+export function prepareKnowledgeCreateFixture(
+  admitted: boolean,
+  subjectId: string = knowledgeCreateSubject.id,
+  loseFirstResponse = false,
+) {
+  const fixture: Fixture = { admitted, subjectId, calls: [], loseFirstResponse };
   active = fixture;
   return () => {
     if (active === fixture) active = undefined;
@@ -137,9 +143,21 @@ export const routes: FakeRoute[] = [
       } catch {
         return invalid;
       }
-      const next = { key, title: body.title, language: body.language, licence: body.licence, canonical, references };
+      const next = {
+        key,
+        title: body.title,
+        language: body.language,
+        licence: body.licence,
+        canonical,
+        references,
+        requireUnshared: body.requireUnshared === true,
+      };
       if (fixture.document && JSON.stringify(fixture.document) !== JSON.stringify(next)) return conflict;
       fixture.document = next;
+      if (fixture.loseFirstResponse) {
+        fixture.loseFirstResponse = false;
+        return { status: 503, code: 'service_unavailable', headers: privateHeaders };
+      }
       return {
         status: 201,
         notebookId,

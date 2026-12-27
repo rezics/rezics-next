@@ -9,7 +9,7 @@ export const Route = createFileRoute('/knowledge/')({
   gcTime: 0,
   shouldReload: true,
   head: ({ match }) =>
-    pageHead({ title: m.knowledge_navigation_heading(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
+    pageHead({ title: m.notes_workspace_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
   validateSearch(search: Record<string, unknown>): { view?: 'notebooks' } {
     if (!Object.keys(search).length) return {};
     if (search.view !== 'notebooks' || Object.keys(search).length !== 1) throw notFound();

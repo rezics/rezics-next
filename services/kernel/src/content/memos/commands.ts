@@ -29,7 +29,14 @@ import {
   MEMO_EXCERPT_LIMIT,
   MEMO_SUBJECT_LIMIT,
 } from './authority.ts';
-import { foldMemoText, memoTagKey, memoTags, MEMO_TEXT_BYTES, type MemoOrganization } from './organization.ts';
+import {
+  foldMemoText,
+  memoInstant,
+  memoTagKey,
+  memoTags,
+  MEMO_TEXT_BYTES,
+  type MemoOrganization,
+} from './organization.ts';
 import addTags from './add-tags.sql';
 import removeTags from './remove-tags.sql';
 import { memoRevision } from './store.ts';
@@ -41,7 +48,7 @@ import lock from './lock.sql';
 type Link = { add: string } | { remove: number };
 type Existing = { memoId: string; expectedVersionId: string };
 type Change =
-  | (MemoOrganization & { kind: 'create'; body: unknown })
+  | (MemoOrganization & { kind: 'create'; body: unknown; originalCapturedAt?: string })
   | (Existing & MemoOrganization & { kind: 'revise'; body?: unknown; link?: Link })
   | (Existing & { kind: 'trash' | 'restore' });
 type Receipt = { memoId: string; revisionId: string; versionId: string };
@@ -111,6 +118,8 @@ export async function changeMemo(
       ? memoBody(change.body)
       : undefined;
   const organization = change.kind === 'create' || change.kind === 'revise' ? change : undefined;
+  const original =
+    change.kind === 'create' && change.originalCapturedAt !== undefined ? memoInstant(change.originalCapturedAt) : null;
   const newTags = organization?.tags === undefined ? undefined : memoTags(organization.tags);
   if (change.kind === 'revise' && !body && !link && newTags === undefined && change.pinned === undefined)
     throw new KnowledgeInvalidInputError();
@@ -199,10 +208,23 @@ export async function changeMemo(
     const tags = newTags ?? locked?.tags ?? [];
     await declareKnowledgeMemoHistory(tx, kind, owner, route);
     if (change.kind === 'create') {
-      await tx.query(
+      // Compare the reviewed instant to this command's database time only after receipt replay.
+      const inserted = await tx.query(
         create.sql,
-        nativeQueryValues(create, { route, memo, owner, version, revision, at, pinned, tags, folded: body!.folded }),
+        nativeQueryValues(create, {
+          route,
+          memo,
+          owner,
+          version,
+          revision,
+          at,
+          original,
+          pinned,
+          tags,
+          folded: body!.folded,
+        }),
       );
+      if (inserted.rowCount !== 1) throw new KnowledgeInvalidInputError();
     } else {
       const moved = await tx.query(
         advance.sql,
