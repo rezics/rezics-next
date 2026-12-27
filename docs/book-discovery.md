@@ -72,6 +72,15 @@ makes no genre, ranking or publication-date claim. **Show other books** samples 
 window on request. A final window can still show its remaining titles. **See all** and the saved
 Search keep the complete Book predicate in normal title order.
 
+While a tag or genre list prepares, **Topics in these books** can offer up to two links
+below the displayed sample. Only the opening public ID page can supply these optional
+Concept labels. Use direct facts on the works shown now. Leave the order of the books
+unchanged. Skip hidden, pinned or selected topics and repeated property and Concept pairs.
+A tag and a genre can share a name. Distinguish their properties on both the shortcut and
+the shelf. These links add no preview read and make no claim about the rest of the list.
+Each opens the exact Book and property filter in Search, which owns its own retry.
+Back restores the link if still offered or the sample heading if it has gone away.
+
 With no selected interests or pins, the catalogue sample can be ready before the topics,
 even if the topic request has already returned a preparation notice. The first usable
 sample stays in place for the visit. Topic controls, retry and the remaining shelves

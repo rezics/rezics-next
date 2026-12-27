@@ -164,6 +164,12 @@ function credit(names: string[], locale: string) {
   return names.length ? { author: new Intl.ListFormat(locale, { style: 'short' }).format(names) } : {};
 }
 
+function bookFacet(property: BookFacet['property'], concept: string, labels: Record<string, string>, locale: string) {
+  if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(concept)) return;
+  const label = interestLabel(pickText(labels, locale).text);
+  if (label) return { property, concept, label };
+}
+
 /** One native page for each visible selection. Never fetch extra books to fill a sparse preview. */
 async function readFilteredBooks(
   { locale, client, authorization, signal }: Reader,
@@ -262,11 +268,20 @@ export async function readCataloguePreview(
     if (type !== 'schema:Book' || (summary && (summary.id !== id || summary.type !== type)))
       return { state: 'unavailable' };
     if (!summary) continue;
+    // Only this unprojected public ID opening supplies optional direct Concept witnesses.
+    const sampleTopics =
+      query.kind === 'all' && !cursor && facts
+        ? bookFacetProperties.flatMap((property) => {
+            const item = facts[property]?.[0];
+            return item?.kind === 'item' ? (bookFacet(property, item.id, item.labels, language) ?? []) : [];
+          })
+        : [];
     books.push({
       id,
       title: summary.label?.value ?? '',
       ...(summary.label?.language ? { language: summary.label.language } : {}),
       ...authorCredit(facts, locale),
+      ...(sampleTopics.length && { sampleTopics }),
       summary,
     });
   }
@@ -297,9 +312,8 @@ export async function readBookFacets(
     for (const { property, values } of result.page.facets) {
       const item = values[index];
       if (!item || (property !== 'schema:keywords' && property !== 'schema:genre')) continue;
-      if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(item.value)) continue;
-      const label = interestLabel(pickText(item.labels, locale).text);
-      if (label) terms.push({ property, concept: item.value, label });
+      const term = bookFacet(property, item.value, item.labels, locale);
+      if (term) terms.push(term);
     }
   }
   return { state: 'ready', facets: terms };

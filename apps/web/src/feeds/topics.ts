@@ -25,6 +25,7 @@ export type TopicBook = {
   title: string;
   language?: string;
   author?: string;
+  sampleTopics?: BookFacet[];
   summary: SubjectSummary;
 };
 export type BookReadFailure = {

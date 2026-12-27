@@ -1,5 +1,5 @@
 import { isSidebarSettings } from '@rezics/client';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useQueries } from '@tanstack/react-query';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
@@ -38,6 +38,7 @@ import {
   type TextPlan,
   topicQuery,
   topicShelves,
+  visibleInterests,
   type BookPlan,
   type BookFacet,
   type BookFacets,
@@ -89,6 +90,60 @@ type FailedRead = {
   busy: boolean;
   retry: () => void;
 };
+
+function SampleTopicLinks({
+  topics,
+  plan,
+  preparing,
+  labels,
+  remember,
+}: {
+  topics: BookFacet[];
+  plan: BookPlan;
+  preparing: BookFacet['property'][];
+  labels: DiscoveryTerm[];
+  remember: (event: MouseEvent<HTMLAnchorElement>) => void;
+}) {
+  const [focused, setFocused] = useState<string>();
+  const locale = getLocale();
+  // A sibling can finish while the reader is on a link. Keep that exact link
+  // through blur only while a displayed work still supplies its topic.
+  const offered = topics.filter((term) => interestKey(term) === focused || preparing.includes(term.property));
+  const first = offered[0];
+  if (!first) return null;
+  const second = offered.find((term) => term.property !== first.property) ?? offered[1];
+  const selections = second ? [first, second] : [first];
+  const heading = m.books_discovery_sample_topics();
+  return (
+    <div role="group" aria-label={heading} className="flex flex-wrap items-center gap-1.5">
+      <span className="me-1 text-sm text-muted-foreground">{heading}</span>
+      {selections.map((facet) => {
+        const key = interestKey(facet);
+        const href = discoverySearchHref(locale, catalogueSearch({ kind: 'facet', facet }, planLanguage(plan, locale)));
+        const name = termName(facet, labels);
+        return (
+          <a
+            key={key}
+            href={href}
+            data-history-return-key={'sample:' + plan.key + ':' + href}
+            aria-label={m.books_discovery_selection({ label: name })}
+            className={buttonVariants({
+              variant: 'secondary',
+              size: 'sm',
+              className: 'ui-touch-target h-auto max-w-full rounded-full py-1.5 text-start whitespace-normal',
+            })}
+            onFocus={() => setFocused(key)}
+            onBlur={() => setFocused(undefined)}
+            onClick={remember}
+          >
+            <bdi className="min-w-0 wrap-anywhere">{name}</bdi>
+            <ArrowRight aria-hidden />
+          </a>
+        );
+      })}
+    </div>
+  );
+}
 
 /** A combined page is atomic. Only an explicit retry after preparation can open
  * the two independent first pages, each retaining its own wait and retry. */
@@ -386,9 +441,13 @@ function Discovery({
       if (returns.get(router) !== resume) return;
       if (!busy) returns.delete(router);
       restoreHistoryReturnFocus(router, 'book-directory', element, owner, (key) => {
-        const link = [...element.querySelectorAll<HTMLAnchorElement>('a[href]')].find(
-          (a) => (a.dataset.historyReturnKey ?? a.getAttribute('href')) === key,
-        );
+        const links = [...element.querySelectorAll<HTMLAnchorElement>('a[href]')];
+        // If the full list is now ready or the fact is gone, return to the same sample.
+        const link =
+          links.find((a) => (a.dataset.historyReturnKey ?? a.getAttribute('href')) === key) ??
+          (!busy
+            ? links.find((a) => a.dataset.openKey && key.startsWith('sample:' + a.dataset.openKey + ':'))
+            : undefined);
         // Focus the title without opening its keyboard preview over neighboring covers.
         const title = link?.closest('h3');
         if (!title) return link;
@@ -435,6 +494,19 @@ function Discovery({
     if (keyboard) nextFocus.current = { key: plan.key, control: 'shelfKey' };
     if (!(await sidebar.save?.(next, 'inline'))) report(m.sidebar_save_error());
   }
+  const selected = (group: (typeof shelves)[number]) => group.find(({ plan }) => plan.key === view.active) ?? group[0]!;
+  const catalogue = shelves.map(selected).find(({ plan, books }) => plan.kind === 'all' && books.length);
+  const preparing = bookFacetProperties.filter((property) =>
+    facets.failures.some(({ key, failure }) => failure.state === 'preparing' && (key === 'facets' || key === property)),
+  );
+  const available = visibleInterests(catalogue?.books.flatMap((book) => book.sampleTopics ?? []) ?? [], [
+    ...hidden,
+    ...interests,
+    ...pins.flatMap((pin): DiscoveryTerm[] =>
+      pin.kind === 'facet' ? [pin.facet] : 'topic' in pin ? pin.topic.terms : [],
+    ),
+  ]);
+  const topics = [...new Map(available.map((term) => [interestKey(term), term])).values()];
   const labels =
     host?.available ??
     choices.flatMap((choice): DiscoveryTerm[] =>
@@ -444,6 +516,8 @@ function Discovery({
           ? choice.topic.terms
           : [],
     );
+  // A tag link can have the same name as an available genre shelf.
+  if (!host) labels.push(...topics.filter(({ property }) => preparing.includes(property)));
   const nameOf = (plan: BookPlan) =>
     plan.pin?.title ??
     ('topic' in plan
@@ -658,7 +732,7 @@ function Discovery({
       )}
       {rows.map((group) => {
         if (group === 'controls') return controls;
-        const { plan, books, source, shared } = group.find(({ plan }) => plan.key === view.active) ?? group[0]!;
+        const { plan, books, source, shared } = selected(group);
         const name = nameOf(plan);
         const showScope = group.length > 1 || shared.length > 0;
         const allLabel =
@@ -920,6 +994,7 @@ function Discovery({
                 remember={remember}
               />
             )}
+            {plan === catalogue?.plan && <SampleTopicLinks {...{ plan, topics, preparing, labels, remember }} />}
             {!books.length && !shared.length && (
               <p className="text-sm text-muted-foreground">{m.concept_explore_page_empty()}</p>
             )}

@@ -339,14 +339,19 @@ export const PinLiteralSearch: StoryObj<typeof meta> = {
     await waitFor(() => expect(returned).toHaveFocus());
   },
 };
-function guestBooks(...visit: Parameters<typeof prepareBookTopics>) {
+function guestBooks(
+  mode: Parameters<typeof prepareBookTopics>[0],
+  options?: Parameters<typeof prepareBookTopics>[1],
+  onReady?: (context: PageStoryContext) => void,
+) {
   return (
     <PageStory
       visitor="Signed Out"
       path="/books"
+      {...(onReady && { onReady })}
       prepareFixture={() => {
         const requests = prepareStoryServerRequests();
-        const topics = prepareBookTopics(...visit);
+        const topics = prepareBookTopics(mode, options);
         return () => {
           topics();
           requests();
@@ -409,6 +414,57 @@ export const PartialCatalogue: StoryObj<typeof meta> = {
       await expect(top()).toBeCloseTo(before, 0);
     } finally {
       books.resolve();
+    }
+  },
+};
+export const SampleChoices: StoryObj<typeof meta> = {
+  tags: ['!dev', 'interaction'],
+  name: 'Open a topic from the displayed books while lists prepare',
+  render: () => guestBooks('recover', { sample: true }),
+  play: async ({ canvasElement, mount, userEvent }) => {
+    const ready = Promise.withResolvers<PageStoryContext>();
+    const genre = Promise.withResolvers<void>();
+    const reads: string[] = [];
+    try {
+      await mount(guestBooks('recover', { sample: true, genre: genre.promise, reads }, ready.resolve));
+      const { router } = await ready.promise;
+      const page = within(canvasElement);
+      const group = () => page.findByRole('group', { name: m.books_discovery_sample_topics() });
+      const links = within(await group()).getAllByRole('link');
+      await expect(links).toHaveLength(2);
+      const [tag, other] = links;
+      const property = (link: HTMLElement, name: string) =>
+        new URL(link.getAttribute('href')!, canvasElement.baseURI).searchParams.get('f.schema:' + name);
+      await expect(property(tag!, 'keywords')).toBe(crossingId);
+      await expect(property(other!, 'genre')).toBe(crossingId);
+      await expect(reads).toEqual(['facets']);
+      tag!.focus();
+      await userEvent.keyboard('{Enter}');
+      await page.findByText(m.search_reader_results_not_ready());
+      router.history.back();
+      const returned = within(await group()).getAllByRole('link');
+      await waitFor(() => expect(returned[0]).toHaveFocus());
+      const retry = await page.findByRole('button', { name: m.search_facet_retry() });
+      await waitFor(() => expect(retry).not.toHaveAttribute('aria-disabled', 'true'), { timeout: 5000 });
+      retry.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => expect(reads).toContain('schema:genre'));
+      returned[1]!.focus();
+      genre.resolve();
+      await page.findByText(m.books_discovery_tags_preparing(), { exact: false });
+      const sample = await page.findByRole('region', { name: m.feeds_topic_catalogue() });
+      const discovery = within(sample.parentElement!);
+      await waitFor(() => expect(discovery.getAllByRole('region')).toHaveLength(2));
+      await expect(returned[1]).toHaveFocus();
+      await userEvent.tab();
+      await waitFor(() => expect(returned[1]).not.toBeInTheDocument());
+      await expect(returned[0]).toBeInTheDocument();
+      const shelf = within(discovery.getAllByRole('region')[1]!);
+      const open = within(shelf.getByRole('heading', { level: 2 })).getByRole('link');
+      await expect(property(open, 'genre')).toBe(crossingId);
+      await expect(open).toHaveFocus();
+    } finally {
+      genre.resolve();
     }
   },
 };
