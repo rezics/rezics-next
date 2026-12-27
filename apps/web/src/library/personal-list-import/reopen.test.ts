@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { vndbReviewHref, vndbReviewSearch } from './address';
 import { createVndbJourney } from './controller';
 import type { VndbCommand, VndbPage, VndbPort, VndbRow } from './contract';
+import { m } from '../../paraglide/messages.js';
 import { VndbPendingReview } from './pending';
 
 mock.module('cloudflare:workers', () => ({ env: {} }));
@@ -248,16 +249,17 @@ test('review keeps an explicit unmatched target selectable only while native rea
         onReview: () => {},
       }),
     );
-  expect(render()).toContain('Use the previously reviewed work');
-  expect(render()).toContain('v123');
+  const withTarget = render();
+  expect(withTarget).toContain(m.library_vndb_use_reviewed_target());
+  expect(withTarget).toContain('v123');
   source.target = null;
-  expect(render()).not.toContain('Use the previously reviewed work');
+  expect(render()).not.toContain(m.library_vndb_use_reviewed_target());
   const { journey, page } = setup([source, authoredRow(1)]);
   page.total = 10;
   page.next = 2;
   const snap = await journey.reopen(address);
   expect(renderToStaticMarkup(createElement(VndbPendingReview, { snap }))).toContain(
-    '1 loaded entries still need review. 8 source rows have not been loaded',
+    m.library_vndb_rows_pending({ count: 1, unseen: 8 }),
   );
 });
 

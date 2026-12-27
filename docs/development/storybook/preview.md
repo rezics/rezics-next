@@ -13,6 +13,12 @@ while the browser stays at the Storybook URL. Use this for destinations that bel
 Populate each reachable fixture destination, including covers and domain relationships. Contract-shaped synthetic
 fixtures are allowed and labelled; recorded responses and native execution remain different evidence.
 
+Use the preview for ordinary Back and Forward visits, including focus return. To review a draft's Stay and
+Leave choices, follow a routed link while the draft is dirty. The preview bridge calls `go` on memory history,
+which can bypass navigation blockers. For guarded Back, Forward or unload, use an independent Web visit with
+browser history and the preview bridge disabled. Record the trigger and history type alongside the outcome.
+On Stay, check that the draft, history key, index and forward destination survive.
+
 The toolbar sets the starting language. An in-page language change goes through the real router and its draft
 guards. On browsers with the Navigation API, the preview accepts the approved document URL into memory history,
 switches the frame locale and remounts the routed surface. The recording and query client survive that change.

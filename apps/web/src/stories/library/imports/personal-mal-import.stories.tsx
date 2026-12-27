@@ -34,7 +34,7 @@ const question: MalQuestion = {
   scale: { min: 0, max: 20, displayStep: 1 },
 };
 const xml =
-  '<myanimelist><anime><series_animedb_id>42</series_animedb_id><series_title>A Place Further Than the Universe</series_title><my_status>Watching</my_status><my_score>8</my_score><my_tags>A &amp; B,second</my_tags></anime><anime><series_animedb_id>43</series_animedb_id><series_title>The Tatami Galaxy — festival screening with commentary and restored subtitles</series_title><my_status>Completed</my_status><my_score>0</my_score></anime></myanimelist>';
+  '<myanimelist><anime><series_animedb_id>42</series_animedb_id><series_title>The Lantern Keeper’s Almanac</series_title><my_status>Watching</my_status><my_score>8</my_score><my_tags> A &amp; B,second,A &amp; B</my_tags><my_privacy>1</my_privacy><my_last_updated>2025-06-09</my_last_updated></anime><anime><series_animedb_id>43</series_animedb_id><series_title>Cloud Harbor — festival screening with commentary and restored subtitles</series_title><my_status>Completed</my_status><my_score>0</my_score></anime></myanimelist>';
 
 function makePort(navigation?: NavigationState): MalImportPort {
   let lastAfter = 0;
@@ -44,18 +44,26 @@ function makePort(navigation?: NavigationState): MalImportPort {
   const rows: MalPreviewRow[] = [
     {
       ...structuredClone(labelReviewRow),
-      title: 'A Place Further Than the Universe',
+      title: 'The Lantern Keeper’s Almanac',
+      status: { kind: 'value', value: 'Watching' },
       identifier: { namespace: 'mal_anime', source: 'mal_anime', value: '42' },
       score: { kind: 'value', raw: '8', value: 8, scale: { min: 1, max: 10, step: 1 } },
+      fields: { my_privacy: '1', my_last_updated: '2025-06-09' },
+      privacy: { kind: 'value', value: '1' },
+      timestamps: { my_last_updated: { kind: 'value', value: '2025-06-09' } },
       role: 'active',
-      state: 'active',
+      state: 'in_progress',
       current: { state: 'planned', revision: 3, incarnationId: null },
+      currentScoreVote: { units: 0, revision: 3, at: '2026-10-01T12:00:00.000Z' },
       review: null,
     },
     {
       ...structuredClone(labelReviewRow),
       index: 1,
-      title: 'The Tatami Galaxy — festival screening with commentary and restored subtitles',
+      title: 'Cloud Harbor — festival screening with commentary and restored subtitles',
+      status: { kind: 'value', value: 'Completed' },
+      role: 'completed',
+      state: 'completed',
       identifier: { namespace: 'mal_anime', source: 'mal_anime', value: '43' },
       target: null,
       candidates: [],
@@ -313,6 +321,31 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 export const ScoreConsent: Story = {};
 
+export const ReviewSelectedChanges: Story = {
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await userEvent.upload(
+      await canvas.findByLabelText(m.library_mal_file_label()),
+      new File([xml], 'animelist.xml', { type: 'text/xml' }),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.library_mal_upload() }));
+    const first = await canvas.findByRole('heading', { level: 3, name: 'The Lantern Keeper’s Almanac' });
+    const row = within(first.closest('li')!);
+    await userEvent.click(row.getByRole('checkbox', { name: m.library_mal_select_status() }));
+    await userEvent.click(row.getByRole('checkbox', { name: m.library_mal_label_select({ index: 1 }) }));
+    await userEvent.type(row.getByLabelText(m.library_mal_label_name()), 'Firefly Club');
+    await userEvent.click(row.getByRole('button', { name: m.library_mal_save_review() }));
+    const next = canvas.getByRole('button', { name: m.library_mal_continue_confirm() });
+    await waitFor(() => expect(next).toBeEnabled());
+    next.focus();
+    await userEvent.keyboard('{Enter}');
+    const review = await canvas.findByRole('region', { name: m.library_import_confirm() });
+    await waitFor(() => expect(review).toHaveFocus());
+    await expect(within(review).getByText('2025-06-09')).toBeVisible();
+    await expect(within(review).getByText('Firefly Club')).toBeVisible();
+  },
+};
+
 export const ObservedPreviousAndFirst: Story = { args: { navigation: 'observed' } };
 export const FailedPreviousExactRetry: Story = { args: { navigation: 'failed-previous' } };
 export const RetainedEdgeFirst: Story = { args: { navigation: 'retained-edge' } };
@@ -345,17 +378,17 @@ export const JumpPastRecordedSkip: Story = {
       new File([xml], 'animelist.xml', { type: 'text/xml' }),
     );
     await userEvent.click(canvas.getByRole('button', { name: m.library_mal_upload() }));
-    const first = await canvas.findByRole('heading', { level: 3, name: 'A Place Further Than the Universe' });
+    const first = await canvas.findByRole('heading', { level: 3, name: 'The Lantern Keeper’s Almanac' });
     const second = canvas.getByRole('heading', {
       level: 3,
-      name: 'The Tatami Galaxy — festival screening with commentary and restored subtitles',
+      name: 'Cloud Harbor — festival screening with commentary and restored subtitles',
     });
     const row = within(first.closest('li')!);
     const find = canvas.getByRole('searchbox', { name: m.rwimportjump_find() });
-    await userEvent.type(find, 'Tatami');
+    await userEvent.type(find, 'Harbor');
     const skip = row.getByRole('checkbox', { name: m.library_mal_skip_row() });
     await userEvent.click(skip);
-    await expect(find).toHaveValue('Tatami');
+    await expect(find).toHaveValue('Harbor');
     await expect(canvas.getByText(m.rw_portability_reviewed({ count: 0 }))).toBeVisible();
     await userEvent.clear(find);
     const jump = async () => {

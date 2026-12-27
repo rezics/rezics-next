@@ -1,5 +1,6 @@
 import type { CollectionTarget } from '@rezics/operations/resource';
 import { toast } from '@rezics/ui/toaster';
+import { Bookmark, RefreshCw } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { audienceLabel, type RecordAudience } from '../library/record-audience';
@@ -27,27 +28,44 @@ function destination(audience?: RecordAudience) {
   return audience ? [m.favorites_heading(), audienceLabel(audience)].join(' · ') : m.favorites_heading();
 }
 
-export function announceSavedLink(removed: boolean, audience?: RecordAudience) {
+export function announceSavedLink(removed: boolean, source?: string, audience?: RecordAudience) {
+  const name = source?.trim();
   return toast.add(
     removed
       ? { title: m.favorites_removed() }
       : {
-          title: m.favorites_saved(),
+          title: name ? (
+            <span className="line-clamp-2">
+              {m.favorites_saved()} · <bdi>{name}</bdi>
+            </span>
+          ) : (
+            m.favorites_saved()
+          ),
           description: destination(audience),
           type: 'success',
         },
   );
 }
 
-// Undefined means there is no batch for this control. Null means the batch found no save.
+export function BookmarkIcon({ saved }: { saved: boolean | undefined }) {
+  return saved === undefined ? (
+    <RefreshCw aria-hidden />
+  ) : (
+    <Bookmark aria-hidden fill={saved ? 'currentColor' : 'none'} />
+  );
+}
+
+// An unavailable batch still owns its controls. Only a confirmed absence allows saving.
+export type BookmarkBatch = {
+  favorite: FavoriteStates['favorite'] | undefined;
+  refreshing: boolean;
+  recheck: () => void;
+};
+
 export function useBookmark(
   target: CollectionTarget,
   current: () => boolean,
-  {
-    source,
-    batch,
-    refreshing = false,
-  }: { source?: string | undefined; batch?: FavoriteStates['favorite'] | undefined; refreshing?: boolean } = {},
+  { source, batch }: { source?: string | undefined; batch?: BookmarkBatch | undefined } = {},
 ) {
   const reader = useFavoritesReader();
   const read = useFavoriteAdmission('states') === 'available';
@@ -55,7 +73,7 @@ export function useBookmark(
   const remove = useFavoriteAdmission('remove') === 'available';
   const query = useQuery({
     queryKey: [...favoritesKey, reader?.id, 'single', target],
-    enabled: !!reader && read && !refreshing && batch === undefined,
+    enabled: !!reader && read && !batch,
     queryFn: ({ signal }) =>
       readCurrentFavorites(reader!, { subject: reader!.subject, kind: 'states', target }, signal),
     retry: false,
@@ -64,10 +82,14 @@ export function useBookmark(
     refetchOnWindowFocus: 'always',
   });
   const result = query.data;
-  const favorite =
-    batch !== undefined ? batch : !query.isError && result?.kind === 'states' ? result.states.favorite : undefined;
-  const id = favorite === undefined ? undefined : (favorite?.id ?? null);
+  const favorite = batch
+    ? batch.favorite
+    : !query.isError && result?.kind === 'states'
+      ? result.states.favorite
+      : undefined;
+  const id = favorite === null ? null : favorite?.id || undefined;
   const visit = useMemo(() => ({}), [target.family, target.id, reader, id]);
+  const [checked, setChecked] = useState<object>();
   const [confirmation, setConfirmation] = useState<object | null>(null);
   const mutation = useFavoriteCommand(
     reader,
@@ -81,16 +103,20 @@ export function useBookmark(
   useEffect(() => {
     if (mutation.failed) toast.add({ title: m.favorites_action_failed() });
   }, [mutation.failed]);
-  const disabled = refreshing || mutation.busy || (batch === undefined && query.isFetching);
+  const refreshing = batch ? batch.refreshing : query.isFetching;
+  const disabled = refreshing || mutation.busy;
   // Save can return an existing public link. Only the same ID in the refreshed owner read proves its audience.
   const receipt = useRef<{ notice: string; id: string | undefined } | null>(null);
-  useLayoutEffect(
-    () => () => {
+  const scope = useMemo(() => ({}), [reader, target.family, target.id, read, source]);
+  const active = useRef(scope);
+  useLayoutEffect(() => {
+    active.current = scope;
+    return () => {
+      active.current = {};
       if (receipt.current) toast.close(receipt.current.notice);
       receipt.current = null;
-    },
-    [reader, target.family, target.id],
-  );
+    };
+  }, [scope]);
   useEffect(() => {
     if (!receipt.current || !favorite || favorite.id !== receipt.current.id || !current() || !reader?.current()) return;
     if (favorite.audience !== 'private' && favorite.audience !== 'public') return;
@@ -98,13 +124,19 @@ export function useBookmark(
     receipt.current.id = undefined;
   }, [favorite, reader, current]);
   function announceChange(savedId?: string) {
+    if (!current() || !reader?.current() || active.current !== scope) return;
     if (receipt.current) toast.close(receipt.current.notice);
-    receipt.current = { notice: announceSavedLink(!!id), id: savedId };
+    receipt.current = { notice: announceSavedLink(!!id, source), id: savedId };
   }
-  const label = id ? m.favorites_saved() : m.favorites_save();
+  const checkLabel = refreshing
+    ? m.favorites_checking_saved()
+    : checked === visit
+      ? m.favorites_check_saved_again()
+      : m.favorites_check_saved();
+  const label = id === undefined ? checkLabel : id ? m.favorites_saved() : m.favorites_save();
   return {
     label,
-    saved: !!id,
+    saved: id === undefined ? undefined : !!id,
     available: !!reader?.csrfToken && read && (id ? remove : save),
     disabled,
     confirmation:
@@ -141,10 +173,12 @@ export function useBookmark(
         </AlertDialog>
       ) : null,
     toggle: () => {
-      if (!current()) return;
+      if (disabled || !read || active.current !== scope || !reader?.current() || !current()) return;
       if (id === undefined) {
-        toast.add({ title: m.favorites_state_failed() });
-        void query.refetch();
+        // Keep retry feedback on the action itself, including inside a modal menu.
+        setChecked(visit);
+        if (batch) batch.recheck();
+        else void query.refetch();
         return;
       }
       void mutation.run(id ? { kind: 'remove', id } : { kind: 'save', target }, announceChange);

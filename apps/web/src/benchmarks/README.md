@@ -73,9 +73,12 @@ use the unfiltered version.
   follows its condition and version even when the model name and score repeat.
 
 The workspace reads through session-bound server functions. A command with an uncertain result keeps
-the same payload and request key for retry. Changing account, locale or address retires the local
-workspace. Repeated returns to the last directory entry in the same locale and session restore
-the page, query, versions, weights and opener. A version has its own in-memory position when following
+the same payload and request key for retry. Before retrying a report or version, check the submitted
+name and visibility above the locked form. Before confirming a withdrawal, match the version or
+report and, for an entry, the task and run details. A blind pair keeps both model identities hidden.
+Changing account, locale or address retires the local workspace. Repeated returns to the last directory
+entry in the same locale and session restore the page, query, versions, weights and opener.
+A version has its own in-memory position when following
 an internal link. Returning to the same entry, viewer, session and locale restores its panel, ranking
 order, page, filters, conditions, task and selected sample IDs for each visited evidence page.
 A sibling version or a fresh address starts independently. A missing answer needs another explicit
@@ -117,6 +120,9 @@ partial overlap. **Compared Releases** pairs two single-release reports. **Repea
 uses a link and a URL citation from the same paper. Inspect the repeated score, the score and sample
 size conflicts and the zero with one missing sample size. **Missing Conditions** shows incompatible measures.
 **Retry Report** lets you save, retry an uncertain receipt and withdraw the saved report locally.
+**Retry Version** interrupts publication after you choose a scoring method and visibility.
+In **Withdrawals**, compare the two Cloud Nine answers to Task 1 and check the temperature
+before retracting either one. **Blind Withdrawal** shows both answers without attribution.
 **Expired Reports** asks you to restart after **Next page**. **Sparse Reports** leads through an
 empty page to another result.
 **Submitted Answer** accepts

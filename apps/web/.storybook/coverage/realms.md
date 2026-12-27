@@ -2,6 +2,12 @@
 
 Check direct and named addresses, membership and scoped Subject views. [Coverage map](README.md)
 
+## Realm rules
+
+| Decision | Viewer | Story |
+| --- | --- | --- |
+| Publish a rules post and decide whether to attach it to the Realm. | Realm manager | apps/web/src/stories/realms/membership/realm-rules-authoring.stories.tsx#PublicationPreview |
+
 ## Realm detail
 
 The Realm entry resolves the Realm and redirects to its verified public address when one is configured.
