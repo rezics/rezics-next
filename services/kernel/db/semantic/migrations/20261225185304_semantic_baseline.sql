@@ -13195,7 +13195,7 @@ CREATE INDEX erasure_inbox_unsettled ON semantic.erasure_inbox (route, account_i
 
 CREATE INDEX erasure_locator_event ON semantic.erasure_locator (partition_no, delivery_position, store, record_key, account_id, role);
 
-CREATE INDEX erasure_locator_source ON semantic.erasure_locator (partition_no, source_transaction_id, store, record_key, account_id, role);
+CREATE INDEX erasure_locator_source ON semantic.erasure_locator (partition_no, source_transaction_id, store, record_key, account_id, role) WHERE (store = 'write_basis'::text);
 
 CREATE INDEX erasure_locator_work ON semantic.erasure_locator (partition_no, account_id, priority, store, record_key, role) WHERE (state = 'pending'::text);
 

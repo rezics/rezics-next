@@ -6,7 +6,7 @@ WITH withdrawn AS (
     AND version=:version::text::bigint AND NOT retired AND :deadline::timestamptz>clock_timestamp()
     AND ((:expired::boolean AND expires_at<=clock_timestamp()) OR
          (NOT :expired AND expires_at>clock_timestamp() AND complete=(:lease::nullable(uuid) IS NULL)
-          AND lease IS NOT DISTINCT FROM :lease AND (complete OR lease_until>clock_timestamp())))
+          AND lease IS NOT DISTINCT FROM :lease::nullable(uuid) AND (complete OR lease_until>clock_timestamp())))
   RETURNING episode
 ), due AS (
   UPDATE search.collection_visit_pit p SET due=clock_timestamp()

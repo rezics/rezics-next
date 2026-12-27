@@ -95,10 +95,11 @@ async function observe(
     bytes: Math.max(fixed + 6 * limit, decisionBytes + (pair ? titleHeadCost.bytes : 0)),
   });
   const query: GuestQuery = pair?.query ?? decision;
+  const parameters: Omit<(typeof decision)['~reylo']['input'], 'at'> = { ...point.input, locator_bytes: limit };
   return withNativeReadTime(
     client,
     query,
-    { ...point.input, locator_bytes: limit },
+    parameters,
     { clock: input.clock ?? systemClock, name: pair?.name ?? 'library_guest_collection_v1' },
     async (row, time) => {
       const complete = !!row.generation && row.matched && row.opened;

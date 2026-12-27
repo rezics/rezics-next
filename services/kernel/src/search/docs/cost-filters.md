@@ -135,6 +135,38 @@ Drain the original input and live references first. Allow up to 16 units per cla
 each removing at most 100 witnesses or one inventory child. Count execution and page
 cleanup too. Never release a replacement or the underlying publication.
 
+### Live text on an anonymous Book page
+
+For `POST /v1/subjects:search` take one literal such as `atlas`, only `schema:Book`,
+relevance, 20 slots, descriptions and English. Use one stable primary and Home,
+distinct short titles like “Atlas 0001”, no field equal to the query, and no rejects.
+Assume the complete 1,001-hit build above for First and Next. Direct uses a separate
+exhaustive 20-hit reader. Count one caller without concurrent sharing or retries.
+
+| Delivery                        | Other engine requests | `_analyze` before → now | Total before → now |
+| ------------------------------- | --------------------: | ----------------------: | -----------------: |
+| First, cold text, ranks 1–41    |                    11 |                  41 → 3 |            52 → 14 |
+| Next, same process, ranks 21–61 |                     6 |                  21 → 3 |             27 → 9 |
+| Next without retained tokens    |                     6 |                  41 → 3 |             47 → 9 |
+| Direct, cold text               |                     8 |                  20 → 2 |            28 → 10 |
+
+[Disclosure](../service-execution.ts) batches only [eligible candidates](../disclosure/check.ts).
+The [matcher](../disclosure/current-text.ts) groups 16 + 16 + 9. Each group here
+fits one 4 KiB batch. On [warm Next](../../../test/search/current-text.test.ts) the
+first group needs only the query. The next two need 11 and 9 new titles. Direct
+groups 16 + 4 and checks the live rows again before returning. An edit changes the
+inputs even on a warm reader. Count extra requests for larger values, token-limit
+fallback or eviction under the [analysis limits](disclosure.md#owner-snapshots-and-current-text).
+
+Both prepared pages pay for three alias resolutions and two physical checks.
+[First](../public-runtime.ts) adds terminal stats, mapping and term vectors,
+whole-index stats, registration settings and recovery identity. Next adds the sort
+mapping. [Direct](../terminal-subject-window.ts) needs two alias resolutions, two
+stats reads, mapping, term vectors, one ranked search and closing UUID. These are
+transport counts. Only Direct issues a ranked search during delivery. Charge build,
+SQL controls, reader custody, live visibility and summaries separately. This calculation
+does not establish [whole-request capacity](../../../../../docs/search/filtered-list-cost.md#budgets).
+
 ## Prepared public-filter generations
 
 New public-filter generations store every raw candidate and its checked owner witness in indexed rows keyed by the exact registration, build and generation; mixed Discovery removes a candidate from the output index only for an aligned definitive false from the shared current catalogue predicate. Unknown predicate evidence remains a candidate. Concept hierarchy, caller-specific Access and disclosure remain serving-time checks, and each bounded append atomically advances the raw/output frontiers.

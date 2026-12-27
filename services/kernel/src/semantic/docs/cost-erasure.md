@@ -116,6 +116,18 @@ allocate a transaction, position or epoch. In particular, two transactions deliv
 native command remain two directory rows. The existing source commits and write bases retain
 their separate native epoch/position associations.
 
+Only `write_basis` locators enter `erasure_locator_source`. Both [independent contribution
+checks](../adopted-contribution-evidence.sql) and [retained position recovery](../../../db/semantic/schema.sql)
+specify that store when seeking by partition and source transaction. The index covers every
+role and state, including minimized bases and rows with a null source transaction.
+
+A fresh pending locator adds a primary key, a delivery entry and a pending-work entry.
+A basis adds the fourth entry. On first expansion into empty keys, the [single-label and
+keyword Book cases](../../../test/semantic/book-canonical-birth.test.ts) have 15 and 23 locators
+with one basis each. Their locator index entries fall from 60 to 46 and from 92 to 70.
+Compact creation writes no scalar locators. These savings exclude conflicts, heap rows
+and the independent Source directory.
+
 The Source cursor orders `store, record_key, role, delivery_position, origin_key`. Detail and
 refresh read the exact directory origin, independently of the queue's most recent provenance.
 A physical row's completed minimization does not prove both origins' shared custody: the reader
@@ -129,13 +141,13 @@ origin was never stored are unavailable; current locator state cannot reconstruc
 Sealed replay seeks an existing origin through its transaction/position index. A new origin at
 a sealed account is refused. Rolling the migration down refuses to collapse distinct origins.
 
-- Touches: each directory insert maintains its full primary key, ordered traversal index and
+- Touches: each directory insert maintains its primary key for ordered traversal and one
   origin-replay index. Same-origin conflicts still perform their actual conflict probe. Each raw
   Source seek returns at most one full origin; detail and native hold verification use its full
   key and separately probe exact shared custody. Refresh adds one exact directory lock before
   the existing minimization command. Failed, repeated and rolled-back work retains these touches.
 - Bound: the discriminator adds at most 57 UTF-8 bytes per stored or transferred key, including
-  the nullable historical cases. It is present in the directory primary/traversal keys, generated
+  the nullable historical cases. It is present in the directory primary key, generated
   value, raw/detail projections, cursor digest, hold and page/terminal writes and comparisons.
   The replay index additionally stores the authentic transaction text and source position. Each
   nonempty page has one origin. EOF uses the separate empty discriminator. These reads and

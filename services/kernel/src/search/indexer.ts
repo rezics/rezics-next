@@ -52,11 +52,12 @@ function record(value: unknown): value is Record<string, unknown> {
 
 export { validateIndexObservation as validateObservation } from './document.ts';
 
+const SUBJECT_LISTED = 'com.rezics.library.subject.listed.v1';
+
 /** Lifecycle invalidations carry only the native subject/candidate identities.
  * Context lifecycle events have the same event names but are not subject mutations. */
 function subjectChanged(event: Envelope['events'][number]): boolean {
-  if (event.type.startsWith('com.rezics.subject.') || event.type === 'com.rezics.library.subject.listed.v1')
-    return true;
+  if (event.type.startsWith('com.rezics.subject.') || event.type === SUBJECT_LISTED) return true;
   if (!['com.rezics.semantic.record.deleted.v1', 'com.rezics.semantic.record.restored.v1'].includes(event.type))
     return false;
   return (
@@ -369,6 +370,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             collections = new Set<string>(),
             templates = new Set<string>(),
             realms = new Set<string>();
+          let creatorChanged = false;
           for (const envelope of envelopes)
             for (const event of envelope.events) {
               if (REALM_DISCOVERY_NATIVE_EVENTS.includes(event.type)) {
@@ -408,7 +410,10 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
               )
                 continue;
               if (!event.subject || subjectPartition(event.subject) !== partition) continue;
-              if (changedSubject) subjects.add(event.subject);
+              if (changedSubject) {
+                subjects.add(event.subject);
+                if (event.type !== SUBJECT_LISTED) creatorChanged = true;
+              }
               if (envelope.partition === partition && subjectBirth(event)) births.add(event.subject);
               if (event.type === 'com.rezics.rating.public_figure.changed.v1') {
                 const data = event.data;
@@ -453,7 +458,11 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             const ids = [...subjects];
             // Both readers use the captured IDs. The native kind and old copy keys are only
             // needed when assembling the writes. Keep the grant until their SQL has released.
-            const readReverse = Promise.resolve().then(() => projection.creditDependents({ creators: ids }));
+            // Listing counts and standard figures change the local document, never a credited
+            // creator's name witness. Mixed batches retain the complete invalidation set.
+            const readReverse = creatorChanged
+              ? Promise.resolve().then(() => projection.creditDependents({ creators: ids }))
+              : Promise.resolve<CreditDependents>([]);
             const [local, remote] = await settleRelayInputs(
               pool,
               readDiscoverySubjectKeys(pool, projection.target, partition, ids),

@@ -11,7 +11,7 @@ WITH RECURSIVE walk(pos, previous, hits) AS (
       AND build IS DISTINCT FROM w.previous
     ORDER BY build LIMIT 1
   ) m ON true
-  WHERE w.pos<=cardinality(:ids) AND w.hits<100
+  WHERE w.pos<=cardinality(:ids::uuid[]) AND w.hits<100
 )
 SELECT pos, previous::text AS build FROM walk
 WHERE hits>0 AND previous IS NOT NULL ORDER BY hits;

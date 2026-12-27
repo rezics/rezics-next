@@ -1745,11 +1745,21 @@ CREATE FUNCTION search.mark_public_filter_repair_copy() RETURNS trigger
     LANGUAGE plpgsql
     AS $$
 BEGIN
-  IF NEW.kind<>'schema:Book' OR (NOT NEW.settled
-    AND search.book_rank_filter_excludes(NEW.book_rank_previous_filter)
-    AND search.book_rank_filter_excludes(NEW.book_rank_filter)) THEN
+  IF NEW.kind='schema:Book' AND NEW.settled THEN RETURN NULL; END IF;
+  -- Both rank cuts check pending images even at equal tips. A first Book
+  -- attempt with proved absence can wait for settlement to stamp its rank.
+  -- Keep the repair clock and lane lock. Retries take the update path.
+  IF NEW.kind<>'schema:Book'
+    OR (search.book_rank_filter_excludes(NEW.book_rank_previous_filter)
+        AND search.book_rank_filter_excludes(NEW.book_rank_filter))
+    OR (TG_OP='INSERT' AND NOT NEW.deleted AND NEW.position>0 AND NEW.revision=0
+        AND NEW.book_write_attempt IS NOT NULL
+        AND NEW.book_rank_previous_filter='{"keywords":[],"wordCount":[]}'::jsonb
+        -- A relation overflow has an explicit unbounded keyword range.
+        AND jsonb_typeof(NEW.book_rank_filter->'keywords') IN ('array','null')
+        AND jsonb_typeof(NEW.book_rank_filter->'wordCount')='array') THEN
     PERFORM search.advance_public_filter_repair_authority(NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16);
-  ELSIF NOT NEW.settled THEN
+  ELSE
     PERFORM search.record_discovery_book_rank(NEW.prefix||'discovery-g'||NEW.generation,NEW.route/16,
       NEW.book_rank_previous_filter,NEW.book_rank_filter);
   END IF;
