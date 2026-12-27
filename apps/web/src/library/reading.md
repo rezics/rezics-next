@@ -30,7 +30,9 @@ feedback. Continue owns full paging. Neither requires tracked entries or a progr
 current work title and show the saved chapter and language beneath it. For an Edition, use the shelf's short
 description from the same disclosed Subject preview. If the visible title and clue still match another
 save on the page, distinguish the Subjects by short reference. Chapter language cannot identify an Edition.
-If a work title is missing, show the admitted chapter and its save time. Each link opens the exact chapter.
+If a work title is missing, show the admitted chapter and its save time. When those chapter titles repeat,
+show the save date and distinguish the links and their Updates controls by the same short references.
+Only compare available rows on this page. Each link opens the exact chapter.
 The full list distinguishes a chapter start from a saved passage. A checkpoint without an explicit translation
 may have an admitted canonical body language. Show it without changing the link. Keep block identifiers and offsets out of the list, URL and
 history. The reader verifies the actual position after opening. Size the preview by the shelf section's width

@@ -30,16 +30,19 @@ adds at most `s_i + 1` live entries. Verify chosen plans, removed rows and buffe
 The partial indexes on building and ready heads must keep retired history out of the live probes.
 
 On a successful page, the ready check and candidate seek together take `2p` direct Search storage
-statements. Each also requires an exact Source binding join. Add registration, Access, active release,
-index incarnation, custody, observations and any scope or credited-text witness. A rejection can add a
-generation retirement and a native observation close. A statement count for Search storage alone does
+statements. The first unscoped statement step can take the definition joined by the native execution.
+The value seek consumes that binding only for the identical plan, observation, execution and request.
+Other paths pay another join. Add registration, Access, active release, index incarnation, custody,
+observations and any scope or credited-text witness. A rejection can add a generation retirement and
+a native observation close. A statement count for Search storage alone does
 not bound those owners. Each Subject call requests one key and incurs its real
 [current-head work](../semantic/search-source-cost.md). Repeated originals and lookahead remain charged.
 A visible target redirect is usable only when both the original's exact redirect and the visible terminal
 are current. A contributor must still be its own visible original.
 
-The preparation execution retains a real population START. The page checks the retained executions before
-reading private candidate rows. Each unscoped statement execution with values then attaches the original
+The preparation execution retains a real population START. The ready check verifies the retained
+execution before reading private candidate rows. Its statement binding also carries that check.
+Each unscoped statement execution with values then attaches the original
 and terminal support for every value, including lookahead, to that same START. After signing the cursors,
 FINAL independently checks the execution, population, current dependencies and original/terminal keys.
 A statement FINAL also verifies the terminal contributor frontier, even on a page with zero candidates.
@@ -68,8 +71,13 @@ read can precede the Search storage update. A retry keeps its original identity 
   a statement property, [Semantic](../semantic/facet-contributors.sql) checks the 64 revision ranges,
   the store reset generation, readiness and a single ordered contributor seek. Charge all 67 keys,
   plus the owner, native binding, reduction, frontier and replay work. A terminal empty seek and a
-  stable revision are required. The same 67 keys are charged again for the final membership check.
-  Type and scoped populations retain their own coverage protocols.
+  stable revision are required. The [durable seal](../semantic/facet-contributors-seal.sql) repeats
+  that check and reserves another 65 keys and writes for the 64 exact range acknowledgments and one
+  property generation. A concurrent higher revision stays dirty. At delivery,
+  [current membership](../semantic/facet-contributors-current.sql) probes five keys in a single snapshot.
+  These cover the property seal, store reset, dirty ranges, pending selections and terminal seek.
+  A missing seal withholds the answer. A changed generation invalidates the retained page. FINAL cannot
+  create or refresh the seal. Type and scoped populations retain their own coverage protocols.
 - **Projection.** A request reserves 32 input keys, including native proof and continuation work.
   Search stages at most 32 returned records. Every projection page contributes to the full current
   Boolean predicate before the Subject can contribute a value. Target reads and failures remain charged.

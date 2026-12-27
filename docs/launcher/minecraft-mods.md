@@ -47,7 +47,17 @@ that every mod is current. Each suggestion needs its own review and confirmation
 
 Filter by name, version, mod ID, file, source or state. **Needs attention** includes managed file issues,
 unidentified or ignored files and repeated active mod IDs. Duplicate warnings retain all involved filenames
-even when a filter hides a row. **Refresh** reloads the installed records and folder scan.
+even when a filter hides a row. In the default view, **Refresh** and **Rescan files** both reread the
+installed records and folder.
+
+**Mods folder** counts top-level `.jar` and `.jar.disabled` entries before filters. A managed filename
+can still be damaged. A missing file can still have an installation record. Check **Installed mods**
+for repair options. The folder must exist before you can open it. Installing a mod creates it even
+before Minecraft is ready to play.
+
+The field kit’s **Local mod files** view scans just the folder. Select **Manage mods** to switch
+instances, import a JAR or check managed files without changing your saved view. **Restore default
+Mods view** clears this instance’s Mods view preference and leaves the files alone.
 
 - **Modrinth and REZICS** manage exact provider releases. Expand **Files and dependencies** for the
   recorded file, IDs, requirements, conflicts, reverse dependencies and expected digest when available.

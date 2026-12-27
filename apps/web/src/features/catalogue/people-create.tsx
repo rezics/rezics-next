@@ -583,7 +583,7 @@ export function PeopleCreate({
                     key={id}
                     id={id}
                     statement={statement}
-                    disabled={disabled || !current || recovering}
+                    disabled={disabled || !current || recovering || !canEdit()}
                     locale={locale}
                     onRemove={() => {
                       update(type, property, id, canEdit);

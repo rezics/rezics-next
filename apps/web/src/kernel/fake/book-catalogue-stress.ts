@@ -15,7 +15,7 @@ import {
   type CatalogueStressSeries,
 } from '../fixtures/book-catalogue-stress';
 import { atlasEditions, bookSeries, bookSummary, isBookShowcase, seriesVolumes } from '../fixtures/book-showcase';
-import { classicBook, classicFixtureId, classicSummary, isClassicBookSubject } from '../fixtures/classic-books';
+import { classicBook, classicSummary, isClassicBookSubject, redChamberChapterId } from '../fixtures/classic-books';
 import redChamberContents from '../../../../../fixtures/literature/red-chamber-contents.json';
 import accounts from '../recorded/accounts.json';
 import { storyAccountId } from './identities';
@@ -421,7 +421,7 @@ async function occurrence(catalogue: Catalogue, placement: Placement, request: R
         : chapterNumbers && placement.chapter === 2
           ? 'Chapter 2'
           : catalogue.series.kind === 'classic'
-            ? classicSummary(classicFixtureId(chamberId, 600 + placement.chapter - 1), language(request)).label.value
+            ? classicSummary(redChamberChapterId(placement.chapter), language(request)).label.value
             : catalogue.series.kind === 'tide'
               ? tideChapters[placement.chapter - 1]![0]
               : catalogueStressChapterTitle(catalogue.series, placement.chapter),

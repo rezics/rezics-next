@@ -2,6 +2,7 @@ import { EditionReadRetry, EditionReceipt } from './subject-entry-state-review/e
 import { audienceLabel } from './record-audience';
 import { useSecondaryAction } from '@rezics/ui/secondary-action';
 import { BookReadActionContext } from '../books/reader/book-read-action-context';
+import { SavedChapterLink } from '../books/reader/saved-chapter-link';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import type { LibraryRestoreInput, LibraryRestoreReceipt } from './entries-read';
 import type { SubjectLabelStep } from './subject-label-step';
@@ -30,6 +31,7 @@ import {
 } from 'react';
 import { Link, useLocation, useRouter } from '@tanstack/react-router';
 import { m } from '../paraglide/messages.js';
+import type { Locale } from '../paraglide/runtime.js';
 import { SubjectLabelNotice } from './subject-labels.tsx';
 import { subjectHref } from '../subject/subject-href';
 import { shelfHref } from './shelf-params';
@@ -1934,24 +1936,24 @@ function SubjectLibrarySlotView({
 
   const canChooseState =
     data.session === 'signed-in' && data.entryAvailable && stateOptions.length > 0 && entryPutAdmitted;
-  const readAction = reading && (
-    <a
-      data-book-action="read"
-      href={reading.href}
-      onClick={reading.onClick}
-      className={cn(
-        primaryClass,
-        'h-auto min-h-11 w-full min-w-0 py-2 text-center whitespace-normal wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
-      )}
-    >
-      <BookOpen aria-hidden className="size-4" />
-      {reading.kind === 'resume'
-        ? m.book_reader_checkpoint_resume()
-        : reading.kind === 'contents'
-          ? m.book_reader_contents()
-          : m.book_subject_read()}
-    </a>
-  );
+  const readAction =
+    reading &&
+    (reading.kind === 'resume' ? (
+      <SavedChapterLink href={reading.href} saved={reading.saved} locale={locale as Locale} />
+    ) : (
+      <a
+        data-book-action="read"
+        href={reading.href}
+        onClick={reading.onClick}
+        className={cn(
+          primaryClass,
+          'h-auto min-h-11 w-full min-w-0 py-2 text-center whitespace-normal wrap-anywhere focus-visible:ring-2 focus-visible:ring-ring',
+        )}
+      >
+        <BookOpen aria-hidden className="size-4" />
+        {reading.kind === 'contents' ? m.book_reader_contents() : m.book_subject_read()}
+      </a>
+    ));
   const showChooser =
     quick && data.session === 'signed-in' && (!hydrated || collectionLifetime.current('collection.list'));
   const grouped = quick && bookLayout;
