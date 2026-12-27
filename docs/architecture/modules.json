@@ -1559,7 +1559,14 @@
         "apps/web/src/library/yearly-goal-current.tsx",
         "apps/web/src/library/copies-query.ts",
         "apps/web/src/library/reading-insights/address.ts",
-        "apps/web/src/library/reading-insights/page.tsx"
+        "apps/web/src/library/reading-insights/page.tsx",
+        "apps/web/src/library/collection-access.tsx",
+        "apps/web/src/library/collection-lists-start.tsx",
+        "apps/web/src/library/mine-collections-address.ts",
+        "apps/web/src/library/mine-collections-page.tsx",
+        "apps/web/src/library/mine-collections-return.ts",
+        "apps/web/src/library/mine-collections-window.ts",
+        "apps/web/src/library/progress-picker.tsx"
       ],
       "allowedDependencies": [
         "browser-reader-lifetime",
@@ -1711,7 +1718,17 @@
         "apps/web/src/search/search-window/focus.ts",
         "apps/web/src/features/pages/home-feed-questions.ts",
         "apps/web/src/features/pages/source-concept-reading/works-route.ts",
-        "apps/web/src/features/pages/home-route-view.tsx"
+        "apps/web/src/features/pages/home-route-view.tsx",
+        "apps/web/src/features/pages/subject-page-composition.ts",
+        "apps/web/src/search/catalogue-page-navigation.tsx",
+        "apps/web/src/search/header-search/preset.tsx",
+        "apps/web/src/search/header-search/subject-lookup.ts",
+        "apps/web/src/search/header-search/suggestions.ts",
+        "apps/web/src/search/results.tsx",
+        "apps/web/src/search/search-read-timeout.ts",
+        "apps/web/src/search/typeahead.tsx",
+        "apps/web/src/search/visited-page-navigation.tsx",
+        "apps/web/src/search/visited-pages.ts"
       ],
       "allowedDependencies": [
         "index-analytics",
@@ -1946,7 +1963,14 @@
         "apps/web/src/ratings/question-ids.ts",
         "apps/web/src/ratings/question-read.ts",
         "apps/web/src/ratings/own-votes/readback.ts",
-        "apps/web/src/threads/authoring-departure.tsx"
+        "apps/web/src/threads/authoring-departure.tsx",
+        "apps/web/src/threads/exact-revision-href.ts",
+        "apps/web/src/threads/portable-writing.ts",
+        "apps/web/src/threads/post-reference-copy.ts",
+        "apps/web/src/threads/post-transfer.ts",
+        "apps/web/src/threads/subject-boards/map-reading.ts",
+        "apps/web/src/threads/subject-boards/rank-page.tsx",
+        "apps/web/src/threads/wide-document-copy.ts"
       ],
       "allowedDependencies": [
         "operations-resource",
@@ -2061,7 +2085,17 @@
         "apps/web/src/features/catalogue/credit-inspection/destinations.ts",
         "apps/web/src/features/catalogue/credit-inspection/return.tsx",
         "apps/web/src/features/catalogue/credit-inspection/session.tsx",
-        "apps/web/src/features/catalogue/character-public-reading/view.tsx"
+        "apps/web/src/features/catalogue/character-public-reading/view.tsx",
+        "apps/web/src/features/catalogue/catalogue-name-fields.tsx",
+        "apps/web/src/features/catalogue/cite/query.ts",
+        "apps/web/src/features/catalogue/cite/source.ts",
+        "apps/web/src/features/catalogue/cite/workspace.tsx",
+        "apps/web/src/features/catalogue/encyclopedia-sections.ts",
+        "apps/web/src/features/catalogue/game-content-visit.ts",
+        "apps/web/src/features/catalogue/source-observation/contract.ts",
+        "apps/web/src/features/catalogue/subject-comparison/address.ts",
+        "apps/web/src/features/catalogue/value-address.ts",
+        "apps/web/src/zones/destinations.ts"
       ],
       "allowedDependencies": [
         "index-analytics",
@@ -2231,9 +2265,33 @@
         "apps/web/src/editor/labels.ts",
         "apps/web/src/editor/behavior-labels.ts",
         "apps/web/src/editor/command-labels.ts",
-        "apps/web/src/editor/preference-version.ts"
+        "apps/web/src/editor/preference-version.ts",
+        "apps/web/src/books/catalogue/isbn-intake.ts",
+        "apps/web/src/books/catalogue/server.ts",
+        "apps/web/src/conversations/actions.ts",
+        "apps/web/src/conversations/discovery.tsx",
+        "apps/web/src/conversations/import-form.tsx",
+        "apps/web/src/conversations/import-review.tsx",
+        "apps/web/src/kernel/read-deadline.ts",
+        "apps/web/src/knowledge/create-intent.ts",
+        "apps/web/src/knowledge/memo-route.tsx",
+        "apps/web/src/knowledge/research/evidence.ts",
+        "apps/web/src/knowledge/research/workspace.tsx",
+        "apps/web/src/paths/site-link.ts",
+        "apps/web/src/product-entry-config.ts",
+        "apps/web/src/product-entry-navigation.ts",
+        "apps/web/src/products/directory.tsx",
+        "apps/web/src/products/sites.ts",
+        "apps/web/src/resource-identifier.tsx",
+        "apps/web/src/session/return-target.ts",
+        "apps/web/src/shell/local-download.ts",
+        "apps/web/src/shell/product-icons.ts",
+        "apps/web/src/shell/product-navigation.ts",
+        "apps/web/src/subject/choice-search.ts",
+        "apps/web/src/subject/pasted-reference.ts"
       ],
       "allowedDependencies": [
+        "auth-contract",
         "benchmark-reports",
         "benchmark-tasks",
         "operations-resource",
@@ -2283,7 +2341,7 @@
       "kind": "contract",
       "owner": "accounts",
       "paths": ["packages/auth-contract/src/**"],
-      "publicEntries": ["@rezics/auth-contract"],
+      "publicEntries": ["@rezics/auth-contract", "packages/auth-contract/src/website-origins.ts"],
       "allowedDependencies": [],
       "capabilities": ["auth-contract"]
     },
@@ -2363,7 +2421,8 @@
         "@rezics/composition",
         "@rezics/composition/display",
         "@rezics/composition/profiles/*.json",
-        "@rezics/composition/schema/*.json"
+        "@rezics/composition/schema/*.json",
+        "packages/composition/src/page-context.ts"
       ],
       "allowedDependencies": ["filter"],
       "capabilities": ["search-composition"]
