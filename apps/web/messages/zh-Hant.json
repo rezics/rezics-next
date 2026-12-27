@@ -5452,6 +5452,7 @@
   "erasure_unavailable": "目前無法查看刪除進度。帳戶資料移除是否已完成仍不清楚。請再查看一次。",
   "error_heading": "發生錯誤",
   "error_message": "請再試一次。",
+  "exact_revision_answer_origin": "你開啟的是當時標為已採納的版本。請到討論串查看後續編輯或採納的回答是否有變。",
   "exact_revision_back": "返回討論串",
   "exact_revision_different_head": "目前討論串中的此貼文已有不同的修訂版本。",
   "exact_revision_heading": "已記錄的修訂版本",

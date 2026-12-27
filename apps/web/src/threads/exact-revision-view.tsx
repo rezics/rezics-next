@@ -14,6 +14,7 @@ import { standardBookReviewRating } from '@rezics/composition';
 import { ReviewScore } from '../features/pages/book-rating-stars';
 import { ContentItemFrame } from '@rezics/ui/content-item';
 import { Button } from '@rezics/ui/shadcn/button';
+import type { AnswerOrigin } from './answer-origin';
 import { ReplyCorrection } from './reply-correction';
 import { PostInspection } from './post-inspection';
 import { ArrowLeft, History } from 'lucide-react';
@@ -42,6 +43,7 @@ export function ExactRevisionView({
   identity,
   page,
   historyReturn,
+  origin,
   board,
   comparison = false,
   onRetry,
@@ -52,6 +54,7 @@ export function ExactRevisionView({
   page: ExactRevisionState;
   /** Omitted for direct entry, null when the incoming selection could not be restored. */
   historyReturn?: HistoryReturnTarget | null;
+  origin?: AnswerOrigin | undefined;
   board?: BoardCitation | undefined;
   comparison?: boolean;
   onRetry?: () => void;
@@ -67,6 +70,8 @@ export function ExactRevisionView({
   ) {
     page = { state: 'unavailable', status: 404 };
   }
+  if (page.state === 'ready' && (origin?.threadId !== page.thread.id || page.revision.threadId !== page.thread.id))
+    origin = undefined;
   // Only the standard question has a fixed scale. The exact read has no custom question snapshots.
   const recordedRating =
     page.state === 'ready'
@@ -124,9 +129,25 @@ export function ExactRevisionView({
             <p className="leading-6">{realm.adopted ? m.rwrulesread_current() : m.rwrulesread_different()}</p>
           </div>
         ) : null}
-        {!comparison && (historyLink ?? threadReturn)}
+        {origin ? (
+          <div className="flex flex-wrap items-center gap-x-3 text-sm">
+            <a className={returnLink} href={origin.href} data-slot="answer-origin">
+              <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+              {origin.questions ? m.subject_questions() : m.subject_discussion()}
+              <bdi className="font-mono text-xs">{shortenIdentifier(origin.subjectId)}</bdi>
+            </a>
+            {page.state === 'ready' && page.thread.title ? (
+              <bdi className="min-w-0 text-muted-foreground wrap-anywhere">{page.thread.title}</bdi>
+            ) : null}
+          </div>
+        ) : (
+          !comparison && (historyLink ?? threadReturn)
+        )}
         <div className="space-y-2">
           {!comparison && <PageHeading>{m.exact_revision_heading()}</PageHeading>}
+          {origin && page.state === 'ready' && (
+            <p className="text-sm leading-6 text-muted-foreground">{m.exact_revision_answer_origin()}</p>
+          )}
           {recordedRating !== undefined && <ReviewScore value={recordedRating} locale={locale} />}
           {page.state === 'ready' && page.thread.differentHead ? (
             <p className="flex min-w-0 items-start gap-2 text-sm leading-6 text-muted-foreground">
@@ -248,6 +269,7 @@ export function ExactRevisionView({
                 <ReplyCorrection
                   key={exactRevisionHref(identity, locale)}
                   reply={identity}
+                  originSubject={origin?.subjectId}
                   current={isReadingCurrent}
                 />
               )}

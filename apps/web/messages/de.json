@@ -5452,6 +5452,7 @@
   "erasure_unavailable": "Der Löschfortschritt lässt sich gerade nicht prüfen. Ob die Entfernung der Kontodaten abgeschlossen ist, ist noch unbekannt. Versuchen Sie, erneut zu prüfen.",
   "error_heading": "Ein Fehler ist aufgetreten",
   "error_message": "Bitte versuchen Sie es erneut.",
+  "exact_revision_answer_origin": "Du hast die als akzeptiert markierte Version geöffnet. Im Thema siehst du spätere Änderungen oder eine andere Antwort.",
   "exact_revision_back": "Zurück zum Thema",
   "exact_revision_different_head": "Im aktuellen Thema ist eine andere Version dieses Beitrags vorhanden.",
   "exact_revision_heading": "Gespeicherte Version",

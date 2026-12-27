@@ -2,6 +2,7 @@ import { useId, type ReactNode } from 'react';
 import { CircleCheckIcon } from 'lucide-react';
 import { ContentItemHeading } from '@rezics/ui/content-item';
 import { m } from '../paraglide/messages.js';
+import { useAnswerOpening } from './answer-origin';
 import { AcceptedAnswerLinks } from './accepted-answer-links';
 import type { ExactRevisionIdentity } from './exact-revision';
 import { exactRevisionHref, isExactRevisionCitation } from './exact-revision-href';
@@ -61,7 +62,9 @@ export function AcceptedAnswerCard({
   onPage,
   opening,
   isCurrent,
+  origin,
 }: {
+  origin?: { threadId: string; subjectReturn: string } | undefined;
   answer: AcceptedAnswerPreview;
   locale: string;
   action?: ReactNode;
@@ -69,6 +72,7 @@ export function AcceptedAnswerCard({
   opening?: ExactRevisionIdentity | undefined;
   isCurrent?: (() => boolean) | undefined;
 }) {
+  const remember = useAnswerOpening();
   const headingId = useId();
   const labels = copy[locale] ?? english;
   const href = exactRevisionHref(answer, locale);
@@ -92,6 +96,9 @@ export function AcceptedAnswerCard({
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <a
           href={href}
+          onClick={(event) => {
+            if (origin && isCurrent?.()) remember(event, origin.threadId, origin.subjectReturn, locale);
+          }}
           className="ui-touch-target inline-flex min-h-9 items-center text-sm font-medium underline underline-offset-4"
         >
           {labels.open}

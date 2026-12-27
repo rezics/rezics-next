@@ -5452,6 +5452,7 @@
   "erasure_unavailable": "We cannot check deletion progress right now. Whether account data removal has finished is still unknown. Try checking again.",
   "error_heading": "Something went wrong",
   "error_message": "Please try again.",
+  "exact_revision_answer_origin": "You opened the version marked as accepted. Check the thread for a later edit or a different answer.",
   "exact_revision_back": "Back to thread",
   "exact_revision_different_head": "The current thread has a different revision of this post.",
   "exact_revision_heading": "Recorded revision",

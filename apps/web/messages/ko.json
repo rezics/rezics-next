@@ -5452,6 +5452,7 @@
   "erasure_unavailable": "지금은 삭제 진행 상황을 확인할 수 없습니다. 계정 데이터 삭제가 끝났는지는 아직 알 수 없습니다. 확인을 다시 시도하세요.",
   "error_heading": "문제가 발생했습니다",
   "error_message": "다시 시도해 주세요.",
+  "exact_revision_answer_origin": "채택된 것으로 표시된 버전을 열었습니다. 이후 수정 사항이나 채택된 답변의 변경 여부는 스레드에서 확인하세요.",
   "exact_revision_back": "스레드로 돌아가기",
   "exact_revision_different_head": "현재 스레드에는 이 게시물의 다른 버전이 있습니다.",
   "exact_revision_heading": "기록된 버전",

@@ -49,9 +49,10 @@ const revised = {
   body: fromPlainText('The publisher now lists two different printings. The paperback has 368 pages.', 'blocks'),
 };
 export const acceptedEditionReply = { postId: accepted.id, revisionId: accepted.revisionId };
-let visit: { withdrawn: boolean } | undefined;
-export function prepareReplyExample() {
-  const current = { withdrawn: false };
+type QuestionVisit = 'edited' | 'withdrawn' | 'cleared';
+let visit: { withdrawn: boolean; cleared: boolean; question?: QuestionVisit | undefined } | undefined;
+export function prepareReplyExample(question?: QuestionVisit) {
+  const current = { withdrawn: false, cleared: false, question };
   visit = current;
   return () => {
     if (visit === current) visit = undefined;
@@ -68,9 +69,10 @@ export function editionDiscussionRow(): typeof editionDiscussion {
   const visible = visit && !visit.withdrawn;
   const row = {
     ...editionDiscussion,
+    ...(visit?.question && { question: true as const }),
     card: {
       ...card,
-      ...(visible ? { acceptedAnswer: { ...acceptedEditionReply, excerpt } } : {}),
+      ...(visible && !visit?.cleared ? { acceptedAnswer: { ...acceptedEditionReply, excerpt } } : {}),
       comments: {
         state: 'current' as const,
         cohort: 'public' as const,
@@ -94,7 +96,10 @@ export const routes: FakeRoute[] = [
         status: 200,
         previews: ids.map((original) => ({
           original,
-          summary: bookSummary(original),
+          summary:
+            visit?.question && (original === replyEdition.id || original === bookEditions[3]!.id)
+              ? { ...bookSummary(original), label: bookSummary(book.id).label }
+              : bookSummary(original),
           typeLabel: original === book.id ? 'Book' : 'Edition',
           artwork: [],
         })),
@@ -106,6 +111,9 @@ export const routes: FakeRoute[] = [
     path: /^\/v1\/posts\/([^/]+)\/revisions\/([^/]+)$/,
     story: ({ match }) => {
       if (!visit || match?.[1] !== accepted.id) return;
+      // The feed was readable. Change the decision or disclosure only on arrival at the exact version.
+      if (visit.question === 'withdrawn') visit.withdrawn = true;
+      if (visit.question === 'cleared') visit.cleared = true;
       const post = [accepted, revised].find((value) => value.revisionId === match[2]);
       return post && !visit.withdrawn ? { status: 200, post } : { status: 404, code: 'not_found' };
     },
@@ -128,7 +136,7 @@ export const routes: FakeRoute[] = [
         atlasReviewEditor,
       ]);
       prepareDiscussionControls(page, request.headers.has('authorization') ? storyAccountId() : undefined);
-      if (!visit.withdrawn) page.acceptedAnswer = { ...acceptedEditionReply, excerpt };
+      if (!visit.withdrawn && !visit.cleared) page.acceptedAnswer = { ...acceptedEditionReply, excerpt };
       if (request.headers.has('authorization')) {
         page.viewer = { kind: 'account', id: storyAccountId() };
         page.watch = { state: 'unavailable', retryable: true };

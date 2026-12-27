@@ -5452,6 +5452,7 @@
   "erasure_unavailable": "現在、削除の進行状況を確認できません。アカウントデータの削除が完了したかどうかは、まだ不明です。もう一度確認してください。",
   "error_heading": "エラーが発生しました",
   "error_message": "もう一度お試しください。",
+  "exact_revision_answer_origin": "採用済みと表示されていた版を開きました。その後の編集や回答の変更はスレッドで確認できます。",
   "exact_revision_back": "スレッドに戻る",
   "exact_revision_different_head": "現在のスレッドには、この投稿の別の版があります。",
   "exact_revision_heading": "記録された版",

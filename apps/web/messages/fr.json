@@ -5452,6 +5452,7 @@
   "erasure_unavailable": "Nous ne pouvons pas vérifier l’avancement de la suppression pour le moment. On ne sait toujours pas si la suppression des données du compte est terminée. Essayez de vérifier de nouveau.",
   "error_heading": "Une erreur est survenue",
   "error_message": "Veuillez réessayer.",
+  "exact_revision_answer_origin": "Vous avez ouvert la version marquée comme acceptée. Consultez la discussion pour voir les modifications ou un changement de réponse.",
   "exact_revision_back": "Retour à la discussion",
   "exact_revision_different_head": "La discussion actuelle contient une autre version de ce message.",
   "exact_revision_heading": "Version enregistrée",

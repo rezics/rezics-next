@@ -1245,6 +1245,7 @@ export function ThreadReading({
               afterOpening={
                 answer ? (
                   <AcceptedAnswerCard
+                    origin={originSubject && subjectReturn ? { threadId: thread.id, subjectReturn } : undefined}
                     answer={answer}
                     locale={getLocale()}
                     action={

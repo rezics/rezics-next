@@ -5452,6 +5452,7 @@
   "erasure_unavailable": "目前无法查看删除进度。账户数据删除是否已完成仍未知。请再次查看。",
   "error_heading": "发生错误",
   "error_message": "请重试。",
+  "exact_revision_answer_origin": "你打开的是当时标为已采纳的版本。请到讨论串查看后续编辑或采纳的回答是否有变。",
   "exact_revision_back": "返回讨论串",
   "exact_revision_different_head": "当前讨论串中的此帖已有不同的修订版本。",
   "exact_revision_heading": "已记录的修订版本",

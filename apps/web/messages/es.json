@@ -5452,6 +5452,7 @@
   "erasure_unavailable": "No podemos comprobar el progreso de la eliminación ahora mismo. Aún no se sabe si la eliminación de los datos de la cuenta ha terminado. Intenta comprobarlo de nuevo.",
   "error_heading": "Se ha producido un error",
   "error_message": "Inténtalo de nuevo.",
+  "exact_revision_answer_origin": "Abriste la versión marcada como aceptada. Consulta el hilo para ver si hubo cambios o se eligió otra respuesta.",
   "exact_revision_back": "Volver al hilo",
   "exact_revision_different_head": "El hilo actual tiene una revisión diferente de esta publicación.",
   "exact_revision_heading": "Revisión registrada",
