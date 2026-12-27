@@ -22,14 +22,14 @@ export function memoTools(context: AgentContext) {
   return [
     tool(
       'knowledge_memo_list',
-      'List private memos in capture order, newest first. Use state trashed to find recoverable memos. Continue with next as cursor and the same state.',
+      'List private memos newest first by originalCapturedAt when present, otherwise createdAt. Use state trashed for recoverable memos in deletion order. Continue with next as cursor and the same state.',
       t.Object({ state: t.Optional(t.Union([t.Literal('active'), t.Literal('trashed')])), cursor }, closed),
       async (query) => result(await memos().get({ query: { limit: 20, ...query } })),
       'private',
     ),
     tool(
       'knowledge_memo_search',
-      'Search only current private memos. Match q literally across the plain text, ignoring case and repeated whitespace. Combine one exact tag, pinned status and capture dates. Use UTC instants with milliseconds, from inclusive and until exclusive. Continue with next and unchanged filters even after an empty page. Only a null next ends coverage.',
+      'Search only current private memos. Match q literally across the plain text, ignoring case and repeated whitespace. Combine one exact tag, pinned status and capture dates. Dates use originalCapturedAt when present, otherwise createdAt. Use UTC instants with milliseconds, from inclusive and until exclusive. Continue with next and unchanged filters even after an empty page. Only a null next ends coverage.',
       t.Object(
         {
           q: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
@@ -48,7 +48,7 @@ export function memoTools(context: AgentContext) {
     ),
     tool(
       'knowledge_memo_read',
-      'Read a private memo. Omit revisionId to review the current version before changes. Historical revisions are for inspection only. Null Subject slots are unavailable. Pins and tags always describe the current memo.',
+      'Read a private memo. Omit revisionId to review the current version before changes. Historical revisions are for inspection only. Null Subject slots are unavailable. Pins and tags always describe the current memo. A reviewed originalCapturedAt describes the source. createdAt and savedAt describe this copy and revision.',
       t.Object({ memoId: id, revisionId: t.Optional(id) }, closed),
       async ({ memoId, revisionId }) => {
         const detail = result(await memos()({ memoId }).get({ query: revisionId ? { revisionId } : {} }));

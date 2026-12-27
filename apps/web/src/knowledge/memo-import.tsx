@@ -1,5 +1,5 @@
 import { useId, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { Check, ChevronDown, ChevronUp, FileUp, LockKeyhole } from 'lucide-react';
+import { Check, ChevronDown, ChevronUp, FileUp, LockKeyhole, Pin } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Field, FieldLabel } from '@rezics/ui/shadcn/field';
@@ -8,10 +8,11 @@ import { m } from '../paraglide/messages.js';
 import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { memoDate } from './memo-list';
+import { MemoLabels, MemoOrganizationEditor, organize, pendingTag } from './memo-organization';
 import { memoPortableLimit } from './memo-portable-format';
 import type { MemoOperations } from './memo-workspace';
 import { looseFileLimit, sourceLine, type ImportIssue, type ImportRow } from './memo-import-preview';
-import { MemoImportVisit } from './memo-import-visit';
+import { MemoImportVisit, type ImportOptions } from './memo-import-visit';
 import { knowledgeControl } from './workspace';
 
 type Props = {
@@ -32,6 +33,33 @@ function issueText(issue: ImportIssue) {
     case 'empty':
       return m.notes_import_empty();
   }
+}
+
+function ImportOption({
+  visit,
+  name,
+  label,
+  locked,
+}: {
+  visit: MemoImportVisit;
+  name: keyof ImportOptions;
+  label: string;
+  locked: boolean;
+}) {
+  const id = useId();
+  return (
+    <Field orientation="horizontal" className="w-auto items-center gap-2 pl-1">
+      <Checkbox
+        id={id}
+        checked={visit.snapshot().options[name]}
+        disabled={locked}
+        onCheckedChange={(value) => visit.option(name, value)}
+      />
+      <FieldLabel htmlFor={id} className="min-h-11 cursor-pointer font-normal">
+        {label}
+      </FieldLabel>
+    </Field>
+  );
 }
 
 function ReviewedRow({
@@ -57,6 +85,14 @@ function ReviewedRow({
   const state = visit.snapshot();
   const result = state.results.get(row.number);
   const saved = result === 'saved';
+  const copy = visit.copy(row);
+  const edit = state.edits.get(row.number);
+  const labels = saved
+    ? copy.organization
+    : copy.organization === null
+      ? edit?.draft
+      : (copy.organization ?? row.organization);
+  const date = saved ? copy.originalCapturedAt : row.created;
   const match = row.duplicate ?? row.repeatedBy;
   const warnings = [
     row.issue && issueText(row.issue),
@@ -66,6 +102,10 @@ function ReviewedRow({
     row.reply && m.notes_import_comment(),
     row.attachment && m.notes_import_attachment(),
     row.literal && m.notes_import_literal(),
+    !saved && row.invalidDate && m.notes_import_bad_date(),
+    !saved && row.invalidPin && m.notes_import_bad_pin(),
+    !saved && !open && row.omittedTags && m.notes_import_tag_skips({ count: row.omittedTags.count }),
+    !open && copy.organization === null && m.notes_workspace_tag_error(),
   ].filter(Boolean);
   const Icon = open ? ChevronUp : ChevronDown;
   const choice = (
@@ -77,13 +117,39 @@ function ReviewedRow({
       )}
       <span className="block text-xs font-normal text-muted-foreground">
         {row.number}. <bdi>{row.name}</bdi>
-        {row.created && (
+        {date && (
           <>
             {' '}
-            · <time dateTime={row.created}>{memoDate(row.created, locale)}</time>
+            ·{' '}
+            <time className={copy.originalCapturedAt ? 'font-medium text-foreground' : undefined} dateTime={date}>
+              {m.notes_original_date({ date: memoDate(date, locale) })}
+            </time>
           </>
         )}
       </span>
+      {!open && labels && (labels.pinned || labels.tags.length > 0) && (
+        <span className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+          {labels.pinned && (
+            <Pin
+              aria-label={m.notes_workspace_pinned()}
+              className={copy.organization ? 'size-3.5 fill-current text-primary' : 'size-3.5'}
+            />
+          )}
+          {labels.tags.slice(0, 2).map((label) => (
+            <bdi
+              className={
+                copy.organization
+                  ? 'max-w-32 truncate rounded-md bg-muted px-1.5 py-0.5 text-foreground'
+                  : 'max-w-32 truncate'
+              }
+              key={label}
+            >
+              {label}
+            </bdi>
+          ))}
+          {labels.tags.length > 2 && <span>+{labels.tags.length - 2}</span>}
+        </span>
+      )}
       {warnings.length > 0 && <span className="block text-xs font-normal leading-relaxed">{warnings.join(' · ')}</span>}
     </span>
   );
@@ -140,15 +206,55 @@ function ReviewedRow({
         )
       )}
       {open && row.preview && (
-        <div className="mb-2 min-w-0 space-y-3 rounded-lg bg-muted/50 p-3">
-          {row.updated && row.updated !== row.created && (
-            <p className="text-xs text-muted-foreground">
-              {m.notes_import_updated({ date: memoDate(row.updated, locale) })}
+        <div
+          className="mb-2 min-w-0 space-y-3 rounded-lg bg-muted/50 p-3"
+          onFocus={(event) => {
+            // Removing a tag can move the newly enabled field underneath the sticky save bar.
+            const field = event.target;
+            if (field instanceof HTMLInputElement)
+              requestAnimationFrame(() => {
+                if (field === document.activeElement) field.scrollIntoView({ block: 'nearest' });
+              });
+          }}
+        >
+          {!saved && (row.recorded || (row.updated && row.updated !== row.created)) && (
+            <p className="text-xs leading-relaxed text-muted-foreground">
+              {[
+                row.recorded && m.notes_export_created({ date: memoDate(row.recorded, locale) }),
+                row.updated &&
+                  row.updated !== row.created &&
+                  m.notes_import_updated({ date: memoDate(row.updated, locale) }),
+              ]
+                .filter(Boolean)
+                .join(' · ')}
             </p>
+          )}
+          {!saved && row.organization && state.options.organization ? (
+            <MemoOrganizationEditor
+              value={edit?.draft ?? organize(row.organization)}
+              changed={!!edit}
+              disabled={locked}
+              update={(draft) => visit.edit(row, draft, pendingTag(draft))}
+            />
+          ) : labels ? (
+            <MemoLabels value={labels} />
+          ) : null}
+          {!saved && (row.omittedTags || row.invalidPin) && (
+            <div className="space-y-1 text-xs text-muted-foreground">
+              {row.omittedTags && (
+                <p>
+                  {m.notes_import_tag_skips({ count: row.omittedTags.count })}
+                  {row.omittedTags.examples.map((tag, index) => (
+                    <bdi key={index}> · {tag}</bdi>
+                  ))}
+                </p>
+              )}
+              {!state.options.organization && <p>{m.notes_import_repair()}</p>}
+            </div>
           )}
           <div className="max-h-[40dvh] min-w-0 overflow-auto" tabIndex={0}>
             <DocumentBody document={row.preview.body} locale={locale} />
-            {(saved ? state.sourceSaved.has(row.number) : state.includeSource) && (
+            {copy.source && (
               <p className="mt-3">
                 <bdi>{sourceLine(row)}</bdi>
               </p>
@@ -168,14 +274,16 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
   const input = useRef<HTMLInputElement>(null);
   const pick = useRef<HTMLButtonElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const sourceId = useId();
-  const saved = [...state.results.values()].filter((result) => result === 'saved').length;
+  const saved = state.saved.size;
   const pendingRow = [...state.results].find(([, result]) => result === 'uncertain')?.[0];
   const uncertain = pendingRow !== undefined;
   const saving = working === 'saving' || working === 'stopping';
   const locked = !!working || uncertain;
-  const remaining = review?.rows.some((row) => row.preview && state.results.get(row.number) !== 'saved');
-  const protectedNow = locked || state.selected.size > 0 || (!saved && !!remaining);
+  const unsaved = review?.rows.filter((row) => row.preview && !state.saved.has(row.number)) ?? [];
+  const remaining = unsaved.length > 0;
+  const metadata = unsaved.some((row) => row.organization);
+  const changed = state.selected.size > 0 || state.edits.size > 0;
+  const protectedNow = locked || changed || (!saved && !!remaining);
   const clear = () => {
     visit.clear();
     setOpened(undefined);
@@ -259,6 +367,7 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
 
   const rows = visit.visible();
   const selected = rows.filter((row) => state.selected.has(row.number));
+  const invalid = selected.find((row) => visit.copy(row).organization === null);
   // Manually saving a later duplicate also removes its first occurrence from bulk selection.
   const savedGroups = new Set(
     review.rows.filter((row) => state.results.get(row.number) === 'saved').map((row) => row.duplicate ?? row.number),
@@ -282,27 +391,23 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
           variant="ghost"
           className={knowledgeControl}
           disabled={!!working}
-          onClick={() => (uncertain || state.selected.size ? requestDiscard(clear) : clear())}
+          onClick={() => (uncertain || changed ? requestDiscard(clear) : clear())}
         >
           {m.notes_import_clear()}
         </Button>
       </div>
       {review.incomplete && <p role="alert">{m.notes_import_incomplete()}</p>}
       {remaining && <p className="text-sm">{m.notes_import_private()}</p>}
-      {review.metadata && <p className="text-xs leading-relaxed text-muted-foreground">{m.notes_import_metadata()}</p>}
+      {metadata && <p className="text-xs leading-relaxed text-muted-foreground">{m.notes_import_metadata()}</p>}
       {remaining && (
-        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <Field orientation="horizontal" className="w-auto flex-1 basis-72 items-center gap-3 pl-1">
-            <Checkbox
-              id={sourceId}
-              checked={state.includeSource}
-              disabled={locked}
-              onCheckedChange={(value) => visit.includeSource(value)}
-            />
-            <FieldLabel htmlFor={sourceId} className="min-h-11 cursor-pointer font-normal">
-              {m.notes_import_source()}
-            </FieldLabel>
-          </Field>
+        <div className="flex flex-wrap items-center gap-x-4">
+          {metadata && (
+            <ImportOption visit={visit} name="organization" label={m.notes_import_organization()} locked={locked} />
+          )}
+          {unsaved.some((row) => row.created) && (
+            <ImportOption visit={visit} name="dates" label={m.notes_import_dates()} locked={locked} />
+          )}
+          <ImportOption visit={visit} name="source" label={m.notes_import_source()} locked={locked} />
           {operations.can('list') &&
             (recent && recent !== 'failed' ? (
               <p role="status" className="min-w-0 flex-1 basis-64 text-xs text-muted-foreground">
@@ -324,7 +429,7 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
             ))}
         </div>
       )}
-      <ol className="min-w-0 divide-y divide-border border-t border-border [&_button]:scroll-mb-28 [&_[tabindex]]:scroll-mb-28">
+      <ol className="min-w-0 divide-y divide-border border-t border-border [&_button]:scroll-mb-28 [&_input]:scroll-mb-28 [&_[tabindex]]:scroll-mb-28">
         {rows.map((row) => (
           <ReviewedRow
             key={row.number}
@@ -380,7 +485,7 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
               <Button
                 type="button"
                 className={knowledgeControl + ' ml-auto'}
-                disabled={!!working || (!uncertain && !selected.length)}
+                disabled={!!working || !!invalid || (!uncertain && !selected.length)}
                 onClick={() => void visit.save(onImported)}
               >
                 <LockKeyhole aria-hidden />
@@ -388,6 +493,7 @@ export function MemoImport({ operations, locale, onImported, onBusyChange }: Pro
               </Button>
             )}
           </div>
+          {invalid && <p role="alert">{m.notes_import_check_tags({ number: invalid.number })}</p>}
           {uncertain && <p role="alert">{m.notes_import_uncertain({ number: pendingRow })}</p>}
           {(state.stopped || working === 'stopping') && <p role="status">{m.notes_import_stopped()}</p>}
         </footer>

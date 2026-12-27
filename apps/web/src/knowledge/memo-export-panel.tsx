@@ -16,7 +16,7 @@ import {
   type MemoExportReview,
   type MemoSelection,
 } from './memo-export';
-import { memoDate, MemoRows } from './memo-list';
+import { MemoCaptureTimes, memoDate, MemoRows } from './memo-list';
 import { memoPortableLimit } from './memo-portable-format';
 import type { MemoOperations } from './memo-workspace';
 import { knowledgeControl, KnowledgeDetails } from './workspace';
@@ -32,9 +32,9 @@ type Action = 'review' | 'download' | 'copy' | 'reveal' | 'spoilers';
 type Result = 'requested' | 'copied' | 'copy-failed' | 'blocked' | 'revealed';
 
 function choose(row: MemoDetail | MemoSummary): MemoSelection {
-  const { memoId, revisionId, versionId, savedAt, createdAt } = row;
+  const { memoId, revisionId, versionId, savedAt, createdAt, originalCapturedAt } = row;
   const excerpt = 'excerpt' in row ? row.excerpt : documentTextWithoutSpoilers(row.body).slice(0, 160);
-  return { memoId, revisionId, versionId, savedAt, createdAt, excerpt };
+  return { memoId, revisionId, versionId, savedAt, createdAt, originalCapturedAt, excerpt };
 }
 
 function ChosenMemos({
@@ -62,10 +62,16 @@ function ChosenMemos({
               <bdi>{item.excerpt || m.knowledge_memo_body()}</bdi>{' '}
               {matches && <span className="font-mono text-xs">{shortenIdentifier(item.memoId, matches)}</span>}
               <p className="mt-1 text-xs text-muted-foreground">
-                <time dateTime={item.createdAt}>
-                  {m.notes_export_created({ date: memoDate(item.createdAt, locale) })}
-                </time>
-                {' · '}
+                {item.originalCapturedAt ? (
+                  <MemoCaptureTimes memo={item} locale={locale} />
+                ) : (
+                  <>
+                    <time dateTime={item.createdAt}>
+                      {m.notes_export_created({ date: memoDate(item.createdAt, locale) })}
+                    </time>
+                    {' · '}
+                  </>
+                )}
                 <time dateTime={item.savedAt}>{m.notes_export_saved({ date: memoDate(item.savedAt, locale) })}</time>
               </p>
             </div>
@@ -183,6 +189,7 @@ function FileReview({
           </Button>
         )}
       </div>
+      {selection}
       <div className="grid min-w-0 items-start gap-4 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] md:gap-6">
         <div className="min-w-0 space-y-2">
           {file ? (
@@ -240,7 +247,6 @@ function FileReview({
           <p>{m.notes_export_privacy()}</p>
         </div>
       </div>
-      {selection}
       <div className="sticky -bottom-4 flex flex-wrap gap-2 bg-popover py-1 md:static">
         <Button
           type="button"

@@ -1,5 +1,5 @@
 import { documentText, normalizeDocument, type DocumentNode, type DocumentSnapshot } from '@rezics/document';
-import type { MemoDetail, MemoReceipt } from './memo';
+import type { MemoCapture, MemoDetail, MemoReceipt } from './memo';
 import type { MemoOperations } from './memo-workspace';
 import {
   memoPortableBytes,
@@ -9,7 +9,7 @@ import {
   type PortableMemos,
 } from './memo-portable-format';
 
-export type MemoSelection = MemoReceipt & { excerpt: string; createdAt: string; savedAt: string };
+export type MemoSelection = MemoReceipt & MemoCapture & { excerpt: string; savedAt: string };
 export type MemoExportFormat = 'txt' | 'json';
 export type MemoExportFile = { content: string; bytes: number; filename: string; mediaType: string };
 export type MemoExportReview = {
@@ -42,10 +42,20 @@ function portableBody(source: DocumentSnapshot, review: MemoExportReview) {
 }
 
 function project(detail: MemoDetail, review: MemoExportReview): PortableMemo {
-  const { memoId, revisionId, versionId, createdAt, savedAt, tags, pinned } = detail;
+  const { memoId, revisionId, versionId, createdAt, originalCapturedAt, savedAt, tags, pinned } = detail;
   review.omitted.subjects += detail.links.length;
   const body = portableBody(detail.body, review);
-  return { memoId, revisionId, versionId, createdAt, savedAt, tags, pinned, body };
+  return {
+    memoId,
+    revisionId,
+    versionId,
+    createdAt,
+    ...(originalCapturedAt ? { originalCapturedAt } : {}),
+    savedAt,
+    tags,
+    pinned,
+    body,
+  };
 }
 
 /** A single pass over selected active heads. Re-run on every disclosure, including a retry after a blocked save. */
@@ -87,6 +97,7 @@ export async function readMemoExport(
         detail.revisionId !== expected.revisionId ||
         detail.versionId !== expected.versionId ||
         detail.createdAt !== expected.createdAt ||
+        detail.originalCapturedAt !== expected.originalCapturedAt ||
         detail.savedAt !== expected.savedAt
       )
         return { reason: 'changed', index };

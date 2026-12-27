@@ -1,5 +1,6 @@
 import { documentText } from '@rezics/document';
-import type { MemoIntent, MemoOutcome } from './memo';
+import type { MemoIntent, MemoOrganization, MemoOutcome } from './memo';
+import type { OrganizationDraft } from './memo-organization';
 import type { MemoOperations } from './memo-workspace';
 import {
   importBody,
@@ -12,15 +13,23 @@ import {
 import { memoPortableLimit } from './memo-portable-format';
 
 type Result = 'saved' | 'rejected' | 'unavailable' | 'limit' | 'uncertain';
+export type ImportOptions = { source: boolean; organization: boolean; dates: boolean };
+type Edit = { draft: OrganizationDraft; organization: MemoOrganization | null };
+type Copy = {
+  source: boolean;
+  organization?: MemoOrganization | null;
+  originalCapturedAt?: string;
+};
 type State = {
   review?: ImportReview;
   issue?: ImportIssue;
   working?: 'reading' | 'comparing' | 'saving' | 'stopping' | undefined;
   recent?: { checked: number; matches: ReadonlySet<number> } | 'failed';
-  sourceSaved: ReadonlySet<number>;
+  saved: ReadonlyMap<number, Copy>;
+  edits: ReadonlyMap<number, Edit>;
   selected: ReadonlySet<number>;
   results: ReadonlyMap<number, Result>;
-  includeSource: boolean;
+  options: ImportOptions;
   current?: number | undefined;
   stopped?: boolean;
   page: number;
@@ -28,9 +37,10 @@ type State = {
 const empty = (): State => ({
   page: 1,
   selected: new Set(),
-  sourceSaved: new Set(),
+  saved: new Map(),
+  edits: new Map(),
   results: new Map(),
-  includeSource: false,
+  options: { source: false, organization: false, dates: false },
 });
 type Access = Pick<MemoOperations, 'current' | 'can' | 'read' | 'prepare' | 'write'>;
 type Retry = { row: ImportRow; intent: MemoIntent };
@@ -122,8 +132,33 @@ export class MemoImportVisit {
     const start = (this.value.page - 1) * memoPortableLimit;
     return this.value.review?.rows.slice(start, start + memoPortableLimit) ?? [];
   }
-  includeSource(value: boolean) {
-    if (this.editable()) this.publish({ includeSource: value });
+  option(name: keyof ImportOptions, value: boolean) {
+    if (this.editable()) this.publish({ options: { ...this.value.options, [name]: value } });
+  }
+  edit(row: ImportRow, draft: OrganizationDraft, pending: string | null) {
+    if (!this.editable() || !this.value.options.organization || !row.organization || this.value.saved.has(row.number))
+      return;
+    // As in the main editor, Save includes a valid tag still in the input.
+    const organization =
+      pending === null
+        ? null
+        : {
+            pinned: draft.pinned,
+            tags: pending ? [...draft.tags, pending] : draft.tags,
+          };
+    this.publish({ edits: new Map(this.value.edits).set(row.number, { draft, organization }) });
+  }
+  copy(row: ImportRow): Copy {
+    const { options, saved, edits } = this.value;
+    const completed = saved.get(row.number);
+    if (completed) return completed;
+    const copy: Copy = { source: options.source };
+    if (options.dates && row.created) copy.originalCapturedAt = new Date(row.created).toISOString();
+    if (options.organization && row.organization) {
+      const edit = edits.get(row.number);
+      copy.organization = edit ? edit.organization : row.organization;
+    }
+    return copy;
   }
   select(rows: ImportRow[], checked: boolean) {
     if (!this.editable()) return;
@@ -144,9 +179,12 @@ export class MemoImportVisit {
   private finish(row: ImportRow, state: Result) {
     const selected = new Set(this.value.selected);
     if (state !== 'unavailable') selected.delete(row.number);
-    const sourceSaved = new Set(this.value.sourceSaved);
-    if (state === 'saved' && this.value.includeSource) sourceSaved.add(row.number);
-    this.publish({ selected, sourceSaved, results: new Map(this.value.results).set(row.number, state) });
+    const results = new Map(this.value.results).set(row.number, state);
+    if (state !== 'saved') return this.publish({ selected, results });
+    const saved = new Map(this.value.saved).set(row.number, this.copy(row));
+    const edits = new Map(this.value.edits);
+    edits.delete(row.number);
+    this.publish({ selected, results, saved, edits });
   }
 
   /** One explicit page, one submitted command at a time. Stop never discards a late acknowledgement. */
@@ -154,7 +192,7 @@ export class MemoImportVisit {
     if (this.job || !this.value.review || !this.active()) return;
     const previous = this.retry;
     const rows = previous ? [previous.row] : this.visible().filter((row) => this.value.selected.has(row.number));
-    if (!rows.length) return;
+    if (!rows.length || rows.some((row) => this.copy(row).organization === null)) return;
     const job = new AbortController();
     this.job = job;
     let changed = false;
@@ -164,9 +202,10 @@ export class MemoImportVisit {
       this.publish({ current: row.number });
       let intent = previous?.intent;
       if (!intent) {
+        const { source, organization, originalCapturedAt } = this.copy(row);
         let body;
         try {
-          body = importBody(row, this.value.includeSource);
+          body = importBody(row, source);
         } catch {
           this.finish(row, 'limit');
           continue;
@@ -179,7 +218,12 @@ export class MemoImportVisit {
           break;
         }
         intent = {
-          change: { kind: 'create', body },
+          change: {
+            kind: 'create',
+            body,
+            ...organization,
+            ...(originalCapturedAt ? { originalCapturedAt } : {}),
+          },
           binding: { ...prepared.binding, idempotencyKey: crypto.randomUUID() },
         };
       }

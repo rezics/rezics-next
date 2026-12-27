@@ -28,6 +28,16 @@ write emits one owner-associated change with an empty payload. Read the memo aga
 A fresh edit locks and compares the current version. On 412, keep the draft and reload before choosing a new
 basis. A trash and restore cycle invalidates a pending edit even when the text has stayed the same.
 
+Only creation accepts `originalCapturedAt`. Send it for a reviewed private import as a valid UTC instant
+with milliseconds (`YYYY-MM-DDTHH:mm:ss.sssZ`, year 0001 or later). Omit it for ordinary capture.
+[Creation](memos/create.sql) rejects a future instant against the authoritative command time. The date
+participates in the request digest. A retry keeps the same date and key. The receipt contains no date.
+
+Active and trashed summaries and current and exact reads return the nullable original date alongside
+`createdAt`, the time this account created the copy. The original is the owner's claim. It confers no
+authority and never changes `savedAt`, revision order, deletion deadlines or erasure. A later edit,
+link, label change or restore keeps the same capture instant.
+
 Each revision stores up to 16 distinct original Subject IDs in order. Add with `{add: subjectId}` or remove
 by zero-based position with `{remove: index}`. [Disclosure](memos/authority.ts) checks both the original
 and the currently released terminal. A missing, hidden or changed mapping yields a null slot on read.
@@ -71,7 +81,11 @@ uses the same private operation. Select any combination of the following fields.
 | `limit`, `cursor` | Same page limits as the ordinary list. Resume with the same filters, order, account, client and page size. |
 
 The [reader](memos/search.ts) takes one repeatable-read snapshot after preparing account authority. The first
-statement seeks the account's active capture, pin or tag index within the requested date range. A pin combined
+statement seeks the account's active capture, pin or tag index within the requested date range. All three
+use `captured_at`, the stored `COALESCE(original_captured_at, created_at)` on the head, copied to each
+active tag on creation, retagging or restore. This puts a newly imported October memo in the October range
+even when millions of later captures precede it. Active lists and searches use the same key for ordering
+and continuation. No per-request reordering or extra pass is needed. A pin combined
 with a tag is checked inside the bounded tag window. A text query or this intersection examines up to 128 keys
 and one lookahead. A direct range takes the requested limit and one lookahead. Size probes use the keyed active
 head. Admit a contiguous prefix with at most 4 MiB of normalized text for comparison. The [second statement](memos/search-page.sql)

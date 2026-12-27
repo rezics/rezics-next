@@ -10,6 +10,10 @@ CREATE TABLE content.knowledge_memo (
         CHECK (cardinality(tags) <= 12 AND array_position(tags, NULL) IS NULL),
     folded_text text COLLATE "C" NOT NULL CHECK (octet_length(folded_text) BETWEEN 1 AND 4194304),
     created_at timestamptz NOT NULL CHECK (isfinite(created_at)),
+    original_captured_at timestamptz CHECK (
+        original_captured_at >= '0001-01-01T00:00:00Z'::timestamptz AND original_captured_at <= created_at
+    ),
+    captured_at timestamptz GENERATED ALWAYS AS (COALESCE(original_captured_at, created_at)) STORED NOT NULL,
     deleted_at timestamptz CHECK (isfinite(deleted_at)),
     purge_order uuid NOT NULL DEFAULT gen_random_uuid(),
     purge_started_at timestamptz CHECK (isfinite(purge_started_at)),
@@ -28,12 +32,12 @@ CREATE TABLE content.knowledge_memo_tag (
     slot smallint NOT NULL CHECK (slot BETWEEN 1 AND 12),
     owner_account_id uuid NOT NULL,
     tag_key text COLLATE "C" NOT NULL CHECK (char_length(tag_key) BETWEEN 1 AND 96),
-    created_at timestamptz NOT NULL,
+    captured_at timestamptz NOT NULL,
     PRIMARY KEY (route, memo_id, slot),
     FOREIGN KEY (route, memo_id) REFERENCES content.knowledge_memo (route, memo_id) ON DELETE CASCADE
 );
 CREATE UNIQUE INDEX knowledge_memo_tag_capture
-    ON content.knowledge_memo_tag (route, owner_account_id, tag_key, created_at DESC, memo_id DESC);
+    ON content.knowledge_memo_tag (route, owner_account_id, tag_key, captured_at DESC, memo_id DESC);
 
 CREATE TABLE content.knowledge_memo_revision (
     route integer NOT NULL,
@@ -56,9 +60,9 @@ ALTER TABLE content.knowledge_memo ADD CONSTRAINT knowledge_memo_head_fk
 
 CREATE INDEX knowledge_memo_owner ON content.knowledge_memo (route, owner_account_id, memo_id);
 CREATE INDEX knowledge_memo_unheld ON content.knowledge_memo (route, owner_account_id, memo_id) WHERE NOT legal_hold;
-CREATE INDEX knowledge_memo_active ON content.knowledge_memo (route, owner_account_id, created_at DESC, memo_id DESC)
+CREATE INDEX knowledge_memo_active ON content.knowledge_memo (route, owner_account_id, captured_at DESC, memo_id DESC)
     WHERE deleted_at IS NULL AND purge_started_at IS NULL;
-CREATE INDEX knowledge_memo_pin ON content.knowledge_memo (route, owner_account_id, pinned, created_at DESC, memo_id DESC)
+CREATE INDEX knowledge_memo_pin ON content.knowledge_memo (route, owner_account_id, pinned, captured_at DESC, memo_id DESC)
     WHERE deleted_at IS NULL AND purge_started_at IS NULL;
 CREATE INDEX knowledge_memo_trash ON content.knowledge_memo (route, owner_account_id, deleted_at DESC, memo_id DESC)
     WHERE deleted_at IS NOT NULL AND purge_started_at IS NULL;

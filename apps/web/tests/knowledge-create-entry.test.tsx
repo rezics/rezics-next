@@ -132,6 +132,7 @@ test.each([viewer, '0192f3a0-6c1e-7b2a-9d4e-000000000091'])(
                 revisionId: crypto.randomUUID(),
                 versionId: crypto.randomUUID(),
                 createdAt: time,
+                originalCapturedAt: null,
                 savedAt: time,
                 deletedAt: null,
                 restoreUntil: null,

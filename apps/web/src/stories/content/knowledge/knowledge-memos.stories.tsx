@@ -89,7 +89,7 @@ export const Archive: Story = {
     docs: {
       description: {
         story:
-          'Search for postscript. Continue past the first empty window to a match beyond the excerpt, or filter by Sketches to reach that same memo.',
+          'Search for postscript. Continue past the first empty window to a match beyond the excerpt, or filter by Sketches or October 2025. Open the imported memo to compare the original date with its later arrival and saved revision.',
       },
     },
   },

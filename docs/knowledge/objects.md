@@ -34,6 +34,11 @@ A signed-in person can save one line from Notes without choosing a title, notebo
 shows the original capture date and an excerpt of the current text. Editing or linking keeps that date.
 Opening an older save shows the text and links from that save under current permissions.
 
+When importing a private copy, you can keep the original date after review. Use that date to find the
+memo in the timeline or a date range. Open it to see both the original date and when you imported it.
+If you leave out the original date, the timeline uses the creation time of the new copy. The account's
+revision history starts when you save that copy.
+
 Pin work you want to revisit or give it personal labels. Pins and labels apply to the memo across saves.
 Changing them leaves the writing history and the original capture time intact. Combine a label, pinned status
 and capture dates to narrow the list. Read oldest or newest first.

@@ -50,12 +50,22 @@ returns to its original capture date.
 
 ## Move selected writing
 
-Save any current edits before opening **Import & export**. Review local
-text, Markdown, Memos or Notes JSON files before creating new private copies.
-For a download, select up to ten memos and check the preview. JSON includes
-dates, IDs, tags and pin state. Importing it creates new memos with fresh
-dates and no tags or pins. Subject links and previous revisions stay out
-of the file. Protect the downloaded text, including any URLs you typed.
+Save any current edits before opening **Import & export**. For a download,
+select up to ten memos. Choose **JSON** to keep them separate with
+formatting, dates, IDs, tags and pins. Subject links and previous revisions
+stay out of the file. Protect the download, including any URLs you typed.
+
+Choose **Import files** to review text, Markdown, Memos or Notes JSON on this
+device. Expand each entry to check its contents. For Memos and Notes JSON,
+you can choose **Keep tags and pins** and edit them before saving. Check
+which source tags were skipped. To replace a tag when all 12 slots are full,
+open **Tags**, remove one and enter the replacement.
+
+Choose **Use original dates** to find copies by their original capture dates.
+Otherwise the timeline uses the import date, as it does for entries without
+a usable date. Appending the filename and date adds a line to the text.
+Select the entries you want and choose **Save page**. Each becomes a new
+private memo with its own history. Check the results before continuing.
 
 ## Write in a notebook
 
@@ -69,6 +79,27 @@ and its history remain yours alone.
 Choose **Your notebooks** to browse by Subject. You can also start on a
 character’s page. When you come from a chapter, choose the Subject and
 destination, then decide whether to insert the chapter link.
+
+### Bring a Markdown page into a notebook
+
+In a new note with an empty body, choose **Import Markdown**. Select up to ten
+UTF-8 `.md` or `.markdown` files of up to 1 MiB and 10,000 lines each. Check the
+file number and opening words when two pages have the same name. Open one page
+and review it on your device. **Back** returns to the same selection.
+
+**Formatted text** keeps ordinary headings, emphasis, lists, quotes and code.
+The first plain level-one heading can become the title. Otherwise the file name
+supplies it. A title you already typed stays in place. Link labels and image
+descriptions can remain, but link destinations and image files are left out.
+Check **View original Markdown** for paths you may need later.
+
+**Markdown as text** keeps the source, including private addresses and file paths.
+This is the fallback for pages over 128 KiB and unsupported formats such as
+reference links or pipe tables. Split the page if it exceeds the editor limit.
+
+Choose **Insert into draft**, edit the note, then **Confirm location** and **Save**.
+If someone shared the notebook, choose **Change location** to keep writing in
+another unshared notebook. Anyone granted access later can read the saved note.
 
 ## Follow the evidence
 

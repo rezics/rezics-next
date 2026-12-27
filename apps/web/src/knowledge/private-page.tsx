@@ -1,3 +1,4 @@
+import { ImportNotebookPage } from './notebook-page-import';
 import { InsertSavedMemo } from './memo-insert';
 import { useNotebookMemoReader, type NotebookMemoReader } from './memo-source';
 import { knowledgeEditorLabels } from './editor-labels';
@@ -2007,8 +2008,9 @@ function PrivateKnowledgeEditor({
     ];
     const writing = !!(binding && (fixedNotebookId || notebookReceipt || selectedNotebook || requireUnshared));
     const blank = documentDraft.body.doc.content;
-    const canStartFromMemo =
-      access.memoReader &&
+    const canStartFromSource =
+      binding &&
+      access.read === 'available' &&
       !requireUnshared &&
       !access.collaborationRole &&
       !documentDraft.references.length &&
@@ -2020,6 +2022,28 @@ function PrivateKnowledgeEditor({
       !documentReceipt &&
       canCreateDocument &&
       preparationState === 'ready';
+    function insertWriting(body: DocumentSnapshot, source: 'memo' | 'page', title = documentDraft.title) {
+      if (
+        !canStartFromSource ||
+        !saveLocation ||
+        !active.current ||
+        (source === 'memo' && !access.memoReader?.current()) ||
+        !binding ||
+        binding.viewer !== access.viewer ||
+        binding.csrfToken !== access.csrfToken ||
+        documentDraftRef.current !== documentDraft ||
+        editorPendingRef.current ||
+        commandInFlight.current ||
+        documentIntentRef.current
+      )
+        return;
+      inserted.current = true;
+      // The memo picker confirms its destination. A local file needs a separate review in the editor.
+      setReviewedLocation(source === 'memo' ? saveLocation : null);
+      setRequireUnshared(true);
+      setDocumentDraft({ ...documentDraft, body, title });
+      setEditorGeneration((value) => value + 1);
+    }
     const changeable = canChooseExisting || access.createNotebook === 'available';
     const audienceNotice = requireUnshared && (
       <div className="space-y-2 text-sm">
@@ -2501,35 +2525,26 @@ function PrivateKnowledgeEditor({
               ) : null}
             </>
           )}
-          {canStartFromMemo && saveLocation && access.memoReader && (
-            <InsertSavedMemo
-              key={JSON.stringify([access.memoReader.key, saveLocation])}
-              locale={locale}
-              reader={access.memoReader}
-              destination={saveLocation}
-              detail={selectedNotebook?.detail}
-              subjectIds={subjectIds}
-              retire={retire}
-              insert={(body) => {
-                if (
-                  !active.current ||
-                  !access.memoReader?.current() ||
-                  !binding ||
-                  binding.viewer !== access.viewer ||
-                  binding.csrfToken !== access.csrfToken ||
-                  documentDraftRef.current !== documentDraft ||
-                  editorPendingRef.current ||
-                  commandInFlight.current ||
-                  documentIntentRef.current
-                )
-                  return;
-                inserted.current = true;
-                setReviewedLocation(saveLocation);
-                setRequireUnshared(true);
-                setDocumentDraft({ ...documentDraft, body });
-                setEditorGeneration((value) => value + 1);
-              }}
-            />
+          {canStartFromSource && saveLocation && (
+            <div className="flex min-w-0 flex-wrap gap-2" key={JSON.stringify([saveLocation, documentDraft.title])}>
+              {access.memoReader && (
+                <InsertSavedMemo
+                  key={access.memoReader.key}
+                  locale={locale}
+                  reader={access.memoReader}
+                  destination={saveLocation}
+                  detail={selectedNotebook?.detail}
+                  subjectIds={subjectIds}
+                  retire={retire}
+                  insert={(body) => insertWriting(body, 'memo')}
+                />
+              )}
+              <ImportNotebookPage
+                locale={locale}
+                existingTitle={documentDraft.title === copy.documentTitle ? undefined : documentDraft.title}
+                insert={(body, title) => insertWriting(body, 'page', title)}
+              />
+            </div>
           )}
           {audienceNotice}
           {writing && documentForm}
