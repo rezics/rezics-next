@@ -21,7 +21,13 @@ import {
 } from './realm-subject-candidates.ts';
 import { createRealmSubjectCensus } from './realm-subject-census.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
+import { withBoundedCommandConnection } from '../database/pool.ts';
+import acknowledge from './realm-subject-acknowledge.sql';
 import maintenanceRead from './realm-subject-maintenance.sql';
+import owner from './realm-subject-owner.sql';
+import repair from './realm-subject-repair.sql';
+import retire from './realm-subject-retire.sql';
+import settle from './realm-subject-settle.sql';
 import type { RealmSubjectCoverage, RealmSubjectMaintenance } from './realm-subject-source.ts';
 import { createRealmSubjectScope, type RealmSubjectScopeChange } from './realm-subject-scope.ts';
 import type { Effect } from '../events/effects.ts';
@@ -113,6 +119,8 @@ type Source = CandidateVersion &
     transactionId: string | null;
   }>;
 type ThreadState = Readonly<{
+  ticket: string | null;
+  placement: string | null;
   realm: string | null;
   createdAt: string;
   publishedAt: string | null;
@@ -286,6 +294,8 @@ async function readThreadState(pool: Pool, thread: string, deadline: number): Pr
     rows: (
       await client.query<{
         thread: string;
+        ticket: string | null;
+        placement: string | null;
         createdAt: string;
         publishedAt: string | null;
         opening: string | null;
@@ -301,12 +311,14 @@ async function readThreadState(pool: Pool, thread: string, deadline: number): Pr
         revision_availability: string | null;
       }>(
         `SELECT t.thread_id AS thread,t.first_post_id AS opening,t.board_id AS board,t.kind,
+        work.ticket, (SELECT generation FROM core.partition_coverage WHERE singleton) AS placement,
         to_char(t.created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "createdAt",
         to_char(t.published_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "publishedAt",
         t.visibility AS thread_visibility,t.availability AS thread_availability,
         p.visibility AS post_visibility,p.availability AS post_availability,p.deleted_at::text AS post_deleted_at,
         r.revision_id AS revision,r.subject_ids AS subjects,r.availability AS revision_availability
        FROM content.thread t
+       LEFT JOIN content.realm_subject_pending work ON work.route=t.route AND work.thread_id=t.thread_id
        LEFT JOIN content.post p ON p.route=t.route AND p.thread_id=t.thread_id AND p.post_id=t.first_post_id
        LEFT JOIN content.revision r ON r.route=t.route AND r.thread_id=t.thread_id
          AND r.post_id=p.post_id AND r.revision_id=p.head_revision_id
@@ -331,6 +343,8 @@ async function readThreadState(pool: Pool, thread: string, deadline: number): Pr
     (row.kind === 'review' && nativeBoard.purpose === 'reviews');
   return {
     realm: nativeBoard.realm,
+    ticket: row.ticket,
+    placement: row.placement,
     thread: row.thread,
     createdAt: row.createdAt,
     publishedAt: row.publishedAt,
@@ -416,13 +430,13 @@ export async function observeRealmSubjectPopulation(
   const sweep =
     coverage?.unresolved === '0' && ancestor
       ? await realmSubjectHome(pool, 0, deadline, false, (client) =>
-          nativeSourceQuery(client, maintenanceRead, { consumer: REALM_SUBJECT_LIFECYCLE_EFFECT }),
+          nativeSourceQuery(client, maintenanceRead, { consumer: REALM_SUBJECT_LIFECYCLE_EFFECT, realm_id: realm }),
         )
       : null;
   const revision = createHash('sha256')
     .update(JSON.stringify([coverage, sweep?.generation ?? null, ancestor]))
     .digest('hex');
-  return { revision, complete: sweep?.ready === true };
+  return { revision, complete: sweep?.ready === true, populated: sweep?.populated === true };
 }
 
 /** Bounded live producer, captured-cut runner and current ancestor observation adapter. */
@@ -457,7 +471,7 @@ export function createRealmSubjectLifecycle(input: {
     }
   }
 
-  async function refreshThread(event: CloudEvent, data: Record<string, unknown>, source: Source, deadline: number) {
+  async function receiveThread(event: CloudEvent, data: Record<string, unknown>, source: Source, deadline: number) {
     const thread = await threadIdFor(pool, event, data, deadline);
     if (!thread) return;
     const native = await readThreadState(pool, thread, deadline);
@@ -466,6 +480,8 @@ export function createRealmSubjectLifecycle(input: {
       if (!source.transactionId) throw new TypeError('Realm Subject revision has no original transaction receipt');
       await verifyRevisionAnchor(pool, thread, String(data.revisionId), source.transactionId, deadline);
       if (data.itemId !== native.opening) return;
+      // Do not let a stale creation consume a later revision's removal list.
+      if (native.ticket && data.revisionId !== native.revision) return;
     }
     if ((event.type === postRestored || event.type === postErased) && data.postId !== native.opening) return;
     if (
@@ -480,9 +496,40 @@ export function createRealmSubjectLifecycle(input: {
       event.type === revisionCreated && data.itemId === native.opening && Array.isArray(data.previousSubjectIds)
         ? (data.previousSubjectIds as string[])
         : [];
-    const originals = uniqueIds([...native.subjects, ...previous]);
-    await candidates.initialize(native.realm, deadline);
-    if (!(await candidates.fence(native.realm, thread, source, deadline))) return;
+    await deliverThread(native, previous, source, deadline);
+  }
+
+  async function refreshThread(
+    native: ThreadState,
+    realm: string,
+    previous: readonly string[],
+    source: CandidateVersion,
+    deadline: number,
+  ) {
+    const thread = native.thread;
+    const route = realmSubjectRoute(realm);
+    await candidates.initialize(realm, deadline);
+    if (!(await candidates.fence(realm, thread, source, deadline))) return false;
+    // The latest event may omit an original from a superseded intermediate
+    // revision. Reconcile the active set too, without scanning old tombstones.
+    const obsolete = native.ticket
+      ? await realmSubjectHome(pool, route, deadline, false, (client) =>
+          nativeSourceQuery(client, retire, {
+            route,
+            realm_id: realm,
+            thread_id: thread,
+            subjects: [...native.subjects],
+          }),
+        )
+      : [];
+    // Current live members take priority over historical tombstones. The
+    // Thread fence already prevents a delayed baseline from recreating them.
+    const removed = new Set(obsolete.slice(0, 128).map((row) => row.original_id));
+    for (const id of previous) {
+      if (removed.size >= 128) break;
+      if (!native.subjects.includes(id)) removed.add(id);
+    }
+    const originals = uniqueIds([...native.subjects, ...removed]);
     for (const part of chunks(originals, 100)) {
       const [mappings, types] = await Promise.all([
         input.readIdentityMappings(pool, part),
@@ -493,7 +540,7 @@ export function createRealmSubjectLifecycle(input: {
       for (const [index, original] of part.entries()) {
         const { terminal, identityEpoch } = mappings[index]!;
         const candidate: RealmSubjectCandidate = {
-          realm: native.realm,
+          realm,
           original,
           terminal,
           identityEpoch,
@@ -510,6 +557,71 @@ export function createRealmSubjectLifecycle(input: {
         await candidates.write(candidate, source, 'live', deadline);
       }
     }
+    return obsolete.length < 129;
+  }
+
+  async function deliverThread(
+    native: ThreadState,
+    previous: readonly string[],
+    source: CandidateVersion,
+    deadline: number,
+  ) {
+    const { realm, ticket, placement, thread } = native;
+    if (!realm) return;
+    if (!ticket) {
+      await refreshThread(native, realm, previous, source, deadline);
+      return;
+    }
+    if (!placement) return;
+    const route = realmSubjectRoute(realm);
+    const key = {
+      route: realmSubjectRoute(thread),
+      realm_id: realm,
+      board_id: native.board,
+      thread_id: thread,
+      ticket,
+      placement,
+    };
+    const claimed = await realmSubjectHome(pool, key.route, deadline, false, (client) =>
+      nativeSourceQuery(client, owner, { ...key, realm_route: route, board_route: realmSubjectRoute(native.board) }),
+    );
+    if (!claimed) return;
+    // A recovery read and a live event can race. Fence the complete native
+    // snapshot, including changes newer than the event's outbox position.
+    const version = native.version;
+    if (!(await refreshThread(native, realm, previous, version, deadline))) return;
+    if (claimed.edited) {
+      const settled = await realmSubjectHome(pool, route, deadline, true, (client) =>
+        nativeSourceQuery(client, settle, {
+          route,
+          realm_id: realm,
+          thread_id: thread,
+          epoch: version.epoch,
+          position: BigInt(version.position),
+        }),
+      );
+      if (!settled) return;
+    } else if (!(await candidates.fence(realm, thread, version, deadline))) return;
+    await realmSubjectHome(pool, key.route, deadline, true, (client) => nativeSourceQuery(client, acknowledge, key));
+  }
+
+  /** One durable scheduling turn. A crash leaves the source key for the next pass. */
+  async function repairPage(deadline = Date.now() + 30_000) {
+    const keys = await withBoundedCommandConnection(pool, Math.min(deadline, Date.now() + 3_000), (client) =>
+      repair.run(client, {}),
+    );
+    let failures = 0;
+    for (const key of keys) {
+      const until = Math.min(deadline, Date.now() + 3_000);
+      try {
+        const native = await readThreadState(pool, key.thread_id, until);
+        if (native?.ticket) await deliverThread(native, [], native.version, until);
+      } catch {
+        // A fenced, unavailable or superseded owner cannot monopolize the page.
+        failures++;
+      }
+    }
+    return { examined: keys.length, failures };
   }
 
   async function identityPage(work: RealmSubjectIdentityWork, deadline: number): Promise<RealmSubjectIdentityPage> {
@@ -666,8 +778,8 @@ export function createRealmSubjectLifecycle(input: {
 
   const dimensions = Object.freeze({
     ...zeroScopeWork(),
-    nativeRows: 8,
-    nativePoints: 6,
+    nativeRows: 10,
+    nativePoints: 8,
     statements: 24,
     bytes: 16_384,
   }) satisfies WorkDimensions;
@@ -695,7 +807,7 @@ export function createRealmSubjectLifecycle(input: {
       const nativeId = sourceId(event, data);
       const source = await sourceAnchor(pool, event, nativeId, Date.now() + 30_000);
       // Opening candidates are sourced from the committed thread/post/revision, never the event projection.
-      if (currentThreadEvent(event)) await refreshThread(event, data, source, Date.now() + 30_000);
+      if (currentThreadEvent(event)) await receiveThread(event, data, source, Date.now() + 30_000);
       await invalidateScope(event, data, source, Date.now() + 30_000);
       if (identitySourceTypes().includes(event.type as ReturnType<typeof identitySourceTypes>[number])) {
         const isIdentityRevision = event.type === SUBJECT_MERGED || data.kind === 'identity' || data.kind === 'merge';
@@ -714,5 +826,5 @@ export function createRealmSubjectLifecycle(input: {
     },
   };
 
-  return { effect, maintenance, scope, sweep, sweepCursor, identityPage, identityKey };
+  return { effect, maintenance, scope, sweep, sweepCursor, repairPage, identityPage, identityKey };
 }

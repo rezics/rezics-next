@@ -250,6 +250,10 @@ async function registerWork(
     },
     { name: REALM_SUBJECT_IDENTITY_WORKFLOW },
   );
+  const repairRealmSubjects = DBOS.registerStep(() => realmSubject.repairPage(now() + 30_000), {
+    name: 'content.realmSubject.repair.page',
+    retriesAllowed: false,
+  });
   const realmSubjectCensusPage = DBOS.registerStep(
     async () => {
       const cursor = await realmSubject.sweepCursor(now() + 30_000);
@@ -260,6 +264,8 @@ async function registerWork(
   );
   DBOS.registerWorkflow(
     async () => {
+      // Native handoff can fail before relay admission, including after the initial census.
+      await repairRealmSubjects();
       // Sixteen route pages per invocation keep the scheduled source walk finite.
       for (let page = 0; page < 16; page++) {
         if ((await realmSubjectCensusPage()).state === 'complete') return;
