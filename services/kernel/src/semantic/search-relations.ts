@@ -1,4 +1,4 @@
-import { appendSql, correlateSql } from '../database/pg-parameters.ts';
+import { appendSql, correlateSql, sqlParameter } from '../database/pg-parameters.ts';
 import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import {
@@ -61,6 +61,7 @@ import {
 import {
   activeRelease,
   ownsActiveRelationReleaseObserver,
+  routeZeroReleasePointer,
   readBaseReleases,
   readRelease,
 } from './definition-release-read.ts';
@@ -265,7 +266,17 @@ const smallScalarPrefix = `AND NOT EXISTS (
     WHERE s.route=h.route AND s.subject_id=h.id::uuid AND s.active AND s.relation IS FALSE
     ORDER BY s.property COLLATE "C", s.slot_id, s.candidate_id OFFSET 5 LIMIT 1
   )`;
-const relationHeadersOnSnapshot = (partitionParameter: number, card = false) => `WITH owners AS MATERIALIZED (
+function relationHeadersOnSnapshot(partitionParameter: number, card?: { book: boolean; digest: string }) {
+  const eligible = card
+    ? `
+         AND o."writeState"='active' AND o."movedTo" IS NULL
+         AND h.selection_ready AND h.current_revision IS NOT NULL
+         AND h.visibility='visible' AND h.redirect IS NULL
+         AND (h."currentRelease" IS NULL OR h."currentRelease"=${card.digest})
+         ${card.book ? "AND h.type='schema:Book'" : ''}
+         ${smallScalarPrefix}`
+    : '';
+  return `WITH owners AS MATERIALIZED (
   SELECT partition_no AS "partitionNo",node,write_state AS "writeState",moved_to AS "movedTo",epoch,
          position::text AS position
   FROM core.partition WHERE partition_no=ANY($${partitionParameter}::integer[])
@@ -274,9 +285,10 @@ const relationHeadersOnSnapshot = (partitionParameter: number, card = false) => 
 )
 SELECT coalesce((SELECT jsonb_agg(to_jsonb(o)) FROM owners o),'[]'::jsonb) AS owners,
        coalesce((SELECT jsonb_agg(to_jsonb(h)) FROM headers h JOIN owners o
-         ON o."partitionNo"=(h.route >> 4) AND o."writeState"<>'moved'${card ? ' ' + smallScalarPrefix : ''}),'[]'::jsonb) AS subjects`;
+         ON o."partitionNo"=(h.route >> 4) AND o."writeState"<>'moved'${eligible}),'[]'::jsonb) AS subjects`;
+}
 
-type RelationHeaderRows = {
+export type RelationHeaderRows = {
   owners: (Omit<Partition, 'position'> & { position: string })[];
   subjects: SourceSubject[];
 };
@@ -289,25 +301,81 @@ function relationHeaderOperands(subjects: readonly { id: string; route: number }
   });
 }
 
+/** Use the original ordered stream and its native codec. A stale warm pointer emits
+ * only a refusal. The target read uses the pointer already proved in this transaction. */
+export async function readTitleCardStream(
+  client: PoolClient,
+  keys: readonly { id: string; route: number }[],
+  properties: readonly string[],
+  limit: number,
+  activation: ReleaseActivation,
+  phase: 'warm' | 'cold' | 'targets',
+  charge: CollectionCandidateCharge,
+) {
+  const homes = [...new Set(keys.map(({ route }) => partitionOf(route)))];
+  // Reserve each owner, header, scalar-prefix check, term stream and property probe,
+  // including misses. The first returned row of each content stream is prepaid.
+  if (!charge(homes.length + keys.length * (3 + properties.length), [keys, homes, properties])) return null;
+  const operands = relationHeaderOperands(keys);
+  const values: unknown[] = [...operands, homes];
+  const digest = appendSql(values, '$1::text', [activation.digest]);
+  const headers = relationHeadersOnSnapshot(operands.length + 1, { book: phase !== 'targets', digest });
+  const current =
+    phase === 'warm'
+      ? `EXISTS (SELECT 1 FROM (${routeZeroReleasePointer().trim().replace(/;$/, '')}) pointer
+        WHERE pointer.digest=${digest} AND pointer.head=${appendSql(values, '$1::integer', [activation.head])})`
+      : 'true';
+  const bound = appendSql(values, '$1', [limit]);
+  const text = correlateSql(readCandidateContent, {
+    card_headers: `(CASE WHEN ${current} THEN (SELECT to_jsonb(h) FROM (${headers}) h) ELSE 'false'::jsonb END)`,
+    routes: sqlParameter(readSubjects, 'routes'),
+    subject_ids: sqlParameter(readSubjects, 'subject_ids'),
+    properties: appendSql(values, '$1', [properties]),
+    term_limit: bound,
+    property_limit: bound,
+    with_provenance: 'true',
+    book_fingerprint: 'false',
+  });
+  const { rows } = await client.query<(string | null)[]>({
+    name: 'semantic_title_card_' + phase + '_v1',
+    text,
+    values,
+    rowMode: 'array',
+    types: { getTypeParser: () => (value: string) => value },
+  });
+  const [opening, ...packet] = readCandidateContent['~standard'].query.decode(rows);
+  if (opening?.stream !== -1 || packet.some(({ stream }) => stream !== 0 && stream !== 1))
+    throw new Error('Missing or invalid title card opening');
+  const records = opening.body as RelationHeaderRows | false;
+  if (records === false || records.owners.length !== homes.length || records.subjects.length !== keys.length) {
+    if (packet.length) throw new Error('Title content without complete headers');
+    if (records === false) return false;
+    charge(0, records);
+    return null;
+  }
+  if (!charge(0, records)) return null;
+  const touched = new Set(packet.map((row) => row.subject_id + '/' + (row.property ?? '')));
+  if (!charge(packet.length - touched.size, packet)) return null;
+  return { records, packet };
+}
+
 export async function readRelationHeadersOnSnapshot(
   tx: CommandTransaction,
   subjects: readonly { id: string; route: number }[],
   homes: readonly number[],
-  purpose: 'book-keyword' | 'source' | 'book-opening' | 'title-card',
+  purpose: 'book-keyword' | 'source' | 'book-opening',
 ) {
   const operands = relationHeaderOperands(subjects);
   const {
     rows: [observed],
   } = await tx.query<RelationHeaderRows>({
     name:
-      purpose === 'title-card'
-        ? 'semantic_search_title_card_headers_v1'
-        : purpose === 'book-keyword'
-          ? 'semantic_search_book_keyword_closing_headers_v1'
-          : purpose === 'book-opening'
-            ? 'semantic_search_book_opening_headers_v1'
-            : 'semantic_search_source_relation_headers_v1',
-    text: `/* semantic:${purpose}:${purpose === 'book-opening' ? 'headers' : 'closing-headers'} */\n${relationHeadersOnSnapshot(operands.length + 1, purpose === 'title-card')}`,
+      purpose === 'book-keyword'
+        ? 'semantic_search_book_keyword_closing_headers_v1'
+        : purpose === 'book-opening'
+          ? 'semantic_search_book_opening_headers_v1'
+          : 'semantic_search_source_relation_headers_v1',
+    text: `/* semantic:${purpose}:${purpose === 'book-opening' ? 'headers' : 'closing-headers'} */\n${relationHeadersOnSnapshot(operands.length + 1)}`,
     values: [...operands, homes],
   });
   return observed;
@@ -1429,6 +1497,7 @@ export function relationSource(pool: Pool, routeKey?: Uint8Array) {
           property_limit: content.propertyLimit,
           with_provenance: true,
           book_fingerprint: true,
+          card_headers: null,
         }),
       );
     const collection = group[0]?.collection;

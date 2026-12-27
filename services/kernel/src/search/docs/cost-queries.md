@@ -15,13 +15,26 @@ fields and illustrator probes 303 relation keys per phase. Reading every declare
 would ask for 1,100 keys on the first 100 Books alone. The ordinary 1,000-key window can then
 lose all credits for nine Books in one home. [The card reader](../../semantic/search-candidate-page.ts)
 reads exactly the requested relation properties. With a warm release, current editorial values
-and two direct targets, each phase needs three transaction controls, a release pointer,
-holder headers and content, one [selection](../../semantic/search-selected-batch.sql),
-target headers and content, and a fresh release pointer. That is 20 statements across the
-two phases. Six separate full rated reads and four date disclosures previously required at
-least 58. Count parent, membership, figures, analysis, summaries and delivery separately.
+and two direct targets, each phase needs three transaction controls, one guarded holder
+stream, one [selection](../../semantic/search-selected-batch.sql), one target stream and a
+fresh release pointer after commit. That is 14 statements across the two phases, down from
+20 with separate headers and content. Count parent, membership, figures, analysis,
+summaries and delivery separately.
 
-Each cut shares 4 MiB and `64 + 16N` expanded result rows and requested relation keys for
+The [opening](../../semantic/search-relations.ts) checks the warm digest and head before
+reading holders. A cold release still needs its pointer and body. Both streams require
+one eligible header per key before expanding [terms and selections](../../semantic/search-candidate-content.sql).
+An absent last target declines the entire attempt even if every visible Book has a label.
+
+Before dispatch reserve both release observations, every owner, header and scalar prefix,
+and one row per term key and requested scalar property per Subject, including misses.
+Charge further rows within each stream and all returned bytes. On the example with two
+terms and one date per Book and one label per target in one home, the holder reservation
+is 708 plus 101 extra terms. Add 303 relation keys, 202 raw relations, 13 for the two
+targets and two pointer observations. That uses 1,329 of 1,680 units per cut. A wide
+target set can exhaust this allowance before its read even below the target count limit.
+
+Each cut shares 4 MiB and `64 + 16N` expanded rows and reserved probes for
 `N` holders. Each header probes up to six active scalar keys, including unrequested ones.
 The sixth declines the cut. Count raw relation rows before disclosure. Reaching 128 on a
 property or `min(1000, 32 + 5N)` in total declines the whole cut. At most 150 distinct
