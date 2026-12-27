@@ -1,6 +1,6 @@
 import publication from './logical-everything-publication.sql';
 import { registrationHandoff, type RegistrationAdvance } from './canonical-source-registration.ts';
-import { nativeSourceFence } from './native-source-fence.ts';
+import { nativeSourceFence, accountSourceIdentity } from './native-source-fence.ts';
 export { nativeSourceFence } from './native-source-fence.ts';
 /** Derived native access paths. References and ready pointers never grant membership or Access. */
 import type { Pool } from 'pg';
@@ -260,17 +260,11 @@ const hash = (value: unknown) => createHash('sha256').update(JSON.stringify(valu
 export function nativeSourceIdentity(metadata: NativeCollectionMetadata): NativeSourceIdentity {
   if (!metadata.curatorAccountId || (metadata.authority !== 'curated' && metadata.authority !== 'private_builtin'))
     throw new ProblemError('dependency_unavailable');
-  return {
-    route: metadata.route,
-    collectionId: metadata.collectionId,
-    accountId: metadata.curatorAccountId,
-    incarnation: metadata.incarnation,
-    generation: metadata.sourceGeneration,
-    scope: metadata.authority,
-    ownerEpoch: metadata.stamp.epoch,
-    receivingEpoch: metadata.stamp.epoch.toString(),
-    effectKey: `collection-source:${nativeSourceFence(metadata)}`,
-  };
+  return accountSourceIdentity({
+    ...metadata,
+    authority: metadata.authority,
+    curatorAccountId: metadata.curatorAccountId,
+  });
 }
 /** Original native command only. Uses its SAME pool/transaction and existing Source identity storage. */
 export async function initializeCanonicalCollectionSource(
@@ -467,6 +461,10 @@ async function observe(pool: Pool, input: CanonicalCall, l: CollectionSourceLedg
   return { metadata, basis: observedBasis(metadata, observation), capture: observation };
 }
 
+export function canonicalObservationDigest(captureId: string, revision: string) {
+  return hash([captureId, revision]);
+}
+
 export function observedBasis(
   metadata: NativeCollectionMetadata,
   observation: LibrarySemanticScopeObservation,
@@ -479,7 +477,9 @@ export function observedBasis(
         : { kind: 'curated' };
   if (metadata.authority === 'private_builtin' && !metadata.curatorAccountId)
     throw new ProblemError('dependency_unavailable');
-  const identity = { digest: hash([observation.captureId, observation.committedRevision.toString()]) };
+  const identity = {
+    digest: canonicalObservationDigest(observation.captureId, observation.committedRevision.toString()),
+  };
   const components = {
     incarnation: metadata.incarnation,
     authority,

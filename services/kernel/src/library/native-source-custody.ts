@@ -13,6 +13,7 @@ import { currentOperationalResources, hasLiveOperationalTransaction } from '../c
 import { withConnection, discardConnection } from '../database/pool.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import { derivedId, routeOf, partitionOf } from '../route/route.ts';
+import { consumeCuratedDisposition } from './canonical-source-disposition.ts';
 import { builtinCollectionId } from './builtin-identity.ts';
 import { NativeCollectionWork, instrumentNativeCollectionWork } from './collection-native-work.ts';
 import {
@@ -189,7 +190,7 @@ type Unavailable = {
 export interface NativeLibrarySourceCustody {
   retireCapture(
     input: NativeSourceCaptureWork &
-      NativeSourceRetirement & {
+      (NativeSourceRetirement | { sourceGeneration: string; episode: { kind: 'superseded' } }) & {
         client: CommandTransaction;
         at: AuthoritativeTime;
         identity: NativeSourceIdentity;
@@ -636,20 +637,35 @@ function nativeLibrarySourceCustody(
       return account(
         input,
         async (work, operationUse): Promise<NativeSourceRetirementResult> => {
-          if (hasLiveOperationalTransaction(input.client)) throw new Refused('binding');
+          const superseded = input.episode.kind === 'superseded';
+          const operational = hasLiveOperationalTransaction(input.client);
+          if (superseded !== operational) throw new Refused('binding');
           live(input);
           const identity = accountIdentity(input.identity);
+          if (
+            superseded &&
+            (!consumeCuratedDisposition(input.client, identity, input.captureId) ||
+              identity.scope !== 'curated' ||
+              !/^collection-source:[0-9a-f]{64}$/.test(identity.effectKey))
+          )
+            throw new Refused('binding');
           if (!uuid.test(input.captureId) || !/^(0|[1-9][0-9]{0,18})$/.test(input.sourceGeneration))
             throw new Refused('binding');
           const run = executor(
             input.client,
             work,
-            Math.min(input.deadline, currentCommandResources(input.client).deadline),
+            Math.min(
+              input.deadline,
+              hasLiveOperationalTransaction(input.client)
+                ? currentOperationalResources(input.client).deadline
+                : currentCommandResources(input.client).deadline,
+            ),
             false,
             operationUse!,
           );
           const episode = input.episode;
           if (
+            !superseded &&
             episode.kind !== 'terminal' &&
             (episode.kind !== 'deleted' ||
               !uuid.test(episode.deletionId) ||
@@ -705,6 +721,10 @@ function nativeLibrarySourceCustody(
             source.accountId !== identity.accountId ||
             source.incarnation !== identity.incarnation ||
             source.generation !== input.sourceGeneration ||
+            (superseded &&
+              (source.state !== 'active' ||
+                source.builtin !== null ||
+                BigInt(identity.generation) >= BigInt(source.generation))) ||
             (identity.scope === 'curated'
               ? source.kind !== 'curated'
               : identity.scope === 'private_builtin'

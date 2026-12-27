@@ -55,6 +55,7 @@ import {
   publicOutputRetireWork,
 } from '../semantic/identity-public-output-work.ts';
 import { withCollectionReadConnection } from './collection-read-connection.ts';
+import { reclaimCuratedSourcePage } from './canonical-source-reclamation.ts';
 import { workStepDeadline } from './collection-command-work.ts';
 
 const sourceStepAllowance = (observations = librarySemanticObservations()): CanonicalAllowance => ({
@@ -117,6 +118,7 @@ async function advanceSourceStep(
   const observed = await advanceCanonicalSourceCapture(context.pool, call, continueRegistration, previous);
   if (observed.state !== 'admitted') {
     if (observed.reason === 'registration_pending') return observed.registration ?? 'more';
+    if (observed.reason === 'source' && (await reclaimCuratedSourcePage(context, input, deadline))) return 'more';
     return observed.reason === 'incomplete' ? 'more' : 'unavailable';
   }
   const ready = await readCanonicalSourceState(context.pool, call);
@@ -136,7 +138,11 @@ async function advanceSourceStep(
     return installed.state === 'ready' ? 'ready' : 'more';
   }
   const started = await beginCanonicalSourceRepair(context.pool, { ...call, basis: observed.basis });
-  if (started.state !== 'working') return 'unavailable';
+  if (started.state !== 'working') {
+    if (started.reason === 'source' && (await reclaimCuratedSourcePage(context, input, deadline, observed.basis)))
+      return 'more';
+    return 'unavailable';
+  }
   const next = await repairCanonicalSourceStep(context.pool, {
     ...call,
     basis: observed.basis,

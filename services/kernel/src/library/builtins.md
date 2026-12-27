@@ -130,8 +130,9 @@ Keep the stable `collection-source` scope. The canonical producer names its reta
 identity and committed capture, when available, when registering a successor. Semantic retires only that predecessor registration,
 under the successor's complete current native capture fence, through its existing bounded attempt, directory-ticket
 and native-hold release protocol. Registration waits for retirement; neither a different scope key nor overwriting
-an active registration supplies custody. Old canonical rows and completed public output remain retained under their
-existing capacity and disposition rules.
+an active registration supplies custody. [Curated supersession](../../../../docs/library/collection-source.md#native-capture-retirement)
+can recover an unpinned predecessor when either two-slot store fills. Logical builtins and public output retain
+their own disposition rules.
 
 Output activation advances the working Source fence. Finite publication fixtures explicitly complete the existing
 Source worker before replay or another publication that needs the new working generation. Replay still performs
