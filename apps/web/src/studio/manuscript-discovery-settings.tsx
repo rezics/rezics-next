@@ -1,12 +1,13 @@
 import { Button } from '@rezics/ui/shadcn/button';
 import { ExternalLinkIcon } from 'lucide-react';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { bookDiscoveryHref } from '../books/catalogue/model';
 import { openingDiscoveryCopy } from '../books/opening-discovery-copy';
 import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import type { Locale } from '../paraglide/runtime.js';
 import { discoverySettings, type DiscoverySetting } from './manuscript-discovery';
+import { manuscriptCopy } from './manuscript-editor-copy';
 
 type Props = {
   catalogueId: string;
@@ -19,6 +20,8 @@ type Props = {
 
 export function DiscoverySettings({ catalogueId, revisionId, title, locale, current, unavailable }: Props) {
   const copy = openingDiscoveryCopy[locale];
+  const book = manuscriptCopy[locale];
+  const accessId = useId();
   const [setting, setSetting] = useState<DiscoverySetting | null>();
   const [busy, setBusy] = useState(false);
   const request = useRef<AbortController | null>(null);
@@ -63,6 +66,7 @@ export function DiscoverySettings({ catalogueId, revisionId, title, locale, curr
     message = !setting.independent ? copy.linked : title ? copy.off + ' ' + copy.explain : copy.off;
     action = setting.independent && title ? copy.enable : null;
   }
+  const explainAccess = !busy && setting?.independent;
   return (
     <div className="grid min-w-0 justify-items-start gap-2 border-t pt-3 text-sm">
       <p
@@ -72,12 +76,18 @@ export function DiscoverySettings({ catalogueId, revisionId, title, locale, curr
         className="text-muted-foreground empty:hidden focus-visible:outline-offset-4"
       >
         {busy ? m.candidate_loading({}, { locale }) : message}
+        {explainAccess ? (
+          <span id={accessId} className="mt-1 block text-foreground">
+            {copy.linkAccess(book.opening, book.reviewWithdrawal)}
+          </span>
+        ) : null}
       </p>
       {action ? (
         <Button
           type="button"
           variant="outline"
           className="ui-control h-auto max-w-full whitespace-normal"
+          aria-describedby={explainAccess ? accessId : undefined}
           disabled={busy}
           onClick={() => void refresh(setting ?? undefined)}
         >

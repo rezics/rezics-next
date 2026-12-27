@@ -1,4 +1,5 @@
-import { searchPageAction, searchStoryField, searchStoryResults } from './search-results-story';
+import { openStoryFilters, searchPageAction, searchStoryField, searchStoryResults } from './search-results-story';
+import { chooseSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
 import { AppShell } from '../../../shell/shell';
@@ -16,6 +17,7 @@ import { discoveryExample } from '../../../kernel/fake/search-discovery';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { SearchPage } from '../../../search/search';
+import { filterApplicationCopy } from '../../../search/filter-application-copy';
 import { searchUnavailablePage } from '../../../search/search-recovery';
 import { discoverySearchHref, searchLoaderDeps } from '../../../search/search-params';
 import type { RealmRatingReadiness } from '../../../search/rating-population';
@@ -222,9 +224,8 @@ const realmOrder = {
 };
 let orderVisit: PageStoryContext | undefined;
 
-export const RealmRatingUnavailable: Story = {
-  name: 'Open the original Collection when Realm ordering is unsupported',
-  render: () => (
+function realmOrderPage() {
+  return (
     <PageStory
       visitor="Signed In"
       credentialMode="session"
@@ -237,7 +238,12 @@ export const RealmRatingUnavailable: Story = {
         };
       }}
     />
-  ),
+  );
+}
+
+export const RealmRatingUnavailable: Story = {
+  name: 'Open the original Collection when Realm ordering is unsupported',
+  render: realmOrderPage,
   play: async ({ canvas, canvasElement, userEvent }) => {
     const open = () => canvas.findByRole('link', { name: m.search_population_collection_open() });
     const link = await open();
@@ -257,6 +263,43 @@ export const RealmRatingUnavailable: Story = {
     await expect(router.state.location.publicHref).toBe(origin);
     const params = new URL(origin, location.origin).searchParams;
     for (const [key, value] of Object.entries(realmOrder)) await expect(params.get(key)).toBe(value);
+  },
+};
+
+export const CollectionOrderDraft: Story = {
+  name: 'Keep the current search while editing an unsupported Collection order',
+  tags: ['!dev', '!autodocs', 'interaction'],
+  render: realmOrderPage,
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const original = await canvas.findByRole('link', { name: m.search_population_collection_open() });
+    const { router } = orderVisit!;
+    const origin = router.state.location;
+    const form = canvasElement.querySelector<HTMLFormElement>('[data-search-order] form')!;
+    const order = within(form).getByLabelText(m.search_sort_label());
+    const population = within(form).getByLabelText(m.search_population_label());
+    const apply = within(form).getByRole('button', { name: m.search_sort_submit_button() });
+    await expect(apply).toBeDisabled();
+    await expect(apply).toHaveAccessibleDescription(m.search_collection_apply_blocked());
+    await expect(order).toBeEnabled();
+    await expect(population).toBeEnabled();
+    form.requestSubmit();
+    await chooseSelectValue(population, '');
+    await expect(new FormData(form).get('ratingPopulation')).toBe('');
+    await expect(apply).toBeDisabled();
+    await chooseSelectValue(order, '');
+    await expect(new FormData(form).get('sort')).toBe('');
+    await expect(apply).toBeDisabled();
+    await chooseSelectValue(population, realmOrder.ratingPopulation);
+    await chooseSelectValue(order, 'rating');
+    form.requestSubmit();
+    const filters = await openStoryFilters(canvasElement);
+    await expect(within(filters).getByRole('button', { name: filterApplicationCopy(getLocale()).apply })).toBeDisabled();
+    filters.requestSubmit();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(original).toBeVisible());
+    await expect(router.state.location.publicHref).toBe(origin.publicHref);
+    await expect(router.state.location.state.__TSR_key).toBe(origin.state.__TSR_key);
+    await expect(original).toHaveAttribute('href', `/${getLocale()}/collections/${collectionReviewIds.books}`);
   },
 };
 

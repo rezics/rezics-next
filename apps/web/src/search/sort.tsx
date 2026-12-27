@@ -13,6 +13,7 @@ import {
   type RealmRatingReadiness,
 } from './rating-population';
 import { changeRatingOrder } from './rating-order-state';
+import { collectionBlocksApply } from './search-scope-restart';
 
 /** Reuse the public GET representation; changing order starts a fresh hit traversal. */
 export function searchSortHref(
@@ -37,17 +38,13 @@ function RatingOrderHelp({
   collection: boolean;
 }) {
   const options = { locale: locale as never };
-  const explanation = !ratingPopulation
-    ? m.rating_public_ordering
-    : collection
-      ? m.search_population_collection_unsupported
-      : m.search_population_order_help;
+  const explanation = ratingPopulation ? m.search_population_order_help : m.rating_public_ordering;
   return (
     <>
       <p id={id} className="mt-2 max-w-prose px-2">
         {m.search_population_help({}, options)}
       </p>
-      <p className="mt-1 max-w-prose px-2 text-muted-foreground">{explanation({}, options)}</p>
+      {!collection && <p className="mt-1 max-w-prose px-2 text-muted-foreground">{explanation({}, options)}</p>}
     </>
   );
 }
@@ -92,6 +89,10 @@ export function SearchSort({
   const populationHelpId = useId();
   const messageLocale = { locale: locale as never };
   const action = new URL(formAction ?? `/${locale}/search`, 'https://rezics.invalid');
+  const collection =
+    collectionBlocksApply(state ?? {}) ||
+    action.searchParams.getAll('filter').some((filter) => collectionBlocksApply({ filter }));
+  const conflictId = collection ? `${sortId}-collection` : undefined;
   const firstPage = {
     ...state,
     query,
@@ -117,23 +118,23 @@ export function SearchSort({
       ])}
       method="get"
       action={action.pathname}
-      onSubmit={
-        hrefForState && onNavigate
-          ? (event) => {
-              event.preventDefault();
-              if (disabled) return;
-              const params = new FormData(event.currentTarget);
-              const population = params.get(RATING_POPULATION_FIELD);
-              const selected = params.get('sort');
-              const next = changeRatingOrder(
-                firstPage,
-                selected === 'rating' || selected === 'distance' ? selected : 'relevance',
-                typeof population === 'string' ? population || null : undefined,
-              );
-              onNavigate(hrefForState({ ...firstPage, ...next, ratingPopulation: next.ratingPopulation }));
-            }
-          : undefined
-      }
+      onSubmit={(event) => {
+        if (disabled || collection) {
+          event.preventDefault();
+          return;
+        }
+        if (!hrefForState || !onNavigate) return;
+        event.preventDefault();
+        const params = new FormData(event.currentTarget);
+        const population = params.get(RATING_POPULATION_FIELD);
+        const selected = params.get('sort');
+        const next = changeRatingOrder(
+          firstPage,
+          selected === 'rating' || selected === 'distance' ? selected : 'relevance',
+          typeof population === 'string' ? population || null : undefined,
+        );
+        onNavigate(hrefForState({ ...firstPage, ...next, ratingPopulation: next.ratingPopulation }));
+      }}
       className={`grid w-full min-w-0 grid-cols-2 items-start gap-2 sm:grid-cols-[auto_minmax(0,24rem)_auto] sm:justify-end ${ratingPopulation ? 'max-sm:[&>div]:col-span-2' : ''}`}
     >
       {[...action.searchParams].map(([name, value], occurrence) => (
@@ -145,6 +146,7 @@ export function SearchSort({
         </FieldLabel>
         <GetChoiceField
           id={sortId}
+          {...(conflictId && { 'aria-describedby': conflictId })}
           name={disabled ? undefined : 'sort'}
           disabled={disabled}
           defaultValue={sort === 'relevance' ? '' : sort}
@@ -162,7 +164,7 @@ export function SearchSort({
       {!state?.geo && (
         <RatingPopulationControl
           locale={locale}
-          helpId={populationHelpId}
+          helpId={conflictId ? `${populationHelpId} ${conflictId}` : populationHelpId}
           populations={ratingPopulations}
           selectedPopulationId={ratingPopulation}
           readiness={ratingReadiness}
@@ -196,7 +198,8 @@ export function SearchSort({
       <Button
         type="submit"
         variant="outline"
-        disabled={disabled}
+        disabled={disabled || collection}
+        aria-describedby={conflictId}
         className={`col-start-2 justify-self-end sm:col-start-3 sm:row-start-1 sm:mt-6 ${ratingPopulation ? 'row-start-3' : 'row-start-2'}`}
       >
         {m.search_sort_submit_button({}, messageLocale)}
@@ -210,9 +213,14 @@ export function SearchSort({
             id={populationHelpId}
             locale={locale}
             ratingPopulation={ratingPopulation}
-            collection={state?.resourceScope?.kind === 'collection'}
+            collection={collection}
           />
         </details>
+      )}
+      {collection && (
+        <p id={conflictId} className="col-span-full max-w-prose text-sm text-muted-foreground">
+          {m.search_collection_apply_blocked({}, messageLocale)}
+        </p>
       )}
     </form>
   );
