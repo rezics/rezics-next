@@ -163,18 +163,21 @@ For a lower bound, put an unlisted list, its curator and the Books on one home. 
 one direct support, the same English title, a description, author, date and keyword. Request
 illustrator too, with no matching credit. Share the two visible targets. Assume an anonymous
 visitor, installed ordinary Access, a warm release, direct editorial facts, a window miss
-and no changes. Price First and Next separately. Each page already needs
-**at least 47 PostgreSQL statements** including transaction controls.
+and no changes. Assume both title headers fit their parent reads. Price First and Next
+separately. Each page needs **at least 45 PostgreSQL statements** including transaction controls.
 
 | Work on one page | Statements |
 | --- | ---: |
-| [Parent and canonical authority](../../services/kernel/src/access/collection-guest.ts) | 3 |
-| Two heads, ranges and membership proofs, four disclosures, window, barrier and two coverage reads | 14 |
+| [Parent and canonical authority](../../services/kernel/src/access/collection-guest.ts) with [both headers](../../services/kernel/src/library/direct-collection-guest-title.ts) | 3 |
+| Two ranges, two membership proofs, four disclosures, window, barrier and two coverage reads | 12 |
 | [Requested cards](../../services/kernel/src/semantic/search-relations.ts) and their targets at two observations | 14 |
 | Published figures | 2 |
 | [Search gates and Global authority](../../services/kernel/src/search/docs/cost-filters.md) | 7 |
 | Release checks outside the card reads | 2 |
 | HTTP response summaries | 5 |
+
+Each standalone header adds one statement and checkout. Pairing preserves all six
+header points. A changed publication or withdrawn parent still blocks delivery.
 
 With no text, the published order needs **zero engine requests** on this page. Charge
 [two input checks](../../services/kernel/src/search/docs/cost-filters.md#shared-collection-title-pages)
