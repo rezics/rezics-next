@@ -809,7 +809,10 @@ type OutboundProjectionRow = {
   value: string;
 };
 
-function outboundProjectionRow(row: OutboundProjectionRow): StoredOutboundChange {
+function outboundProjectionRow(row: OutboundProjectionRow): StoredOutboundChange & {
+  targetOrderKey: string;
+  targetRevision: number;
+} {
   return {
     context_id: String(row.context_id ?? GLOBAL_CONTEXT),
     suppressed: row.suppressed === true,
@@ -956,7 +959,7 @@ async function reconcileInstalledKeys(pool: Pool, copies: Installation[], sparse
           ...installed, refreshKeys: 'holder', sourceKeyRevision: holder.revision,
           sourceOrderKey: sourceKey, sourceType: holder.type,
         });
-      if (target && target.revision > installed.targetRevision!) {
+      if (target && target.revision > installed.targetRevision) {
         const key = order === 'name' ? target.name : installed.targetOrderKey;
         if (key !== installed.targetOrderKey || target.type !== installed.targetType)
           targets.push({

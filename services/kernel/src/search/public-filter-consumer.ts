@@ -18,7 +18,6 @@ import {
 import { publicFilterCatalogue } from './discovery-catalogue.ts';
 import { assetCoveragePlan } from './asset-population.ts';
 import { prepareSubjectLiteral, subjectLiteralOperand } from './subject-literal-build.ts';
-import { nativeQueryValues } from '../database/native-source-query.ts';
 import lockLiteral from './subject-literal-lock.sql';
 import fallbackLiteral from './subject-literal-fallback.sql';
 import { isBookViewRequest } from './discovery-request.ts';
@@ -491,6 +490,7 @@ function isNameOrderedTypeCapture(
 
 type NativePitPayload = {
   pit_id: string;
+  _shards: { total: number; skipped: number };
   hits: {
     total: { value: number; relation: 'eq' | 'gte' };
     hits: {
@@ -616,10 +616,7 @@ export async function queryPublicFilterConsumerPit(
   if (record(body) && typeof body.pit_id === 'string' && retainPit) await retainPit(body.pit_id);
   if (status !== 200) throw new SearchUnavailableError('Native consumer PIT query did not complete');
   admitPitPayload(body, plan, queried.consumer.physicalTarget);
-  if (
-    singlePrimary &&
-    (!record(body) || !record(body._shards) || body._shards.total !== 1 || body._shards.skipped !== 0)
-  )
+  if (singlePrimary && (body._shards.total !== 1 || body._shards.skipped !== 0))
     throw new SearchUnavailableError('Literal evidence left the scored reader');
   const evidence = evidencePlan ? readSubjectMatchEvidencePage(body.hits.hits, evidencePlan) : undefined;
   const result: SearchResult = {
