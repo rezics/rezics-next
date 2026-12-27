@@ -37,6 +37,35 @@ In **By fact**, choose **Cite in a private note** beside a public Global stateme
 [cite that assertion in Knowledge](../knowledge/references.md#cite-a-catalogue-fact). A translator credit
 on one edition keeps its own statement identity even when several credits share the same bibliography entry.
 
+### Find a reference use
+
+Open **By source** on a general visit. With more than one use, search these references by title,
+address, identifier, field, displayed value or locator. For example, two catalogues called *Harbour
+Press annual register* both cite page 47. Search `47` to see the conflicting page counts beside
+their source paths. Add `revised` to select the revised catalogue. Each term must occur in the source
+or the same use. An illustrator on page 102 cannot satisfy a search for that name together with 47.
+
+Results keep first-use numbers. A reference can occur on two result pages. **View fact** opens the
+whole statement. When several citations appear, mark the selected occurrence even when another
+page from the same source shares its number. **Back to reference** restores the search,
+page and focus on the exact use. Clear a failed search to restore all references. Changing the reading
+or leaving this view ends the search. Fields without references remain available through **By fact**.
+
+**Evidence for this choice.** [Wikidata's book guidance](https://www.wikidata.org/wiki/Help:Sources#Books)
+distinguishes a work from the edition used as evidence. Its
+[statement view](https://github.com/wikimedia/mediawiki-extensions-Wikibase/blob/1ff17e0f079be8b2ed0e83230d9f110114e46c26/view/resources/jquery/wikibase/jquery.wikibase.statementview.js#L298-L330)
+manages references on each statement. [OpenRefine's reconciliation guide](https://openrefine.org/docs/manual/reconciling)
+shows how candidate previews help distinguish similar names. Its
+[reconciliation menu](https://github.com/OpenRefine/OpenRefine/blob/21858b2a556e83dbed89da52a4a62aa405abd4e9/main/webapp/modules/core/scripts/views/data-table/menu-reconcile.js#L464-L575)
+separates filters for name, type and score from the action that accepts best matches. The
+[candidate renderer](https://github.com/OpenRefine/OpenRefine/blob/15d3b47a3b82906f1bfa671ee72272f98e17f506/main/webapp/modules/core/scripts/views/data-table/cell-renderers/recon-renderer.js#L90-L159)
+initially shows three candidates and offers different actions for one cell and similar cells.
+
+Here the reader needs to see the particular statement and passage together on touch and keyboard.
+Show matching uses directly. A title match cannot merge editions or resolve a conflict. No score,
+hover panel or automatic judgment is needed. A matching external address alone cannot establish that
+two records describe the same edition.
+
 ### Citation coverage
 
 On a general Sources visit choose **Coverage** or open `/subjects/{id}/{slug}/sources#coverage`.
@@ -101,9 +130,9 @@ collapsed. If the full reader has a single reference, show its uses immediately.
 selected value and **Back to reference** returns to that exact use. The linked subject title returns to
 the same edition. Keep the dedicated return for an exact synopsis or a different reading position.
 Use the overview's localized dates at their declared precision in the fact list, notes and reference
-uses. Retain the full notation for uncertain dates and unsupported calendars. A named source can show
-its host beside the title. Keep the path visible on untitled citations and the full admitted destination
-on each link.
+uses. Retain the full notation for uncertain dates and unsupported calendars. The preview can show a named source’s host beside
+its title. Keep the path visible on untitled citations and in **By source** so two titled references on
+one site are distinguishable before opening them. Retain the full admitted destination on each link.
 
 Reuse the existing Sources presentation for any actually returned reviewed provider name, URL, licence and
 attribution and for separate cover credit. Provider metadata remains subject-level metadata, never evidence of a
@@ -203,6 +232,12 @@ as selected support. Reader replacement retires pending reads; retries retain th
 
 - Touches: one bounded selected Subject read, reviewed metadata and native correction-action preparation; comparison uses its existing page cap.
 - Bound: existing evidence/reference budgets, one deduplicated native Global action resource, no per-citation permission reads or remote body fetches.
+- Reference lookup: the first ambiguous case is two same-title entries on one host. Previously a reader
+  expanded entries individually. On the first query, normalize the admitted bibliography text in memory,
+  keeping source text separate from each use. Scan that text once per term (160 input characters at most)
+  in reference and occurrence order. Keep ten matching uses per page and count all matches, including the
+  eleventh. A new query restarts on page one. The index grows with displayed evidence only. No additional
+  read, raw document search, background fetch or persisted query. [Synthetic editions](../../apps/web/src/stories/subjects/sources/reference-finder.stories.tsx)
 - Growth: unrelated sources, candidate history and authority history do not grow selected evidence bytes or the fixed comparison handoff. Native action preparation includes current authority and disclosure work.
 
 ## Upstream updates on Subject Sources

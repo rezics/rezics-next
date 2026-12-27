@@ -16,12 +16,13 @@ type Use = {
   fieldIndex: number;
   factIndex: number;
   locators: SourcePart[];
-  direct: boolean;
+  citationIndex: number | undefined;
 };
 type Reference = { number: number; parts: SourcePart[]; uses: Use[] };
 type Inspect = (use: Use, number: number, triggerId: string) => void;
 type Props = Reading & {
   anchorPrefix?: string;
+  matching?: boolean;
   index: ReturnType<typeof bibliographyIndex>;
   onInspect?: Inspect;
 };
@@ -53,7 +54,7 @@ export function bibliographyIndex(fields: SourceField[], preview = false) {
   const numbers = new Map<SourcePart[], number>();
   fields.forEach((field, fieldIndex) => {
     field.facts.forEach((fact, factIndex) => {
-      function add(parts: SourcePart[], direct: boolean) {
+      function add(parts: SourcePart[], citationIndex?: number) {
         if (!parts.length) return;
         const common = parts.filter((part) => !locatorProperties.has(part.snak.property.id));
         const key =
@@ -68,12 +69,12 @@ export function bibliographyIndex(fields: SourceField[], preview = false) {
           if (key) known.set(key, row);
         }
         const locators = key ? parts.filter((part) => locatorProperties.has(part.snak.property.id)) : [];
-        row.uses.push({ field, fact, fieldIndex, factIndex, locators, direct });
-        if (!direct) numbers.set(parts, row.number);
+        row.uses.push({ field, fact, fieldIndex, factIndex, locators, citationIndex });
+        if (citationIndex !== undefined) numbers.set(parts, row.number);
       }
       // A work this Subject cites is independent of the evidence that supports the relationship.
-      if (citedWork(fact)) add([{ label: field.label, snak: fact.snak }, ...fact.qualifiers], true);
-      for (const citation of fact.citations) add(citation, false);
+      if (citedWork(fact)) add([{ label: field.label, snak: fact.snak }, ...fact.qualifiers]);
+      fact.citations.forEach((citation, index) => add(citation, index));
     });
   });
   return { rows, numbers };
@@ -98,7 +99,7 @@ function Parts({ parts, reading }: { parts: SourcePart[]; reading: Reading }) {
   );
 }
 
-export function referencePresentation(parts: SourcePart[], reading: Reading) {
+export function referencePresentation(parts: SourcePart[], reading: Reading, fullAddress = false) {
   const work = parts.find((part) => part.snak.property.id === 'schema:citation' && part.snak.value.type === 'value');
   const title =
     work ?? parts.find((part) => part.snak.property.id === 'schema:name' && part.snak.value.type === 'value');
@@ -127,7 +128,7 @@ export function referencePresentation(parts: SourcePart[], reading: Reading) {
             <SourceValue {...reading} snak={part.snak} />
           </bdi>
         ))}
-        {url && <CitationAddress url={url} titled={!!lead} />}
+        {url && <CitationAddress url={url} titled={!!lead && !fullAddress} />}
       </div>
     ),
   };
@@ -137,9 +138,11 @@ function ReferenceRow({
   reference: { parts, uses, number },
   reading,
   onInspect,
+  matching,
   initialOpen,
   anchor,
 }: {
+  matching: boolean;
   initialOpen: boolean;
   anchor: string | undefined;
   reference: Reference;
@@ -150,84 +153,90 @@ function ReferenceRow({
   const o = { locale: isLocale(locale) ? locale : getLocale() };
   const prefix = useId();
   const [open, setOpen] = useState(initialOpen);
-  const { heading, details } = referencePresentation(parts, reading);
+  const { heading, details } = referencePresentation(parts, reading, !!onInspect);
+  const content = (matching || open) && (
+    <div className="min-w-0 space-y-2 border-s-2 border-border ps-3">
+      {!!details.length && <Parts parts={details} reading={reading} />}
+      <ul className="min-w-0 divide-y divide-border">
+        {uses.map((use, index) => (
+          <li key={index} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 py-1">
+            <div id={`${prefix}-use-${index}`} className="min-w-0 grow basis-40 md:max-w-lg">
+              {use.citationIndex === undefined ? (
+                <span className="font-medium">{m.sources_cited_work({}, o)}</span>
+              ) : (
+                <>
+                  <bdi lang={use.field.label.lang} className="me-1 font-medium">
+                    {use.field.label.text || m.subject_value_unlabelled({}, o)}
+                  </bdi>{' '}
+                  <bdi>
+                    <SourceFactValue fact={use.fact} {...reading} />
+                  </bdi>
+                </>
+              )}
+              {!!use.locators.length && <Parts parts={use.locators} reading={reading} />}
+            </div>
+            {use.fact.readingAnchor && !onInspect && (
+              <a
+                href={`#${use.fact.readingAnchor}`}
+                aria-describedby={`${prefix}-use-${index}`}
+                className="ui-touch-target text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+              >
+                {m.sources_view_fact({}, o)}
+              </a>
+            )}
+            {onInspect && (
+              <Button
+                type="button"
+                variant="link"
+                id={`${prefix}-trigger-${index}`}
+                aria-describedby={`${prefix}-source ${prefix}-use-${index}`}
+                className="ui-control scroll-mt-32 px-0"
+                onClick={(event) => onInspect(use, number, event.currentTarget.id)}
+              >
+                {m.sources_view_fact({}, o)}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
   const labels = [...new Set(uses.map(({ field }) => field.label))];
   return (
     <li
+      value={number}
       id={anchor}
       tabIndex={anchor ? -1 : undefined}
       className="min-w-0 scroll-mt-32 py-1 marker:text-muted-foreground focus-visible:outline-2 focus-visible:outline-ring"
     >
-      {heading}
-      <details open={open} className="min-w-0" onToggle={(event) => setOpen(event.currentTarget.open)}>
-        <NativeDisclosureSummary className="min-h-9 cursor-pointer content-center py-1 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
-          <span className="min-w-0 wrap-anywhere">
-            {m.sources_used_for({}, o)}
-            {labels.slice(0, 2).map(({ text, lang }, index) => (
-              <span key={index}>
-                {' · '}
-                <bdi lang={lang}>{text || m.subject_value_unlabelled({}, o)}</bdi>
-              </span>
-            ))}
-            {labels.length > 2 && (
-              <bdi className="ms-1">+{new Intl.NumberFormat(locale).format(labels.length - 2)}</bdi>
-            )}
-          </span>
-        </NativeDisclosureSummary>
-        {open && (
-          <div className="min-w-0 space-y-2 border-s-2 border-border ps-3">
-            {!!details.length && <Parts parts={details} reading={reading} />}
-            <ul className="min-w-0 divide-y divide-border">
-              {uses.map((use, index) => (
-                <li key={index} className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1 py-1">
-                  <div id={`${prefix}-use-${index}`} className="min-w-0 grow basis-40 md:max-w-lg">
-                    {use.direct ? (
-                      <span className="font-medium">{m.sources_cited_work({}, o)}</span>
-                    ) : (
-                      <>
-                        <bdi lang={use.field.label.lang} className="me-1 font-medium">
-                          {use.field.label.text || m.subject_value_unlabelled({}, o)}
-                        </bdi>{' '}
-                        <bdi>
-                          <SourceFactValue fact={use.fact} {...reading} />
-                        </bdi>
-                      </>
-                    )}
-                    {!!use.locators.length && <Parts parts={use.locators} reading={reading} />}
-                  </div>
-                  {use.fact.readingAnchor && !onInspect && (
-                    <a
-                      href={`#${use.fact.readingAnchor}`}
-                      aria-describedby={`${prefix}-use-${index}`}
-                      className="ui-touch-target text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
-                    >
-                      {m.sources_view_fact({}, o)}
-                    </a>
-                  )}
-                  {onInspect && (
-                    <Button
-                      type="button"
-                      variant="link"
-                      id={`${prefix}-trigger-${index}`}
-                      aria-describedby={`${prefix}-use-${index}`}
-                      className="ui-control scroll-mt-32 px-0"
-                      onClick={(event) => onInspect(use, number, event.currentTarget.id)}
-                    >
-                      {m.sources_view_fact({}, o)}
-                    </Button>
-                  )}
-                </li>
+      <div id={prefix + '-source'}>{heading}</div>
+      {matching ? (
+        content
+      ) : (
+        <details open={open} className="min-w-0" onToggle={(event) => setOpen(event.currentTarget.open)}>
+          <NativeDisclosureSummary className="min-h-9 cursor-pointer content-center py-1 text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring">
+            <span className="min-w-0 wrap-anywhere">
+              {m.sources_used_for({}, o)}
+              {labels.slice(0, 2).map(({ text, lang }, index) => (
+                <span key={index}>
+                  {' · '}
+                  <bdi lang={lang}>{text || m.subject_value_unlabelled({}, o)}</bdi>
+                </span>
               ))}
-            </ul>
-          </div>
-        )}
-      </details>
+              {labels.length > 2 && (
+                <bdi className="ms-1">+{new Intl.NumberFormat(locale).format(labels.length - 2)}</bdi>
+              )}
+            </span>
+          </NativeDisclosureSummary>
+          {content}
+        </details>
+      )}
     </li>
   );
 }
 
 /** A bounded preview walks the same selected facts to retain later uses of the first five sources. */
-export function SubjectBibliography({ anchorPrefix, onInspect, index: { rows }, ...reading }: Props) {
+export function SubjectBibliography({ anchorPrefix, onInspect, matching = false, index: { rows }, ...reading }: Props) {
   if (!rows.length) return null;
   return (
     <ol
@@ -237,7 +246,8 @@ export function SubjectBibliography({ anchorPrefix, onInspect, index: { rows }, 
       {rows.map((reference) => (
         <ReferenceRow
           key={reference.number}
-          initialOpen={!!onInspect && rows.length === 1}
+          matching={matching}
+          initialOpen={!matching && !!onInspect && rows.length === 1}
           anchor={anchorPrefix && anchorPrefix + reference.number}
           reference={reference}
           reading={reading}
