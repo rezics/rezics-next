@@ -4420,6 +4420,7 @@
   "economy_prediction_liquidity_unavailable": "Quoted liquidity is unavailable for this market.",
   "economy_prediction_no_evidence": "No source observations have been recorded.",
   "economy_prediction_no_position": "You have no position in this market.",
+  "economy_prediction_observation_id": "Observation ID",
   "economy_prediction_observations": "Source observations",
   "economy_prediction_observed": "Observed outcome",
   "economy_prediction_observed_at": "Observed",

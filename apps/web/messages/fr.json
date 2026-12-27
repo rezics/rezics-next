@@ -4420,6 +4420,7 @@
   "economy_prediction_liquidity_unavailable": "La liquidité aux prix affichés est indisponible pour ce marché.",
   "economy_prediction_no_evidence": "Aucune observation de la source n’a été enregistrée.",
   "economy_prediction_no_position": "Vous n’avez aucune position sur ce marché.",
+  "economy_prediction_observation_id": "ID de l’observation",
   "economy_prediction_observations": "Observations de la source",
   "economy_prediction_observed": "Résultat observé",
   "economy_prediction_observed_at": "Date d’observation",

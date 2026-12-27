@@ -4420,6 +4420,7 @@
   "economy_prediction_liquidity_unavailable": "目前無法取得此市場的報價流動性資料。",
   "economy_prediction_no_evidence": "尚無來源觀測紀錄。",
   "economy_prediction_no_position": "你在此市場沒有持倉。",
+  "economy_prediction_observation_id": "觀測紀錄 ID",
   "economy_prediction_observations": "來源觀測紀錄",
   "economy_prediction_observed": "觀測結果",
   "economy_prediction_observed_at": "觀測時間",

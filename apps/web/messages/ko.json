@@ -4420,6 +4420,7 @@
   "economy_prediction_liquidity_unavailable": "이 시장의 호가 기준 유동성을 확인할 수 없습니다.",
   "economy_prediction_no_evidence": "아직 출처 확인 기록이 없습니다.",
   "economy_prediction_no_position": "이 시장에 보유한 포지션이 없습니다.",
+  "economy_prediction_observation_id": "확인 기록 ID",
   "economy_prediction_observations": "출처 확인 기록",
   "economy_prediction_observed": "출처에서 확인한 결과",
   "economy_prediction_observed_at": "확인 시각",

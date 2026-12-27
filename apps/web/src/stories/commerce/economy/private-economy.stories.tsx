@@ -224,6 +224,7 @@ function spotFixture(
   quote: NonNullable<SpotViewData['selected']>['quote'],
   canPlace = false,
   fills = spot.selected.fills,
+  trades?: typeof spot.selected.trades.trades,
 ) {
   return () => {
     let reads = 0;
@@ -250,7 +251,13 @@ function spotFixture(
       const selected = base + '/' + instrument.instrumentId;
       if (path === selected) return Response.json(instrument);
       if (path === selected + '/orders') return Response.json(spot.selected.orders);
-      if (path === selected + '/trades') return Response.json(spot.selected.trades);
+      if (path === selected + '/trades') {
+        if (!trades) return Response.json(spot.selected.trades);
+        const query = new URL(request.url).searchParams;
+        const start = Number(query.get('cursor'));
+        const end = start + Number(query.get('limit'));
+        return Response.json({ trades: trades.slice(start, end), next: end < trades.length ? String(end) : null });
+      }
       if (path === selected + '/quote') {
         if (canPlace && ++reads > 1) {
           await new Promise((resolve) => setTimeout(resolve, 350));
@@ -280,6 +287,40 @@ const matchedFills = {
 };
 const samePriceFills = spotFixture(spot.selected.quote, false, matchedFills);
 const spotPath = `/economy/market?instrument=${instrument.instrumentId}`;
+
+const tradeHistory = spotFixture(
+  spot.selected.quote,
+  false,
+  spot.selected.fills,
+  [
+    '10.000000',
+    '09.500001',
+    '09.500000',
+    '09.004912',
+    '08.102034',
+    '08.000000',
+    '07.994201',
+    '06.500000',
+    '05.400000',
+    '04.300000',
+    '03.200000',
+    '02.100000',
+    '01.000000',
+  ].map((seconds) => ({
+    ...trade,
+    settledAt: '2026-11-22T07:24:' + seconds + 'Z',
+  })),
+);
+
+export const SpotTradeHistory: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      path={spotPath + '&order=' + order.orderId + '&orders=earlier'}
+      prepareFixture={tradeHistory}
+    />
+  ),
+};
 
 export const SamePriceFills: Story = {
   render: () => (
@@ -517,6 +558,24 @@ function predictionReadback(market: PredictionViewData, wallet: boolean) {
         return Response.json(market);
     });
 }
+const repeatedObservations = predictionReadback(
+  {
+    ...prediction,
+    observations: ['00.125', '00.625', '00.625', '32.000'].map((seconds, index) => ({
+      ...prediction.observations[0]!,
+      observationId: 'fixture-release-observation-' + index + '-report',
+      observedAt: '2026-11-22T06:44:' + seconds + 'Z',
+      sourceReference: index === 3 ? 'fixture-release-log/' + 'candidate-'.repeat(10) + 'final' : 'fixture-release-log',
+      sourceSha256: 'a'.repeat(31) + (index === 2 ? 1 : index) + 'b'.repeat(32),
+    })),
+  },
+  false,
+);
+
+export const PredictionObservationHistory: Story = {
+  render: () => <PageStory visitor="Signed In" path={predictionPath} prepareFixture={repeatedObservations} />,
+};
+
 const waitingForSettlement = predictionReadback(prediction, false);
 export const DecisionBeforeSettlement: Story = {
   render: () => <PageStory visitor="Signed In" path={predictionPath} prepareFixture={waitingForSettlement} />,
