@@ -83,7 +83,7 @@ export function ReviewedRow({
     if (check || saved?.verified) comparison.current?.scrollIntoView({ block: 'nearest' });
   }, [check, matches?.position, matches?.resume, saved?.verified]);
   const warnings = [
-    row.issue && issueText(row.issue),
+    row.issue && (row.issue === 'flomo' ? m.notes_import_flomo_row() : issueText(row.issue)),
     match && m.notes_import_duplicate({ number: match }),
     matches &&
       !open &&
@@ -91,9 +91,9 @@ export function ReviewedRow({
         (matches.total > 1 ? ' (' + matches.position + '/' + matches.total + ')' : ''),
     row.archived && m.notes_import_archived(),
     row.reply && m.notes_import_comment(),
-    row.attachment && m.notes_import_attachment(),
+    row.attachment && row.issue !== 'empty' && m.notes_import_attachment(),
     row.literal && m.notes_import_literal(),
-    !saved && row.invalidDate && m.notes_import_bad_date(),
+    !saved && row.invalidDate && (state.review?.flomo ? m.notes_import_flomo_clock() : m.notes_import_bad_date()),
     !saved && row.invalidPin && m.notes_import_bad_pin(),
     !saved && !open && row.omittedTags && m.notes_import_tag_skips({ count: row.omittedTags.count }),
     !open && copy.organization === null && m.notes_workspace_tag_error(),
