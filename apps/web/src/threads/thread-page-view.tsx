@@ -1262,7 +1262,14 @@ export function ThreadReadingPost({
       owner.lifetime.isCommandReady(owner.ticket)
     );
   }
-  const openingLinks = editSubjectIds === undefined ? undefined : canEditLinks() ? 'changed' : 'retired';
+  const realmOpening =
+    target.kind === 'thread' &&
+    !review &&
+    post.availability === 'available' &&
+    post.visibility === 'published' &&
+    placeId !== PAGE_GLOBAL_CONTEXT;
+  const openingLinks =
+    editSubjectIds !== undefined ? (canEditLinks() ? 'changed' : 'retired') : realmOpening ? 'unchanged' : undefined;
   const titleReadbackCurrent = titleReadback?.owner === lifetime;
   const feedbackLifetime = useRef(lifetime);
   useEffect(() => {
@@ -1880,12 +1887,7 @@ export function ThreadReadingPost({
               }}
             />
           )}
-          {target.kind === 'thread' &&
-            !review &&
-            post.visibility === 'published' &&
-            placeId !== PAGE_GLOBAL_CONTEXT && (
-              <p className="mb-1 text-sm text-muted-foreground">{m.thread_opening_links_approval()}</p>
-            )}
+          {realmOpening && <p className="mb-1 text-sm text-muted-foreground">{m.thread_opening_links_approval()}</p>}
           {openingLinks === 'retired' ? (
             <p role="alert" className="text-sm text-destructive">
               {m.thread_opening_links_retired()}

@@ -261,6 +261,8 @@ the original body and media against the exact pinned revision before saving link
 reads the current opening again before another edit.
 
 Saving any opening change ends approval of the previous revision. Independent classification decisions remain.
+On a published Realm discussion, keep Save disabled while the title, document and ordered links match
+the original, including after undoing a removal. An interrupted save still retries its original request.
 The current Thread read supplies the new revision, links and approval context. Inspect the
 [phone and desktop examples](../stories/community/threads/opening-links.stories.tsx) and
 [selection cases](../../tests/opening-references.test.ts).

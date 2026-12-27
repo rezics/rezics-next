@@ -11,6 +11,7 @@ import {
   documentText,
   fromPlainText,
   hasDocumentContent,
+  serializeDocument,
   type DocumentNode,
   type DocumentSnapshot,
 } from '@rezics/document';
@@ -2055,7 +2056,7 @@ type InlinePostEditorProps = {
   initialBody: DocumentSnapshot;
   initialTitle?: string | undefined;
   selectionKey?: string | undefined;
-  openingLinks?: 'changed' | 'retired' | undefined;
+  openingLinks?: 'unchanged' | 'changed' | 'retired' | undefined;
   reviewOpening?: boolean;
   onSelectionLock?: (locked: boolean) => void;
   initialMediaIds?: readonly string[];
@@ -2197,9 +2198,18 @@ function InlinePostEditorContent({
     null,
     commandContext(commandAction),
   );
+  // Saving a new Realm opening revision expires its approvals, even when the link edits were undone.
+  function hasOpeningChange(nextTitle: string | undefined, nextBody: DocumentSnapshot) {
+    return (
+      openingLinks !== 'unchanged' ||
+      nextTitle !== initialTitleRef.current ||
+      (nextBody !== initialBodyRef.current && serializeDocument(nextBody) !== serializeDocument(initialBodyRef.current))
+    );
+  }
   const ready =
     snapshotPhase === 'ready' &&
     openingLinks !== 'retired' &&
+    hasOpeningChange(title, body) &&
     (hasDocumentContent(body) || (openingLinks === 'changed' && !hasDocumentContent(initialBodyRef.current))) &&
     (title === undefined ||
       title === initialTitleRef.current ||
@@ -2487,6 +2497,7 @@ function InlinePostEditorContent({
     } else {
       if (editIntent.current.unresolved || snapshotPhaseRef.current !== 'ready' || pendingRef.current > 0 || !ready)
         return;
+      if (!hasOpeningChange(titleRef.current, bodyRef.current)) return;
       const sources = imageSources(bodyRef.current);
       if (sources.length > replyImageLimit) {
         setUploadNotice(m.editor_image_limit());

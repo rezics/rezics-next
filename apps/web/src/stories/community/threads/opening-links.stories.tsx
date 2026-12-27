@@ -165,7 +165,8 @@ async function readback(ui: ReturnType<typeof within>, expected: string[]) {
 
 export const EditOpening: Story = {
   play: async ({ canvasElement }) => {
-    const { links } = await edit(canvasElement);
+    const { links, save } = await edit(canvasElement);
+    await expect(save).toBeDisabled();
     await expect(links.getByText(m.thread_opening_links_primary())).toBeVisible();
     await expect(links.getAllByRole('button')).toHaveLength(2);
   },
@@ -179,7 +180,13 @@ export const ReplaceModel: Story = {
     await userEvent.type(input, 'Atlas');
     await userEvent.click(await screen.findByRole('option', { name: /Atlas/ }));
     await ui.findByText(m.thread_opening_links_duplicate());
-    await userEvent.click(within(links.getByText('Atlas').closest('li')!).getByRole('button'));
+    const remove = within(links.getByText('Atlas').closest('li')!).getByRole('button');
+    await userEvent.click(remove);
+    await expect(save).toBeEnabled();
+    await userEvent.click(remove);
+    await expect(save).toBeDisabled();
+    await expect(submissions).toHaveLength(0);
+    await userEvent.click(remove);
     await userEvent.clear(input);
     await userEvent.type(input, 'Meridian');
     const models = await screen.findAllByRole('option', { name: /Meridian/ });
@@ -189,7 +196,8 @@ export const ReplaceModel: Story = {
     await links.findByText('Meridian');
     await userEvent.click(save);
     await readback(ui, [id(1), id(2), id(5)]);
-    const { links: updated } = await edit(canvasElement, 'Meridian');
+    const { links: updated, save: saved } = await edit(canvasElement, 'Meridian');
+    await expect(saved).toBeDisabled();
     await expect(await updated.findByText('Meridian')).toBeVisible();
     await expect(updated.queryByText('Atlas')).toBeNull();
   },
