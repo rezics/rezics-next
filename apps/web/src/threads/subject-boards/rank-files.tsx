@@ -11,7 +11,15 @@ import { deviceBoards, savedBoardLimit, type SavedBoard } from './rank-storage';
 
 const panel = 'max-h-[88dvh] overflow-auto overscroll-contain sm:max-w-lg';
 
-export function BoardFile({ onOpen, compact = false }: { onOpen: (board: SubjectBoard) => void; compact?: boolean }) {
+export function BoardFile({
+  onOpen,
+  compact = false,
+  label = m.rank_open_file(),
+}: {
+  onOpen: (board: SubjectBoard) => void;
+  compact?: boolean;
+  label?: string;
+}) {
   const input = useRef<HTMLInputElement>(null);
   const [error, setError] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -43,12 +51,12 @@ export function BoardFile({ onOpen, compact = false }: { onOpen: (board: Subject
         type="button"
         variant="outline"
         className={compact ? 'ui-control max-sm:size-11 max-sm:p-0' : 'ui-control'}
-        title={m.rank_open_file()}
+        title={label}
         disabled={busy}
         onClick={() => input.current?.click()}
       >
         <Upload aria-hidden />
-        <span className={compact ? 'max-sm:sr-only' : undefined}>{m.rank_open_file()}</span>
+        <span className={compact ? 'max-sm:sr-only' : undefined}>{label}</span>
       </Button>
       {error ? (
         <p className="basis-full text-sm" role="alert">

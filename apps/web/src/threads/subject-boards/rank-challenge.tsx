@@ -1,0 +1,341 @@
+import type { BoardItem, SubjectBoard } from '@rezics/document';
+import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
+import { Button } from '@rezics/ui/shadcn/button';
+import { ArrowLeft, Download, Shuffle, Undo2 } from 'lucide-react';
+import { useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { m } from '../../paraglide/messages.js';
+import { useAuthoringDeparture } from '../authoring-departure';
+import { ChallengeComparison, position } from './challenge-comparison';
+import { begin, challengeFile, challengeFormat, question, repeated, standings, type Round } from './challenge-model';
+import { createBoard } from './layout';
+import { destinationName } from './layout-labels';
+import { boardNames, downloadBoardFile } from './model';
+import { usePreviews } from './preview-scope';
+import { BoardFile } from './rank-files';
+
+type Props = { board: SubjectBoard; apply: (answer: SubjectBoard) => void };
+
+export function RankChallenge(props: Props) {
+  const [active, setActive] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <Button
+        ref={opener}
+        type="button"
+        variant="outline"
+        className="ui-control-sm"
+        aria-haspopup="dialog"
+        onClick={() => setActive(true)}
+      >
+        <Shuffle aria-hidden className="max-sm:hidden" />
+        {m.rank_challenge_action()}
+      </Button>
+      {active ? <ChallengeVisit {...props} opener={opener} close={() => setActive(false)} /> : null}
+    </>
+  );
+}
+
+function ChallengeVisit({
+  board,
+  apply,
+  opener,
+  close,
+}: Props & { opener: RefObject<HTMLButtonElement | null>; close: () => void }) {
+  const [open, setOpen] = useState(true);
+  const [history, setHistory] = useState(() => [begin(board)]);
+  const [view, setView] = useState<'guide' | 'review' | 'blank' | 'compare'>('review');
+  const [blank, setBlank] = useState<SubjectBoard>();
+  const [other, setOther] = useState<SubjectBoard>();
+  const [error, setError] = useState(false);
+  const round = history.at(-1)!;
+  const draft = round.board;
+  const changed = draft !== board;
+  const leave = useAuthoringDeparture(changed, false, 'ranking', () => setOpen(false), undefined, undefined, {
+    title: m.board_preview_discard(),
+    unsaved: m.rank_leave(),
+    pending: m.thread_authoring_leave_pending(),
+    discardAction: m.board_preview_leave(),
+  });
+  const { item, peer, cells, pool, prefer, place } = question(round);
+  const ids = draft.items.flatMap((entry) => (entry.subjectId ? [entry.subjectId] : []));
+  const records = usePreviews(ids);
+  function name(entry: BoardItem) {
+    const title = records.get(entry.subjectId)?.title;
+    return [entry.label?.trim(), title !== entry.label?.trim() ? title : '', entry.subjectId]
+      .filter(Boolean)
+      .join(' · ');
+  }
+  const heading = useRef<HTMLHeadingElement>(null);
+  const choice = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    (view === 'guide' ? choice : heading).current?.focus();
+  }, [view, round]);
+  function advance(next: Round) {
+    setHistory([...history.slice(-50), next]);
+    if (!question(next).item) setView('review');
+  }
+  function undo() {
+    setHistory(history.slice(0, -1));
+    setView('guide');
+  }
+  function compare(value: SubjectBoard) {
+    if (!challengeFormat(value)) return setError(true);
+    setError(false);
+    setOther(value);
+    setView('compare');
+  }
+  const creating = view === 'blank';
+  const reviewing = view === 'review';
+  const current = creating ? blank! : draft;
+  const duplicate = repeated(current);
+  const placed = draft.items.length - pool.length;
+  const titles = {
+    guide: peer ? m.rank_find_question() : draft.kind === 'tier' ? m.rank_challenge_tier() : m.rank_challenge_first(),
+    review: m.rank_challenge_answer(),
+    blank: m.rank_challenge_blank(),
+    compare: m.board_compare_title(),
+  };
+  const progress = m.rank_challenge_progress({ placed, total: draft.items.length, remaining: pool.length });
+  const option =
+    'ui-control min-h-14 h-auto min-w-0 justify-start rounded-xl px-4 py-3 text-start text-base whitespace-normal wrap-anywhere';
+  return (
+    <ResponsiveDialog
+      open={open}
+      title={m.rank_challenge_action()}
+      description={board.title.trim() || boardNames()[board.kind]}
+      className="sm:max-w-2xl"
+      closeLabel={m.post_sections_close()}
+      finalFocus={() => opener.current ?? false}
+      onOpenChange={(next) => {
+        if (!next) leave.requestDiscard(() => setOpen(false));
+      }}
+      onOpenChangeComplete={(next) => {
+        if (!next) close();
+      }}
+    >
+      <div className="grid min-w-0 gap-3 text-sm wrap-anywhere">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
+            {titles[view]}
+          </h3>
+          {!reviewing ? (
+            <Button type="button" variant="outline" className="ui-control-sm" onClick={() => setView('review')}>
+              <ArrowLeft aria-hidden />
+              {m.rank_challenge_answer()}
+            </Button>
+          ) : null}
+        </div>
+        {reviewing || view === 'guide' ? (
+          <p role="status" className="font-medium tabular-nums">
+            {progress}
+          </p>
+        ) : null}
+        {ids.some(records.error) ? (
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control-sm justify-self-start"
+            onClick={() => records.retry()}
+          >
+            {m.document_image_retry()}
+          </Button>
+        ) : null}
+        {view === 'guide' && item ? (
+          <>
+            {peer ? (
+              <>
+                <p className="text-muted-foreground">
+                  {m.rank_find_range({ low: round.low + 1, high: round.high + 1 })}
+                </p>
+                <Button
+                  type="button"
+                  ref={choice}
+                  variant="outline"
+                  className={option}
+                  onClick={() => advance(prefer(true))}
+                >
+                  {name(item)}
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={option}
+                  aria-live="polite"
+                  onClick={() => advance(prefer(false))}
+                >
+                  {name(peer)}
+                </Button>
+              </>
+            ) : (
+              <>
+                <p aria-live="polite" className="rounded-xl bg-muted p-4 text-lg font-medium">
+                  {name(item)}
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  {cells.map((_, index) => (
+                    <Button
+                      type="button"
+                      key={index}
+                      ref={index === 0 ? choice : undefined}
+                      className="ui-control h-auto min-h-11 max-w-full whitespace-normal wrap-anywhere"
+                      variant={draft.kind === 'tier' ? 'outline' : 'default'}
+                      onClick={() => advance(place(index))}
+                    >
+                      {draft.kind === 'tier'
+                        ? '#' + (index + 1) + ' · ' + destinationName(draft, index)
+                        : m.rank_challenge_start()}
+                    </Button>
+                  ))}
+                </div>
+              </>
+            )}
+            <div className="flex flex-wrap justify-between gap-2 border-t pt-3">
+              <Button
+                type="button"
+                className="ui-control"
+                variant="ghost"
+                disabled={history.length === 1}
+                onClick={undo}
+              >
+                <Undo2 aria-hidden />
+                {m.rank_find_undo()}
+              </Button>
+              <Button
+                type="button"
+                className="ui-control"
+                variant="outline"
+                onClick={() => advance(begin(draft, round.skipped + 1))}
+              >
+                {m.rank_challenge_skip()}
+              </Button>
+            </div>
+          </>
+        ) : null}
+        {view === 'compare' && other ? (
+          <>
+            <p>
+              {m.rank_challenge_friend()} · {other.title.trim() || boardNames()[other.kind]}
+            </p>
+            <ChallengeComparison board={draft} other={other} name={name} />
+          </>
+        ) : null}
+        {reviewing || creating ? (
+          <>
+            {reviewing ? (
+              <div className="flex flex-wrap gap-2">
+                {pool.length ? (
+                  <Button
+                    type="button"
+                    className="ui-control"
+                    onClick={() => {
+                      if (!item) setHistory([...history.slice(0, -1), begin(draft)]);
+                      setView('guide');
+                    }}
+                  >
+                    {m.rank_challenge_guide()}
+                  </Button>
+                ) : null}
+                {history.length > 1 ? (
+                  <Button type="button" variant="ghost" className="ui-control" onClick={undo}>
+                    <Undo2 aria-hidden />
+                    {m.rank_find_undo()}
+                  </Button>
+                ) : null}
+                {changed ? (
+                  <Button
+                    type="button"
+                    className="ui-control"
+                    onClick={() => {
+                      leave.release();
+                      apply(draft);
+                      setOpen(false);
+                    }}
+                  >
+                    {m.rank_use_order()}
+                  </Button>
+                ) : null}
+              </div>
+            ) : (
+              <>
+                <p>{m.rank_challenge_instructions()}</p>
+                {board.kind === 'ranking' ? (
+                  <Button
+                    type="button"
+                    variant={current.kind === 'tier' ? 'secondary' : 'outline'}
+                    className="ui-control justify-self-start"
+                    aria-pressed={current.kind === 'tier'}
+                    onClick={() =>
+                      setBlank({
+                        ...createBoard(current.kind === 'tier' ? 'ranking' : 'tier'),
+                        items: current.items,
+                        title: current.title,
+                      })
+                    }
+                  >
+                    {m.rank_challenge_ties()}
+                  </Button>
+                ) : null}
+              </>
+            )}
+            <p className="text-muted-foreground">{m.rank_challenge_fields()}</p>
+            {current.kind === 'tier' ? (
+              <p>{current.rows.map((_, i) => destinationName(current, i)).join(' › ')}</p>
+            ) : null}
+            <ol
+              tabIndex={0}
+              aria-label={titles[view]}
+              className="max-h-[32dvh] divide-y overflow-auto overscroll-contain border-y focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {standings(current).map((entry) => (
+                <li key={entry.item.key} className="flex min-h-10 items-center justify-between gap-3 px-1 py-2">
+                  <span className="min-w-0 font-medium">{name(entry.item)}</span>
+                  {!creating ? (
+                    <span className="max-w-[42%] shrink-0 text-end text-muted-foreground tabular-nums">
+                      {position(current, entry)}
+                    </span>
+                  ) : null}
+                </li>
+              ))}
+            </ol>
+            {duplicate ? <p role="alert">{m.rank_challenge_duplicate()}</p> : null}
+            <div className="flex flex-wrap gap-2">
+              {creating || placed > 0 ? (
+                <Button
+                  type="button"
+                  className="ui-control"
+                  variant={creating ? 'default' : 'outline'}
+                  disabled={duplicate}
+                  onClick={() => downloadBoardFile(creating ? current : challengeFile(draft, false))}
+                >
+                  <Download aria-hidden />
+                  {creating ? m.rank_challenge_download() : m.rank_challenge_result()}
+                </Button>
+              ) : null}
+              {reviewing ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="ui-control"
+                  onClick={() => {
+                    setBlank(challengeFile(draft, true));
+                    setView('blank');
+                  }}
+                >
+                  <Shuffle aria-hidden />
+                  {m.rank_challenge_blank()}
+                </Button>
+              ) : null}
+            </div>
+            {reviewing && placed > 0 ? (
+              <div className="flex flex-wrap items-center gap-2 border-t pt-3">
+                <BoardFile label={m.rank_challenge_compare()} onOpen={compare} />
+                {error ? <p role="alert">{m.rank_challenge_format()}</p> : null}
+              </div>
+            ) : null}
+          </>
+        ) : null}
+      </div>
+    </ResponsiveDialog>
+  );
+}
