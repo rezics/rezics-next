@@ -90,6 +90,7 @@ type Scenario =
   | 'recovery'
   | 'closedHistory'
   | 'deniedHistory'
+  | 'linked'
   | 'branches'
   | 'publication';
 
@@ -138,6 +139,55 @@ function exampleSources(scenario: Scenario) {
     ],
     [longDocumentId, { ...base, documentId: longDocumentId, title: longTitle, body: knowledgeLongStudyBody }],
   ]);
+  const scenes = [
+    'Tide tables',
+    'Arrival',
+    'Inventory',
+    'The radio',
+    'Letters home',
+    'Bad weather',
+    'Water supply',
+    'Watch change',
+    'The first guest',
+    'Morning fog',
+    'A borrowed coat',
+    'The telephone',
+    'The oil room',
+    'The argument',
+    'Storm watch',
+    'The broken handle',
+    'The long walk',
+    'Signal fires',
+    'Two empty cups',
+    'Crossing at dusk',
+    'Crossing at dusk',
+    'Winter lights',
+  ].map((title, index) => {
+    const id = (offset: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(offset + index).padStart(12, '0')}`;
+    const documentId = id(100);
+    if (scenario === 'linked') {
+      heads.set(documentId, {
+        ...base,
+        documentId,
+        revisionId: id(200),
+        title,
+        body: knowledgeBody(
+          index === 20
+            ? 'From the ferry, Mara sees her sister light the lamp twice. She has kept her promise.'
+            : index === 19
+              ? 'At the quay, her sister watches the empty ferry pull in. The lamps are still dark.'
+              : `${title} — scene notes for the lighthouse manuscript.`,
+        ),
+      });
+    }
+    return {
+      placementId: id(300),
+      parentPlacementId: currentPlacementId,
+      documentId,
+      position: String(index + 1),
+      title,
+    };
+  });
   const saved = new Map([
     [knowledgeRevisionId, previous],
     [knowledgeOtherRevisionId, notebookDocument],
@@ -193,10 +243,34 @@ function exampleSources(scenario: Scenario) {
         next: null,
       },
     }),
+    ...(scenario === 'linked'
+      ? ({
+          inspectReference: async ({ target, notebookId: requested }, binding) => {
+            if (binding.viewer !== viewer || binding.csrfToken !== csrfToken) return { state: 'retired' };
+            if (requested !== notebookId || !('documentId' in target)) return { state: 'not-found' };
+            const head = heads.get(target.documentId);
+            if (!head) return { state: 'not-found' };
+            const { documentId, revisionId, title, body } = head;
+            const sha256 = await quotationSha256(serializeDocument(body));
+            if (target.kind === 'revision' && (revisionId !== target.revisionId || sha256 !== target.sha256))
+              return { state: 'not-found' };
+            return {
+              state: 'ready',
+              documentId,
+              revisionId,
+              title,
+              body,
+              sha256,
+              mediaSelection: { representation: 'authoring', documentId, revisionId, sourceSha256: sha256 },
+            };
+          },
+        } satisfies Pick<KnowledgePrivateOperations, 'inspectReference'>)
+      : {}),
     readOutline: async (request, binding) => {
       if (binding.viewer !== viewer || binding.csrfToken !== csrfToken) return { state: 'retired' };
       if (request.notebookId !== notebookId) return { state: 'not-found', status: 404 };
-      const currentBranch = scenario === 'branches' && request.parentPlacementId === currentPlacementId;
+      const currentBranch =
+        (scenario === 'branches' || scenario === 'linked') && request.parentPlacementId === currentPlacementId;
       const siblingBranch = scenario === 'branches' && request.parentPlacementId === siblingPlacementId;
       const continued = currentBranch && request.cursor === childCursor;
       if (request.cursor !== null && !continued) return { state: 'stale', status: 409 };
@@ -215,20 +289,26 @@ function exampleSources(scenario: Scenario) {
           structureRevisionId,
           parentPlacementId: request.parentPlacementId,
           placements: request.parentPlacementId
-            ? continued || siblingBranch
-              ? [
-                  {
-                    placementId: siblingBranch
-                      ? '0192f3a0-6c1e-7b2a-9d4e-000000000061'
-                      : '0192f3a0-6c1e-7b2a-9d4e-000000000060',
-                    documentId: longDocumentId,
-                    parentPlacementId: request.parentPlacementId,
-                    position: '4',
-                    title: siblingBranch ? 'The offered cup: scene connections' : 'The promise: scene connections',
-                  },
-                ]
-              : []
-            : [...heads.values()].map((head, index) => ({
+            ? scenario === 'linked'
+              ? currentBranch
+                ? continued
+                  ? scenes.slice(20)
+                  : scenes.slice(0, 20)
+                : []
+              : continued || siblingBranch
+                ? [
+                    {
+                      placementId: siblingBranch
+                        ? '0192f3a0-6c1e-7b2a-9d4e-000000000061'
+                        : '0192f3a0-6c1e-7b2a-9d4e-000000000060',
+                      documentId: longDocumentId,
+                      parentPlacementId: request.parentPlacementId,
+                      position: '4',
+                      title: siblingBranch ? 'The offered cup: scene connections' : 'The promise: scene connections',
+                    },
+                  ]
+                : []
+            : [...heads.values()].slice(0, 3).map((head, index) => ({
                 placementId: `0192f3a0-6c1e-7b2a-9d4e-00000000004${index}`,
                 documentId: head.documentId,
                 parentPlacementId: null,
@@ -517,7 +597,7 @@ function WorkspaceExample({ scenario }: { scenario: Scenario }) {
       ),
     });
     const initial =
-      scenario === 'notebook' || shared
+      scenario === 'notebook' || scenario === 'linked' || shared
         ? `/knowledge/notebooks/${notebookId}`
         : scenario === 'reading'
           ? `/knowledge/documents/${knowledgeDocumentId}?revisionId=${knowledgeOtherRevisionId}`
@@ -556,6 +636,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+export const LinkedNotes: Story = { args: { scenario: 'linked' } };
 export const Notebook: Story = { args: { scenario: 'notebook' } };
 export const CollaboratorList: Story = {
   tags: ['interaction'],
