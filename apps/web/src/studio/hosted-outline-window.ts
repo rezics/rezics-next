@@ -12,7 +12,7 @@ export type HostedOutlineWindowState =
 export class HostedOutlineWindow {
   private state: HostedOutlineWindowState = { kind: 'loading', cursor: null };
   private readonly origin;
-  private readonly revision: HostedRevision;
+  readonly revision: HostedRevision;
   private readonly unsubscribe: () => void;
   private readonly listeners = new Set<() => void>();
   private request: AbortController | null = null;

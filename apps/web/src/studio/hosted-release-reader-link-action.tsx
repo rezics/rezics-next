@@ -157,7 +157,7 @@ export function HostedReleaseReaderLink({
   );
 }
 
-function ReaderChapter({
+export function ReaderChapter({
   chapter,
   address,
   locale,
