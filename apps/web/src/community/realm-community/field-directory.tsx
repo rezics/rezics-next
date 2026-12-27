@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, ListTree } from 'lucide-react';
 import { useId } from 'react';
 import { m } from '../../paraglide/messages.js';
 import { optionPath } from './classification-filter';
-import { fullLabel, type fieldDirectory } from './classification-labels';
+import { fullLabel, type ClassificationLabel, type fieldDirectory } from './classification-labels';
 import { CopyRealmLink } from './discovery-reference';
 import { classificationHref } from './linked-subject-address';
 import { useSubjectFilter } from './linked-subject-filter';
@@ -26,6 +26,55 @@ export function BrowseFieldsLink({ path }: { path: string }) {
   );
 }
 
+function Choices({
+  choices,
+  parents,
+  path,
+}: {
+  choices: readonly ClassificationLabel[];
+  parents: ReadonlySet<string>;
+  path: string;
+}) {
+  const heading = useId();
+  return (
+    <ul role="list" className="min-w-0">
+      {choices.map((option) => {
+        const description = option.description ? heading + option.id : undefined;
+        return (
+          <ListRow key={option.id} className="flex min-w-0 flex-wrap items-center gap-x-4 py-1">
+            <ListRowLink
+              href={managedHref(path, { filters: option.id })}
+              className="scroll-my-28"
+              aria-label={fullLabel(option)}
+              aria-describedby={description}
+              data-discovery-focus="results"
+              data-history-return-key={'exact-' + option.id}
+            />
+            <div className={cn(row, 'basis-52')}>
+              {optionPath(option, description)}
+              <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
+            </div>
+            {parents.has(option.id) ? (
+              <ListRowControl className="min-w-0">
+                <a
+                  href={managedHref(path, { filters: option.id, descendants: 'yes' })}
+                  className={cn(action, 'px-2 text-muted-foreground')}
+                  aria-label={fullLabel(option) + ' · ' + m.rcm_descendants()}
+                  data-discovery-focus="results"
+                  data-history-return-key={'branch-' + option.id}
+                >
+                  <ListTree aria-hidden className="size-4 shrink-0" />
+                  {m.rcm_descendants()}
+                </a>
+              </ListRowControl>
+            ) : null}
+          </ListRow>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function FieldDirectory({
   directory: { fields, selected },
   path,
@@ -42,18 +91,20 @@ export function FieldDirectory({
   const heading = useId();
   const field = selected?.field;
   const href = fieldsHref(path, field?.id);
+  const choices = selected?.choices ?? fields.flatMap((group) => group.choices);
   const { matches, control, query } = useSubjectFilter(
-    selected?.choices ?? [],
-    (option) => [...option.path, option.description].join(' '),
+    choices,
+    (option) => [option.field.name, ...option.path, option.description].join(' '),
     locale,
     {
-      active: !!selected && selected.choices.length > 1,
+      active: choices.length > 1,
       label: m.rcfd_find(),
       query: filter.query,
       change: filter.change,
       current,
     },
   );
+  const results = new Set(matches);
   return (
     <section aria-labelledby={heading} className="min-w-0 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-x-4">
@@ -89,43 +140,7 @@ export function FieldDirectory({
       {control}
       {field && selected ? (
         <>
-          {matches.length ? (
-            <ul role="list" className="min-w-0">
-              {matches.map((option) => {
-                const description = option.description ? heading + option.id : undefined;
-                return (
-                  <ListRow key={option.id} className="flex min-w-0 flex-wrap items-center gap-x-4 py-1">
-                    <ListRowLink
-                      href={managedHref(path, { filters: option.id })}
-                      className="scroll-my-28"
-                      aria-label={fullLabel(option)}
-                      aria-describedby={description}
-                      data-discovery-focus="results"
-                      data-history-return-key={'exact-' + option.id}
-                    />
-                    <div className={cn(row, 'basis-52')}>
-                      {optionPath(option, description)}
-                      <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
-                    </div>
-                    {selected.parents.has(option.id) ? (
-                      <ListRowControl className="min-w-0">
-                        <a
-                          href={managedHref(path, { filters: option.id, descendants: 'yes' })}
-                          className={cn(action, 'px-2 text-muted-foreground')}
-                          aria-label={fullLabel(option) + ' · ' + m.rcm_descendants()}
-                          data-discovery-focus="results"
-                          data-history-return-key={'branch-' + option.id}
-                        >
-                          <ListTree aria-hidden className="size-4 shrink-0" />
-                          {m.rcm_descendants()}
-                        </a>
-                      </ListRowControl>
-                    ) : null}
-                  </ListRow>
-                );
-              })}
-            </ul>
-          ) : null}
+          {matches.length ? <Choices choices={matches} parents={selected.parents} path={path} /> : null}
           {selected.empty && !query.trim() ? (
             <a
               href={managedHref(path, { emptyFieldId: field.id })}
@@ -137,26 +152,58 @@ export function FieldDirectory({
             </a>
           ) : null}
         </>
+      ) : query.trim() ? (
+        fields.map((group) => {
+          const visible = group.choices.filter((choice) => results.has(choice));
+          if (!visible.length) return null;
+          const item = group.field;
+          return (
+            <div key={item.id} className="min-w-0">
+              <h3 className="font-medium">
+                <a
+                  className={cn(action, 'px-2')}
+                  href={fieldsHref(path, item.id)}
+                  data-history-return-key={'field-' + item.id}
+                  data-discovery-focus="fields"
+                >
+                  <bdi>{item.name}</bdi>
+                  <ArrowRight aria-hidden className="size-4 shrink-0 rtl:rotate-180" />
+                </a>
+              </h3>
+              {item.source === 'approval' ? (
+                <p className="max-w-prose px-2 text-sm text-muted-foreground">{m.rcfd_approval()}</p>
+              ) : null}
+              <Choices choices={visible} parents={group.parents} path={path} />
+            </div>
+          );
+        })
       ) : fields.length ? (
         <ul role="list" className="grid min-w-0 gap-x-10 @3xl/discovery:grid-cols-2">
-          {fields.map(({ field: item }) => (
+          {fields.map(({ field: item, choices: examples }) => (
             <ListRow key={item.id} className={row}>
               <ListRowLink
                 href={fieldsHref(path, item.id)}
                 className="scroll-my-28"
                 aria-labelledby={heading + item.id}
-                aria-describedby={item.source === 'approval' ? heading + item.id + '-approval' : undefined}
+                aria-describedby={heading + item.id + '-examples'}
                 data-discovery-heading={'field-' + item.id}
                 data-discovery-focus="fields"
                 data-history-return-key={'field-' + item.id}
               />
               <div className="min-w-0">
                 <bdi id={heading + item.id}>{item.name}</bdi>
-                {item.source === 'approval' ? (
-                  <p id={heading + item.id + '-approval'} className="mt-0.5 text-sm font-normal text-muted-foreground">
-                    {m.rcfd_approval()}
-                  </p>
-                ) : null}
+                <p id={heading + item.id + '-examples'} className="mt-0.5 text-sm font-normal text-muted-foreground">
+                  <span className="line-clamp-2">
+                    {examples.slice(0, 3).map(({ id, value }, index) => (
+                      <span key={id}>
+                        {index ? ' · ' : ''}
+                        <bdi>{value}</bdi>
+                      </span>
+                    ))}
+                    {examples.length > 3 ? ' …' : null}
+                  </span>
+                  {item.source === 'approval' ? <span className="block">{m.rcfd_approval()}</span> : null}
+                </p>
               </div>
               <ArrowRight aria-hidden className="size-4 shrink-0 text-muted-foreground rtl:rotate-180" />
             </ListRow>

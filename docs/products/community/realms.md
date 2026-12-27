@@ -65,9 +65,13 @@ Continue past empty pages when offered. If coverage is incomplete, retry later.
 ### Browse sections and tags
 
 From **Linked subjects** or **Realm classifications**, open the field directory.
-Browse the group's choices or select one field, such as **Section**. Read any
-instructions beside a choice. Open **Bugs** to see reports filed there, or include
-its children to see reports filed under **Translation bugs** too.
+Each field shows a few choices. To find **Translation**, search from the top of the
+directory. A match under **Section** can lead to a different set of discussions
+than a match under **Topic**. Open a field to search only its choices and instructions.
+
+Open **Bugs** to see reports filed there, or include its children to see reports
+filed under **Translation bugs** too. Copy the field link to explain the available
+choices. The words you searched for stay on your device.
 
 The directory can list choices nobody has used yet. To see which model a writer
 actually linked, use [Linked subjects](#find-a-discussion-by-subject).

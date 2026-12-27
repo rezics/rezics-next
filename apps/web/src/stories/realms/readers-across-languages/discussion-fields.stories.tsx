@@ -61,6 +61,16 @@ const meta = {
   id: 'realms-readers-across-languages-fields',
   parameters: { layout: 'fullscreen', admitted: ['realm.discussion_subjects', 'realm.discussion_classifications'] },
   render: render(fieldsHref(home)),
+  play: async (context) => {
+    await pageReady(context);
+    await waitFor(
+      () => {
+        const heading = context.canvasElement.querySelector('[data-discovery-heading="fields"]');
+        expect(heading).toBeVisible();
+      },
+      { timeout: 8000 },
+    );
+  },
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
@@ -98,6 +108,29 @@ export const Retired: Story = {
     await expect(view.queryByRole('link', { name: first.title! })).toBeNull();
     await userEvent.click(view.getByRole('link', { name: m.rcfd_all() }));
     await expect(await view.findByText(m.rcfd_empty())).toBeVisible();
+  },
+};
+
+export const FindAcrossFields: Story = {
+  tags: ['interaction'],
+  parameters: publicly,
+  render: render(fieldsHref(home), true),
+  play: async (context) => {
+    await pageReady(context);
+    const view = within(context.canvasElement);
+    const find = await view.findByRole('searchbox', { name: m.rcfd_find() });
+    await userEvent.type(find, 'reading{Enter}');
+    const topic = await view.findByRole('link', { name: 'Topic › Group reading' });
+    const reading = view.getByRole('link', { name: exact });
+    await expect(reading).toHaveAttribute('href', managedHref('/' + getLocale() + home, { filters: readingSection }));
+    await expect(topic.getAttribute('href')).not.toBe(reading.getAttribute('href'));
+    await expect(view.queryByRole('link', { name: 'Status' })).toBeNull();
+    await expect(view.queryByRole('link', { name: first.title! })).toBeNull();
+    await userEvent.click(view.getByRole('link', { name: child }));
+    await expect(await view.findByRole('link', { name: first.title! })).toBeVisible();
+    visit!.router.history.back();
+    await waitFor(() => expect(view.getByRole('link', { name: child })).toHaveFocus());
+    await expect(view.getByRole('searchbox', { name: m.rcfd_find() })).toHaveValue('reading');
   },
 };
 

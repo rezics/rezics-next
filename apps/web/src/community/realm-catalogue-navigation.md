@@ -158,8 +158,11 @@ path. A missing or retired field offers an explicit return to the list. Reject r
 result filters and cursors on these addresses. A field can be the return from writing a
 discussion. It supplies no initial option or Subject.
 
-Within a field, use the shared header to find a name, ancestor or instruction on this page.
-Keep the phrase in this reader's history entry. The choice opens a fresh first result page
+Show at most three examples per field from the disclosed paths. Use the shared header to
+search field names, displayed paths and instructions across the complete directory or within
+one field. Group cross-field matches by their field, including the approval explanation.
+Read no other page and make no Thread request while searching. Keep the phrase in this
+reader's history entry. The choice opens a fresh first result page
 for that exact option. **Include child options** starts a separate search from a parent
 with visible children. In an approval field the results require a confirmed opening link.
 Offer **No value** only for a completely disclosed field. Public reads must additionally

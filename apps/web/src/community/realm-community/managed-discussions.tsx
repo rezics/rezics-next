@@ -563,7 +563,7 @@ function ManagedDiscussions({ realm, params, coverSrc }: Props & { params: URLSe
     path,
     address: {},
     page: null,
-    fieldDirectory: !!directory?.selected,
+    fieldDirectory: !!directory,
     managed: listing && query ? { query, nextCursor: listing.page.nextCursor } : undefined,
     retired: closed || stale || result?.kind === 'denied',
     current: resultCurrent,
