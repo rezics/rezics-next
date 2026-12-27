@@ -80,8 +80,8 @@ test('managed windows preserve publication order and paginate the reader’s vis
     // The oldest report sits outside the first publication window. A reply must move it
     // across that boundary only for readers who can still read the reply.
     const firstReport = initial[0]!;
-    const respond = () =>
-      w.checked('POST', '/v1/threads/' + firstReport.id + '/posts', {
+    const respond = (threadId = firstReport.id) =>
+      w.checked('POST', '/v1/threads/' + threadId + '/posts', {
         licence: 'MIT',
         body: fromPlainText('A new development on an older report.'),
       });
@@ -138,7 +138,10 @@ test('managed windows preserve publication order and paginate the reader’s vis
     await invalid(active + '&replyStatus=no-replies' + more(personal.firstCursor!));
 
     await seedResourceDenial(admin, routeOf(reply.id)!, reply.id, reader.accountId, ['post:read']);
-    const reordered = await get(recent);
+    const displaced = await get(recent);
+    expect(displaced.threads).toEqual([]);
+    expect(displaced.next).toBeString();
+    const reordered = await get(recent + more(displaced.next));
     expect(reordered.threads[0].id).toBe(publishedIds[0]!);
     const denied = await walk(active, reader.bearer);
     expect(ids(denied)).toEqual(publishedIds);
@@ -163,6 +166,17 @@ test('managed windows preserve publication order and paginate the reader’s vis
     expect(sparse.nextCursor).toBeString();
     expect(ids(await walk(noReplies, reader.bearer, sparse.nextCursor))).toEqual(initial.map(({ id }) => id));
     await invalid(noReplies.replace('no-replies', 'unaccepted') + more(sparse.nextCursor));
+    // Twelve displaced openings exceed the sealed carry. The remaining oldest
+    // report must wait until the four discarded rows have also been visited.
+    for (const item of initial.slice(1)) {
+      const { post } = await respond(item.id);
+      await seedResourceDenial(admin, routeOf(post.id)!, post.id, reader.accountId, ['post:read']);
+    }
+    for (const route of partitions.values()) await replayDiscussionEvents(pool, route);
+    const overflow = await walk(active, reader.bearer);
+    expect(ids(overflow)).toEqual(publishedIds);
+    expect(overflow.firstCursor!.length).toBeLessThanOrEqual(2560);
+
     const trace = observeSql(pool);
     const duringAppend = async () => {
       await status();

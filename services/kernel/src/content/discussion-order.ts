@@ -137,7 +137,10 @@ export async function orderedDiscussions(
   }
   const upper = raw[index];
   const sorted = [...queue.values()].sort(compare);
-  const winners = sorted.filter((row) => !upper || compare(row, upper) < 0).slice(0, limit);
+  // When we previously dropped a suffix, only the first capacity positions
+  // are proved. A lower result in this batch could otherwise skip a dropped row.
+  const proved = scan.overflow ? Math.min(limit, capacity) : limit;
+  const winners = sorted.filter((row) => !upper || compare(row, upper) < 0).slice(0, proved);
   const waiting = sorted.slice(winners.length);
   const overflow = scan.overflow || waiting.length > capacity;
   const tail = winners.at(-1);
