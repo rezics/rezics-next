@@ -107,7 +107,7 @@ import { searchReadTimeout } from './search-read-timeout';
 export type { SearchFacetValueLabel, SearchPageData } from './search-query-contract';
 import { searchStateWithoutScope } from './search-scope-restart';
 import { namedKinds } from './kind-choice';
-import { DiscoveryKinds, RetainedKindSelections } from './discovery-kinds';
+import { DiscoveryKinds, KindSelectionSummary } from './discovery-kinds';
 
 import { useDiscoveryPersonalResults } from './discovery-personal-host';
 
@@ -1780,7 +1780,15 @@ export function SearchPage({
         ? { initial: data.result.kinds, checkpoint: data.result.as_of }
         : undefined;
   // A Discovery continuation belongs to the whole admitted page, even when its directory fields are unchanged.
-  const kindDirectoryOwner = data?.discovery?.status === 'ready' ? data.discovery.page : kindDirectory;
+  const kindDirectoryOwner = kindDirectory
+    ? JSON.stringify([
+        data?.queryState,
+        locale,
+        session,
+        readerOwner,
+        data?.discovery?.status === 'ready' ? data.discovery.page : kindDirectory,
+      ])
+    : '';
   const selectedTypeCondition = Boolean(type || selectedFacets.type?.length);
   const selectedStatementCondition =
     Object.keys(selectedFacets).some((property) => property !== 'type') ||
@@ -2024,8 +2032,9 @@ export function SearchPage({
       {(draft.languages ?? []).map((tag) => (
         <input key={tag} type="hidden" name="language" value={tag} />
       ))}
-      {(!kindDirectory || !data?.queryState) && (
-        <RetainedKindSelections
+      {(!kindDirectory || !data?.queryState) && !!draft.kinds?.length && (
+        <KindSelectionSummary
+          chosen={new Set(draft.kinds)}
           rows={[
             ...namedKinds(
               {
@@ -2043,12 +2052,7 @@ export function SearchPage({
           ]}
           locale={locale}
           hydrated={hydrated}
-          onRemove={(kind) =>
-            setDraft((previous) => ({
-              ...previous,
-              kinds: previous.kinds?.filter((value) => value !== kind),
-            }))
-          }
+          onChange={(kinds) => setDraft((previous) => ({ ...previous, kinds }))}
         />
       )}
       {/* A mounted Refinement already submits every selected value outside its visible properties. */}
@@ -2068,11 +2072,19 @@ export function SearchPage({
         >
           {kindDirectory && data?.queryState && (
             <DiscoveryKinds
-              key={JSON.stringify([data.queryState, locale, session, readerOwner, kindDirectoryOwner])}
+              key={kindDirectoryOwner}
               initial={kindDirectory.initial}
               checkpoint={kindDirectory.checkpoint}
               locale={locale}
               selected={draft.kinds ?? []}
+              selectionNames={{
+                values: draft.kindNames?.owner === kindDirectoryOwner ? draft.kindNames.values : [],
+                save: (values) =>
+                  setDraft((previous) => ({
+                    ...previous,
+                    kindNames: values.length ? { owner: kindDirectoryOwner, values } : undefined,
+                  })),
+              }}
               onSelectionChange={(kinds) => setDraft((previous) => ({ ...previous, kinds }))}
               hydrated={hydrated}
               onRefresh={onRetry ? () => void onRetry() : undefined}
@@ -2476,7 +2488,7 @@ export function SearchPage({
             if (!open) closeFilters();
           }}
           closeLabel={m.search_close_filters({}, options)}
-          title={filterTitle}
+          title={m.search_filters({}, options)}
         >
           <form
             key={stateKey}
