@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test';
-import { manuscriptChanges } from '../src/manuscript-changes.ts';
+import { changesSinceSave, manuscriptChanges } from '../src/manuscript-changes.ts';
 
 test('paired ranges stay aligned across repeated headings, gaps and distant scenes', () => {
   const opening = '\uFEFF## 渡し場\r\n朝\r\n';
@@ -39,4 +39,26 @@ test('source comparison preserves the BOM, mixed terminators and final newline',
 test('an oversized later change requests full text instead of returning only the first change', () => {
   expect(manuscriptChanges('One\nCommon\nTwo', 'First\nCommon\n' + 'x'.repeat(33_000))).toBeNull();
   expect(manuscriptChanges('old\n'.repeat(300), 'new\n'.repeat(300))).toBeNull();
+});
+
+test('a later disk edit does not misalign adjacent corrections to a repeated sentence', () => {
+  const base = 'Bell.\r\nBell.\r\n\nHarbour';
+  const changes = changesSinceSave(base, 'Bell.\r\nBell. 🔔\r\n\nHarbour', 'Dawn.\r\nBell.\r\n\nDock');
+  expect(
+    changes?.map((change) => [change.saved?.line, change.edits.count, change.external.count, change.changed]),
+  ).toEqual([
+    [1, 1, 1, 'disk'],
+    [2, 1, 1, 'mine'],
+    [4, 1, 1, 'disk'],
+  ]);
+});
+
+test('a shared insertion shifts both readings and competing additions at the same gap require a choice', () => {
+  const changes = changesSinceSave('A\nB\nC\n', 'Start\nA\nB\nC\nOne', 'Start\nA\nC\nTwo');
+  expect(
+    changes?.map((change) => [change.saved?.line, change.edits.line, change.external.line, change.changed]),
+  ).toEqual([
+    [2, 3, 3, 'disk'],
+    [4, 5, 4, 'both'],
+  ]);
 });

@@ -67,13 +67,10 @@ that evidence.
 
 ## Where the recommendation changes
 
-Suppose the writer changes the date on the first line of a two-line quotation
-and a reviewer corrects the attribution on the next. With no unchanged line
-between them, the two readings can occupy one replacement. **Keep both**
-preserves both entire quotations in order. Publishing that result would double
-the quotation. Edit it in Source before saving. If the requirement is to infer
-each person's contribution and combine only independent edits across a branch,
-use a three-way merge with a known common ancestor.
+A direct comparison can group a corrected date and an attribution on the
+next line into one replacement. **Keep both** would duplicate the quotation.
+The desktop [comparison against the last save](localcompare.md) separates
+adjacent corrections and identifies cases that still require manual review.
 
 The [comparison worker](../../../apps/local-editor/src/manuscript-changes.ts)
 bounds line indexing and edit distance. The [review](../../../apps/local-editor/src/reviewed-draft.ts)
