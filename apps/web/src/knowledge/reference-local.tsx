@@ -1,10 +1,11 @@
-import { placementLabels } from './placement-labels';
+import { X } from 'lucide-react';
+import { KnowledgeOutlineRows } from './navigation-page';
+import { KnowledgeOutlineReading } from './navigation-reading';
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { createAuthoringNavigationFocus } from '../editor/authoring-navigation-focus';
 import { m } from '../paraglide/messages.js';
-import type { KnowledgeOutlinePage } from './navigation';
 import type { KnowledgePrivateOperations } from './private-page';
 import { referenceCopy } from './reference-copy';
 import { parseReferenceTarget, type KnowledgeReferenceTarget } from './reference-model';
@@ -12,13 +13,12 @@ import type { ReferenceInspector } from './reference-read';
 import { KnowledgeDetails, knowledgeControl, KnowledgeIdentity } from './workspace';
 
 type Page = { parentPlacementId: string | null; cursor: string | null };
-const root: Page = { parentPlacementId: null, cursor: null };
 type Exact = Extract<KnowledgeReferenceTarget, { kind: 'revision' }>;
 type View =
+  | { state: 'outline' }
   | { state: 'loading' }
-  | { state: 'outline'; page: KnowledgeOutlinePage; request: Page }
-  | { state: 'review'; title: string; excerpt: string; target: Exact; request: Page }
-  | { state: 'failed'; request: Page };
+  | { state: 'review'; title: string; excerpt: string; target: Exact; suffix: string }
+  | { state: 'failed' };
 export type LocalReferenceSource = {
   notebookId: string;
   documentId: string | null;
@@ -34,16 +34,20 @@ export function LocalReferencePicker({
   inspect,
   onChoose,
   live = false,
+  initiallyOpen = false,
   onOpenChange,
 }: {
   source: LocalReferenceSource;
   locale: string;
   inspect: ReferenceInspector;
   live?: boolean;
+  initiallyOpen?: boolean;
   onChoose: (target: Exact, title: string, excerpt: string) => void;
   onOpenChange: (open: boolean) => void;
 }) {
-  const [view, setView] = useState<View | null>(null);
+  const [view, setView] = useState<View | null>(initiallyOpen ? { state: 'outline' } : null);
+  const [reading, setReading] = useState<KnowledgeOutlineReading>();
+  const origin = useRef<HTMLButtonElement | null>(null);
   const sequence = useRef(0);
   const [focus] = useState(createAuthoringNavigationFocus);
   const panel = useRef<HTMLDivElement>(null);
@@ -57,43 +61,94 @@ export function LocalReferencePicker({
     onOpenChange(open);
     return () => onOpenChange(false);
   }, [open, onOpenChange]);
+  // A new source object can accompany every keystroke. The caller keys the visit
+  // by notebook, document, entry and language, and retires the whole editor on sign-out.
+  const currentSource = useRef(source);
+  currentSource.current = source;
   useLayoutEffect(() => {
+    if (!open) return;
+    const { notebookId } = currentSource.current;
+    let active = true;
+    const outline = new KnowledgeOutlineReading(
+      async (request) => {
+        if (request.kind !== 'outline' || request.notebookId !== notebookId) return { state: 'changed' };
+        const result = await currentSource.current.read({
+          parentPlacementId: request.parentPlacementId,
+          cursor: request.cursor ?? null,
+        });
+        if (!active || !currentSource.current.current()) return { state: 'retired' };
+        if (result.state === 'retired' || result.state === 'signed-out') {
+          currentSource.current.retire(result.state);
+          return { state: result.state };
+        }
+        if (result.state !== 'ready')
+          return { state: result.state === 'unavailable' || result.state === 'denied' ? result.state : 'changed' };
+        const { page } = result;
+        if (
+          page.notebookId !== notebookId ||
+          page.parentPlacementId !== request.parentPlacementId ||
+          (request.cursor && request.cursor === page.next)
+        )
+          return { state: 'changed' };
+        return { state: 'ready', page: { kind: 'outline', ...page } };
+      },
+      { request: { kind: 'outline', notebookId, parentPlacementId: null }, breadcrumbs: [] },
+      false,
+      () => currentSource.current.current(),
+    );
+    const stop = outline.subscribe(() => {
+      const state = outline.getSnapshot().branches.get(null)?.state;
+      if (state === 'changed' || state === 'denied') {
+        sequence.current++;
+        origin.current = null;
+        setView({ state: 'outline' });
+      }
+    });
+    setReading(outline);
+    queueMicrotask(() => void outline.open());
     return () => {
+      active = false;
+      stop();
+      outline.retire();
+    };
+  }, [open]);
+  useLayoutEffect(
+    () => () => {
       sequence.current++;
       focus.cancel();
-    };
-  }, [focus]);
+    },
+    [focus],
+  );
   useLayoutEffect(() => {
-    if (view?.state !== 'loading') focus.arrive(view ? panel.current : opener.current);
+    if (view?.state === 'loading') return;
+    const target = !view
+      ? opener.current
+      : view.state === 'outline' && origin.current?.isConnected
+        ? origin.current
+        : panel.current;
+    focus.arrive(target);
   }, [view, focus]);
+
+  function dismiss(control: HTMLElement, keyboard: boolean) {
+    sequence.current++;
+    origin.current = null;
+    focus.request(control, keyboard, source.current);
+    setView(null);
+  }
 
   async function read(
     event: MouseEvent<HTMLButtonElement>,
-    request: Page,
-    target?: Exact | { kind: 'document'; documentId: string },
+    suffix: string,
+    target: Exact | { kind: 'document'; documentId: string },
   ) {
     if (!source.current() || view?.state === 'loading') return;
+    if (target.kind === 'document') origin.current = event.currentTarget;
     const ticket = ++sequence.current;
     const current = () => ticket === sequence.current && source.current();
     focus.request(event.currentTarget, event.detail === 0, current);
+    if (target.kind === 'document' && event.detail !== 0) panel.current?.scrollIntoView({ block: 'start' });
     setView({ state: 'loading' });
     try {
-      if (!target) {
-        const result = await source.read(request);
-        if (!current()) return;
-        if (result.state === 'retired' || result.state === 'signed-out') return source.retire(result.state);
-        if (
-          result.state === 'ready' &&
-          result.page.notebookId === source.notebookId &&
-          result.page.parentPlacementId === request.parentPlacementId &&
-          (!request.cursor || result.page.next !== request.cursor)
-        ) {
-          setView({ state: 'outline', page: result.page, request });
-          return;
-        }
-        setView({ state: 'failed', request: result.state === 'unavailable' ? request : root });
-        return;
-      }
       const checkedTarget = live ? { kind: 'document' as const, documentId: target.documentId } : target;
       const result = await inspect({ target: checkedTarget, locale, notebookId: source.notebookId });
       if (!current()) return;
@@ -115,7 +170,7 @@ export function LocalReferencePicker({
           const text = documentTextOutsideSpoilers(result.body).join(' … ').trim();
           const excerpt = text.length > 240 ? text.slice(0, 240).trimEnd() + '…' : text;
           if (target.kind === 'document') {
-            setView({ state: 'review', title: result.title, excerpt, target: exact, request });
+            setView({ state: 'review', title: result.title, excerpt, target: exact, suffix });
             return;
           }
           if (target.revisionId === exact.revisionId && target.sha256 === exact.sha256) {
@@ -128,13 +183,21 @@ export function LocalReferencePicker({
     } catch {
       if (!current()) return;
     }
-    setView({ state: 'failed', request });
+    setView({ state: 'failed' });
   }
 
-  const placementTitle = placementLabels(view?.state === 'outline' ? view.page.placements : []);
   if (!view)
     return (
-      <Button className={knowledgeControl} {...button} ref={opener} onClick={(event) => void read(event, root)}>
+      <Button
+        className={knowledgeControl}
+        {...button}
+        ref={opener}
+        onClick={(event) => {
+          origin.current = null;
+          focus.request(event.currentTarget, event.detail === 0, source.current);
+          setView({ state: 'outline' });
+        }}
+      >
         {m.knowledge_reference_local({}, options)}
       </Button>
     );
@@ -143,61 +206,49 @@ export function LocalReferencePicker({
       ref={panel}
       tabIndex={-1}
       role="group"
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (event.target instanceof HTMLElement) dismiss(event.target, true);
+      }}
       aria-labelledby={id}
-      className="min-w-0 space-y-3 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
+      className="min-w-0 scroll-mt-20 space-y-3 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
     >
-      <p id={id} className="text-sm font-medium">
-        {m.knowledge_reference_local({}, options)}
-      </p>
+      <div className="flex items-center justify-between gap-2">
+        <p id={id} className="text-sm font-medium">
+          {m.knowledge_reference_local({}, options)}
+        </p>
+        <Button
+          type="button"
+          variant="ghost"
+          className="ui-touch-target"
+          size="icon"
+          aria-label={m.knowledge_reference_localClose({}, options)}
+          title={m.knowledge_reference_localClose({}, options)}
+          onClick={(event) => dismiss(event.currentTarget, event.detail === 0)}
+        >
+          <X aria-hidden />
+        </Button>
+      </div>
       {view.state === 'loading' && <p role="status">{copy.loading}</p>}
       {view.state === 'failed' && <p role="alert">{m.knowledge_reference_localFailed({}, options)}</p>}
-      {view.state === 'outline' && (
-        <>
-          {!view.page.placements.length && <p role="status">{m.knowledge_private_outline_empty({}, options)}</p>}
-          <ul className="divide-y divide-border">
-            {view.page.placements.map((row) => (
-              <li key={row.placementId} className="flex flex-wrap items-center gap-2 py-2">
-                <bdi className="min-w-0 flex-1 basis-40">{placementTitle(row)}</bdi>
-                {row.documentId !== source.documentId && (
-                  <Button
-                    className="ui-control-sm text-start leading-snug"
-                    size="sm"
-                    {...button}
-                    aria-label={`${copy.inspect} — ${placementTitle(row)}`}
-                    onClick={(event) =>
-                      void read(event, view.request, { kind: 'document', documentId: row.documentId })
-                    }
-                  >
-                    {copy.inspect}
-                  </Button>
-                )}
-                <Button
-                  className="ui-control-sm text-start leading-snug"
-                  size="sm"
-                  {...button}
-                  aria-label={`${m.knowledge_navigation_children({}, options)} — ${placementTitle(row)}`}
-                  onClick={(event) => void read(event, { parentPlacementId: row.placementId, cursor: null })}
-                >
-                  {m.knowledge_navigation_children({}, options)}
-                </Button>
-              </li>
-            ))}
-          </ul>
-          {view.page.next && (
-            <Button
-              className={knowledgeControl}
-              {...button}
-              onClick={(event) => void read(event, { ...view.request, cursor: view.page.next })}
-            >
-              {m.knowledge_navigation_more({}, options)}
-            </Button>
-          )}
-        </>
-      )}
+      <div hidden={view.state !== 'outline'}>
+        {reading && (
+          <KnowledgeOutlineRows
+            reading={reading}
+            locale={locale}
+            binding=""
+            selectedDocumentId={source.documentId ?? undefined}
+            canCreateChild={false}
+            inspectNote={(event, documentId, suffix) => void read(event, suffix, { kind: 'document', documentId })}
+          />
+        )}
+      </div>
       {view.state === 'review' && (
         <>
           <p>
-            <bdi>{view.title}</bdi>
+            <bdi className="font-medium">{view.title + view.suffix}</bdi>
           </p>
           {view.excerpt && (
             <blockquote dir="auto" className="border-s-2 border-border ps-3 text-sm leading-relaxed">
@@ -211,38 +262,32 @@ export function LocalReferencePicker({
               <KnowledgeIdentity locale={locale} label={copy.digest} value={view.target.sha256} />
             </dl>
           </KnowledgeDetails>
+        </>
+      )}
+      {(view.state === 'review' || view.state === 'failed') && (
+        <div className="flex flex-wrap gap-2">
+          {view.state === 'review' && (
+            <Button
+              className={knowledgeControl}
+              type="button"
+              onClick={(event) => void read(event, view.suffix, view.target)}
+            >
+              {live ? m.knowledge_reference_liveConfirm({}, options) : m.knowledge_reference_localConfirm({}, options)}
+            </Button>
+          )}
           <Button
             className={knowledgeControl}
             {...button}
-            onClick={(event) => void read(event, view.request, view.target)}
+            onClick={(event) => {
+              focus.request(event.currentTarget, event.detail === 0, source.current);
+              if (event.detail !== 0) requestAnimationFrame(() => origin.current?.scrollIntoView({ block: 'center' }));
+              setView({ state: 'outline' });
+            }}
           >
-            {live ? m.knowledge_reference_liveConfirm({}, options) : m.knowledge_reference_localConfirm({}, options)}
-          </Button>
-        </>
-      )}
-      <div className="flex flex-wrap gap-2">
-        {(view.state === 'review' || view.state === 'failed') && (
-          <Button className={knowledgeControl} {...button} onClick={(event) => void read(event, view.request)}>
             {m.knowledge_navigation_outline({}, options)}
           </Button>
-        )}
-        {view.state === 'outline' && (view.request.parentPlacementId || view.request.cursor) && (
-          <Button className={knowledgeControl} {...button} onClick={(event) => void read(event, root)}>
-            {m.knowledge_navigation_root({}, options)}
-          </Button>
-        )}
-        <Button
-          className={knowledgeControl}
-          {...button}
-          onClick={(event) => {
-            sequence.current++;
-            focus.request(event.currentTarget, event.detail === 0, source.current);
-            setView(null);
-          }}
-        >
-          {m.knowledge_reference_localClose({}, options)}
-        </Button>
-      </div>
+        </div>
+      )}
     </div>
   );
 }

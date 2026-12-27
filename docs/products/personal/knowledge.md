@@ -141,10 +141,20 @@ Organize documents under one another and cite a particular passage or [Conversat
 answer. Moving a document changes where you find it. A cited revision still identifies the
 same text, subject to the reader's current access.
 
-Choose a note by title and check the passage before applying the reference. Use a live
-link to follow later changes or a saved revision to keep the citation fixed. Only the
-link text you supply becomes part of your writing. To repair a citation, paste the new
-link and compare the two revisions and locations before saving.
+In your notebook, open a branch and use **Filter loaded titles**. **More** checks
+the next group under that parent. Clear the filter to explore unopened branches.
+
+In the editor, choose **References** and **Link a note**. Select a title to check
+its opening lines. **Notebook outline** takes you back to the same choices. Use a
+live link to follow later changes or choose a saved revision to keep the citation
+fixed. Only the link text you supply becomes part of your writing. Choose
+**Apply reference**, then save your draft.
+
+Choose **Read in this notebook** to check a linked page while you write.
+**Close inspection** takes you back to the link. **Open current note** opens
+the latest version in another tab, even when the reference cites an earlier
+revision. To repair a citation, paste the new link and compare the two revisions
+and locations before saving.
 
 Use the saved title and time to compare earlier drafts. A short code distinguishes
 matching entries. The selections stay in place while you browse other pages. When you

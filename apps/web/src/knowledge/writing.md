@@ -193,6 +193,30 @@ and requires another review after a stale revision. Trash reads one bounded page
 keeps the applied search with the cursor, and links each recoverable root to its existing exact restore journey.
 Both panels clear retained private values on visit retirement.
 
+### Find a page and link it
+
+[Notebook links in other editors](../../../../docs/research/reading-and-writing/references.md#how-can-a-writer-check-the-right-page-without-leaving-a-draft)
+inform the shared [outline](navigation-page.tsx) in the notebook, shell and [reference picker](reference-local.tsx).
+Filter loaded titles uses a local literal substring after NFC normalization and locale-specific lowercasing.
+A collapsed branch can contain a match. Temporarily reveal its path and all paths to unfinished pages.
+Clearing the filter restores the writer's disclosure choices. A return from a document still uses its exact
+supplying page. The filter and candidate bodies never travel in return state.
+
+The first missed case is a sibling on page two with the same title as the final row on page one.
+The old picker replaced the first page and could only return to root from a child. Each explicit More
+now appends one native page to that branch. The [filter](outline-filter.ts) visits the loaded titles
+once per change and keeps at most two sets of placement IDs proportional to revealed rows. It reads
+no new pages or bodies. Resolving a duplicate still requires deliberate inspection and confirmation.
+Try [LinkedNotes](../stories/content/knowledge/knowledge-workspace.stories.tsx) with the failed
+continuation under *The promise and its cost*. Look for *Crossing at dusk* before and after Retry.
+
+In an admitted owner draft, Link a note starts with a live document. Add reference also supports
+a fixed revision. Keep the outline mounted during review. Recheck the selected revision and digest
+before returning the choice to the form. A changed live head requires a new selection. Only Apply
+reference edits the draft. Read in this notebook makes an explicit private request, separate from public
+inspection. A private response can offer the current editor in a new tab. Close returns to the original
+control. Neither reading nor opening the current version changes the reference.
+
 ## Notebook navigation orientation
 
 Only a focused keyboard page action or deliberate keyboard document return requests orientation;

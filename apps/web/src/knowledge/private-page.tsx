@@ -44,7 +44,7 @@ import type { EditorEditPosition, EditorEditPositionRestorer } from '@rezics/edi
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Label } from '@rezics/ui/shadcn/label';
-import { ArrowLeft, ArrowUp, Eye, Globe, History, Pencil } from 'lucide-react';
+import { ArrowLeft, ArrowUp, Eye, Globe, History, Link2, Pencil } from 'lucide-react';
 import { Link, useLocation } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -809,7 +809,9 @@ function PrivateKnowledgeEditor({
   const previewArticle = useRef<HTMLElement>(null);
   const writingField = useRef<HTMLElement | null>(null);
   const backToDocument = useRef<HTMLButtonElement>(null);
-  const [jump, setJump] = useState<{ panel: 'knowledge-revisions' | 'knowledge-publication' } | null>(null);
+  const [jump, setJump] = useState<{
+    panel: 'knowledge-revisions' | 'knowledge-publication' | 'knowledge-references';
+  } | null>(null);
   useLayoutEffect(() => {
     if (!jump || !active.current) return;
     const panel = workspace.current?.querySelector<HTMLElement>(`#${jump.panel}`);
@@ -830,7 +832,9 @@ function PrivateKnowledgeEditor({
   const [headLifecycleRevision, setHeadLifecycleRevision] = useState(0);
   const [editorPending, renderEditorPending] = useState(false);
   const editorPendingRef = useRef(false);
-  const setEditorPending = (next: boolean) => {
+  const [editingReference, setEditingReference] = useState(false);
+  const setEditorPending = (next: boolean, reference = false) => {
+    setEditingReference(reference);
     editorPendingRef.current = next;
     renderEditorPending(next);
   };
@@ -2671,6 +2675,7 @@ function PrivateKnowledgeEditor({
   function draftStatus() {
     if (revisionBusy) return m.knowledge_private_saving({}, options);
     if (revisionIntent || requiresHeadReview) return null;
+    if (editingReference) return m.knowledge_reference_edit({}, options);
     if (editorPending) return m.studio_workspace_snapshot_pending({}, options);
     if (dirty && versionRestored) return m.studio_workspace_restored({}, options);
     if (dirty && revisionReceipt) return m.knowledge_private_new_edits({}, options);
@@ -2726,6 +2731,10 @@ function PrivateKnowledgeEditor({
     (!access.collaborationRole || !!(requiresHeadReview && reviewHead && head.revisionId !== reviewHead.revisionId));
   const showPublication = !access.collaborationRole && access.publication !== 'denied';
   const readOnly = access.revise === 'denied' && !dirty && !editorPending && !revisionIntent && !requiresHeadReview;
+  const localSource =
+    !preview && !readBusy && !requiresHeadReview && !publicationBusy && !readOnly
+      ? localReferences(head.notebookId, head.documentId)
+      : undefined;
   function returnToDocument() {
     const form = workspace.current?.querySelector('form');
     if (!form || !active.current) return;
@@ -2754,7 +2763,7 @@ function PrivateKnowledgeEditor({
       ref={backToDocument}
       type="button"
       variant="link"
-      className={`${controlClass} scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] px-0`}
+      className={`${controlClass} ${jump?.panel === 'knowledge-references' ? 'scroll-mt-[calc(var(--shell-header-height,4rem)+4rem)]' : 'scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)]'} px-0`}
       onClick={returnToDocument}
     >
       <ArrowUp aria-hidden />
@@ -2806,8 +2815,21 @@ function PrivateKnowledgeEditor({
         <>
           {returnLink}
           {sourceReturn}
-          {(showHistory || showPublication) && (
+          {(localSource || showHistory || showPublication) && (
             <div className="flex min-w-0 flex-wrap gap-x-1 sm:gap-x-4">
+              {localSource && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className={`${controlClass} min-w-11 px-2 text-muted-foreground sm:px-1`}
+                  title={m.knowledge_reference_title({}, options)}
+                  aria-controls="knowledge-references"
+                  onClick={() => setJump({ panel: 'knowledge-references' })}
+                >
+                  <Link2 aria-hidden />
+                  <span className="max-sm:sr-only">{m.knowledge_reference_title({}, options)}</span>
+                </Button>
+              )}
               {showHistory && (
                 <Button
                   type="button"
@@ -3088,11 +3110,8 @@ function PrivateKnowledgeEditor({
                 ids={ids}
                 locale={locale}
                 draft={draft}
-                localSource={
-                  !preview && !readBusy && !requiresHeadReview && !publicationBusy
-                    ? localReferences(head.notebookId, head.documentId)
-                    : undefined
-                }
+                localSource={localSource}
+                referenceReturn={jump?.panel === 'knowledge-references' && returnControl}
                 disabled={formLocked}
                 onChange={setDraft}
                 onPendingChange={setEditorPending}
@@ -3273,6 +3292,7 @@ function PrivateKnowledgeEditor({
 }
 
 function DocumentDraftFields({
+  referenceReturn,
   previewArticle,
   preview,
   ids,
@@ -3290,6 +3310,7 @@ function DocumentDraftFields({
   uploadBinding = null,
   mediaSelection = null,
 }: {
+  referenceReturn?: React.ReactNode;
   previewArticle?: React.RefObject<HTMLElement | null>;
   citation?: string | undefined;
   preview?: boolean;
@@ -3302,7 +3323,7 @@ function DocumentDraftFields({
   onChange: (draft: DocumentDraft) => void;
   inspect?: ReferenceInspector | undefined;
   localSource?: LocalReferenceSource | undefined;
-  onPendingChange: (pending: boolean) => void;
+  onPendingChange: (pending: boolean, reference: boolean) => void;
   onSave?: (() => void) | undefined;
   glossaryPaste?: boolean;
   anchorSubjectId?: string;
@@ -3342,7 +3363,7 @@ function DocumentDraftFields({
   function updatePending(kind: keyof typeof pending.current, busy: boolean) {
     pending.current[kind] = busy;
     const { snapshot, reference, image } = pending.current;
-    onPendingChange(snapshot || reference || image);
+    onPendingChange(snapshot || reference || image, reference);
   }
   const media = useKnowledgeImageUploader(draft.body, uploadBinding);
   const { renderImage, sources } = useKnowledgeImageRenderer(draft.body, mediaSelection, locale, media.ownedOriginal);
@@ -3506,6 +3527,7 @@ function DocumentDraftFields({
           onChange={(subjectIds) => onChange({ ...draft, subjectIds })}
         />
       </KnowledgeDetails>
+      {referenceReturn}
       <KnowledgeReferenceAuthoring
         citation={citation}
         onEditingChange={(editing) => {
