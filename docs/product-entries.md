@@ -121,7 +121,7 @@ destinations. It never reads a visitor's shelves, drafts or subscription choices
 assemble that menu. [How to evaluate a visit](research/index/product-visits.md) covers
 the other clients and shared products.
 
-Each row is a product decision. The linked owner sets the exact behavior, prerequisites
+Use the [replacement comparisons](research/product-visits/replacement.md) to challenge each decision. The linked owner sets the exact behavior, prerequisites
 and availability. A working example gives no estimate of catalogue coverage, demand or
 release readiness.
 
