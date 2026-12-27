@@ -114,8 +114,8 @@ Type, state and later pages keep active works below the shelf. Title lookup omit
 Keep summary counts with tracked entries and omit the redundant zero on first use. The route retains the shelf
 while the page, cursor, layout, size, columns or explicit order settle. Paging pins the effective order in
 the address. A changed order, filter, query or viewer retires previous coordinates and label selection.
-Display changes keep the page and selection. Only label targets can span pages. Recheck each selected
-page and incarnation before applying labels.
+Display changes keep the page and selection. The label selection can span pages and supplies the same targets
+for a [CSV inventory](#download-a-shelf-inventory). Recheck each selected page and incarnation before applying labels.
 
 ### Filter private dates
 
@@ -221,6 +221,34 @@ interaction coverage for replacement pages, the final partial page and keyboard 
 
 An exhausted first page with an active Type or state filter offers the corresponding clear action in its
 empty panel. Each action resets the page position and keeps the other filter and explicit sort and display choices.
+
+### Download a shelf inventory
+
+On the personal tracked shelf choose **Select entries**, then **Export CSV** in the selection
+bar or **More selection actions** on a phone. The file uses the full current selection, including
+any retained pages, up to 100 distinct subjects. Inspect three entries at a time. Follow the arrow
+to open the exact catalogue subject in another tab. Uncheck individual entries for this file.
+Closing the preview forgets those changes and keeps the shelf selection.
+
+[Inventory fields](inventory/csv.ts) start with the supplied title and exact REZICS subject ID.
+The table column choice initializes type, native status code and the added, finish and activity
+timestamps. Type also initially enables edition details. Choose these fields independently.
+Only an explicit `bf:Instance` can supply an edition description. Empty cells stay empty.
+No enrichment, ISBN resolution, rating, review, note, audience, credential, account or history
+field belongs in this file. Treat the result as private.
+
+**Download CSV** [checks](inventory/check.ts) the included entries using the original viewer,
+locale, filters, order and positions. The same bounded page reader as label review asks for up
+to four 20-entry pages at a time. Require the exact incarnation, revision and all chosen values,
+including catalogue fields. A changed, missing or unreadable row stops the entire download.
+Retry, exclude that row or refresh and select again. Leaving cancels delivery. These are separate
+current page observations, without an atomic snapshot across pages.
+
+Import `rezics-shelf.csv` as UTF-8 comma-separated text with formula evaluation disabled.
+The header uses stable keys. Each field is quoted with doubled internal quotes, records end with
+CRLF and leading zeros remain in the file. The preview and file prefix possible formulas with an
+apostrophe. NUL or malformed Unicode blocks the selected field. For [private recovery](../../../../../docs/library/portability.md)
+use the archive. [Why this inventory has no provider preset](../../../../../docs/research/product-visits/shelfexport.md).
 
 ### Resolve saved preferences
 
