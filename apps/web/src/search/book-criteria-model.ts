@@ -10,6 +10,22 @@ export const bookCharacters = 'rezics:characterCount';
 const bookWords = 'schema:wordCount';
 export const bookChapters = 'rezics:chapterCount';
 export const bookKeywords = 'schema:keywords';
+
+/** Only the complete bare NOT written by the Collection facet belongs to this control. */
+export function excludedCollectionTag(condition: FilterDocument | undefined) {
+  if (!condition || !('not' in condition) || !('statement' in condition.not)) return;
+  const field = condition.not.statement;
+  if (
+    field.property === bookKeywords &&
+    'in' in field &&
+    field.in.length === 1 &&
+    !field.concept &&
+    !field.inverse &&
+    !field.qualifiers
+  )
+    return field.in[0];
+}
+
 const bookCounts = [bookCharacters, bookWords, bookChapters] as const;
 export type BookCount = (typeof bookCounts)[number];
 

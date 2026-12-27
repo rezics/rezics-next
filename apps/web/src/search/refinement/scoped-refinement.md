@@ -27,6 +27,12 @@ opaque cursor history; retries after restart begin at that property's first page
 observation pages. The UI never derives counts from result rows or invents numeric buckets, and range controls preserve
 the released units and authored correction state.
 
+For a Collection limited to Books, checking Keywords matches any selected exact ID. Excluding one disclosed tag
+instead writes a single `NOT` around its bare `schema:keywords in [id]` statement. The two directions share the
+filter draft. A missing excluded ID stays removable without a fresh label. Only a standalone bare exclusion can
+be edited this way. Keep groups, qualified statements and scheme-bound Concept filters in their original form.
+The Collection rejects scheme selection even when descendants are off.
+
 A successful empty terminal page is the native absence of eligible values. Withheld coverage, preparation, malformed
 or rejected requests, and stale continuations remain separate states; an unavailable or withheld page is never
 presented as exhaustion. Short terminal pages retain their exact native values and order. Desktop and narrow layouts
