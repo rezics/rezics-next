@@ -98,6 +98,7 @@ export const mergedEditionId = bookId(9901);
 export const staleComparisonEdition = bookEditions[14]!;
 const bunkoRecord = bookStatement('rezics:chapterCount', { amount: '+120', unit: '1' });
 export type BookScenario =
+  | 'serial-updates'
   | 'branching-sequels'
   | 'edition-reading'
   | 'edition-bookmark-retry'
@@ -1057,8 +1058,27 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: '/v1/follows',
-    story: ({ request }) =>
-      selected.narration && new URL(request.url).searchParams.get('targetType') === 'realm'
+    story: ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      if (
+        selected.scenario === 'serial-updates' &&
+        request.headers.has('authorization') &&
+        query.get('targetType') === 'subject' &&
+        !query.has('accountKind')
+      ) {
+        return {
+          status: 200,
+          follows: Array.from(selected.follows, (targetId) => ({
+            targetId,
+            targetType: 'subject',
+            state: 'following',
+            reason: 'explicit',
+            target: bookSummary(targetId, language(request)),
+          })),
+          next: null,
+        };
+      }
+      return selected.narration && new URL(request.url).searchParams.get('targetType') === 'realm'
         ? {
             status: 200,
             follows: [
@@ -1072,7 +1092,8 @@ export const routes: FakeRoute[] = [
             ],
             next: null,
           }
-        : undefined,
+        : undefined;
+    },
   },
   {
     method: 'GET',

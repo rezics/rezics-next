@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { prepareRoutedReadingFixture } from '../../../kernel/fake/settings-preferences-reading';
 import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
 import type { SerialVisit } from '../../../kernel/fake/book-catalogue-stress';
 import { chapterReaderId, prepareSerialShelf } from '../../../kernel/fake/library-checkpoint-story';
@@ -21,12 +22,14 @@ function visit(mode: SerialVisit) {
       credentialMode="session"
       path="/library/continue"
       prepareFixture={() => {
-        const closeBook = prepareBookShowcase();
+        const closeBook = prepareBookShowcase('serial-updates');
+        const closeSettings = prepareRoutedReadingFixture(chapterReaderId);
         const closeShelf = prepareSerialShelf(mode);
         const closeProgress = prepareIndependentSession('measures');
         return () => {
           closeProgress();
           closeShelf();
+          closeSettings();
           closeBook();
         };
       }}
