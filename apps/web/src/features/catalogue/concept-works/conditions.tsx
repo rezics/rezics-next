@@ -4,6 +4,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import type { locales } from '../../../paraglide/runtime.js';
+import { PendingBookTag, useBookTagDraft } from '../../../search/book-tag-draft';
 import { BookTagCriteria, useBookTagLabels } from '../../../search/book-criteria';
 import { bookConditions, bookFields } from '../../../search/book-criteria-model';
 import { useConditionComposition } from '../../../search/condition-composition';
@@ -54,16 +55,17 @@ export function ConceptWorksConditions(props: Props) {
   const applied = bookConditions(selection.condition);
   const [advanced, setAdvanced] = useState(!!(book ? applied.other : selection.condition));
   const raw = conditionEditorHasRawEdits(editor.current);
-  const dirty = raw || JSON.stringify(draft) !== JSON.stringify(selection.condition);
-  const valid = !raw && (!dirty || validDraft(draft, props));
-  useEffect(() => onEditing(dirty), [dirty, onEditing]);
-
   const {
     conceptFilter: filter,
     metadata: { digest },
   } = admission;
-  const privateFilter = searchRequiresCurrentReader({ condition: selection.condition });
   const lifetimeKey = JSON.stringify([locale, digest, selection.conceptId, selection.scheme, version]);
+  const tagDraft = useBookTagDraft(lifetimeKey);
+  const dirty = !!tagDraft.pending || raw || JSON.stringify(draft) !== JSON.stringify(selection.condition);
+  const valid = !raw && (!dirty || validDraft(draft, props));
+  useEffect(() => onEditing(dirty), [dirty, onEditing]);
+
+  const privateFilter = searchRequiresCurrentReader({ condition: selection.condition });
   const lookup: ConditionConceptLookup = {
     enabled: !!filter && !!digest && !privateFilter,
     filter,
@@ -97,6 +99,7 @@ export function ConceptWorksConditions(props: Props) {
       {book && valid && (
         <BookTagCriteria
           key={version}
+          tagDraft={tagDraft}
           options={options}
           condition={draft}
           lookup={lookup}
@@ -109,6 +112,7 @@ export function ConceptWorksConditions(props: Props) {
           }}
         />
       )}
+      {tagDraft.pending && !(book && valid) && <PendingBookTag draft={tagDraft} locale={locale} />}
       <details key={'advanced-' + version} open={advanced} onToggle={(event) => setAdvanced(event.currentTarget.open)}>
         <NativeDisclosureSummary className="ui-touch-target cursor-pointer content-center text-sm font-medium wrap-anywhere">
           {book ? m.condition_heading({}, options) : m.concept_tagged_works_additional({}, options)}
@@ -140,13 +144,22 @@ export function ConceptWorksConditions(props: Props) {
           </p>
           <Button
             type="button"
-            className="ui-touch-target"
-            disabled={!valid}
+            variant={tagDraft.pending ? 'link' : 'default'}
+            className={
+              tagDraft.pending
+                ? 'ui-touch-target h-auto max-w-full px-1 whitespace-normal wrap-anywhere text-destination underline underline-offset-4'
+                : 'ui-touch-target'
+            }
+            disabled={!valid && !tagDraft.pending}
             onClick={() => {
-              if (!composition.isComposing()) onApply(draft);
+              if (composition.isComposing()) return;
+              if (tagDraft.pending) tagDraft.review();
+              else onApply(draft);
             }}
           >
-            {m.search_apply({}, options)}
+            {tagDraft.pending
+              ? m.search_book_finish_tag({ tag: tagDraft.pending.name }, options)
+              : m.search_apply({}, options)}
           </Button>
           <Button
             type="button"

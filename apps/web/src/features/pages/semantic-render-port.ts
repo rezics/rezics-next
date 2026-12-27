@@ -18,7 +18,15 @@ export type CataloguePartEditorProps = {
 };
 
 export type HostedChapterEditorProps = CataloguePartEditorProps & {
-  placement: { label: string; positionLabel: string; statement: string } | undefined;
+  placement:
+    | {
+        label: string;
+        position: string | undefined;
+        positionLabel: string;
+        statement: string;
+        recordHref: string | undefined;
+      }
+    | undefined;
   allowUnqualified: boolean;
 };
 

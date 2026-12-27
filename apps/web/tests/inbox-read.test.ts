@@ -88,6 +88,19 @@ test('closed Inbox pages bind viewer, selection and owner-admitted page actions'
   expect(() => decodeInboxPage({ ...nativeInboxEnvelope(items, null, 'alice'), extra: true }, 'alice')).toThrow();
 });
 
+test('a Reply filter keeps only exact post destinations and current place labels', () => {
+  const reply = notice('reply-1');
+  const place = { kind: 'realm' as const, id: 'realm-1', title: 'Readers', address: 'north' };
+  const page = nativeInboxEnvelope([reply], null, 'alice', 'unread', 'reply');
+  const decode = (item: InboxNotice) => decodeInboxPage({ ...page, items: [item] }, 'alice');
+  expect(decode({ ...reply, target: { ...reply.target!, place } }).items[0]?.target?.place).toEqual(place);
+  expect(page.actions.markSeen).toBeNull();
+  expect(() =>
+    decode({ ...reply, actions: { ...reply.actions!, open: { kind: 'thread', threadId: 'thread-1' } } }),
+  ).toThrow();
+  expect(() => decode({ ...reply, target: { ...reply.target!, place, state: 'withheld' } })).toThrow();
+});
+
 test('unread continuation cannot admit bulk mark-through from the loaded array', () => {
   const items = [notice('visible-unread')];
   expect(inboxPageActions(items, 'opaque-next', 'unread', 'alice')).toEqual({ markSeen: null });

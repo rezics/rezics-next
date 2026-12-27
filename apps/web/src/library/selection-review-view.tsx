@@ -233,7 +233,7 @@ export function SelectionReviewView({
     ...statusChoices.map((choice) => ({ value: choice.id, label: choice.label.text, lang: choice.label.lang })),
   ];
   const description = !statusAllowed
-    ? m.library_selection_status_unavailable()
+    ? m.library_selection_status_access()
     : statusBlocked
       ? m.library_selection_unknown()
       : !statusChoices.length

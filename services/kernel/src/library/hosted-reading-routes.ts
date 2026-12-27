@@ -33,7 +33,12 @@ import {
   validateHostedReadingSave,
 } from './hosted-reading.ts';
 import { requireHostedReadingPort } from './hosted-reading-bind.ts';
-import { createPassageBookmarks, PASSAGE_BOOKMARK_LIMIT, PASSAGE_BOOKMARK_NAME_LIMIT } from './passage-bookmarks.ts';
+import {
+  createPassageBookmarks,
+  PASSAGE_BOOKMARK_LIMIT,
+  PASSAGE_BOOKMARK_NAME_LIMIT,
+  PASSAGE_RELEASES_PER_PAGE,
+} from './passage-bookmarks.ts';
 
 const closed = { additionalProperties: false } as const;
 const revision = t.String({ pattern: '^[1-9][0-9]{0,18}$' });
@@ -280,11 +285,55 @@ export function hostedReadingRoutes(app: ReturnType<typeof createApp>, dependenc
   const bookmarks = () =>
     createPassageBookmarks({
       pool: dependencies.pool,
+      tokens: dependencies.tokens,
       access: dependencies.access(),
       ...(dependencies.clock === undefined ? {} : { clock: dependencies.clock }),
       content: content(),
     });
   return app
+    .get(
+      '/v1/libraryPassageBookmarks/directory',
+      {
+        query: t.Object({ cursor: t.Optional(t.String({ minLength: 1, maxLength: 4096 })) }, closed),
+        transform: ({ request, set }) => {
+          set.headers['cache-control'] = 'private, no-store';
+          const query = new URL(request.url).searchParams;
+          if ([...query.keys()].some((key) => key !== 'cursor') || query.getAll('cursor').length > 1)
+            throw new ProblemError('invalid_request');
+        },
+        response: {
+          200: strict(
+            t.Object(
+              {
+                items: t.Array(
+                  t.Object(
+                    {
+                      ...passageEdition,
+                      rows: t.Array(t.Object({ id, name: passageName }, closed), {
+                        minItems: 1,
+                        maxItems: PASSAGE_BOOKMARK_LIMIT,
+                      }),
+                    },
+                    closed,
+                  ),
+                  { maxItems: PASSAGE_RELEASES_PER_PAGE },
+                ),
+                nextCursor: t.Union([t.String({ minLength: 1, maxLength: 4096 }), t.Null()]),
+              },
+              closed,
+            ),
+          ),
+          400: problemSchema('invalid_request', 'invalid_cursor'),
+          401: unauthorized(),
+          403: forbidden(),
+          409: problemSchema('stale_cursor'),
+          503: unavailable(),
+        },
+        detail: detail('passage_bookmarks.directory', 'progress_session:list'),
+      },
+      ({ actor, admission, job, query, request }) =>
+        admission.run('normal', job, () => bookmarks().directory(actor, query.cursor, job.deadline, request.signal)),
+    )
     .get(
       '/v1/libraryPassageBookmarks',
       {

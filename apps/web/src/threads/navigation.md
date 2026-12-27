@@ -51,6 +51,12 @@ destination and never inherits a Thread action. A report requires the source's r
 verification configuration. Sharing uses the canonical discussion address, without the caller's list
 or account coordinates. A visitor can share the public conversation they are reading.
 
+Opening an [Inbox reply](../inbox/README.md#scanning-and-filtering-notices) requires the exact admitted
+post in the current thread. The URL carries its post locator and fragment. The originating Inbox
+history entry supplies only a return control on that post. If the post is unavailable, keep the way
+back and suppress unrelated replies. While the exact post owns focus, compensate for initial layout
+movement above it. Stop at reader input, navigation, a different focus or loss of admission.
+
 Build the byline from this window’s public authors. Never carry identity details over from a private notice.
 Keep the portrait, name and visible handle together in one profile link when a valid handle is available.
 Let long names wrap. Show the handle when it is the only label or distinguishes namesakes.
@@ -200,6 +206,13 @@ and saved positions untouched.
 Global, Realm, Subject and Questions lists offer a separate search for replies. Choose up to four
 discussions in the current window. Pinned and ordinary copies of one discussion share one selection.
 Quotations have no reply stream. Opening the picker and selecting rows make no requests.
+
+When a Global or Realm opening search has no rows, the reader can choose discussions to search for
+the same words in replies. This action removes the opening query and starts at the first window with
+the same order, questions-only choice and answer status. The original opening search stays in its own
+history entry. Pass the phrase in memory only to the new window of the same reader. Open the picker
+with no selections and wait for an explicit submission. Closing it drops the phrase. See
+[Find an answer in replies](../stories/community/discussions/global-discussions.stories.tsx).
 
 Submit once to read one page in each selected discussion concurrently. Each page uses the same private
 read and excerpt rules as a single discussion. Each result group owns its next, previous, retry and

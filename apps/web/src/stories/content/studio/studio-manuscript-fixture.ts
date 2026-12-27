@@ -9,6 +9,7 @@ import { ownDraftStoryIds } from '../../../kernel/fake/own-drafts';
 import {
   hostedDraftPointUpdate,
   hostedPublish,
+  hostedPublicationPointRequest,
   hostedRootAppend,
   sameHostedTarget,
   type HostedOutlineWindowPage,
@@ -68,6 +69,7 @@ type Scenario =
   | 'placed'
   | 'saved'
   | 'endings'
+  | 'serial'
   | 'release'
   | 'replaced'
   | 'gamebook'
@@ -83,7 +85,7 @@ async function manuscriptResponses(scenario: Scenario) {
   let sequence = 100;
   const renamed = scenario === 'opening-update' || scenario === 'share-withdrawn';
   let shared = false;
-  const released = scenario === 'release' || renamed;
+  const released = scenario === 'release' || scenario === 'serial' || renamed;
   const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
   const correction = scenario === 'correction' || scenario === 'replaced' || gamebook;
   let headRevisionId = id(72);
@@ -282,6 +284,12 @@ async function manuscriptResponses(scenario: Scenario) {
   let publicationId: string | null = null;
   const entries = new Map<string, string>();
   function release(selected: string[], gamebookEntryId?: string) {
+    return freeze(
+      items.filter((item) => selected.includes(item.occurrenceId)),
+      gamebookEntryId,
+    );
+  }
+  function freeze(outline: HostedOutlineWindowPage['items'], gamebookEntryId?: string) {
     publicationId = id(++sequence);
     if (gamebookEntryId) entries.set(publicationId, gamebookEntryId);
     releases.set(publicationId, {
@@ -289,12 +297,38 @@ async function manuscriptResponses(scenario: Scenario) {
       revisionId: publicationId,
       kind: 'publication',
       sourceRevisionId: headRevisionId,
-      items: items.filter((item) => selected.includes(item.occurrenceId)),
+      items: outline,
       nextCursor: null,
     });
     return Response.json({ catalogueId, revisionId: publicationId });
   }
-  if (released) release([id(74)]);
+  if (scenario === 'serial') {
+    const write = async (number: number, title: string, text: string) => {
+      const documentId = id(1000 + number);
+      await save(documentId, {
+        title,
+        body: fromPlainText(text, 'blocks'),
+        licence: 'LicenseRef-rezics-terms',
+        subjectIds: [],
+      });
+      items[number - 1] = {
+        kind: 'chapter',
+        availability: 'available',
+        occurrenceId: id(2000 + number),
+        parentId: null,
+        position: number - 1,
+        title,
+        target: target(versions.get(documentId)![0]!),
+      };
+    };
+    for (let day = 2; day <= 200; day++) {
+      await write(day, 'Crossing ' + day, 'Day ' + day + '. The lighthouse keeper waved from the east bank.');
+    }
+    freeze([...items]);
+    await write(42, 'Crossing 42', 'Day 42. The lighthouse keeper waved from the west bank.');
+    await write(201, 'The last crossing', 'On the two hundred and first day, Mara left the key under the bell.');
+    headRevisionId = id(++sequence);
+  } else if (released) release([id(74)]);
   if (renamed) {
     await save(catalogueId, {
       title: 'The Last Ferry Home',
@@ -406,6 +440,29 @@ async function manuscriptResponses(scenario: Scenario) {
         nextCursor: cursor ? null : 'west-bank',
       });
     }
+    if (scenario === 'serial' && method === 'GET' && (pathname === documents || pathname === catalogue + '/outline')) {
+      const start = Number(searchParams.get('cursor'));
+      if (!Number.isSafeInteger(start) || start < 0 || start % 20) return missing();
+      const end = start + 20;
+      if (pathname === documents) {
+        const rows = [...versions.values()]
+          .map(([view]) => view!)
+          .filter((row) => row.documentId !== catalogueId)
+          .reverse();
+        return page(rows.slice(start, end), end < rows.length ? String(end) : null);
+      }
+      const revisionId = searchParams.get('revisionId');
+      const snapshot =
+        searchParams.get('kind') === 'structure' && revisionId === headRevisionId
+          ? { catalogueId, revisionId, kind: 'structure', sourceRevisionId: null, items }
+          : releases.get(revisionId ?? '');
+      if (!snapshot || snapshot.kind !== searchParams.get('kind')) return missing();
+      return Response.json({
+        ...snapshot,
+        items: snapshot.items.slice(start, end),
+        nextCursor: end < snapshot.items.length ? String(end) : null,
+      });
+    }
     if (searchParams.has('cursor')) return missing();
     if (method === 'GET' && pathname === inventory)
       return Response.json({ ...binding, items: book ? [book] : [], nextCursor: null });
@@ -478,6 +535,34 @@ async function manuscriptResponses(scenario: Scenario) {
         return Response.json({}, { status: 503 });
       }
       return result;
+    }
+    if (scenario === 'serial' && method === 'POST' && pathname === `${catalogue}:publishChapter`) {
+      const input = v.parse(hostedPublicationPointRequest, {
+        kind: 'publish',
+        catalogueId,
+        expectedViewer: author,
+        idempotencyKey: JSON.parse(headers.get('idempotency-key') ?? 'null'),
+        body: await request.json(),
+      });
+      const current = releases.get(publicationId ?? '');
+      const next = items[200];
+      if (
+        !current ||
+        !next ||
+        next.availability !== 'available' ||
+        next.kind !== 'chapter' ||
+        input.kind !== 'publish' ||
+        input.body.expectedPublicationId !== publicationId ||
+        input.body.expectedRevisionId !== headRevisionId ||
+        input.body.occurrenceId !== next.occurrenceId ||
+        !sameHostedTarget(input.body.target, next.target) ||
+        input.body.parentId ||
+        input.body.beforeOccurrenceId ||
+        input.body.selectedAncestors.length ||
+        current.items.some((item) => item.occurrenceId === next.occurrenceId)
+      )
+        return stale();
+      return freeze([...current.items, next]);
     }
     if (method === 'POST' && pathname === `${catalogue}:updateDraftPoint`) {
       const { expectedRevisionId, occurrenceId, title, target } = v.parse(hostedDraftPointUpdate, await request.json());

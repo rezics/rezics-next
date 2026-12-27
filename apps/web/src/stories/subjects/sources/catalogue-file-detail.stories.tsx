@@ -10,7 +10,9 @@ import { catalogueFileProfileFixture, catalogueFile } from '../../../kernel/fake
 import { AppShell } from '../../../shell/shell';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { m } from '../../../paraglide/messages.js';
-import { PatternStory } from '../../page';
+import { fieldnotesFile, prepareSoftwareShowcase } from '../../../kernel/fake/software-showcase';
+import { subjectHref } from '../../../subject/subject-href';
+import { PageStory, pageReady, PatternStory } from '../../page';
 
 function CatalogueFileDetailStory({
   unsupported = false,
@@ -139,4 +141,29 @@ export const LongMetadataAndKeyboardInspection: Story = {
 };
 export const AdmittedEmptyPage: Story = {
   args: { empty: true },
+};
+
+export const ZipFileSize: Story = {
+  tags: ['interaction'],
+  render: () => (
+    <PageStory
+      path={subjectHref(fieldnotesFile, getLocale()).href}
+      visitor="Signed Out"
+      prepareFixture={() => prepareSoftwareShowcase()}
+    />
+  ),
+  play: async (context) => {
+    await pageReady(context);
+    const canvas = within(context.canvasElement);
+    await canvas.findByRole('heading', { level: 1, name: fieldnotesFile.label });
+    const size = new Intl.NumberFormat(getLocale(), { style: 'unit', unit: 'byte', unitDisplay: 'long' }).format(
+      12582912,
+    );
+    const value = await canvas.findByText(size, { normalizer: (text) => text.trim() });
+    const row = value.closest<HTMLElement>('[data-property="wdt:P3575"]')!;
+    await expect(row).not.toHaveTextContent('Q8799');
+    await userEvent.click(within(row).getByRole('button', { name: m.catalogue_file_inspect_assertion() }));
+    const panel = await canvas.findByRole('region', { name: m.catalogue_file_inspection_title() });
+    await expect(within(panel).getByText(size, { normalizer: (text) => text.trim() })).toBeVisible();
+  },
 };

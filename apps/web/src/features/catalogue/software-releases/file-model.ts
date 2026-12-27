@@ -1,4 +1,4 @@
-import { pickText, type SelectedContext } from '@rezics/composition';
+import { PAGE_GLOBAL_CONTEXT, pickText, type SelectedContext } from '@rezics/composition';
 import { catalogueFileSources } from '@rezics/distribution/catalogue-files';
 import type { Reader } from '../../../subject/reader';
 import type { SubjectPageData } from '../../pages/page-model';
@@ -10,7 +10,7 @@ import { subjectPageRealm } from '../../pages/subject-page-summary';
 import { subjectBody } from '../../pages/subject-read';
 import { releaseUuid } from '../release-fidelity/model';
 import { workOccurrences } from '../work-connection-model';
-import type { ReleaseDestination } from './model';
+import { softwareReadingKind, type ReleaseDestination } from './model';
 
 export type FileScope = {
   id: string;
@@ -24,6 +24,42 @@ export type FileScope = {
 const media = 'schema:MediaObject';
 export const fileStream = 'out:rezics:hasFile';
 
+/** Plain Global pages omit the selection. The actual Subject or relation read must still name Global. */
+function fileContext(
+  selected: SelectedContext | undefined,
+  id: string | undefined,
+  realm?: string,
+): SelectedContext | undefined {
+  if (selected === undefined) {
+    if (realm === undefined && id === PAGE_GLOBAL_CONTEXT) return { id, population: { kind: 'global' } };
+    return;
+  }
+  if (!id || selected.id !== id || (selected.population.kind === 'realm' && selected.population.id !== realm)) return;
+  return selected;
+}
+
+export function releaseFileScope(
+  page: SubjectPageData,
+  read: ReturnType<typeof subjectBody>,
+  reader: Reader,
+): FileScope | undefined {
+  if (!read || page.account || read.account || page.subject !== read.subject.id) return;
+  const { subject } = read;
+  const definitions = subjectCatalogueTagDefinitions(subject, page.catalogue);
+  if (!definitions || softwareReadingKind(definitions, subject.type) !== 'release') return;
+  const context = fileContext(page.context, subject.context, subjectPageRealm(page));
+  if (!context) return;
+  return {
+    id: subject.id,
+    revision: subject.revision,
+    release: subject.release,
+    context,
+    reader,
+    requestedReader: page.requestedReader ?? null,
+    board: page.requestedBoard,
+  };
+}
+
 function sameContext(expected: SelectedContext, actual: SelectedContext | undefined) {
   return (
     actual?.id === expected.id &&
@@ -34,19 +70,18 @@ function sameContext(expected: SelectedContext, actual: SelectedContext | undefi
 }
 
 /** Keep the description and citations from the same authorized occurrence. Never join by filename. */
-export function fileWindow(scope: FileScope, visit: Extract<ConnectionVisit, { ok: true }>) {
+export function fileWindow(scope: FileScope, visit: Extract<ConnectionVisit, { ok: true }>, realm?: string) {
   const current = visit.sections.relations;
   if (
     visit.id !== scope.id ||
     visit.release !== scope.release ||
-    !sameContext(scope.context, visit.context) ||
     current?.stream.key !== fileStream ||
     current.stream.property !== 'rezics:hasFile' ||
     current.stream.direction !== 'out' ||
     !current.section.ok ||
     current.section.read.kind !== 'relations' ||
     current.section.read.id !== scope.id ||
-    current.section.read.context !== scope.context.id ||
+    !sameContext(scope.context, fileContext(visit.context, current.section.read.context, realm)) ||
     current.section.read.property !== 'rezics:hasFile'
   )
     return;
@@ -112,7 +147,6 @@ export function technicalFacts(scope: FileScope, id: string, page: SubjectPageDa
   if (
     page.subject !== id ||
     page.account ||
-    !sameContext(scope.context, page.context) ||
     subjectPageRealm(page) !== realm ||
     (page.requestedReader ?? null) !== scope.requestedReader ||
     page.requestedBoard !== scope.board
@@ -123,7 +157,7 @@ export function technicalFacts(scope: FileScope, id: string, page: SubjectPageDa
     !read ||
     read.account ||
     read.subject.type !== media ||
-    read.subject.context !== scope.context.id ||
+    !sameContext(scope.context, fileContext(page.context, read.subject.context, realm)) ||
     read.subject.release !== scope.release ||
     (read.summary && (read.summary.id !== id || read.summary.type !== media))
   )
