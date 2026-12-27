@@ -62,11 +62,30 @@ need an account. The link itself cannot carry the sender's private selection.
 
 ## Keep local work intact
 
+Start with the [task comparisons](../product-visits/replacement.md) to decide
+what needs to survive. A student switching browsers may want three different
+things from the same reading session. A [Study file](../product-visits/deckmove.md)
+can move questions and due dates to the same account.
+A [translation note](../product-visits/readingnotes.md) stays in the original
+browser. A reader can resume [an author’s letters](../product-visits/issuequeue.md)
+at the saved place while individual issues appear unread again.
+
 | Client | Reference operation | Boundary to exercise |
 | --- | --- | --- |
+| [Local Editor](../../products/applications/local-editor.md#replace-a-name-across-chapters) | [VS Code and Zettlr](../product-visits/replacepass.md) offer different ways to replace a match. [Disk comparison](../product-visits/markupmove.md) covers changes by another program. | Change Mira in the narration on two pages. Keep the quotation and the star. Can the writer undo the group and review an outside edit before saving? |
+| [Connect](../../products/applications/connect.md#move-saved-clips) | [Raindrop and wallabag](../product-visits/clipmove.md) use addresses to recognize duplicates during import. | Restore two annotated copies of one article. Can the reader find the second highlight and share just the passage without sending the private library? |
 | [Mobile](../../products/applications/mobile.md) and [Reader](../../products/applications/reader.md) | [calibre's viewer](https://manual.calibre-ebook.com/en/viewer.html) distinguishes bookmarks, highlights and navigation | Open a cited passage offline, return online with a changed release and check whether the reader's previous position remains intact. |
 | [Vault](../../products/applications/vault.md) | [KeePassXC's database guide](https://keepassxc.org/docs/KeePassXC_UserGuide) and [Bitwarden's export guide](https://bitwarden.com/help/export-your-data/) describe a working vault and a portable copy | Before leaving a device, can someone identify the selected profile and the scope and recovery requirements of a copy? Use dummy records. |
 | [Scripts](../../products/applications/scripts.md) | [Chrome user scripts](https://developer.chrome.com/docs/extensions/reference/api/userScripts) describes browser enablement. [Violentmonkey matching](https://violentmonkey.github.io/api/matching/) distinguishes inclusion and exclusion | Inspect an update that adds another site. Show what will change before the user decides, and keep declining separate from removal. |
+
+## Check a calendar after the plan changes
+
+Compare a [personal loan](../product-visits/loanreturn.md) and a
+[club reading](../product-visits/clubcalendar.md). On Monday, import both
+files for the same book due on Wednesday. Return the copy and move the reading to Friday.
+The loan receipt identifies the reminder to remove. A saved reading plan
+can identify the deadline to move. Neither can tell the reader what a
+second calendar did with Monday’s files.
 
 ## Follow one item through delivery
 
