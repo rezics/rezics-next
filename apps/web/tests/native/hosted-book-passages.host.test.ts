@@ -6,14 +6,15 @@ import { SESSION_COOKIE } from '../../src/session/cookies';
 import { startAuthStack, type NativeAuthStack } from './auth-stack';
 import { createPrepublishedReaderControl } from './hosted-book-journey-fixture';
 import { NativeTestLifecycle, nativeAfterAll, nativeBeforeAll, nativeTest } from './lifecycle';
-import { bundledWebFixtureTimeoutMs, startNativeWebStack, type NativeWebStack } from './stack';
+import { startNativeBookStack } from './book-stack.ts';
+import { bundledWebFixtureTimeoutMs, type NativeWebStack } from './stack';
 
 const lifecycle = new NativeTestLifecycle('hosted Book passage bookmarks');
 let stack: NativeWebStack;
 let auth: NativeAuthStack;
 
 nativeBeforeAll(lifecycle, bundledWebFixtureTimeoutMs + 120_000, async () => {
-  stack = await startNativeWebStack({ bundledClient: true, localShowcaseBoardCreation: true });
+  stack = await startNativeBookStack({ bundledClient: true, localShowcaseBoardCreation: true });
   for (const group of ['personal_library', 'reading_progress']) {
     const result = await stack.kernel(
       `/v1/platform/exposure/${group}:open`,
@@ -66,10 +67,11 @@ nativeTest(
     if (!selectedBlock) throw new Error('The second quotation needs a stable reading block');
     const admittedHref = page.url();
     const tools = panel.locator('[data-slot="chapter-tools"] > summary');
-    const deviceSummary = panel.locator('summary').filter({ hasText: /^Device bookmarks/ });
-    const device = deviceSummary.locator('xpath=..');
+    const device = panel
+      .locator('details[data-bookmarks]')
+      .filter({ has: page.getByText('Device bookmarks', { exact: true }) });
     await tools.click();
-    await deviceSummary.click();
+    await device.locator('summary').first().click();
     await device.getByRole('textbox', { name: 'Bookmark name' }).fill('Original evening quote');
     await device.getByRole('textbox', { name: 'Quotation (optional)' }).fill(quotation);
     await device.getByRole('button', { name: 'Find matches' }).click();
@@ -103,14 +105,16 @@ nativeTest(
     expect(initial.status, 'Installed Library list for the signed-in fixture member').toBe(200);
     expect(await initial.json()).toEqual({ state: 'ready', rows: [] });
 
-    const summary = panel.locator('summary').filter({ hasText: /^Account bookmarks/ });
-    const account = summary.locator('xpath=..');
+    const account = panel
+      .locator('details[data-bookmarks]')
+      .filter({ has: page.getByText('Account bookmarks', { exact: true }) });
+    const summary = account.locator('summary').first();
     const name = account.getByRole('textbox', { name: 'Bookmark name' });
     const save = account.getByRole('button', { name: 'Save this passage' });
     const stored: { name: string; blockId: string }[] = [];
 
     async function openAccount() {
-      await tools.click();
+      if (!(await tools.evaluate((element) => element.parentElement?.hasAttribute('open')))) await tools.click();
       if (!(await account.evaluate((details) => (details as HTMLDetailsElement).open))) await summary.click();
       try {
         await name.waitFor({ timeout: 12_000 });
@@ -143,6 +147,7 @@ nativeTest(
       const passage = article.getByText(paragraphs[index]!, { exact: true });
       const blockId = await passage.evaluate((node) => node.closest('[data-block-id]')?.getAttribute('data-block-id'));
       if (!blockId) throw new Error('The authored passage needs a stable reading block');
+      // Tools captures the visible passage before expanding over the text.
       await passage.evaluate((element) => element.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await passage.evaluate((element) => {
         const frame = document.querySelector('[data-slot="reading-position"]')!;
@@ -160,9 +165,10 @@ nativeTest(
         }),
       ).toBe(true);
       await openAccount();
-      expect(await account.locator('[data-slot="bookmark-passage"]').innerText()).toContain(
-        `Harbor marker ${index + 1}.`,
-      );
+      await account
+        .locator('[data-slot="bookmark-passage"]')
+        .filter({ hasText: 'Harbor marker ' + (index + 1) + '.' })
+        .waitFor();
       await name.fill(label);
       expect(
         await save.evaluate((button) => {
@@ -272,8 +278,10 @@ nativeTest(
       );
       if (!blockId) throw new Error('The two quotation occurrences need the same stable paragraph');
 
-      const summary = page.locator('[data-slot="reading-position"] summary').filter({ hasText: /^Device bookmarks/ });
-      const device = summary.locator('xpath=..');
+      const device = page
+        .locator('details[data-bookmarks]')
+        .filter({ has: page.getByText('Device bookmarks', { exact: true }) });
+      const summary = device.locator('summary').first();
       const bookmark = 'Second evening quote';
       const saved = device.getByRole('button', { name: bookmark, exact: true });
       const clearSelection = () => page.evaluate(() => document.getSelection()?.removeAllRanges());

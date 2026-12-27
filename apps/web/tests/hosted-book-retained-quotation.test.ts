@@ -1,7 +1,7 @@
 import { expect, mock, spyOn, test } from 'bun:test';
 import { act, createElement } from 'react';
 import { fromPlainText } from '@rezics/document';
-import { quotationSha256, type QuotationLocation } from '../src/knowledge/quotation-location';
+import { quotationSha256, selectedQuotation, type QuotationLocation } from '../src/knowledge/quotation-location';
 import { hostedBookAddressHref } from '../src/books/reader/address';
 import { createPassageReopen } from '../src/books/reader/passage-reopen';
 import { createCheckpointPosition } from '../src/books/reader/checkpoint-position';
@@ -79,17 +79,22 @@ function mountQuotedPassages() {
     `<p data-block-id="first">${firstPrefix}${quotation}</p>`,
     `<p data-block-id="second">${secondPrefix}The <strong>ferry</strong> returned.</p>`,
   ].join('');
-  for (const element of article.querySelectorAll<HTMLElement>('*')) {
-    element.style.visibility = 'visible';
-    Object.defineProperties(element, {
-      getClientRects: { value: () => [bounds] },
-      getBoundingClientRect: { value: () => bounds },
-    });
+  function layout() {
+    for (const element of article.querySelectorAll<HTMLElement>('*')) {
+      if (Object.hasOwn(element, 'getClientRects')) continue;
+      element.style.visibility = 'visible';
+      Object.defineProperties(element, {
+        getClientRects: { value: () => [bounds] },
+        getBoundingClientRect: { value: () => bounds },
+      });
+    }
   }
+  layout();
   const position = createCheckpointPosition(chapter(), { current: article }, () => true);
   const disconnect = position.connect();
   return {
     article,
+    layout,
     position,
     async restore() {
       disconnect();
@@ -101,6 +106,106 @@ function mountQuotedPassages() {
     },
   };
 }
+
+test('a conditional chapter quotes the chosen alternative without reopening a hidden or identical passage', async () => {
+  const fixture = mountQuotedPassages();
+  const { freePassage } = await import('../src/narrata/free-passage');
+  const { createRoot } = await import('react-dom/client');
+  const block = document.createElement('div');
+  block.dataset.blockId = 'quay';
+  fixture.article.replaceChildren(block);
+  const root = createRoot(block);
+  try {
+    await act(async () =>
+      root.render(
+        freePassage(
+          {
+            inline: false,
+            context: 'standalone',
+            id: 'quay',
+            version: '1',
+            definition: 'narrata-variant',
+            fallback: quotation,
+            payload: {
+              variantId: 'variant:' + '1'.repeat(32),
+              alternatives: [
+                {
+                  id: 'alternative:' + 'a'.repeat(32),
+                  text: secondPrefix + quotation,
+                  when: [{ key: 'light', op: 'eq', value: 1 }],
+                },
+              ],
+            },
+          },
+          'en',
+        ),
+      ),
+    );
+    fixture.layout();
+    expect(fixture.position.findQuotation(quotation)).toEqual({
+      state: 'matches',
+      matches: [{ blockId: 'quay', offset: 0, before: '', after: '' }],
+    });
+    const details = block.querySelector('details')!;
+    async function disclose(open: boolean) {
+      await act(async () => {
+        details.open = open;
+        details.dispatchEvent(new Event('toggle'));
+      });
+      fixture.layout();
+    }
+    await disclose(true);
+    const matches = fixture.position.findQuotation(quotation);
+    if (matches.state !== 'matches') throw new Error('Expected two visible passages');
+    expect(matches.matches).toHaveLength(2);
+    const chosen = matches.matches[1]!;
+    expect(chosen).toMatchObject({ blockId: 'quay', before: secondPrefix });
+    const saved = (await storedQuotation(chosen)).address.quotation!;
+    const reopen = () => fixture.position.revealQuotation(chosen.blockId, saved, null);
+    expect((await reopen()).state).toBe('opened');
+    expect(details.contains(window.getSelection()?.anchorNode ?? null)).toBe(true);
+    expect(selectedQuotation(fixture.article)).toBe(quotation);
+    await disclose(false);
+    expect((await reopen()).state).toBe('unavailable');
+    const summary = details.querySelector('summary')!;
+    const offer = async () => {
+      await act(async () => {
+        expect((await fixture.position.revealQuotation(chosen.blockId, saved, null, true)).state).toBe('offered');
+      });
+      expect(document.activeElement).toBe(summary);
+      expect(summary.textContent).toContain('my quotation');
+      expect(details.open).toBe(false);
+      expect(details.querySelector('ol')).toBeNull();
+    };
+    await offer();
+    await act(async () => summary.blur());
+    expect(summary.textContent).not.toContain('my quotation');
+    await offer();
+    // Give the newly visible paragraphs their layout before the reader checks the exact range.
+    let follow: FrameRequestCallback | undefined;
+    const frame = spyOn(window, 'requestAnimationFrame').mockImplementationOnce((callback: FrameRequestCallback) => {
+      follow = callback;
+      return 1;
+    });
+    try {
+      await disclose(true);
+      expect(follow).toBeDefined();
+      const confirmed = Promise.withResolvers<void>();
+      block.addEventListener('focus', () => confirmed.resolve(), { once: true });
+      await act(async () => {
+        follow!(performance.now());
+        await confirmed.promise;
+      });
+    } finally {
+      frame.mockRestore();
+    }
+    expect(details.contains(window.getSelection()?.anchorNode ?? null)).toBe(true);
+    expect(selectedQuotation(fixture.article)).toBe(quotation);
+  } finally {
+    await act(async () => root.unmount());
+    await fixture.restore();
+  }
+});
 
 test('a repeated quotation reopens only the selected second block and exact text range', async () => {
   const fixture = mountQuotedPassages();

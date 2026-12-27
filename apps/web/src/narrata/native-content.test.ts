@@ -26,7 +26,7 @@ const metadata = {
   },
 } satisfies HostedMetadata;
 
-function fixture(source: 'post' | 'document' = 'post') {
+function fixture(source: 'post' | 'document' = 'post', failure?: 'unavailable' | 'changed' | 'not-found') {
   let row: HostedMetadata = metadata;
   let replacement: HostedMetadata | undefined;
   let bodyChecks = 0;
@@ -50,6 +50,7 @@ function fixture(source: 'post' | 'document' = 'post') {
         targetSha256: sha256,
       });
       bodyChecks++;
+      if (failure) return { state: failure };
       return {
         state: 'ready',
         value: {
@@ -77,6 +78,13 @@ function fixture(source: 'post' | 'document' = 'post') {
     bodyChecks: () => bodyChecks,
   };
 }
+
+test('a failed body read can be retried at the current step while a withdrawn body stays hidden', async () => {
+  for (const state of ['unavailable', 'changed'] as const) {
+    await expect(fixture('post', state).read.chapter(id(4))).rejects.toThrow('unavailable');
+  }
+  expect(await fixture('post', 'not-found').read.chapter(id(4))).toBeNull();
+});
 
 test('Narrata content uses the authorized native publication, language and exact revision', async () => {
   const chapter = fixture();

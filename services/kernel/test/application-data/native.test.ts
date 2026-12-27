@@ -544,6 +544,7 @@ test('Gamebook replay and rewind keep both branches private and separate by publ
   const first = options();
   const entry = {
     parent: 0,
+    chosenAt: occurrenceId,
     selected: ['option:' + 'c'.repeat(32)],
     position: { occurrenceId, point: 1 },
     returns: [],
@@ -574,8 +575,23 @@ test('Gamebook replay and rewind keep both branches private and separate by publ
     writable: true,
     first: 1,
     visits: [entry, alternative],
+    endings: [2],
     lastRelease: releaseId,
   });
+  const hintKeys = [
+    entry.selected[0]!,
+    'picked:' + occurrenceId + '/' + alternative.selected[0]!,
+    'picked:' + newId(0x7315) + '/' + alternative.selected[0]!,
+  ] as const;
+  const hints = (revision: number) =>
+    endpoint.hints.get({ query: { generation: 0, revision, keys: hintKeys.join(',') } });
+  expect((await hints(3)).data?.chosen).toEqual([hintKeys[1]]);
+  expect(
+    (await endpoint.put({ generation: 0, expectedRevision: 3, change: { kind: 'revisit', step: 1 } }, options())).data
+      ?.revision,
+  ).toBe(4);
+  expect((await hints(3)).status).toBe(409);
+  expect((await hints(4)).data?.chosen).toEqual([hintKeys[0]]);
   const later = client
     .accounts({ accountId })
     .gamebooks({ catalogueId })
@@ -596,3 +612,152 @@ test('Gamebook replay and rewind keep both branches private and separate by publ
     (await other.accounts({ accountId }).gamebooks({ catalogueId }).saves({ releaseId }).get({ query: {} })).status,
   ).toBe(403);
 });
+
+test('Gamebook trials join across a page boundary and deletion cannot revive an erased route or invalidate a sibling', async () => {
+  const accountId = await person(false);
+  const catalogueId = newId(0x7315),
+    releaseId = newId(0x7315);
+  const books = (await website(accountId, 'progress_session:read progress_session:update')).accounts({
+    accountId,
+  }).gamebooks;
+  const slot = books({ catalogueId }).saves({ releaseId });
+  const sibling = books({ catalogueId }).saves({ releaseId: newId(0x7315) });
+  const options = () => ({ headers: { 'idempotency-key': JSON.stringify(uuid()) } });
+  const visit = {
+    parent: 0,
+    position: { occurrenceId: newId(0x7315), point: 1 },
+    returns: [],
+    selected: ['option:' + '1'.repeat(32)],
+    counters: [],
+    ended: false,
+  };
+  const fresh = { generation: 0, expectedRevision: 0, change: { kind: 'visit' as const, visit } };
+  await sibling.put(fresh, options());
+  await slot.put(fresh, options());
+  const trial = {
+    cursor: 9,
+    visits: Array.from({ length: 9 }, (_, i) => ({ ...visit, parent: i })),
+    markers: [{ step: 1, name: 'Quay' }],
+    endings: [9],
+  };
+  const add = { generation: 0, expectedRevision: 1, language: 'zh-Hans', change: { kind: 'import' as const, trial } };
+  const retry = options();
+  expect((await slot.put(add, retry)).data?.revision).toBe(2);
+  expect((await slot.put(add, retry)).data?.revision).toBe(2);
+  expect((await slot.get({ query: {} })).data).toMatchObject({
+    cursor: 10,
+    first: 9,
+    endings: [10],
+    markers: [{ step: 2, name: 'Quay' }],
+    visits: [{ parent: 8 }, { parent: 9 }],
+  });
+  expect((await slot.get({ query: { step: 2 } })).data?.visits[1]?.parent).toBe(0);
+  const saved = await books.get({ query: {} });
+  expect(saved.data?.items[0]).toMatchObject({ releaseId, cursor: 10, count: 10, bookmarks: 1, language: 'zh-Hans' });
+  expect(JSON.stringify(saved.data)).not.toContain('Quay');
+  const erase = { generation: 0, expectedRevision: 2, change: { kind: 'erase' as const } };
+  const deletion = options();
+  expect((await slot.put(erase, deletion)).data).toEqual({ generation: 1, revision: 0 });
+  expect((await slot.put(erase, deletion)).data).toEqual({ generation: 1, revision: 0 });
+  expect((await slot.put(fresh, options())).status).toBe(409);
+  expect((await slot.get({ query: {} })).data).toMatchObject({ generation: 1, revision: 0, count: 0, visits: [] });
+  const after = await books.get({ query: {} });
+  expect(after.data?.items).toHaveLength(1);
+  expect(after.data!.usedBytes).toBeLessThan(saved.data!.usedBytes);
+  expect(
+    (
+      await sibling.put(
+        { generation: 0, expectedRevision: 1, change: { kind: 'marker', step: 1, name: 'Still here' } },
+        options(),
+      )
+    ).data?.revision,
+  ).toBe(2);
+  const opening = { cursor: 0, visits: [], markers: [{ step: 0, name: 'Opening bell' }] };
+  const claim = { generation: 1, expectedRevision: 0, change: { kind: 'import' as const, trial: opening } };
+  expect((await slot.put(claim, options())).data).toEqual({ generation: 1, revision: 1 });
+  expect((await slot.get({ query: {} })).data).toMatchObject({ ...opening, count: 0, first: 0 });
+});
+
+test('Gamebook clue lookup ignores 896 abandoned visits and a full quota rolls the entire import back', async () => {
+  const accountId = await person(false);
+  const occurrenceId = newId(0x7315);
+  const books = (await website(accountId, 'progress_session:read progress_session:update')).accounts({
+    accountId,
+  }).gamebooks;
+  const slot = books({ catalogueId: newId(0x7315) }).saves({ releaseId: newId(0x7315) });
+  const options = () => ({ headers: { 'idempotency-key': JSON.stringify(uuid()) } });
+  const signal = (n: number) => 'option:' + n.toString(16).padStart(32, '0');
+  const exact = (n: number) => 'picked:' + occurrenceId + '/' + signal(n);
+  const append = (expectedRevision: number) =>
+    slot.put(
+      {
+        generation: 0,
+        expectedRevision,
+        change: {
+          kind: 'import',
+          trial: {
+            cursor: 128,
+            visits: Array.from({ length: 128 }, (_, parent) => ({
+              parent,
+              chosenAt: occurrenceId,
+              position: { occurrenceId, point: 0 },
+              returns: [],
+              counters: [],
+              selected: [signal(parent ? 0 : expectedRevision + 1)],
+              ended: false,
+            })),
+          },
+        },
+      },
+      options(),
+    );
+  for (let n = 0; n < 8; n++) expect((await append(n)).data?.revision).toBe(n + 1);
+  const hints = (revision: number) =>
+    slot.hints.get({
+      query: {
+        generation: 0,
+        revision,
+        keys: Array.from({ length: 24 }, (_, i) => exact(i + 1)).join(','),
+      },
+    });
+  expect((await hints(8)).data?.chosen).toEqual([exact(8)]);
+  const absent = await slot.hints.get({ query: { generation: 0, revision: 8, keys: exact(25) } });
+  expect(absent.data).toEqual({ chosen: [], writable: true });
+  expect(
+    (await slot.put({ generation: 0, expectedRevision: 8, change: { kind: 'revisit', step: 128 } }, options())).data
+      ?.revision,
+  ).toBe(9);
+  expect((await hints(9)).data?.chosen).toEqual([exact(1)]);
+  // The first page fits, the second does not. Both page writes and the new head must roll back together.
+  await pool.query("UPDATE application_data.namespace SET record_count=4095 WHERE account_id=$1 AND app='gamebook'", [
+    accountId,
+  ]);
+  expect((await append(9)).status).toBe(413);
+  expect((await slot.get({ query: {} })).data).toMatchObject({ revision: 9, count: 1024, cursor: 128, first: 121 });
+  expect((await hints(9)).data?.chosen).toEqual([exact(1)]);
+  expect((await books.get({ query: {} })).data?.usedRecords).toBe(4095);
+  // Another edition can consume the last free bytes after a rewind. A saved path still fits,
+  // including the first explicit reading language and the longer active prefix.
+  await pool.query("UPDATE application_data.namespace SET used_bytes=8388608 WHERE account_id=$1 AND app='gamebook'", [
+    accountId,
+  ]);
+  const resumed = await slot.put(
+    { generation: 0, expectedRevision: 9, language: 'zh-Hans', change: { kind: 'revisit', step: 1024 } },
+    options(),
+  );
+  expect(resumed.data?.revision).toBe(10);
+  expect((await hints(10)).data?.chosen).toEqual([exact(8)]);
+  expect((await slot.get({ query: {} })).data).toMatchObject({
+    count: 1024,
+    cursor: 1024,
+    first: 1017,
+    language: 'zh-Hans',
+  });
+  expect((await books.get({ query: {} })).data?.usedBytes).toBe(8388608);
+  const bookmark = await slot.put(
+    { generation: 0, expectedRevision: 10, change: { kind: 'marker', step: 1024, name: 'Island' } },
+    options(),
+  );
+  expect(bookmark.status).toBe(413);
+  expect((await slot.get({ query: {} })).data).toMatchObject({ revision: 10, cursor: 1024 });
+}, 30_000);

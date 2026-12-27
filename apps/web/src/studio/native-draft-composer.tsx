@@ -25,12 +25,11 @@ import { Field, FieldDescription, FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
-import { previewBookAtlas } from '../books/reader/atlas';
 import { PostReadingBody } from '../threads/post-reading-body';
 import { atlasEditor } from './atlas-editor';
 import type { NativeDraftCreate, PublicationReview, StudioSelection } from './contract';
 import type { StudioController } from './controller';
-import { StudioDraftPreview } from './draft-preview';
+import { previewStudioExtension, StudioDraftPreview } from './draft-preview';
 import { workspaceEditorLabels } from './workspace-language';
 import { useAuthoringSelection } from './workbench-region';
 
@@ -428,7 +427,7 @@ export function NativeDraftComposer({
           locale={locale}
         >
           <PostReadingBody
-            renderExtension={previewBookAtlas}
+            renderExtension={previewStudioExtension}
             document={form.body}
             locale={locale}
             readerIdentity={readerIdentity}

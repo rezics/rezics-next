@@ -13,6 +13,7 @@ import { useOperation } from '../kernel/exposure';
 import { personalRead } from '../session/reading-policy';
 import { m } from '../paraglide/messages.js';
 import { HostedCheckpointBooks } from './hosted-checkpoint-books';
+import { InteractiveReading } from './interactive-reading';
 import { hostedBookHref } from '../books/reader/address';
 import { getLocale } from '../paraglide/runtime.js';
 import { PersonalLibraryPage } from './entries-page';
@@ -583,7 +584,12 @@ function PersonalLibraryRead({
             collections: collectionsAdmitted ? accepted.value.navigation.collections : [],
             collectionsState: collectionsAdmitted ? (accepted.value.navigation.collectionsState ?? 'loaded') : 'loaded',
           }}
-          savedChapters={<HostedCheckpointBooks preview locale={getLocale()} bookHref={hostedBookHref} />}
+          savedChapters={
+            <>
+              <HostedCheckpointBooks preview locale={getLocale()} bookHref={hostedBookHref} />
+              <InteractiveReading preview locale={getLocale()} />
+            </>
+          }
           continueState={accepted.value.continueEntries}
           continueAdmitted={regionAdmitted('continue')}
           continueRead={readContinue}

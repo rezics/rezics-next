@@ -7,6 +7,7 @@ export type AtlasChoiceSource = {
 type AtlasDisclosure = {
   chapter?: number | undefined;
   source?: AtlasChoiceSource | undefined;
+  inPassage?: boolean;
 };
 
 // Reader hints only. The Atlas release and every source still require their own current read.
@@ -14,7 +15,7 @@ const Disclosure = createContext<AtlasDisclosure>({});
 export const AtlasDisclosureProvider = Disclosure.Provider;
 
 export function useAtlasDisclosure(definition: Pick<AtlasDefinition, 'sheets' | 'events'>) {
-  const { chapter, source } = useContext(Disclosure);
+  const { chapter, source, inPassage } = useContext(Disclosure);
   const requested = useMemo(() => {
     if (!source) return;
     const keys = new Set<string>();
@@ -42,5 +43,5 @@ export function useAtlasDisclosure(definition: Pick<AtlasDefinition, 'sheets' | 
     );
     return () => controller.abort();
   }, [source, requested]);
-  return { chapter, choices: loaded && loaded.requested === requested ? loaded.choices : undefined };
+  return { chapter, inPassage, choices: loaded && loaded.requested === requested ? loaded.choices : undefined };
 }

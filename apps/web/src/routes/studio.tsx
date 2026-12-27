@@ -97,6 +97,8 @@ export const Route = createFileRoute('/studio')({
   staleTime: 0,
   validateSearch: (search: unknown) => v.parse(searchSchema, search),
   loaderDeps: ({ search }) => ({
+    // The author can repin a translation inline before entering private preparation.
+    prepare: search.prepare,
     chapter: search.chapter,
     outlineRevision: search.outlineRevision,
     catalogueId: search.catalogueId ?? null,

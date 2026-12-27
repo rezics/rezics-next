@@ -44,6 +44,13 @@ function isReadingParagraph(element: HTMLElement) {
   return element.tagName === 'P' && !element.closest(hidden) && element.getClientRects().length > 0;
 }
 
+// A compound block retains its authored ID. Each rendered part starts at a
+// stable offset within that exact body, independent of intervening controls.
+const paragraphSelector = 'p[data-block-id], p[data-quotation-start]';
+function partStart(paragraph: HTMLElement) {
+  return Number(paragraph.dataset.quotationStart ?? 0);
+}
+
 export function findQuotationMatches(
   article: HTMLElement,
   exact: string,
@@ -51,16 +58,20 @@ export function findQuotationMatches(
 ): QuotationMatches {
   const matches: QuotationMatch[] = [];
   if (!exact || exact.length > quotationLengthLimit || exact.includes('\0')) return { state: 'matches', matches };
-  for (const paragraph of article.querySelectorAll<HTMLElement>('p[data-block-id]')) {
-    const blockId = paragraph.getAttribute('data-block-id');
-    if (!blockId || !isReadingParagraph(paragraph) || isVisible?.(paragraph) === false) continue;
+  for (const paragraph of article.querySelectorAll<HTMLElement>(paragraphSelector)) {
+    const block = paragraph.closest<HTMLElement>('[data-block-id]');
+    const blockId = block?.dataset.blockId;
+    if (!blockId || !article.contains(block) || !isReadingParagraph(paragraph) || isVisible?.(paragraph) === false)
+      continue;
+    const start = partStart(paragraph);
+    if (!Number.isSafeInteger(start) || start < 0) continue;
     const { text } = paragraphText(paragraph, isVisible);
     for (let offset = text.indexOf(exact); offset >= 0; offset = text.indexOf(exact, offset + 1)) {
       if (matches.length === matchLimit) return { state: 'too-many' };
       const end = offset + exact.length;
       matches.push({
         blockId,
-        offset,
+        offset: start + offset,
         before:
           text
             .slice(Math.max(0, offset - 48), offset)
@@ -75,12 +86,22 @@ export function findQuotationMatches(
 
 /** Resolve only the saved offset. A moved, concealed or missing quote is unavailable. */
 export function locateQuotationRange(
-  paragraph: HTMLElement,
+  block: HTMLElement,
   { offset, length }: Pick<QuotationSelector, 'offset' | 'length'>,
   isVisible?: TextVisibility,
 ): { range: Range; text: string } | null {
-  if (!isReadingParagraph(paragraph) || !Number.isSafeInteger(offset) || offset < 0) return null;
+  if (!Number.isSafeInteger(offset) || offset < 0) return null;
   if (!Number.isSafeInteger(length) || length < 1 || length > quotationLengthLimit) return null;
+  let paragraph = block;
+  if (block.tagName !== 'P') {
+    const part = [...block.querySelectorAll<HTMLElement>('p[data-quotation-start]')].findLast(
+      (row) => row.closest('[data-block-id]') === block && partStart(row) <= offset,
+    );
+    if (!part) return null;
+    paragraph = part;
+    offset -= partStart(part);
+  }
+  if (!isReadingParagraph(paragraph) || isVisible?.(paragraph) === false) return null;
   const { text, runs } = paragraphText(paragraph, isVisible);
   const end = offset + length;
   const retained = text.slice(offset, end);
@@ -99,10 +120,10 @@ export function selectedQuotation(article: HTMLElement, isVisible?: TextVisibili
   const selection = article.ownerDocument.getSelection();
   if (!selection || selection.rangeCount !== 1 || selection.isCollapsed) return null;
   const range = selection.getRangeAt(0);
-  const paragraph = range.startContainer.parentElement?.closest<HTMLElement>('p[data-block-id]');
+  const paragraph = range.startContainer.parentElement?.closest<HTMLElement>(paragraphSelector);
   if (
     !paragraph ||
-    !article.contains(paragraph) ||
+    !article.contains(paragraph.closest('[data-block-id]')) ||
     !paragraph.contains(range.endContainer) ||
     !isReadingParagraph(paragraph) ||
     !range.getClientRects().length
