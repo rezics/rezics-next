@@ -14,10 +14,12 @@ import { authoredReadingPage } from '../../../kernel/fake/thread-reading-page';
 export const east = '01a1a800-0000-7000-8000-000000000081';
 export const west = interfaceRealmId;
 export const groupName = '夜读会';
+export const eastAddress = 'fox-east';
+export const westAddress = 'fox-west';
 const description = '一起读《小王子》，每周聊一章。';
 export const groups = [
-  { realmId: east, address: 'fox-east' },
-  { realmId: west, address: 'fox-west' },
+  { realmId: east, address: eastAddress },
+  { realmId: west, address: westAddress },
   // Identical initial and final UUID fragments, different middle digits.
   { realmId: '01a1a800-0000-7000-8200-000000000082', address: null },
   { realmId: '01a1a800-0000-7000-8300-000000000082', address: null },
@@ -31,10 +33,12 @@ const emptyComments = {
   lastActivityAt: null,
 } as const;
 
-/** A fresh public, non-member visit. Only this example stores the first opening, in memory. */
-export function readingGroups(withdraw = false) {
+/** Guest bookmarks and signed-in first discussions use separate visits to the same fictional groups. */
+export function readingGroups(visit: 'posting' | 'withdraw' | 'saved-address' = 'posting') {
+  const guest = visit === 'saved-address';
+  const visible = guest ? groups.filter((group) => group.realmId === west) : groups;
   const releaseRequests = prepareStoryServerRequests();
-  const releaseReader = prepareRealmParticipationFixture(false);
+  const releaseReader = guest ? undefined : prepareRealmParticipationFixture(false);
   const previous = globalThis.fetch;
   const openings = new Map<string, Thread>();
   let denied = false;
@@ -42,8 +46,10 @@ export function readingGroups(withdraw = false) {
     const request = new Request(input, init);
     const { origin, pathname, searchParams } = new URL(request.url);
     if (origin !== storyKernelOrigin) return previous(input, init);
-    if (pathname === '/v1/realms/discovery') return Response.json({ realms: groups, next: null });
-    if (pathname === '/v1/viewerActions' && request.method === 'POST') {
+    if (guest && pathname === `/v1/realmAddresses/${eastAddress}`)
+      return Response.json({ code: 'not_found' }, { status: 404 });
+    if (pathname === '/v1/realms/discovery') return Response.json({ realms: visible, next: null });
+    if (!guest && pathname === '/v1/viewerActions' && request.method === 'POST') {
       const { resources } = (await request.clone().json()) as { resources?: { type: string; id: string }[] };
       const target = resources?.[0];
       if (
@@ -54,13 +60,13 @@ export function readingGroups(withdraw = false) {
       )
         return Response.json({ resources: [{ ...target, viewerActions: [] }] });
     }
-    const place = groups.find(({ realmId }) => pathname === `/v1/publication-places/${realmId}/threads`);
+    const place = visible.find(({ realmId }) => pathname === `/v1/publication-places/${realmId}/threads`);
     if (place) {
       const opening = openings.get(place.realmId);
       const threads = opening ? [opening] : [];
       return Response.json({ placeId: place.realmId, pinnedThreads: [], threads, next: null });
     }
-    const selected = groups.find(
+    const selected = visible.find(
       ({ realmId, address }) =>
         pathname === `/v1/realms/${realmId}` ||
         pathname === `/v1/realms/${realmId}/home` ||
@@ -69,7 +75,7 @@ export function readingGroups(withdraw = false) {
     if (selected) {
       const { realmId, address, name } = selected;
       if (pathname.startsWith('/v1/realmAddresses/')) return Response.json({ realmId });
-      const base = interfaceRealmHome(true);
+      const base = interfaceRealmHome(!guest);
       const realm = {
         ...base.realm,
         realmId,
@@ -81,12 +87,30 @@ export function readingGroups(withdraw = false) {
       };
       if (!pathname.endsWith('/home')) return Response.json({ realm });
       // The regular composer rechecks Home without requesting localized shelves.
-      if (withdraw && realmId === west && !searchParams.has('languages')) denied = true;
+      if (visit === 'withdraw' && realmId === west && !searchParams.has('languages')) denied = true;
       const none = { state: 'none', value: null };
+      const presentation = {
+        ...base.presentation,
+        realmId,
+        name,
+        description,
+        contextId: null,
+        avatar: none,
+        banner: none,
+      };
+      if (guest)
+        return Response.json({
+          realm,
+          presentation,
+          viewer: base.viewer,
+          actions: base.actions,
+          publications: { items: [], next: null },
+          discussions: { state: 'current', complete: true, pinRevision: '0', threads: [] },
+        });
       const thread = openings.get(realmId);
       return Response.json({
         realm,
-        presentation: { ...base.presentation, realmId, name, description, contextId: null, avatar: none, banner: none },
+        presentation,
         viewer: {
           readability: 'allowed',
           membership: { state: 'none', since: null, reservationId: null, transactionId: null },
@@ -125,6 +149,7 @@ export function readingGroups(withdraw = false) {
         visibility: string;
       };
       if (
+        guest ||
         !request.headers.has('authorization') ||
         !groups.some((group) => group.realmId === placeId) ||
         (denied && placeId === west) ||
@@ -165,7 +190,7 @@ export function readingGroups(withdraw = false) {
   globalThis.fetch = fetcher;
   return () => {
     if (globalThis.fetch === fetcher) globalThis.fetch = previous;
-    releaseReader();
+    releaseReader?.();
     releaseRequests();
   };
 }

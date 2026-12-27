@@ -18,6 +18,7 @@ import type { Locale } from '../paraglide/runtime.js';
 import { ResourceIdentifier } from '../resource-identifier';
 import { readPublicOpeningTitle } from './hosted-release-reader-link-public';
 import { manuscriptInput } from './manuscript-contract';
+import { DiscoverySettings } from './manuscript-discovery-settings';
 import { manuscriptCopy } from './manuscript-editor-copy';
 import { titleCopy } from './manuscript-title-copy';
 
@@ -123,6 +124,16 @@ function OpeningLink({ catalogueId, openingRevisionId, hasRelease, current, loca
           >
             {copy.retryDetails}
           </Button>
+        ) : null}
+        {open && title !== undefined && current() ? (
+          <DiscoverySettings
+            catalogueId={catalogueId}
+            revisionId={openingRevisionId}
+            title={title}
+            locale={locale}
+            current={current}
+            unavailable={() => setTitle(null)}
+          />
         ) : null}
       </DialogContent>
     </Dialog>

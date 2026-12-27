@@ -307,7 +307,7 @@ function Comparison({ files, scope, viewer, ...reading }: Visit) {
     return () => visit.retire(true);
   }, [visit]);
   const busy = snapshot.pending.size > 0;
-  const loaded = snapshot.visit && fileWindow(scope, snapshot.visit);
+  const loaded = snapshot.visit && fileWindow(scope, snapshot.visit, realm);
   const page = snapshot.pages?.relations;
   const current = snapshot.visit?.sections.relations?.section;
   const failure = snapshot.failure ?? (current && !current.ok ? current.status : undefined);

@@ -1,3 +1,4 @@
+import { retireDiscovery } from './manuscript-discovery-events.ts';
 import { createHash } from 'node:crypto';
 import { Value } from 'typebox/value';
 import type { Effect } from '../events/effects.ts';
@@ -91,6 +92,7 @@ export async function eraseManuscriptPage(pool: Pool, accountId: string, step: n
       return {
         value: { catalogueId, documentId, more },
         events: [
+          ...(catalogueId === documentId ? await retireDiscovery(tx, catalogueId) : []),
           { type: 'com.rezics.content.manuscript.erased.v1', subject: documentId, data: { catalogueId, documentId } },
         ],
       };

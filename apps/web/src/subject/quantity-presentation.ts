@@ -1,4 +1,7 @@
 import { pickText } from '@rezics/composition';
+import { m } from '../paraglide/messages.js';
+
+const byte = 'http://www.wikidata.org/entity/Q8799';
 
 /** The read-only label projection quantity consumers may use without owning subject state. */
 export type QuantityUnitLabels = Readonly<Record<string, { labels?: Record<string, string> }>>;
@@ -8,7 +11,7 @@ export const unitSymbols: Record<string, string> = {
   'http://www.wikidata.org/entity/Q1238720': 'vol',
   'http://www.wikidata.org/entity/Q1980247': 'ch',
   'http://www.wikidata.org/entity/Q11574': 's',
-  'http://www.wikidata.org/entity/Q8799': 'B',
+  [byte]: 'B',
   'https://rezics.com/vocab/pixel': 'px',
   'https://rezics.com/vocab/bit': 'bit',
   'https://rezics.com/vocab/hertz': 'Hz',
@@ -78,4 +81,30 @@ export function quantityPresentation(content: unknown, related: QuantityUnitLabe
     numbers: value.amount + (bounds.length ? ` (${bounds.join('; ')})` : ''),
     unitLabel: quantityUnitLabel(value.unit, related, locale),
   };
+}
+
+/** Localize whole file sizes only. Fractional or bounded amounts keep their full lexical precision. */
+export function quantityText(
+  property: string,
+  content: unknown,
+  related: QuantityUnitLabels,
+  locale: string,
+  omitPlus = false,
+) {
+  const quantity = quantityPresentation(content, related, locale);
+  if (!quantity) return null;
+  if (
+    property === 'wdt:P3575' &&
+    content &&
+    typeof content === 'object' &&
+    'unit' in content &&
+    content.unit === byte &&
+    /^\+\d+$/u.test(quantity.numbers)
+  )
+    return new Intl.NumberFormat(locale, { style: 'unit', unit: 'byte', unitDisplay: 'long' }).format(
+      BigInt(quantity.numbers),
+    );
+  const unit = quantity.unitLabel ?? m.quantity_unit_unavailable({}, { locale: locale as never });
+  const amount = omitPlus ? quantity.numbers.replace(/^\+/u, '') : quantity.numbers;
+  return unit ? `${amount} ${unit}` : amount;
 }

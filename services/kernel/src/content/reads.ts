@@ -411,6 +411,8 @@ export async function snapshot<T>(
 
 type BatchKey = { route: number; id: string; thread_id: string };
 type RealmBatchRow = {
+  title: string;
+  address: string | null;
   route: number;
   realm_id: string;
   state: string;
@@ -4908,6 +4910,30 @@ export async function readNoticePostContexts(
   return readPostReferenceContexts(dependencies, references, context, 'notice', (value) => value);
 }
 
+export type InboxPostContext = NoticePostContext & {
+  place: { kind: 'global' } | { kind: 'realm'; id: string; title: string; address: string | null };
+};
+
+/** Publish the current place only for Inbox, after both the source and its place pass admission. */
+export function readInboxPostContexts(
+  dependencies: ContentReadDependencies,
+  references: readonly NoticePostReference[],
+  context: ReadContext,
+): Promise<ReadonlyMap<string, InboxPostContext>> {
+  return readPostReferenceContexts<InboxPostContext>(
+    dependencies,
+    references,
+    context,
+    'notice',
+    (value, { realm }) => ({
+      ...value,
+      place: realm
+        ? { kind: 'realm', id: realm.realm_id, title: realm.title, address: realm.address }
+        : { kind: 'global' },
+    }),
+  );
+}
+
 /** A readable opening and a readable saved post are independent. A missing post
  * witness permits restart only when the opening itself survives both rounds. */
 export async function readThreadPositionTargets(
@@ -4924,7 +4950,7 @@ export async function readThreadPositionTargets(
     references,
     context,
     'position',
-    (value, thread, partition, exactHead) => ({
+    (value, { thread, partition, exactHead }) => ({
       exactHead,
       title: value.threadTitle,
       kind: thread.thread_kind!,
@@ -4964,9 +4990,12 @@ async function readPostReferenceContexts<T>(
   purpose: 'notice' | 'position',
   project: (
     value: NoticePostContext,
-    thread: Row,
-    partition: Partition,
-    exactHead: { threadId: string; postId: string; revisionId: string } | null,
+    source: {
+      thread: Row;
+      partition: Partition;
+      exactHead: { threadId: string; postId: string; revisionId: string } | null;
+      realm: RealmBatchRow | null;
+    },
   ) => T,
 ): Promise<ReadonlyMap<string, T>> {
   if (references.length > 200) throw new RangeError('At most 200 post references');
@@ -5143,7 +5172,7 @@ async function readPostReferenceContexts<T>(
             ]);
             const partition = anchors.get(partitionOf(route(thread.id)))!;
             contexts.set(`${reference.threadId}/${reference.postId ?? ''}`, {
-              value: project(value, thread, partition, exactHead),
+              value: project(value, { thread, partition, exactHead, realm }),
               witness,
             });
           }

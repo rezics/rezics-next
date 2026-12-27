@@ -203,7 +203,6 @@ export function ReplyContext({
   docked?: boolean;
 }) {
   const navigation = useReplyParentNavigation();
-  const targetAuthor = useId();
   if (parentId === null) return null;
   const candidate = parents.get(parentId);
   const parent = candidate?.id === parentId ? candidate : undefined;
@@ -221,19 +220,24 @@ export function ReplyContext({
       <a
         data-slot="reply-context"
         href={`#post-${parent.id}`}
-        aria-label={label}
-        aria-describedby={targetAuthor}
         title={excerpt || label}
-        className="flex min-w-0 items-center gap-2 rounded-sm text-sm hover:underline"
+        className="block min-w-0 rounded-sm text-sm hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
       >
-        <span className="shrink-0 text-muted-foreground">{m.conversation_reply()}</span>
-        <span aria-hidden className="shrink-0">
-          <BylinePortrait size="sm" author={author} />
+        <span className="flex min-w-0 items-start gap-1.5">
+          <span aria-hidden className="shrink-0">
+            <BylinePortrait size="sm" author={author} />
+          </span>
+          <span className="min-w-0 wrap-anywhere">
+            <span className="text-muted-foreground">{m.conversation_reply()}</span>{' '}
+            <bdi className="font-semibold">
+              <ParentAuthor author={author} peers={authors} link={false} />
+            </bdi>
+          </span>
         </span>
-        <bdi id={targetAuthor} className="min-w-0 wrap-anywhere font-semibold">
-          <ParentAuthor author={author} peers={authors} link={false} />
-          {parent.publishedByDelegate && <> · {m.publishing_byline()}</>}
-        </bdi>
+        {parent.publishedByDelegate && (
+          <span className="block text-xs text-muted-foreground">{m.publishing_byline()}</span>
+        )}
+        {excerpt && <bdi className="block truncate text-xs text-muted-foreground">{excerpt}</bdi>}
       </a>
     );
   }

@@ -82,7 +82,7 @@ function facets(rows: Asset[], body: FacetRequest): FacetPage {
 let submitted: DiscoveryRequest | undefined;
 export const assetSearchRequest = () => submitted;
 
-export function prepareAssetSearch(includeBeacon = false) {
+export function prepareAssetSearch({ includeBeacon = false, indexNotReady = false } = {}) {
   const ids = [400, 401, 414, 411, 424, 425];
   if (includeBeacon) ids.push(435, 437);
   const assets = ids
@@ -104,8 +104,11 @@ export function prepareAssetSearch(includeBeacon = false) {
       return previous(input, init);
     const filter = parseDiscoveryFilter(body.filter);
     const clauses = 'and' in filter ? filter.and : [filter];
-    if (!clauses.some((leaf) => 'type' in leaf && leaf.type.in.some((type) => types.includes(type))))
-      return previous(input, init);
+    const assetScope = clauses.some((leaf) => 'type' in leaf && leaf.type.in.some((type) => types.includes(type)));
+    const kindOnly =
+      clauses.length === 1 &&
+      clauses.some((leaf) => 'statement' in leaf && leaf.statement.property === 'rezics:assetKind');
+    if (!assetScope && !kindOnly) return previous(input, init);
     const text = body.text ?? '';
     if (typeof text !== 'string' && !('value' in text)) return previous(input, init);
     const term = (typeof text === 'string' ? text : text.value).trim().toLowerCase();
@@ -116,7 +119,13 @@ export function prepareAssetSearch(includeBeacon = false) {
     );
     if ('facets' in body) return Response.json(facets(rows, body));
     // Header previews request one or three results. Keep the actual submitted search for the story.
-    if (body.limit === 10) submitted = body;
+    if (body.limit === 10) {
+      submitted = body;
+      if (indexNotReady) {
+        indexNotReady = false;
+        return Response.json({ code: 'index_not_ready' }, { status: 503, headers: { 'Retry-After': '1' } });
+      }
+    }
     const page = fixtureWindow(
       { key: 'quay-assets', size: rows.length },
       body.cursor ?? null,

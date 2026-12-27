@@ -889,7 +889,7 @@ export function ThreadReading({
       variant="outline"
       data-slot="thread-reply-entry"
       aria-controls={guestReply ? undefined : 'reply'}
-      aria-expanded={guestReply ? undefined : replyExpanded}
+      aria-expanded={guestReply || replyExpanded ? undefined : false}
       className="ui-control col-start-1 row-start-1 my-2 min-h-11 w-full justify-start rounded-full px-4 text-start font-normal text-muted-foreground shadow-none"
       onClick={
         guestReply
@@ -899,7 +899,11 @@ export function ThreadReading({
             }
       }
     >
-      {!guestReply && resume ? m.conversation_resume_reply() : m.thread_reply_placeholder()}
+      {!guestReply && replyExpanded
+        ? m.conversation_jump_reply()
+        : !guestReply && resume
+          ? m.conversation_resume_reply()
+          : m.thread_reply_placeholder()}
     </Button>
   );
   const replyTrigger = guestReply ? (
@@ -1039,7 +1043,7 @@ export function ThreadReading({
               focusRequest={replyExpanded ? replyTarget.focusRequest : 0}
               pending={replyPending}
               onPendingChange={setReplyPending}
-              onCancel={() => selectReplyParent(null)}
+              onReplyToThread={() => selectReplyParent(null)}
               onCollapse={(hasDraft) => {
                 returnToReply.current = true;
                 setReplyState(hasDraft || replyTarget.parentId ? 'paused' : 'idle');
