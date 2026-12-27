@@ -9459,6 +9459,7 @@
   "library_my_logs_retry": "Erneut versuchen",
   "library_my_logs_sign_in": "Melde dich an, um deine veröffentlichten Leseeinträge zu sehen",
   "library_my_logs_unavailable": "Deine veröffentlichten Leseeinträge sind nicht verfügbar. Versuche es erneut.",
+  "library_my_ratings_access_unavailable": "Wir konnten nicht prüfen, ob du auf deine Bewertungen zugreifen kannst.",
   "library_my_ratings_cancel": "Bearbeitung abbrechen",
   "library_my_ratings_changed": "Aktualisiert",
   "library_my_ratings_choose_value": "Wähle einen Wert auf der Skala dieser Frage.",

@@ -9459,6 +9459,7 @@
   "library_my_logs_retry": "Try again",
   "library_my_logs_sign_in": "Sign in to see your published logs",
   "library_my_logs_unavailable": "Your published logs are unavailable. Try again.",
+  "library_my_ratings_access_unavailable": "We couldn’t check your access to these ratings.",
   "library_my_ratings_cancel": "Cancel editing",
   "library_my_ratings_changed": "Updated",
   "library_my_ratings_choose_value": "Choose a value on this question’s scale.",

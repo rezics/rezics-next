@@ -9459,6 +9459,7 @@
   "library_my_logs_retry": "다시 시도",
   "library_my_logs_sign_in": "로그인하여 공개한 독서 기록 보기",
   "library_my_logs_unavailable": "공개한 독서 기록을 사용할 수 없습니다. 다시 시도하세요.",
+  "library_my_ratings_access_unavailable": "이 평가를 볼 수 있는지 확인하지 못했습니다.",
   "library_my_ratings_cancel": "수정 취소",
   "library_my_ratings_changed": "수정일",
   "library_my_ratings_choose_value": "이 질문의 척도에서 값을 선택하세요.",

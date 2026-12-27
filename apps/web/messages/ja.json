@@ -9459,6 +9459,7 @@
   "library_my_logs_retry": "再試行",
   "library_my_logs_sign_in": "公開した読書ログを見るにはサインインしてください。",
   "library_my_logs_unavailable": "公開した読書ログを利用できません。再試行してください。",
+  "library_my_ratings_access_unavailable": "これらの評価を閲覧できるか確認できませんでした。",
   "library_my_ratings_cancel": "編集をキャンセル",
   "library_my_ratings_changed": "更新日時",
   "library_my_ratings_choose_value": "この質問の尺度にある値を選んでください。",

@@ -9459,6 +9459,7 @@
   "library_my_logs_retry": "Réessayer",
   "library_my_logs_sign_in": "Connectez-vous pour voir vos journaux publiés",
   "library_my_logs_unavailable": "Vos journaux publiés sont indisponibles. Réessayez.",
+  "library_my_ratings_access_unavailable": "Impossible de vérifier votre accès à ces évaluations.",
   "library_my_ratings_cancel": "Annuler la modification",
   "library_my_ratings_changed": "Mise à jour",
   "library_my_ratings_choose_value": "Choisissez une valeur sur l’échelle de cette question.",
