@@ -48,7 +48,7 @@ const signedInPaths = [
   /^\/(?:accounts(?:\/|$)|review\/account-verifications(?:\/|$))/,
   /^\/organizations(?:\/|$)/,
   /^\/collections\/[^/]+\/rule\/?$/,
-  /^\/(?:library(?:\/|$)|settings(?:\/|$)|collections\/new(?:\/|$)|orders(?:\/|$)|curate\/presentation(?:\/|$))/,
+  /^\/(?:library(?:\/|$)|settings(?:\/|$)|collections\/(?:new|mine)(?:\/|$)|orders(?:\/|$)|curate\/presentation(?:\/|$))/,
 ];
 
 /** Whether a localized route pathname belongs to a page protected by `requireSignedIn`. */

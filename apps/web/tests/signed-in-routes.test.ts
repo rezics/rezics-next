@@ -23,6 +23,7 @@ const routes = [
   ['library/progress.$id.tsx', '/library/progress/example'],
   ['settings.tsx', '/settings'],
   ['collections/new.tsx', '/collections/new'],
+  ['collections/mine.tsx', '/collections/mine'],
   ['discussions_.new.$placeId.tsx', '/discussions/new/example'],
   ['orders/$id.tsx', '/orders/example'],
   ['curate/presentation.tsx', '/curate/presentation'],

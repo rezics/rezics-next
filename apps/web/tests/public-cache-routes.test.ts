@@ -84,6 +84,7 @@ test('the generated router marks only the public page routes for shared caching'
     '/en/orders/order-1',
     '/en/curate/presentation',
     '/en/collections/new',
+    '/en/collections/mine',
     '/en/discussions/new/00000000-0000-8000-8000-000000000000',
   ]) {
     expect(isPublicCacheRequest(new Request(`https://rezics.test${path}`)), `${path} must stay private`).toBe(false);
