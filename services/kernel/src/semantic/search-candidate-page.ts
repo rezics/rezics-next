@@ -60,6 +60,8 @@ import type { PublicFilterBookKeyword } from './public-filter-source-contract.ts
 import {
   ownsNativeBookKeywordReader,
   readRelationHeadersOnSnapshot,
+  readTitleCardStream,
+  type RelationHeaderRows,
   relationSource,
   type CollectionCandidateCharge,
 } from './search-relations.ts';
@@ -375,6 +377,9 @@ function candidateSubject(row: CandidateHeader): IndexedSubject {
   };
 }
 
+// At most 32 + 5N useful rows per stream plus one sentinel per key.
+const collectionStreamLimit = (count: number) => 1 + Math.floor(32 / count) + 5;
+
 async function readCandidateContent(
   client: AccessClient,
   headers: readonly Pick<CandidateHeader, 'route' | 'id'>[],
@@ -389,7 +394,7 @@ async function readCandidateContent(
     orderedProperties,
     card,
   }: {
-    card?: boolean;
+    card?: Awaited<ReturnType<typeof candidateContent.run>>;
     orderedProperties?: ReadonlySet<string>;
     collection?: CollectionCandidateCharge;
     one?: { route: number; id: string } | undefined;
@@ -398,14 +403,14 @@ async function readCandidateContent(
   } = {},
 ): Promise<boolean> {
   const keys = { routes: headers.map(({ route }) => route), subject_ids: headers.map(({ id }) => id) };
-  // Reserve at most 32 + 5N rows per stream plus one sentinel per key.
   // Keep the remaining room for routed headers, scores and live witnesses.
-  const limit = collection ? 1 + Math.floor(32 / headers.length) + 5 : Infinity;
+  const limit = collection ? collectionStreamLimit(headers.length) : Infinity;
   const maxTerms = Math.min(termLimit, limit);
   const maxStatements = Math.min(statementLimit, limit);
   const withProvenance = routeKey !== undefined && (!!collection || headers.length * (statementLimit - 1) <= 256);
   const packet =
-    one || collection || properties === bookFilterProperties
+    card ??
+    (one || collection || properties === bookFilterProperties
       ? await nativeSourceQuery(
           client,
           candidateContent,
@@ -416,11 +421,12 @@ async function readCandidateContent(
             property_limit: maxStatements,
             with_provenance: withProvenance,
             book_fingerprint: withProvenance && retainBookFingerprint !== undefined,
+            card_headers: null,
           },
           { name: 'semantic_search_candidate_content_v1' },
         )
-      : undefined;
-  if (collection && packet && !collection(packet.length, packet)) return false;
+      : undefined);
+  if (collection && !card && packet && !collection(packet.length, packet)) return false;
   const termRows = packet
     ? packet.flatMap(({ stream, subject_id: id, kind, language, operation, body }) => {
         if (stream !== 0) return [];
@@ -708,12 +714,12 @@ async function collectionHeaders(
   keys: readonly { route: number; id: string }[],
   charge: CollectionCandidateCharge,
   book: boolean,
-  card?: ReleaseActivation,
+  card?: { activation: ReleaseActivation; rows: RelationHeaderRows },
 ) {
   const homes = [...new Set(keys.map(({ route }) => partitionOf(route)))];
-  const rows = await readRelationHeadersOnSnapshot(client, keys, homes, card ? 'title-card' : 'source');
+  const rows = card?.rows ?? (await readRelationHeadersOnSnapshot(client, keys, homes, 'source'));
   if (!rows || rows.owners.length !== homes.length || rows.subjects.length !== keys.length) return null;
-  if (!charge(rows.owners.length + rows.subjects.length, rows)) return null;
+  if (!card && !charge(rows.owners.length + rows.subjects.length, rows)) return null;
   const owners = new Map(rows.owners.map((row) => [row.partitionNo, { ...row, position: BigInt(row.position) }]));
   const headers = new Map(rows.subjects.map((row) => [row.id, row]));
   const snapshots = new Map<number, SubjectSnapshot>();
@@ -732,7 +738,7 @@ async function collectionHeaders(
       row.visibility !== 'visible' ||
       row.redirect !== null ||
       (book && row.type !== 'schema:Book') ||
-      (card && row.currentRelease !== null && row.currentRelease !== card.digest)
+      (card && row.currentRelease !== null && row.currentRelease !== card.activation.digest)
     )
       return null;
     const snapshot: SubjectSnapshot = snapshots.get(partition) ?? {
@@ -1013,10 +1019,15 @@ export function searchCandidatePage(
     )
       return null;
     const charge = collectionCharge(ids.length);
+    // Reserve both release observations, including a missing pointer or a failed opening.
+    if (!charge(2, activation)) return null;
     const page = await withReadTransaction(
       pool,
       async (client) => {
-        const active = await activeRelease(client);
+        // An immutable body only plans the fields. Its exact pointer still gates
+        // all holder work on this snapshot. A cold release uses the ordinary reader.
+        const warm = verifiedBaseRelease(activation.digest);
+        const active = warm ? { ...activation, release: warm } : await activeRelease(client);
         if (!active || active.digest !== activation.digest || active.head !== activation.head)
           throw new CommandUnavailableError('contention', 0);
         const { release } = active;
@@ -1031,20 +1042,25 @@ export function searchCandidatePage(
             if (route === null) return null;
             keys.push({ id, route });
           }
-          const records = await collectionHeaders(client, keys, charge, book, activation);
-          if (!records) return null;
-          const complete = await readCandidateContent(
+          const selected = book ? fields : textProperties;
+          const stream = await readTitleCardStream(
             client,
             keys,
-            records.subjects,
-            book ? fields : textProperties,
-            routeKey,
-            {
-              active,
-              collection: charge,
-              card: true,
-            },
+            selected,
+            collectionStreamLimit(keys.length),
+            activation,
+            !book ? 'targets' : warm ? 'warm' : 'cold',
+            charge,
           );
+          if (stream === false) throw new CommandUnavailableError('contention', 0);
+          if (!stream) return null;
+          const records = await collectionHeaders(client, keys, charge, book, { activation, rows: stream.records });
+          if (!records) return null;
+          const complete = await readCandidateContent(client, keys, records.subjects, selected, routeKey, {
+            active,
+            collection: charge,
+            card: stream.packet,
+          });
           return complete ? records : null;
         };
 

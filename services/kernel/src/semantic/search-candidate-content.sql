@@ -1,6 +1,11 @@
 -- Keep the two bounded streams separate. An overflowing term page never opens statement evaluation.
-WITH wanted AS MATERIALIZED (
+-- A card opening carries exactly one eligible header per key, or refuses the whole stream.
+-- Ordinary callers bind SQL NULL and retain the original two streams.
+WITH opening AS MATERIALIZED (
+  SELECT nullif(:card_headers::nullable(jsonb), 'null'::jsonb) AS headers
+), wanted AS MATERIALIZED (
   SELECT route, id FROM unnest(:routes::integer[], :subject_ids::uuid[]) AS input(route, id)
+  WHERE (SELECT headers IS NULL OR jsonb_array_length(headers->'subjects') = cardinality(:subject_ids::uuid[]) FROM opening)
 ), limits AS (
   SELECT :property_limit::integer AS candidate_limit, :term_limit::integer AS term_limit
 ),
@@ -70,6 +75,11 @@ terms AS MATERIALIZED (
            SELECT p.source FROM semantic.selected_candidate_provenance(route, subject_id, candidate_id, slot_id) p
          ) END, subject_id, slot_id, NULL
   FROM selected_rows
+  UNION ALL
+  -- The metadata row sorts first even when all content keys missed.
+  SELECT -1, NULL, NULL, NULL, NULL, headers, NULL, NULL, NULL,
+         NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL
+  FROM opening WHERE headers IS NOT NULL
 ), fingerprint AS MATERIALIZED (
   SELECT encode(sha256(convert_to(jsonb_agg(to_jsonb(packet) ORDER BY
     stream, route, subject_order, property COLLATE "C", ordinal, slot_order, log_seq, candidate_id

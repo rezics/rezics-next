@@ -9,10 +9,13 @@ import type { FactClause } from '../../src/search/disclosure/check.ts';
 import type { IndexedSubject } from '../../src/search/source.ts';
 import { subjectSource } from '../../src/semantic/search-source.ts';
 import { searchCandidatePage } from '../../src/semantic/search-candidate-page.ts';
+import { readTitleCardStream } from '../../src/semantic/search-relations.ts';
+import { activeRelease } from '../../src/semantic/definition-release-read.ts';
+import { withReadTransaction } from '../../src/semantic/read.ts';
 import { withQueryAccounting } from '../../src/database/pool.ts';
 import candidateContent from '../../src/semantic/search-candidate-content.sql';
 import candidateProvenance from '../../src/semantic/scope-leaf-selection-provenance.sql';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { capture, costOf, openGrowthDatabase, type GrowthDatabase } from '../support/growth.ts';
 import {
   accounted,
@@ -444,6 +447,31 @@ test('native imported source fences invalidate leaf progress and a final recorde
   expect(JSON.stringify(final)).not.toContain(source.external_id);
   const oldProgress: LeafProgress = { basis: before.basis, phase: 'selection', valueOrdinal: 0, after: '0' };
   expect((await read(db.pool, f.request(book, languageLeaf, oldProgress), f.options())).state).toBe('basis_changed');
+}, 120_000);
+
+test('a missing card target costs its key and blocks even the present sibling’s content', async () => {
+  const id = await f.baseline();
+  const route = routeOf(id)!;
+  await withReadTransaction(db.pool, async (client) => {
+    const active = (await activeRelease(client))!;
+    const keys = [{ id, route }];
+    const fields = ['schema:inLanguage'];
+    const reservations: number[] = [];
+    const charge = (count: number) => {
+      reservations.push(count);
+      return true;
+    };
+    const page = await readTitleCardStream(client, keys, fields, 6, active, 'warm', charge);
+    if (!page) throw new Error('Missing current Book');
+    expect(page.packet.some((row) => row.stream === 1 && row.property === fields[0])).toBe(true);
+    const stale = { ...active, head: active.head + 1 };
+    expect(await readTitleCardStream(client, keys, fields, 6, stale, 'warm', charge)).toBe(false);
+    reservations.length = 0;
+    keys.push({ route, id: newId(route) });
+    expect(await readTitleCardStream(client, keys, fields, 6, active, 'targets', charge)).toBeNull();
+    // One home, two headers and two each of prefix, term and property.
+    expect(reservations[0]).toBe(9);
+  });
 }, 120_000);
 
 test('Book candidate content reads compact and imported provenance before applying current source fences', async () => {
