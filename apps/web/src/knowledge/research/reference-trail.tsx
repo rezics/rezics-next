@@ -154,9 +154,7 @@ export function ReferenceTrail({
         <p role="status">{m.knowledge_reference_loading()}</p>
       ) : current?.failure ? (
         <div className="space-y-3">
-          <p role="alert">
-            {current.failure === 'missing' ? m.research_missing() : m.knowledge_reference_pasteUnavailable()}
-          </p>
+          <p role="alert">{current.failure === 'missing' ? m.research_missing() : m.knowledge_unavailable()}</p>
           {current.failure === 'interrupted' && (
             <Button
               className={knowledgeControl}
@@ -181,6 +179,7 @@ export function ReferenceTrail({
           ) : (
             <ReferenceResults
               sources={displayed}
+              reading={current?.request}
               position={position}
               move={(next) => {
                 if (next.page !== position.page && next.query === position.query) focus.current = null;

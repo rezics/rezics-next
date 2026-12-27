@@ -5,6 +5,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { identifierPreview, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { m } from '../../paraglide/messages.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
+import { sameKnowledgeRequest, type KnowledgeReadRequest } from '../public-read';
 import { referenceCopy } from '../reference-copy';
 import { KnowledgeDetails, knowledgeActionLink, knowledgeControl } from '../workspace';
 import { sourceHref, type Source } from './evidence';
@@ -13,7 +14,15 @@ import { referenceIndex, type ReferenceGroup } from './reference-index';
 export type Position = { page: number; query: string; focus?: string };
 const size = 6;
 
-function Origin({ item, peers }: { item: ReferenceGroup['occurrences'][number]; peers: string[] }) {
+function Origin({
+  item,
+  peers,
+  distinguish,
+}: {
+  item: ReferenceGroup['occurrences'][number];
+  peers: string[];
+  distinguish: boolean;
+}) {
   const { title, role, origin, passage } = item;
   return (
     <div className="text-sm">
@@ -29,6 +38,12 @@ function Origin({ item, peers }: { item: ReferenceGroup['occurrences'][number]; 
         <bdi>{origin.citation?.blockId ?? m.knowledge_reference_whole()}</bdi>
         {' · '}
         {referenceCopy(origin.locale).roles[role]}
+        {distinguish && item.label && (
+          <>
+            {' '}
+            · <bdi>{item.label}</bdi>
+          </>
+        )}
       </p>
       {passage && (
         <p dir="auto" className="mt-1 leading-relaxed">
@@ -41,11 +56,13 @@ function Origin({ item, peers }: { item: ReferenceGroup['occurrences'][number]; 
 
 export function ReferenceResults({
   sources,
+  reading,
   position,
   move,
   follow,
 }: {
   sources: Source[];
+  reading: KnowledgeReadRequest | undefined;
   position: Position;
   move: (position: Position) => void;
   follow: (group: ReferenceGroup, preview: ReturnType<typeof identifierPreview>) => void;
@@ -77,7 +94,7 @@ export function ReferenceResults({
   const pages = Math.ceil(matches.length / size);
   const page = Math.min(position.page, pages) || 1;
   const start = (page - 1) * size;
-  const missing = groups.filter(({ request }) => !request).length;
+  const missing = matches.filter(({ request }) => !request).length;
   if (!groups.length) return <p className="text-sm text-muted-foreground">{m.research_trace_empty()}</p>;
   return (
     <section className="min-w-0 space-y-3">
@@ -105,9 +122,34 @@ export function ReferenceResults({
         {matches.slice(start, start + size).map((group) => {
           const { request, occurrences, key } = group;
           const labels = [...new Set(occurrences.map(({ label }) => label).filter(Boolean))];
-          const origins = occurrences.map((item, index) => <Origin key={index} item={item} peers={peers} />);
+          // The open passage already shows its authoring revision and text.
+          const only = occurrences.length === 1 ? occurrences[0] : undefined;
+          const here = reading && only && sameKnowledgeRequest(only.origin, reading) ? only : null;
+          const action = request && (
+            <Button
+              type="button"
+              className={knowledgeControl}
+              variant="outline"
+              data-trace={key}
+              onClick={() => follow(group, identifierPreview(request.revisionId!, peers))}
+            >
+              {m.research_trace_read()}
+              <span className="sr-only">
+                {labels[0]} {shortenIdentifier(request.revisionId!, peers)} {request.citation?.blockId}
+              </span>
+            </Button>
+          );
+          const origins = occurrences.map((item, index) => (
+            <Origin key={index} item={item} peers={peers} distinguish={labels.length > 1} />
+          ));
           return (
-            <li key={key} className="grid min-w-0 gap-x-8 gap-y-2 border-t border-border py-4 md:grid-cols-2">
+            <li
+              key={key}
+              className={
+                'grid min-w-0 gap-x-8 gap-y-2 border-t border-border py-4 ' +
+                (here ? 'max-w-2xl md:grid-cols-[minmax(0,1fr)_auto]' : 'md:grid-cols-2')
+              }
+            >
               <div className="min-w-0 space-y-2">
                 {request ? (
                   <>
@@ -120,40 +162,34 @@ export function ReferenceResults({
                       <bdi>{labels[0] || m.knowledge_reference_exact()}</bdi>
                     </h4>
                     <p className="text-sm text-muted-foreground">
+                      {here && <>{referenceCopy(here.origin.locale).roles[here.role]} · </>}
                       <bdi dir="ltr" className="font-mono text-xs">
                         {shortenIdentifier(request.revisionId!, peers)}
                       </bdi>
                       {' · '}
                       <bdi>{request.citation?.blockId ?? m.knowledge_reference_whole()}</bdi>
                     </p>
-                    <Button
-                      type="button"
-                      className={knowledgeControl}
-                      variant="outline"
-                      data-trace={key}
-                      onClick={() => follow(group, identifierPreview(request.revisionId!, peers))}
-                    >
-                      {m.research_trace_read()}
-                      <span className="sr-only">
-                        {labels[0]} {shortenIdentifier(request.revisionId!, peers)} {request.citation?.blockId}
-                      </span>
-                    </Button>
-                    {labels.length > 1 && (
-                      <p className="text-sm text-muted-foreground">{labels.slice(1).join(' · ')}</p>
-                    )}
+                    {!here && action}
                   </>
                 ) : (
-                  <p className="text-sm font-medium">{m.knowledge_reference_unavailable()}</p>
+                  <p className="text-sm font-medium">
+                    {here && <>{referenceCopy(here.origin.locale).roles[here.role]} · </>}
+                    {m.knowledge_reference_unavailable()}
+                  </p>
                 )}
               </div>
-              <div className="min-w-0 space-y-2">
-                {origins.slice(0, 2)}
-                {origins.length > 2 && (
-                  <KnowledgeDetails label={m.research_trace_more({ count: origins.length - 2 })}>
-                    {origins.slice(2)}
-                  </KnowledgeDetails>
-                )}
-              </div>
+              {here ? (
+                <div className="self-center md:justify-self-end">{action}</div>
+              ) : (
+                <div className="min-w-0 space-y-2">
+                  {origins.slice(0, 2)}
+                  {origins.length > 2 && (
+                    <KnowledgeDetails label={m.research_trace_more({ count: origins.length - 2 })}>
+                      {origins.slice(2)}
+                    </KnowledgeDetails>
+                  )}
+                </div>
+              )}
             </li>
           );
         })}
