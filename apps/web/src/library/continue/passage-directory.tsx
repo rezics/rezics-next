@@ -292,7 +292,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
             if (expanded) setPair(undefined);
             setExpanded(!expanded);
           }}
-          className="group flex min-h-10 w-full items-center gap-2 rounded-sm text-start text-lg font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-ring"
+          className="group flex min-h-10 w-full items-center gap-2 rounded-sm text-start text-lg font-semibold tracking-tight focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50"
         >
           <BookMarkedIcon className="size-5 text-primary" aria-hidden />
           {label}
@@ -334,7 +334,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
                   {m.library_passage_refresh({}, options)}
                 </Button>
               </div>
-              <div className="grid min-w-0 items-start gap-3 md:grid-cols-2">
+              <div inert={editing} className="grid min-w-0 items-start gap-3 inert:opacity-50 md:grid-cols-2">
                 {page.items.map((group) => (
                   <PassageGroup
                     key={group.catalogueId + '/' + group.publicationRevisionId}
@@ -347,7 +347,7 @@ function Directory({ observer, session, locale, linked }: Owner & { linked: bool
                     showAll={showAll}
                     choice={choice}
                     select={select}
-                    opening={opening || editing}
+                    opening={opening}
                     returning={returning.current?.origin.target}
                     focusRef={row}
                     retry={retry}

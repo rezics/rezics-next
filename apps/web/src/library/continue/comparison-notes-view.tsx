@@ -55,7 +55,7 @@ function FindNote({ rows, disabled, change }: { rows: ComparisonNote[]; disabled
                 <span className="grid min-w-0 gap-1 wrap-anywhere">
                   <bdi>{item.text}</bdi>
                   <bdi dir="ltr" className="text-xs text-muted-foreground">
-                    A · {shortenIdentifier(item.pair[0].id, ids)}　 B · {shortenIdentifier(item.pair[1].id, ids)}
+                    A · {shortenIdentifier(item.pair[0].id, ids)} · B · {shortenIdentifier(item.pair[1].id, ids)}
                   </bdi>
                 </span>
               </ComboboxItem>
@@ -171,7 +171,7 @@ export function useComparisonNotes({ reader, enabled, admitted, opening, pair, c
     >
       {typeof draft === 'string' ? (
         <>
-          <label className="block space-y-2">
+          <label className="flex flex-col gap-2">
             <span className="font-semibold">{personal}</span>
             <Textarea
               autoComplete="off"
@@ -185,7 +185,7 @@ export function useComparisonNotes({ reader, enabled, admitted, opening, pair, c
           </label>
           <div className="flex items-start justify-between gap-3 text-xs text-muted-foreground">
             <p>{m.library_comparison_scope()}</p>
-            <span className="tabular-nums">
+            <span className="shrink-0 tabular-nums whitespace-nowrap">
               {draft.length}/{observationLimit}
             </span>
           </div>
