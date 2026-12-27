@@ -14956,7 +14956,7 @@
   "settings_account_rename_refresh": "핸들 다시 확인",
   "settings_account_rename_unavailable": "핸들 변경을 사용할 수 없습니다. 새로고침하여 계정과 접근 권한을 확인하세요.",
   "settings_account_safety_text": "보안 설정에서 비밀번호, 패스키, 로그인된 세션을 관리하세요.",
-  "settings_account_sign_in_text": "계정 보안을 관리하고 계정을 삭제하려면 로그인하세요.",
+  "settings_account_sign_in_text": "이 사이트에서 로그아웃된 상태입니다. 이 기기의 설정은 계속 변경할 수 있습니다.",
   "settings_account_sign_out_failed": "로그아웃을 보내지 못했습니다. 페이지를 새로고침한 뒤 다시 시도하세요.",
   "settings_account_sign_out_text": "현재 웹사이트 세션에서 로그아웃합니다.",
   "settings_account_sign_out_uncertain": "로그아웃이 확인되지 않았습니다. 이 페이지가 아직 열려 있으면 다시 시도하기 전에 새로고침하세요.",

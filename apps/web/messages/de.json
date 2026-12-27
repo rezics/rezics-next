@@ -14956,7 +14956,7 @@
   "settings_account_rename_refresh": "Benutzernamen erneut prüfen",
   "settings_account_rename_unavailable": "Die Änderung des Benutzernamens ist nicht verfügbar. Lade neu, um dein Konto und deinen Zugriff zu prüfen.",
   "settings_account_safety_text": "Passwort, Passkeys und angemeldete Sitzungen lassen sich in den Sicherheitseinstellungen verwalten.",
-  "settings_account_sign_in_text": "Melde dich an, um die Kontosicherheit zu verwalten oder dein Konto zu löschen.",
+  "settings_account_sign_in_text": "Du bist auf dieser Website abgemeldet. Die Einstellungen auf diesem Gerät kannst du weiterhin ändern.",
   "settings_account_sign_out_failed": "Die Abmeldung konnte nicht gesendet werden. Lade die Seite neu und versuche es dann erneut.",
   "settings_account_sign_out_text": "Melde dich von deiner aktuellen Sitzung auf dieser Website ab.",
   "settings_account_sign_out_uncertain": "Die Abmeldung ist nicht bestätigt. Wenn diese Seite noch offen ist, lade sie neu, bevor du es erneut versuchst.",

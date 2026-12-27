@@ -14956,7 +14956,7 @@
   "settings_account_rename_refresh": "Check handle again",
   "settings_account_rename_unavailable": "Handle rename is unavailable. Reload to check your account and access.",
   "settings_account_safety_text": "Manage your password, passkeys and signed-in sessions in security settings.",
-  "settings_account_sign_in_text": "Sign in to manage account security and deletion.",
+  "settings_account_sign_in_text": "You are signed out of this site. You can still change settings on this device.",
   "settings_account_sign_out_failed": "Sign out could not be sent. Reload the page, then try again.",
   "settings_account_sign_out_text": "Sign out of your current website session.",
   "settings_account_sign_out_uncertain": "Sign out has not been confirmed. If this page is still open, reload before trying again.",

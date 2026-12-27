@@ -14956,7 +14956,7 @@
   "settings_account_rename_refresh": "重新檢查使用者名稱",
   "settings_account_rename_unavailable": "無法變更使用者名稱。請重新載入，以檢查你的帳號和存取權限。",
   "settings_account_safety_text": "前往安全性設定，管理密碼、通行密鑰與已登入的工作階段。",
-  "settings_account_sign_in_text": "請登入以管理帳號安全性與刪除帳號。",
+  "settings_account_sign_in_text": "你目前未登入本站，仍可變更這部裝置上的設定。",
   "settings_account_sign_out_failed": "無法送出登出。請重新載入頁面，然後再試一次。",
   "settings_account_sign_out_text": "登出目前的網站工作階段。",
   "settings_account_sign_out_uncertain": "登出尚未確認。如果此頁面仍然開著，請先重新載入再試一次。",

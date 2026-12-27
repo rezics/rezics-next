@@ -14956,7 +14956,7 @@
   "settings_account_rename_refresh": "Volver a comprobar el nombre de usuario",
   "settings_account_rename_unavailable": "El cambio de nombre de usuario no está disponible. Recarga para comprobar tu cuenta y tu acceso.",
   "settings_account_safety_text": "Gestiona tu contraseña, llaves de acceso y sesiones abiertas en los ajustes de seguridad.",
-  "settings_account_sign_in_text": "Inicia sesión para gestionar la seguridad de tu cuenta o eliminarla.",
+  "settings_account_sign_in_text": "No has iniciado sesión en este sitio. Puedes seguir cambiando los ajustes de este dispositivo.",
   "settings_account_sign_out_failed": "No se ha podido enviar el cierre de sesión. Recarga la página e inténtalo de nuevo.",
   "settings_account_sign_out_text": "Cierra tu sesión actual en este sitio.",
   "settings_account_sign_out_uncertain": "El cierre de sesión no se ha confirmado. Si esta página sigue abierta, recárgala antes de volver a intentarlo.",

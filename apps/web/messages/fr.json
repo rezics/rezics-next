@@ -14956,7 +14956,7 @@
   "settings_account_rename_refresh": "Revérifier l’identifiant",
   "settings_account_rename_unavailable": "Le changement d’identifiant est indisponible. Rechargez pour vérifier votre compte et votre accès.",
   "settings_account_safety_text": "Gérez votre mot de passe, vos clés d’accès et vos sessions ouvertes dans les paramètres de sécurité.",
-  "settings_account_sign_in_text": "Connectez-vous pour gérer la sécurité de votre compte ou le supprimer.",
+  "settings_account_sign_in_text": "Vous êtes déconnecté de ce site. Vous pouvez toujours modifier les réglages sur cet appareil.",
   "settings_account_sign_out_failed": "La déconnexion n’a pas pu être envoyée. Rechargez la page, puis réessayez.",
   "settings_account_sign_out_text": "Déconnectez-vous de votre session actuelle sur ce site.",
   "settings_account_sign_out_uncertain": "La déconnexion n’a pas été confirmée. Si cette page est encore ouverte, rechargez-la avant de réessayer.",
