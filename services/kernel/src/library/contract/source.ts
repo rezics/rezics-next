@@ -238,6 +238,8 @@ export type ReadRawOrdinalCollectionPrefix = CollectionSourceCall &
 
 /** Only for a single complete, direct request. The digest binds cursor meaning, never authority. */
 export type CompleteCollectionPopulation = Readonly<{
+  /** Exceeded the ordinary seek. Both Search captures must use complete cross-home packets. */
+  expanded?: true;
   subjectIds: readonly string[];
   digest: string;
   work: WorkReceipt;
@@ -249,7 +251,9 @@ export type ReadCompleteCollection = Readonly<{
   collectionId: string;
   deadline: number;
   allowance: WorkAllowance;
-  /** Maximum admitted raw occurrence count, before disclosure and coalescing. */
+  /** Optional direct visitor window with one paid disclosure per occurrence. Includes EOF. */
+  visitorLimit?: number;
+  /** Ordinary raw window including EOF, before disclosure and coalescing. */
   limit: number;
 }>;
 

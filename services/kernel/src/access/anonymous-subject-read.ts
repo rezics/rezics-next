@@ -170,41 +170,50 @@ export function preparePublicSubjectObservation(access: Access, actor: Actor, de
   const expires = accessEvidenceDeadline(deadline);
   if (!Number.isFinite(native.clock().getTime())) throw new TypeError('Invalid command clock');
   let used = false;
+  // One receipt can authorize either a complete representation or its individual
+  // current points. A refused receipt never supplies partial denials.
+  const decide = (
+    client: AccessClient,
+    ids: readonly string[],
+    visible: ReadonlySet<string>,
+    observation: { at: string; checkedAt: string },
+  ) => {
+    if (used) return;
+    used = true;
+    requireAccessDeadline(expires);
+    const databaseAt = Date.parse(observation.at);
+    const checkedAt = Date.parse(observation.checkedAt);
+    if (
+      Date.now() < start ||
+      !Number.isFinite(databaseAt) ||
+      !Number.isFinite(checkedAt) ||
+      checkedAt < databaseAt ||
+      checkedAt >= databaseAt + expires - start
+    )
+      throw new AccessUnavailableError('deadline');
+    if (
+      !ids.length ||
+      ids.length > ANONYMOUS_SUBJECT_OBSERVATION_LIMIT ||
+      new Set(ids).size !== ids.length ||
+      ids.some((id) => routeOf(id) === null) ||
+      hasLiveCommandTransaction(client) ||
+      actor.kind !== 'anonymous' ||
+      native.prepare !== access.prepare ||
+      native.authorize !== access.authorize ||
+      native.prepareReadDecisions !== access.prepareReadDecisions ||
+      !native.ordinary()
+    )
+      return;
+    const disclosed = policy(true);
+    const hidden = policy(false);
+    return new Map(ids.map((id) => [id, visible.has(id) ? disclosed : hidden]));
+  };
   return {
     expires,
-    close(
-      client: AccessClient,
-      ids: readonly string[],
-      visible: ReadonlySet<string>,
-      observation: { at: string; checkedAt: string },
-    ) {
-      if (used) return false;
-      used = true;
-      requireAccessDeadline(expires);
-      const databaseAt = Date.parse(observation.at);
-      const checkedAt = Date.parse(observation.checkedAt);
-      if (
-        Date.now() < start ||
-        !Number.isFinite(databaseAt) ||
-        !Number.isFinite(checkedAt) ||
-        checkedAt < databaseAt ||
-        checkedAt >= databaseAt + expires - start
-      )
-        throw new AccessUnavailableError('deadline');
-      if (
-        !ids.length ||
-        ids.length > ANONYMOUS_SUBJECT_OBSERVATION_LIMIT ||
-        new Set(ids).size !== ids.length ||
-        ids.some((id) => routeOf(id) === null) ||
-        hasLiveCommandTransaction(client) ||
-        actor.kind !== 'anonymous' ||
-        native.prepare !== access.prepare ||
-        native.authorize !== access.authorize ||
-        native.prepareReadDecisions !== access.prepareReadDecisions ||
-        !native.ordinary()
-      )
-        return false;
-      return ids.every((id) => policy(visible.has(id)));
+    decide,
+    close(...args: Parameters<typeof decide>) {
+      const decisions = decide(...args);
+      return !!decisions && [...decisions.values()].every(Boolean);
     },
   };
 }

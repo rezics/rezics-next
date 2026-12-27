@@ -47,12 +47,17 @@ export function collectionWindow(slots: number, relevance: boolean) {
     2 * slots + 1,
     relevance ? Math.floor((candidates + 2) / 4) : candidates,
   );
-  return { candidates, bound };
+  // Each native visitor pass pays for every placement and every disclosed or rejected pair.
+  // The seek releases its unused EOF slot before the first pair dispatch. Even the final
+  // seek can reserve n+1 with 2n remaining. Relevance additionally pays both score vectors.
+  const visitorLimit = Math.min(2 * slots + 1, Math.floor(candidates / (relevance ? 6 : 4)) + 1);
+  return { candidates, bound, visitorLimit };
 }
 
 export type CollectionOrderInput = {
   source: SubjectSource;
   termsDeadline?: number;
+  requirePacket?: boolean;
   filter?: FilterDocument;
   spoilerThreshold?: SpoilerThreshold;
   release: CurrentRelationRelease;
@@ -73,7 +78,11 @@ export function collectionPredicate(filter: FilterDocument | undefined, release:
       throw new ProblemError('unsupported_query', { errors: [{ pointer: '/filter', code: 'unsupported' }] });
     if (relationFacetProperty(release.release, leaf.property)) relations.add(leaf.property);
   }
-  return { clauses: new Map(compiled?.leaves.map((leaf) => [leaf.name, leaf])), relationProperties: [...relations] };
+  return {
+    clauses: new Map(compiled?.leaves.map((leaf) => [leaf.name, leaf])),
+    relationProperties: [...relations],
+    termsOnly: !compiled || compiled.leaves.every((leaf) => leaf.facet === 'type'),
+  };
 }
 
 /** Start from every authorized terminal, including manual-only members and current negatives.
@@ -88,12 +97,10 @@ async function select(
   // A terms snapshot covers labels, aliases, descriptions and language fallback across homes.
   // Keep display facts on the full reader when no projection deadline was supplied.
   const terms =
-    ids.length &&
-    input.termsDeadline !== undefined &&
-    input.order.kind !== 'global' &&
-    [...predicate.clauses.values()].every((leaf) => leaf.facet === 'type')
+    ids.length && input.termsDeadline !== undefined && input.order.kind !== 'global' && predicate.termsOnly
       ? await source.readCandidateTerms?.(ids, input.termsDeadline)
       : undefined;
+  if (input.requirePacket && ids.length && !terms) unready();
   const projection = terms
     ? undefined
     : await collectionOpening(
@@ -130,7 +137,7 @@ async function select(
       if (!opening || !isDeepStrictEqual(keys, homes.get(partition))) {
         // An advanced anchor needs another complete cut. A full home read has
         // different coverage and cannot certify this projection on its own.
-        if (projection) unready();
+        if (projection || input.requirePacket) unready();
         return source.read(partition, keys);
       }
       openings.delete(partition);
