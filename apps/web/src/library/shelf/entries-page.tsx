@@ -694,7 +694,7 @@ export function PersonalLibraryPage({
   }
   return (
     <LibraryWorkspace
-      className="group/library mx-auto w-full min-w-0 max-w-6xl space-y-1.5 md:space-y-3"
+      className="group/library mx-auto w-full min-w-0 max-w-7xl space-y-1.5 md:space-y-3"
       data-personal-library-page
       header={
         <header className="min-w-0 space-y-2 border-b">
@@ -954,7 +954,7 @@ export function LabelShelfPage({
   const { label: _label, cursor: _cursor, ...libraryView } = view(page.label.id);
   const assetSubjects = visibleAssetSubjects(page.entries);
   return (
-    <div className="mx-auto w-full min-w-0 max-w-6xl space-y-5 text-foreground" data-personal-label-shelf>
+    <div className="mx-auto w-full min-w-0 max-w-7xl space-y-5 text-foreground" data-personal-label-shelf>
       <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-4">
         <PageHeading data-label-shelf-heading tabIndex={-1} className="scroll-mt-20">
           {page.label.name}
