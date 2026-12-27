@@ -110,7 +110,12 @@ export function GuideFinder({ zone, locale }: { zone: ZonePublic; locale: string
   }
   return (
     <Dialog
-      onOpenChange={(open) => {
+      onOpenChange={(open, details) => {
+        // The manual copy field owns its first Escape and returns focus to Copy link.
+        if (details.reason === 'escape-key' && details.event.target instanceof HTMLTextAreaElement) {
+          details.cancel();
+          return;
+        }
         if (open) begin();
         else {
           request.current?.abort();
