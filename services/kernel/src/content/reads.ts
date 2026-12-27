@@ -3135,12 +3135,16 @@ export async function postReadableByAccount(
   threadId: string,
   postId: string,
   context: Pick<ReadContext, 'deadline'>,
+  revisionId?: string,
 ): Promise<boolean> {
   try {
-    const observed = await snapshot(dependencies, threadId, context, (client) => chain(client, threadId, postId));
+    const observed = await snapshot(dependencies, threadId, context, (client) =>
+      chain(client, threadId, postId, revisionId),
+    );
     const initial = observed.value;
     if (!initial || initial.thread.visibility === 'draft' || initial.revision?.revision_restriction === 'hard')
       return false;
+    if (revisionId && initial.revision?.availability !== 'available') return false;
     const realmId = publicationRealm(initial.thread);
     if (realmId === undefined) return false;
     const check = async (row: Row) => {
@@ -3173,7 +3177,9 @@ export async function postReadableByAccount(
     };
     if (!(await checkRealm()) || !(await check(initial.thread))) return false;
     for (const row of initial.posts) if (!(await check(row))) return false;
-    const current = await snapshot(dependencies, threadId, context, (client) => chain(client, threadId, postId));
+    const current = await snapshot(dependencies, threadId, context, (client) =>
+      chain(client, threadId, postId, revisionId),
+    );
     if (fingerprint(initial) !== fingerprint(current.value)) return false;
     return checkRealm();
   } catch (error) {

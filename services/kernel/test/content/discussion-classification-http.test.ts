@@ -69,6 +69,23 @@ test('a protected intersection cannot be changed through the other field, a desc
   expect(restored[1]!.options[0]!.restrictedWith).toEqual([restored[0]!.options[0]!.id]);
 });
 
+test('one optional manager-controlled field can track status independently of its name', () => {
+  const fixed = { ...option('Fixed'), managerOnly: true };
+  const status = { ...field('Resolution'), status: true as const, options: [fixed] };
+  const other = { ...field('Status'), options: [{ ...option('Scheduled'), managerOnly: true }] };
+  const saved = bindFields([], [status, other]);
+  expect(saved.map((item) => item.status)).toEqual([true, undefined]);
+  expect(() => validateFields([status, { ...other, status: true }])).toThrow();
+  for (const override of [
+    { maximum: 2 },
+    { required: true },
+    { options: [option('Open')] },
+    { options: [{ id: key(), subjectId: Bun.randomUUIDv7(), managerOnly: true }] },
+  ]) {
+    expect(() => validateFields([{ ...status, ...override }])).toThrow();
+  }
+});
+
 test('guidance belongs to the existing option and uses the same Unicode boundary in every language', () => {
   const fields = bindFields([], [{ ...field('Topic'), options: [option('Translation')] }]);
   const original = fields[0]!.options[0]!;

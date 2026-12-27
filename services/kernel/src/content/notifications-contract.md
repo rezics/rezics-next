@@ -6,7 +6,7 @@ preferences when [committing a notice](notices.ts). The [Inbox](inbox-contract.m
 ## Notifications
 
 Content owns minimal in-app notices for `reply`, `mention`, `thread_watch`, `publication_activity`,
-`geo_subscription` and `moderation_decision`, using the names in Accounts' notification catalogue ([`src/access/notification-kinds.ts`](../access/notification-kinds.ts)). Accounts owns the preferences and
+`answer_change`, `status_change`, `discussion_view`, `geo_subscription` and `moderation_decision`, using the names in Accounts' notification catalogue ([`src/access/notification-kinds.ts`](../access/notification-kinds.ts)). Accounts owns the preferences and
 `notificationAllowed`. There is no email delivery in this scope.
 
 Geographic subscription notices use the existing optional send finalization and Inbox. Geo supplies a routed
@@ -18,9 +18,29 @@ a generic transition summary. The notice follows the existing retention and eras
 
 An authenticated reader uses `GET` and `PUT /v1/threads/{threadId}/watch` to read their own state and watch a thread;
 `DELETE` clears only their own watch and remains available after thread access is lost. Watching requires current
-thread read access. Watch state never grants access and no endpoint exposes watcher identities or counts. Only later
-published replies notify watchers; the opening post and other participants do not create subscriptions. Watch replies
+thread read access. Watch state never grants access and no endpoint exposes watcher identities or counts. Watching covers later
+published replies and independently enabled changes. The opening and replies never create subscriptions. Watch replies
 use their own optional, default-on `thread_watch` preference, separate from reply and mention settings.
+
+## Notify a participant about a decision
+
+[The change effect](discussion-notices.ts) consumes `com.rezics.content.thread.accepted-answer.changed.v1`
+and `com.rezics.content.thread.status.changed.v1`. The subject is the Thread and the data holds
+`actorId` and the fresh Thread-home `selectionId`. Each actual change has its own identity, including a
+clear. Repeating the same command or changing unrelated assignments produces no decision event.
+
+- `answer_change` and `status_change` default off. A watch must predate the decision and still have the
+  same identity at finalization. Skip self-delivery. An opted-in selected reply author independently
+  qualifies for that acceptance once, even with an overlapping watch. Replacements and clears reach
+  watchers without identifying the former author.
+- [Current disclosure](discussion-notice-source.ts) requires the opening, current place policy and
+  exact live decision. For an answer require both the reply head and the selected revision. A clear
+  points at the opening. Status additionally requires classification admission, the designated
+  field and the exact current assignment or absence. No prior label, answer or text travels in the notice.
+- `discussion_view` defaults on behind an explicit saved-view subscription. The matching owner supplies
+  one recipient and a final active-enrollment guard. Use the opening Post as source. Serialize with
+  [publication watches](watches-contract.md#deliver-one-opening-notice) and other notices for that
+  publication. The first permitted send wins. A refused view cannot suppress a permitted place watch.
 
 ## Select the original publication
 
@@ -89,6 +109,12 @@ remains separate from account lifecycle authority; a late redrive cannot recreat
   post disclosure and recipient writes, and persists its cursor after each completed page. Replay resumes the page;
   each recipient's finalization preserves a sent or refused outcome. Account erasure removes watch edges in bounded
   pages, and inbox reads recheck current post disclosure.
+- Decisions reuse that 100-edge cursor keyed by selection ID. An answer adds at most one independent
+  author. Each candidate checks at most three bounded Post chains (opening, selected head and exact
+  revision), one final Thread point and one place policy. A status adds classification admission and
+  inspects at most eight fields and 64 options. A publication overlap check probes at most four
+  recipient/kind/source keys under the recipient lock. A sent decision or saved-view item adds one
+  ordered kind-index entry. Retention and account erasure share the existing page limits.
 - Report outcomes write at most one notice per report, amortized against that report's creation. A takedown
   resolves open reports in bounded batches rather than requiring an unbounded synchronous fan-out.
 - List and current-visible summary use native partition-batched target disclosure, current Accounts identities and

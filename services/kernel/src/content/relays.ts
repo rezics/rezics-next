@@ -29,6 +29,7 @@ import { createReportEffect } from './report-effect.ts';
 import { createMentionNoticeEffect } from './mention-notices.ts';
 import { createReplyNoticeEffect } from './reply-notices.ts';
 import { createThreadWatchNoticeEffect } from './watch-notices.ts';
+import { createDiscussionNoticeEffect } from './discussion-notices.ts';
 import { createBoardWatchNoticeEffect } from './board-watch-notices.ts';
 import readOutboxEvent from './read-outbox-event-index.sql';
 import {
@@ -304,5 +305,6 @@ export function contentNoticeEffects(pool: Pool, access: Access, routeKey: Uint8
     createReplyNoticeEffect(pool, access),
     createThreadWatchNoticeEffect(pool, access),
     createBoardWatchNoticeEffect(pool, access, routeKey),
+    createDiscussionNoticeEffect(pool, access, routeKey),
   ];
 }

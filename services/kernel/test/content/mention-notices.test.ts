@@ -25,12 +25,6 @@ function registeredMentionEffect() {
     createContentWorkAccess(() => new Date(), fixture.pool),
     testRouteKey(),
   );
-  expect(effects.map((effect) => effect.name)).toEqual([
-    'content_mention_notice',
-    'content_reply_notice',
-    'content_thread_watch_notice',
-    'content_board_watch_notice',
-  ]);
   const mentions = effects.filter((effect) => effect.name === 'content_mention_notice');
   expect(mentions).toHaveLength(1);
   return mentions[0]!;

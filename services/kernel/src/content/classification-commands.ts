@@ -16,7 +16,7 @@ import { jsonArrayParameter } from '../database/json.ts';
 import { partitionReadClient } from '../database/read-snapshot.ts';
 import { ProblemError } from '../http/problem-error.ts';
 import type { AccountActor, Actor } from '../request/access.ts';
-import { partitionOf, routeOf } from '../route/route.ts';
+import { newId, partitionOf, routeOf } from '../route/route.ts';
 import { accessCommandAuthorization } from './access-port.ts';
 import { ContentNotFoundError } from './command-errors.ts';
 import type { RequestContext } from './model.ts';
@@ -269,6 +269,9 @@ export async function classifyDiscussion(
       const approve = fields.some(
         (field) => field.source === 'approval' && field.options.some((option) => choices.includes(option.id)),
       );
+      const status = fields.find((field) => field.status);
+      const statusChanged = status?.options.some(({ id }) => before.includes(id) !== choices.includes(id));
+      const selectionId = statusChanged ? newId(route) : null;
       const updated = await tx.query(
         assign.sql,
         nativeQueryValues(assign, {
@@ -280,6 +283,9 @@ export async function classifyDiscussion(
           opening_revision: body.openingRevisionId,
           choices,
           expected: body.revision,
+          status_selection: selectionId,
+          status_field: status?.id ?? null,
+          status_choice: status?.options.find(({ id }) => choices.includes(id))?.id ?? null,
           approved_revision: approve ? body.openingRevisionId : null,
         }),
       );
@@ -297,6 +303,15 @@ export async function classifyDiscussion(
             before,
             choices,
           ),
+          ...(selectionId
+            ? [
+                {
+                  type: 'com.rezics.content.thread.status.changed.v1',
+                  subject: threadId,
+                  data: { actorId: actor.accountId, selectionId },
+                },
+              ]
+            : []),
         ],
       };
     },

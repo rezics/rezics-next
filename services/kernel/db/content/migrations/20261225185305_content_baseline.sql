@@ -3945,7 +3945,7 @@ CREATE TABLE content.notice (
     CONSTRAINT notice_check CHECK ((route = ((get_byte(uuid_send(recipient_id), 10) * 256) + get_byte(uuid_send(recipient_id), 11)))),
     CONSTRAINT notice_check1 CHECK ((route = ((get_byte(uuid_send(notice_id), 10) * 256) + get_byte(uuid_send(notice_id), 11)))),
     CONSTRAINT notice_geo_context_check CHECK ((((kind = 'geo_subscription'::text) AND (geo_context IS NOT NULL) AND (jsonb_typeof(geo_context) = 'object'::text)) OR ((kind <> 'geo_subscription'::text) AND (geo_context IS NULL)))),
-    CONSTRAINT notice_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'publication_activity'::text, 'geo_subscription'::text, 'moderation_decision'::text]))),
+    CONSTRAINT notice_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'publication_activity'::text, 'answer_change'::text, 'status_change'::text, 'discussion_view'::text, 'geo_subscription'::text, 'moderation_decision'::text]))),
     CONSTRAINT notice_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT notice_pkey PRIMARY KEY (route, notice_id)
 );
@@ -3969,7 +3969,7 @@ CREATE TABLE content.notice_finalization (
     sent boolean NOT NULL,
     created_at timestamp with time zone NOT NULL,
     CONSTRAINT notice_finalization_check CHECK ((route = ((get_byte(uuid_send(recipient_id), 10) * 256) + get_byte(uuid_send(recipient_id), 11)))),
-    CONSTRAINT notice_finalization_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'publication_activity'::text, 'geo_subscription'::text]))),
+    CONSTRAINT notice_finalization_kind_check CHECK ((kind = ANY (ARRAY['reply'::text, 'mention'::text, 'thread_watch'::text, 'publication_activity'::text, 'answer_change'::text, 'status_change'::text, 'discussion_view'::text, 'geo_subscription'::text]))),
     CONSTRAINT notice_finalization_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT notice_finalization_pkey PRIMARY KEY (route, recipient_id, kind, source_id)
 );
@@ -5345,6 +5345,13 @@ CREATE TABLE content.thread (
     reply_lock_version uuid,
     reply_lock_reason text,
     answer_selection_id uuid,
+    status_selection_id uuid,
+    status_field_id uuid,
+    status_choice_id uuid,
+    CONSTRAINT thread_status_selection_check CHECK (
+      (status_selection_id IS NULL AND status_field_id IS NULL AND status_choice_id IS NULL) OR
+      (status_selection_id IS NOT NULL AND status_field_id IS NOT NULL AND kind = 'discussion')
+    ),
     accepted_answer_post_id uuid,
     accepted_answer_revision_id uuid,
     discussion_subject_id uuid,
@@ -5412,7 +5419,7 @@ CREATE TABLE content.thread_watch (
 
 CREATE TABLE content.thread_watch_notice_work (
     route integer NOT NULL,
-    post_id uuid NOT NULL,
+    source_id uuid NOT NULL,
     thread_id uuid NOT NULL,
     published_at timestamp with time zone NOT NULL,
     cursor_created_at timestamp with time zone,
@@ -5422,11 +5429,11 @@ CREATE TABLE content.thread_watch_notice_work (
     CONSTRAINT thread_watch_notice_work_cursor_check CHECK ((((cursor_created_at IS NULL) = (cursor_route IS NULL)) AND ((cursor_route IS NULL) = (cursor_watch_id IS NULL)))),
     CONSTRAINT thread_watch_notice_work_cursor_route_check CHECK (((cursor_route IS NULL) OR (cursor_route BETWEEN 0 AND 65535))),
     CONSTRAINT thread_watch_notice_work_cursor_watch_route_check CHECK (((cursor_watch_id IS NULL) OR (cursor_route = ((get_byte(uuid_send(cursor_watch_id), 10) * 256) + get_byte(uuid_send(cursor_watch_id), 11))))),
-    CONSTRAINT thread_watch_notice_work_post_route_check CHECK ((route = ((get_byte(uuid_send(post_id), 10) * 256) + get_byte(uuid_send(post_id), 11)))),
+    CONSTRAINT thread_watch_notice_work_source_route_check CHECK ((route = ((get_byte(uuid_send(source_id), 10) * 256) + get_byte(uuid_send(source_id), 11)))),
     CONSTRAINT thread_watch_notice_work_published_at_check CHECK (isfinite(published_at)),
     CONSTRAINT thread_watch_notice_work_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT thread_watch_notice_work_thread_route_check CHECK ((route = ((get_byte(uuid_send(thread_id), 10) * 256) + get_byte(uuid_send(thread_id), 11)))),
-    CONSTRAINT thread_watch_notice_work_pkey PRIMARY KEY (route, post_id)
+    CONSTRAINT thread_watch_notice_work_pkey PRIMARY KEY (route, source_id)
 );
 
 ALTER TABLE content.media
@@ -5689,6 +5696,12 @@ CREATE INDEX notice_finalization_retention_due ON content.notice_finalization (c
 
 CREATE INDEX notice_finalization_route_created_idx ON content.notice_finalization (route, created_at, recipient_id, kind, source_id);
 
+CREATE INDEX notice_recipient_answer_change_idx ON content.notice (route, recipient_id, created_at DESC, notice_id DESC) WHERE kind = 'answer_change';
+
+CREATE INDEX notice_recipient_status_change_idx ON content.notice (route, recipient_id, created_at DESC, notice_id DESC) WHERE kind = 'status_change';
+
+CREATE INDEX notice_recipient_discussion_view_idx ON content.notice (route, recipient_id, created_at DESC, notice_id DESC) WHERE kind = 'discussion_view';
+
 CREATE INDEX notice_recipient_created_idx ON content.notice (route, recipient_id, created_at DESC, notice_id DESC);
 
 CREATE INDEX notice_recipient_mention_idx ON content.notice (route, recipient_id, created_at DESC, notice_id DESC) WHERE (kind = 'mention'::text);
@@ -5831,7 +5844,7 @@ CREATE INDEX thread_watch_management_idx ON content.thread_watch (route, watcher
 
 CREATE INDEX thread_watch_notice_retention_due ON content.thread_watch_notice_work (published_at, route);
 
-CREATE INDEX thread_watch_notice_work_expire_idx ON content.thread_watch_notice_work (route, published_at, post_id);
+CREATE INDEX thread_watch_notice_work_expire_idx ON content.thread_watch_notice_work (route, published_at, source_id);
 
 -- Initial state
 INSERT INTO content.hosted_owned_progress (singleton, after_route, after_catalogue)
