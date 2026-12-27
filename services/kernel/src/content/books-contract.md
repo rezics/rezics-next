@@ -62,19 +62,36 @@ in a released outline for public reading.
 
 ## Bound outline navigation
 
-Children and directional chapter navigation inspect at most 20 raw occurrences per page. Continuations bind the
-catalogue, selected revision, parent/direction, original frontier and actor; sparse results never refill or lose
-progress. Moving an occurrence changes only its address in the new revision, preserving old exact links.
+Children, outline and directional navigation expand the AVL subtrees intersecting a window of up to 20 slots
+plus one lookahead. Count prefetched child roots and the paths used to prove membership, verify parent links
+and detect cycles. The [window reader](hosted-version-read-pages.ts) shares pending node reads within each
+index and snapshot. Outline and navigation batch sibling ranks by AVL level. Each physical node batch takes
+up to 512 distinct IDs. Memory grows with the window and its paths. Dependent rounds grow with tree height.
+[Continuations](hosted-reading.md#page-through-the-release) advance over denied slots without refilling them.
+Moving an occurrence preserves its address in the earlier revision.
 
-Outline and both chapter directions resolve visible sibling positions through one read-only, revision-pinned
-rank frontier per selected AVL level. Each temporal batch carries route, catalogue, generation, index, node IDs and
-sequence; shared ancestors are read once, and exact single-placement reads retain their point path.
+For each requested [node](hosted-version-read-nodes.sql) or [occurrence](hosted-version-read-occurrences.sql),
+seek the greatest sequence at or below the selected snapshot within the route, catalogue, generation and ID.
+Nodes also bind the index kind. One batch of K distinct keys uses one statement and selects at most K version
+rows, including tombstones. Discard a tombstone only after selection. Otherwise a removed placement could
+reappear. Reconstruct results in caller order by ID. Two placements of the same document retain separate pins.
+For a Part updated by 4,096 point appends, a root page still selects one of its 4,097 states. Count B-tree
+descents, identity joins, physical rows and blocks separately when measuring [growth](../../../../docs/areas/content/books.md).
 
-Raw children, outline and both chapter-direction windows expand only immutable AVL subtrees intersecting
-the requested rank interval, including one lookahead. Known child roots load together per frontier; selected-root
-membership and inverse-parent/cycle checks remain required. The snapshot cache shares pending reads and dispatches
-at most 512 distinct IDs per physical batch. Work counts include prefetched child roots; memory and probes grow
-with the raw window and necessary index paths, while dependent rounds still grow with tree height.
+For a published manuscript with readable canonical chapters and no language preferences,
+count these [placement reads](hosted-chapters-version-reads.ts).
+
+- A directory reads the sibling root and window, then hydrates only the consumed occurrences. A nested page
+  also verifies the parent in preorder. Each admitted chapter adds two [membership checks](manuscript-disclosure.ts),
+  at initial and closing disclosure, even when several placements share a source.
+- A body resolves one exact placement and repeats it for both membership checks. Each placement reads the
+  occurrence, preorder rank, sibling root and sibling rank. Only the initial source read loads the Document.
+- Each navigation direction ranks the origin in preorder and reads the chapter window. A nonempty page batches
+  occurrences, distinct parent roots and sibling ranks before disclosure. An exhausted direction still pays for
+  the origin and window check. With one neighbor each way, the body and both directions together probe the
+  preorder root nine times. The body contributes three probes. Each direction adds one for the origin and
+  two for the neighbor. Add one placement per Part on a requested path. Count route metadata, language
+  preferences, media and current access separately.
 
 The [hosted catalogue API contract](hosted-chapters.md) defines operation IDs, request fields, current draft
 selection, canonical byte encoding, continuation binding and cost.

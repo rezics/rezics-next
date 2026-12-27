@@ -11,10 +11,12 @@ import { HostedVersionHeadChangedError, type HostedVersionSnapshot } from '../..
 import {
   commitHostedVersionWrite,
   createHostedVersionGeneration,
+  createHostedVersionSequenceReadAccess,
   createHostedVersionWrite,
   hostedVersionSequence,
   readHostedVersionHead,
   readHostedVersionOccurrence,
+  readHostedVersionOccurrences,
   readHostedVersionSiblingRoot,
   readHostedVersionSnapshot,
   stageHostedVersionOccurrence,
@@ -28,8 +30,10 @@ import readHead from '../../src/content/hosted-version-read-head.sql';
 import readNode from '../../src/content/hosted-version-read-node.sql';
 import readNodes from '../../src/content/hosted-version-read-nodes.sql';
 import readOccurrence from '../../src/content/hosted-version-read-occurrence.sql';
+import readOccurrences from '../../src/content/hosted-version-read-occurrences.sql';
 import readSiblingRoot from '../../src/content/hosted-version-read-sibling-root.sql';
 import readSnapshot from '../../src/content/hosted-version-read-snapshot.sql';
+import { explainPlanEntries, walkPlanTree } from '../support/growth-plan-walk.ts';
 import { hostedChaptersFixture } from './support/hosted-chapters-fixture.ts';
 import { observeSql, type SqlObserver } from './support/sql-observer.ts';
 
@@ -408,6 +412,31 @@ test('keeps private generation writes separate from the selected Book draft', as
     ),
   ).toBe(true);
   expect(storeReads.some((record) => /content\.(post|thread)/.test(record.statement))).toBe(false);
+
+  // The draft has two chapter versions and a later removal. Only the candidate
+  // has an occurrence row for the Part, though the draft has both sibling nodes.
+  const repeated = [chapterId, partId, chapterId];
+  const start = observer.records.length;
+  const siblings = createHostedVersionSequenceReadAccess<BookNodeValue>(native.pool, exactTwo!, 'sibling');
+  const nodes = await siblings.readNodes(repeated);
+  const occurrences = await readHostedVersionOccurrences<BookNodeValue>(native.pool, exactTwo!, repeated);
+  expect(nodes.get(chapterId)?.value.label).toBe('updated');
+  expect(nodes.get(partId)?.value.label).toBe('second');
+  expect([...occurrences.keys()]).toEqual([chapterId]);
+  expect(occurrences.get(chapterId)?.sequence).toBe(2n);
+  const batches = observer.records.slice(start);
+  expect(batches.map(({ statement }) => statement)).toEqual([readNodes.sql, readOccurrences.sql]);
+  expect((await readHostedVersionOccurrences(native.pool, exactThree!, repeated)).size).toBe(0);
+
+  // A global deduplication of history returns the same answers. Require an
+  // independent stop per distinct key, including the missing occurrence.
+  for (const { statement, parameters } of batches) {
+    const result = await native.pool.query(`EXPLAIN (ANALYZE, FORMAT JSON) ${statement}`, [...parameters]);
+    const { plan } = explainPlanEntries(result.rows[0]!['QUERY PLAN'])[0]!;
+    const stop = [...walkPlanTree(plan)].find(({ node }) => node['Node Type'] === 'Limit');
+    expect(stop?.node['Actual Loops']).toBe(2);
+    expect(Number(stop?.node['Actual Rows'])).toBeLessThanOrEqual(1);
+  }
 
   const selectedAfter = await native.call('GET', `${path}/children?kind=structure`);
   expect(selectedAfter.status).toBe(200);

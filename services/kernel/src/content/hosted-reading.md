@@ -98,8 +98,9 @@ is descending, nearest first. For a chapter the first previous page supplies `or
 a one-based rank over all Parts. It locates the reader without claiming completion.
 [Author outline](hosted-authoring.md#author-outline) uses all placements in preorder.
 
-- Use `limit` from 1 to 20, default 20. Read at most `limit+1` indexed rows and check at
-  most `limit` target slots. Advance exclusively from the last consumed raw position.
+- Use `limit` from 1 to 20, default 20. Select at most `limit+1` raw slots and check at
+  most `limit` target slots. [Index and disclosure work](books-contract.md#bound-outline-navigation)
+  also includes tree paths and snapshot checks. Advance exclusively from the last consumed raw position.
   Do not refill denied slots. Keep following `nextCursor` through empty sparse pages.
 - [Page bindings](hosted-chapters-cursor.ts) include catalogue, original selector, mode,
   parent or origin, direction, limit, language preferences, viewer, client, delegation,
