@@ -47,7 +47,7 @@ export function Reference({ id, peers, label }: { id: string; peers?: readonly s
 export function Open({ href, children }: { href: string; children: string }) {
   return (
     <a
-      className={buttonVariants({ size: 'sm', variant: 'outline', className: 'clip-open' })}
+      className={buttonVariants({ size: 'sm', variant: 'outline', className: 'ui-control-sm clip-open' })}
       href={href}
       rel="noreferrer noopener"
       target="_blank"
@@ -108,6 +108,7 @@ export function Choices({
           )}
         </div>
         <Button
+          className="ui-control-sm"
           type="button"
           size="sm"
           variant="outline"

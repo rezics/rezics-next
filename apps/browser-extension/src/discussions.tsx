@@ -64,7 +64,7 @@ export function Discussions({
       {quote && !share && (
         <p>For an opening that can be matched in a discussion preview, choose a shorter passage or source address.</p>
       )}
-      <Button variant="outline" disabled={busy} onClick={() => void read()}>
+      <Button className="ui-control" variant="outline" disabled={busy} onClick={() => void read()}>
         {busy ? 'Reading…' : 'Read public discussions'}
       </Button>
       {status && <p role="status">{status}</p>}
@@ -78,6 +78,7 @@ export function Discussions({
             <p>{entry.summary}</p>
             {exact && clip && (
               <Button
+                className="ui-control"
                 variant="outline"
                 onClick={() =>
                   void locate(clip.url, { exact, prefix: '', suffix: '' }).then(
@@ -94,7 +95,7 @@ export function Discussions({
       })}
       {page && !page.entries.length && <p>No public discussions on this page.</p>}
       {page?.next && (
-        <Button variant="outline" onClick={() => void read(page.next!)}>
+        <Button className="ui-control" variant="outline" onClick={() => void read(page.next!)}>
           Next page
         </Button>
       )}

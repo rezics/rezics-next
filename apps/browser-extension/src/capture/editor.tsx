@@ -174,6 +174,7 @@ export function Editor({
               {new Date(duplicate.captured).toLocaleDateString()}. Saving another copy keeps both.
             </p>
             <Button
+              className="ui-control-sm"
               variant="outline"
               size="sm"
               disabled={busy}
@@ -209,10 +210,11 @@ export function Editor({
                 : 'Leave and discard unsaved changes?'}
             </p>
             <div className="row">
-              <Button autoFocus variant="outline" size="sm" onClick={cancel}>
+              <Button className="ui-control-sm" autoFocus variant="outline" size="sm" onClick={cancel}>
                 Cancel
               </Button>
               <Button
+                className="ui-control-sm"
                 variant="destructive"
                 size="sm"
                 onClick={() =>
@@ -244,6 +246,7 @@ export function Editor({
               </Check>
             ) : value.reading ? (
               <Button
+                className="ui-control-sm"
                 size="sm"
                 variant="outline"
                 disabled={dirty}
@@ -257,7 +260,13 @@ export function Editor({
                 {value.reading.part ? 'Resume part ' + (value.reading.part + 1) : 'Read saved copy'}
               </Button>
             ) : (
-              <Button size="sm" variant="outline" disabled={dirty} onClick={() => move(queuePlace())}>
+              <Button
+                className="ui-control-sm"
+                size="sm"
+                variant="outline"
+                disabled={dirty}
+                onClick={() => move(queuePlace())}
+              >
                 <Bookmark aria-hidden /> Add to Read later
               </Button>
             )}
@@ -273,7 +282,7 @@ export function Editor({
         {!value.markdown && <small>Citation only. Capture a passage or article to read offline.</small>}
         {value.quote && (
           <div>
-            <blockquote className="clip-passage" dir="auto" tabIndex={0}>
+            <blockquote className="clip-passage rounded-e-xl" dir="auto" tabIndex={0}>
               {value.quote.exact}
             </blockquote>
             <div className="row clip-find">
@@ -281,6 +290,7 @@ export function Editor({
                 <small>To find this passage, open its source and use Connect in the side panel.</small>
               ) : (
                 <Button
+                  className="ui-control-sm"
                   variant="outline"
                   size="sm"
                   onClick={() =>
@@ -388,6 +398,7 @@ export function Editor({
         <small>Anyone using this browser profile can read saved clips, annotations and surrounding text.</small>
         {!!value.revision && (
           <Button
+            className="ui-control-sm"
             variant="destructive"
             size="sm"
             onClick={(event) => {

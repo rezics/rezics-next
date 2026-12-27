@@ -28,6 +28,7 @@ export function CopyText({ text, label }: { text: string; label: string }) {
   return (
     <div className="row">
       <Button
+        className="ui-control"
         variant="outline"
         onClick={async () => {
           try {
@@ -195,7 +196,7 @@ export function Compare({
     markdownText(notes);
   return (
     <section className="stack">
-      <Button autoFocus={!returning} className="self-start" variant="ghost" onClick={back}>
+      <Button autoFocus={!returning} className="ui-control self-start" variant="ghost" onClick={back}>
         <ArrowLeft />
         Back
       </Button>
@@ -225,6 +226,7 @@ export function Compare({
         <Textarea rows={4} value={notes} onChange={(e) => edit(e.target.value)} />
       </label>
       <Button
+        className="ui-control"
         autoFocus={returning}
         onClick={() => {
           try {
@@ -246,7 +248,11 @@ export function Compare({
         Review as a new conversation
       </Button>
       {problem && <p role="alert">{problem}</p>}
-      <Button variant="outline" onClick={() => download('comparison.md', new Blob([text], { type: 'text/markdown' }))}>
+      <Button
+        className="ui-control"
+        variant="outline"
+        onClick={() => download('comparison.md', new Blob([text], { type: 'text/markdown' }))}
+      >
         <Download />
         Download comparison
       </Button>

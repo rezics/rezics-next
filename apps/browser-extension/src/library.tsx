@@ -114,7 +114,9 @@ function ImportBox({
         <Check checked={perplexity} set={mark}>
           Treat Markdown as a Perplexity answer
         </Check>
-        <Button onClick={() => choose()}>Choose files</Button>
+        <Button className="ui-control" onClick={() => choose()}>
+          Choose files
+        </Button>
         <small>Processed on this device</small>
       </div>
       <NativeDisclosure
@@ -145,7 +147,11 @@ function ImportBox({
               placeholder={mode === 'structured' ? '## User\n…\n## Assistant\n…' : ''}
             />
           </label>
-          <Button disabled={!text.trim() || (mode === 'exchange' && !question.trim())} onClick={paste}>
+          <Button
+            className="ui-control"
+            disabled={!text.trim() || (mode === 'exchange' && !question.trim())}
+            onClick={paste}
+          >
             Read paste
           </Button>
         </div>
@@ -379,7 +385,7 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
         <div role="status" className="row">
           Working locally…{' '}
           {canCancel && (
-            <Button variant="outline" onClick={() => current.current?.abort()}>
+            <Button className="ui-control" variant="outline" onClick={() => current.current?.abort()}>
               Cancel file operation
             </Button>
           )}
@@ -526,11 +532,23 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
             {managing && (
               <section className="stack record-management">
                 <div className="row">
-                  <Button autoFocus={!returnId} size="sm" variant="ghost" onClick={() => leaveSelection()}>
+                  <Button
+                    className="ui-control-sm"
+                    autoFocus={!returnId}
+                    size="sm"
+                    variant="ghost"
+                    onClick={() => leaveSelection()}
+                  >
                     <ArrowLeft /> List
                   </Button>
                   <h2 className="grow">{selected.size} selected</h2>
-                  <Button size="sm" variant="ghost" aria-label="Clear selection" onClick={() => leaveSelection(true)}>
+                  <Button
+                    className="ui-control-sm"
+                    size="sm"
+                    variant="ghost"
+                    aria-label="Clear selection"
+                    onClick={() => leaveSelection(true)}
+                  >
                     Clear
                   </Button>
                 </div>
@@ -549,10 +567,10 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
                       </p>
                     )}
                     <div className="row">
-                      <Button autoFocus variant="outline" onClick={cancelRemoval}>
+                      <Button className="ui-control" autoFocus variant="outline" onClick={cancelRemoval}>
                         Cancel
                       </Button>
-                      <Button variant="destructive" onClick={() => void act(removeSelection)}>
+                      <Button className="ui-control" variant="destructive" onClick={() => void act(removeSelection)}>
                         {stored.length
                           ? temporary.length
                             ? 'Delete and discard'
@@ -566,6 +584,7 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
                     <div className="row record-changes">
                       {!!temporary.length && (
                         <Button
+                          className="ui-control"
                           variant="outline"
                           onClick={() =>
                             void act(async () => {
@@ -581,11 +600,11 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
                         </Button>
                       )}
                       {selected.size === 2 && (
-                        <Button variant="outline" ref={compareButton} onClick={compare}>
+                        <Button className="ui-control" variant="outline" ref={compareButton} onClick={compare}>
                           Compare
                         </Button>
                       )}
-                      <Button ref={removeButton} variant="ghost" onClick={() => confirm(true)}>
+                      <Button className="ui-control" ref={removeButton} variant="ghost" onClick={() => confirm(true)}>
                         <Trash2 />
                         Remove
                       </Button>
@@ -601,6 +620,7 @@ export function Library({ initialVisit }: { initialVisit?: Visit }) {
                           Include original files where available
                         </Check>
                         <Button
+                          className="ui-control"
                           onClick={() =>
                             void act(async (signal) => {
                               const items = await takeSelection(signal);

@@ -206,7 +206,7 @@ export function Review({
           {hasBranches && (
             <div className="review-branch">
               {current && initial.currentId ? (
-                <Button variant="ghost" size="sm" onClick={() => locate(initial.currentId!)}>
+                <Button className="ui-control-sm" variant="ghost" size="sm" onClick={() => locate(initial.currentId!)}>
                   <GitBranch aria-hidden />
                   Show current message #{current}
                 </Button>
@@ -295,6 +295,7 @@ export function Review({
                 <div className="row">
                   {m.parentId && hasBranches && (
                     <Button
+                      className="ui-touch-target"
                       size="xs"
                       variant="ghost"
                       aria-label={'Parent #' + ordinals.get(m.parentId)}
@@ -393,7 +394,7 @@ export function Review({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    className="self-end"
+                    className="ui-touch-target self-end"
                     aria-label={'Remove rule ' + (i + 1)}
                     onClick={() => change({ replacements: replacements.filter((_, n) => n !== i) })}
                   >
@@ -402,6 +403,7 @@ export function Review({
                 </div>
               ))}
               <Button
+                className="ui-control"
                 variant="outline"
                 disabled={replacements.length >= 32}
                 onClick={() => change({ replacements: [...replacements, { find: '', replace: '' }] })}
@@ -457,7 +459,7 @@ function Preview({
     return <Comparison items={[initial, initial]} sourceNumbers={sourceNumbers} save={save} back={() => show(false)} />;
   return (
     <div className="stack">
-      <Button autoFocus={!confirm} className="self-start" variant="ghost" disabled={pending} onClick={back}>
+      <Button autoFocus={!confirm} className="ui-control self-start" variant="ghost" disabled={pending} onClick={back}>
         <ArrowLeft />
         Adjust selection
       </Button>
@@ -506,6 +508,7 @@ function Preview({
           <ChoiceField label="Export format" items={formats} value={format} onValueChange={choose} />
           <div className="row">
             <Button
+              className="ui-control"
               onClick={() =>
                 void action(
                   async () =>
@@ -517,12 +520,12 @@ function Preview({
               <Download />
               Export
             </Button>
-            <Button variant="outline" onClick={() => print()}>
+            <Button className="ui-control" variant="outline" onClick={() => print()}>
               <Printer />
               Print / PDF
             </Button>
             {c.messages.length > 1 && (
-              <Button variant="outline" onClick={() => show(true)}>
+              <Button className="ui-control" variant="outline" onClick={() => show(true)}>
                 Compare messages
               </Button>
             )}
@@ -535,6 +538,7 @@ function Preview({
                 </p>
               ))}
               <Button
+                className="ui-control"
                 variant="outline"
                 onClick={() =>
                   void action(
@@ -558,12 +562,13 @@ function Preview({
           <KnowledgeCopy text={markdown} />
           <div className="row">
             {showSaved ? (
-              <Button variant="outline" onClick={showSaved}>
+              <Button className="ui-control" variant="outline" onClick={showSaved}>
                 <HardDrive />
                 Show in Conversations
               </Button>
             ) : (
               <Button
+                className="ui-control"
                 variant="outline"
                 onClick={() =>
                   void action(async () => {
@@ -577,6 +582,7 @@ function Preview({
               </Button>
             )}
             <Button
+              className="ui-control"
               ref={studio}
               variant="outline"
               onClick={() => {
@@ -601,6 +607,7 @@ function Preview({
           {error && <p role="alert">{error}</p>}
           <div className="row">
             <Button
+              className="ui-control"
               variant="outline"
               autoFocus
               onClick={() => {
@@ -612,6 +619,7 @@ function Preview({
               Cancel
             </Button>
             <Button
+              className="ui-control"
               onClick={() =>
                 void action(async () => {
                   await sendToStudio(c);
