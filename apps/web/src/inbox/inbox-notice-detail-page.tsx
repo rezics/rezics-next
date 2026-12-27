@@ -238,10 +238,9 @@ function ViewerNoticeDetail({
       notice={notice}
       content={content}
       continuationRef={continuation}
+      confirmed={write === 'confirmed'}
       acknowledgement={
-        write === 'confirmed' ? (
-          <p role="status">{m.inbox_notice_marked_seen()}</p>
-        ) : notice.unread || recovery.current ? (
+        write !== 'confirmed' && (notice.unread || recovery.current) ? (
           <NoticeAcknowledgement
             state={write === 'pending' ? 'pending' : write === 'failed' ? 'retry' : 'ready'}
             message={

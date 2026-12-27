@@ -15,16 +15,11 @@ function enter(context: PageStoryContext) {
   };
 }
 
-const prepareBeaconSearch = () => prepareAssetSearch(true);
-function browse(prepareFixture: typeof prepareAssetSearch) {
+const prepareBeaconSearch = () => prepareAssetSearch({ includeBeacon: true });
+const preparePendingSearch = () => prepareAssetSearch({ indexNotReady: true });
+function browse(prepareFixture: typeof prepareAssetSearch, path = '/discover') {
   return (
-    <PageStory
-      prepareSessionOnEntry
-      visitor="Signed Out"
-      path="/discover"
-      prepareFixture={prepareFixture}
-      onReady={enter}
-    />
+    <PageStory prepareSessionOnEntry visitor="Signed Out" path={path} prepareFixture={prepareFixture} onReady={enter} />
   );
 }
 
@@ -43,6 +38,50 @@ const code = (property: string, value: string) => ({ statement: { property, in: 
 const exact = (property: string, value: string, unit = '1') => ({
   statement: { property, range: { type: 'quantity', unit, gte: value, lte: value } },
 });
+
+export const ModelIndexUnavailable: Story = {
+  name: '3D model search before results are ready',
+  render: () => browse(preparePendingSearch),
+  play: async ({ canvas, userEvent }) => {
+    await userEvent.click(await canvas.findByRole('link', { name: m.rw_catalogue_code_model() }));
+    await expect(await canvas.findByText(m.search_reader_results_not_ready())).toBeVisible();
+    const filters = within(canvas.getByRole('list', { name: filterApplicationCopy(getLocale()).current }));
+    const without = (label: string) =>
+      new URL(
+        filters.getByRole('link', { name: (name) => name.includes(label) }).getAttribute('href')!,
+        location.origin,
+      ).searchParams;
+    await expect([...without(m.asset_search_scope())]).toEqual([['f.rezics:assetKind', 'model']]);
+    await expect(without(m.rw_catalogue_code_model()).getAll('f.type')).toEqual(types.type.in);
+    await expect(without(m.rw_catalogue_code_model()).has('f.rezics:assetKind')).toBe(false);
+    await expect(canvas.queryByRole('button', { name: m.asset_search_models() })).toBeNull();
+    await expect(canvas.queryByRole('link', { name: 'North Quay lantern' })).toBeNull();
+    await expect(canvas.getByRole('button', { name: m.search_facet_retry() })).toBeVisible();
+  },
+};
+
+export const PastedPackageKind: Story = {
+  name: 'Remove a package code pasted as an asset type',
+  tags: ['!dev', 'interaction'],
+  render: () =>
+    browse(
+      preparePendingSearch,
+      '/search?f.type=rezics%3ACreativeAsset&f.type=rezics%3AAssetVersion&f.rezics%3AassetKind=model&f.rezics%3AassetKind=mod',
+    ),
+  play: async ({ canvas, userEvent }) => {
+    await canvas.findByText(m.search_reader_results_not_ready());
+    const filters = within(canvas.getByRole('list', { name: filterApplicationCopy(getLocale()).current }));
+    const unknown = filters.getByRole('link', {
+      name: (name) => name.includes(m.search_constraint_identity_value_unavailable()),
+    });
+    await expect(
+      new URL(unknown.getAttribute('href')!, location.origin).searchParams.getAll('f.rezics:assetKind'),
+    ).toEqual(['model']);
+    await userEvent.click(unknown);
+    await canvas.findByRole('link', { name: 'North Quay lantern' });
+    await expect(assetSearchRequest()?.filter).toEqual({ and: [types, code('rezics:assetKind', 'model')] });
+  },
+};
 
 export const LanternVersion: Story = {
   name: 'Find a glTF lantern with up to 35,000 recorded triangles',

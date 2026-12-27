@@ -27,6 +27,7 @@ export function RatingBands({
     | ((index: number) => {
         href: string;
         active: boolean;
+        actionLabel?: string | undefined;
         band: number;
         onClick: MouseEventHandler<HTMLAnchorElement> | undefined;
       })
@@ -61,6 +62,7 @@ export function RatingBands({
       >
         {bands.map((band, index) => {
           const link = linkFor?.(index);
+          const action = link?.actionLabel ?? actionLabel;
           const range = number.format(band.min) + (band.max !== band.min ? '–' + number.format(band.max) : '');
           const ratio = band.count / peak;
           const content = (
@@ -130,7 +132,7 @@ export function RatingBands({
                   )}
                 >
                   {content}
-                  {actionLabel && <span className="sr-only">{actionLabel}</span>}
+                  {action && <span className="sr-only">{action}</span>}
                 </a>
               ) : (
                 <div title={detail} className={grid}>

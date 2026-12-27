@@ -1,11 +1,17 @@
 import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { Suspense, use } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { bodySearch, hostedBookHref, parseCanonicalChapterHref } from '../../../books/reader/address';
+import { sameSelection } from '../../../books/reader/source';
+import { chapterAddress } from '../../../books/reader/catalogue-contents';
 import { m } from '../../../paraglide/messages.js';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
+import { prepareChapterProposals } from '../../../kernel/fake/chapter-annotations';
 import {
   afterwordManuscript,
+  openingExcerpt,
   prepareWithdrawnRelease,
   releaseStoryChapter,
 } from '../../../kernel/fake/hosted-book-release-story';
@@ -86,6 +92,136 @@ function Serial({
 }
 
 export const Contents: Story = { name: '2,000 chapters', render: () => <Serial /> };
+export const HarbourLanterns: Story = {
+  name: 'Guest · one essay at three positions',
+  render: () => <Serial view="overview" subject={longSerial.chapter(2003)} guest />,
+};
+
+function excerptHref({ identity, occurrence }: Awaited<ReturnType<typeof openingExcerpt>>) {
+  return hostedBookHref(identity.catalogueId, getLocale(), {
+    view: 'chapter',
+    release: identity.revisionId,
+    occurrence: occurrence.occurrenceId,
+    ...bodySearch(occurrence.target),
+    bodyLanguage: occurrence.selectedLanguage,
+  });
+}
+
+function Excerpt() {
+  return <PageStory visitor="Signed Out" path={excerptHref(use(openingExcerpt()))} />;
+}
+
+export const OpeningExcerpt: Story = {
+  name: '1 · Copy the opening excerpt link',
+  render: () => (
+    <Suspense fallback={null}>
+      <Excerpt />
+    </Suspense>
+  ),
+};
+
+function prepareOpeningProposal() {
+  const release = prepareClassicBookFixture();
+  const reset = prepareChapterProposals({ loseSecondReceipt: false });
+  // The Reader copies the preview's public origin. Use it for this visit's canonical citations too.
+  const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  const previous = canonical?.href;
+  if (canonical) canonical.href = window.location.origin;
+  return () => {
+    if (canonical && previous) canonical.href = previous;
+    reset();
+    release();
+  };
+}
+
+function OpeningProposal() {
+  prepareLongSerial();
+  const locale = getLocale();
+  const id = longSerial.chapter(2003);
+  const { value: label, language: lang } = classicSummary(id, locale).label;
+  const path = chapterAddress(
+    { id, label, lang, statement: longSerial.membership(2010), position: '1' },
+    { id: longSerial.revised, label: classicSummary(longSerial.revised, locale).label.value },
+    { id: longSerial.revised, locale, context: PAGE_GLOBAL_CONTEXT, spoiler: 0 },
+  );
+  return (
+    <PageStory
+      path={path}
+      previewNewTabs
+      visitor="Signed In"
+      credentialMode="session"
+      accountId={catalogueContributor}
+      prepareFixture={prepareOpeningProposal}
+      audienceFixture="classic"
+      ratingsFixture="subject-ratings-global"
+    />
+  );
+}
+
+export const LinkOpening: Story = {
+  name: '2 · Propose the excerpt for No. 1',
+  render: () => <OpeningProposal />,
+};
+
+export const PendingOpening: Story = {
+  name: 'Interaction · review a pending excerpt and return to its placement',
+  tags: ['!dev', 'interaction'],
+  render: () => <OpeningProposal />,
+  play: async ({ canvasElement }) => {
+    const page = within(canvasElement);
+    const parent = () => page.getByRole('combobox', { name: m.book_catalogue_parent() });
+    const first = longSerial.membership(2010);
+    const book = classicSummary(longSerial.revised, getLocale()).label.value;
+    const source = await openingExcerpt();
+    const path = excerptHref(source);
+    const copied = window.location.origin + path;
+    await page.findByText(m.book_catalogue_unlinked());
+    await expectSelectValue(parent(), first);
+    await userEvent.click(page.getByText(m.chapter_edit_single()));
+    await userEvent.click(page.getByText(m.book_catalogue_bind()));
+    await userEvent.click(page.getByRole('textbox', { name: m.bd_guide_link() }));
+    await userEvent.paste(copied);
+    await expect(await page.findByRole('link', { name: source.occurrence.title })).toHaveAttribute('href', path);
+    await userEvent.click(page.getByRole('checkbox', { name: m.chapter_edit_placement({ book, position: '1' }) }));
+    await userEvent.tab();
+    await expect(page.getByRole('button', { name: m.correction_submit() })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const receipt = (await page.findByText(m.candidate_unresolved())).closest('[role="status"]');
+    await waitFor(() => expect(receipt).toHaveFocus());
+    await expect(receipt).toHaveTextContent(m.facts_result_proposed());
+    await expect(receipt).toHaveTextContent(m.changes_revision({ revision: '2' }));
+    await expect(receipt).toHaveTextContent(source.occurrence.title);
+    await expect(receipt).toHaveTextContent(book);
+    await expect(receipt).toHaveTextContent(m.book_catalogue_position({ position: '1' }));
+    await userEvent.tab();
+    await expect(page.getByRole('link', { name: m.changes_view_proposal() })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const proposal = await page.findByRole('heading', { name: m.candidate_proposed() });
+    const panel = proposal.closest('[data-candidate-panel="proposed"]');
+    await expect(panel).toHaveTextContent(m.candidate_unresolved());
+    await expect(panel).toHaveTextContent(first);
+    await expect(panel?.querySelector('a')).toHaveAttribute('href', copied);
+    const back = page.getByRole('link', { name: m.book_reader_back_to_chapter() });
+    const via = new URL(back.getAttribute('href')!, window.location.origin).searchParams.get('via')!;
+    await expect(new URL(via, window.location.origin).searchParams.get('focus')).toBe(
+      `chapter:${first}:${longSerial.chapter(2003)}:1`,
+    );
+    await userEvent.click(back);
+    await page.findByText(m.book_catalogue_unlinked());
+    await expectSelectValue(parent(), first);
+    await waitFor(() => expect(canvasElement.querySelector('#chapter-record')).toHaveFocus());
+    await chooseSelectValue(parent(), longSerial.membership(2016));
+    const read = await page.findByRole('link', { name: (label) => label.startsWith(m.book_catalogue_read()) });
+    const url = new URL(read.getAttribute('href')!, window.location.origin);
+    url.searchParams.delete('workReturn');
+    const unchanged = parseCanonicalChapterHref(url.pathname + url.search);
+    const { address } = await releaseStoryChapter('current');
+    await expect(unchanged?.input.catalogueId).toBe(address.publication.id);
+    await expect(unchanged?.release).toBe(address.publication.releaseRevisionId);
+    await expect(sameSelection(unchanged?.selection ?? null, address.selection)).toBe(true);
+  },
+};
+
 export const Editions: Story = {
   name: 'Compare chapter placements',
   render: () => <Serial view="editions" />,
@@ -102,7 +238,7 @@ export const Removed: Story = {
     const page = within(canvasElement);
     await page.findByText(m.book_catalogue_missing());
     await expectSelectValue(page.getByRole('combobox', { name: m.book_catalogue_parent() }), '');
-    await expect(page.queryByText(m.book_reader_next())).toBeNull();
+    await expect(page.queryByText(m.book_catalogue_next())).toBeNull();
   },
 };
 
@@ -159,13 +295,12 @@ export const EditionPlacements: Story = {
     await userEvent.click(placement(2010)!);
     await page.findByText(m.book_catalogue_unlinked());
     const parent = page.getByRole('combobox', { name: m.book_catalogue_parent() });
-    await expect(parent).toHaveValue(longSerial.membership(2010));
-    const readings = () =>
-      page.queryAllByRole('link', { name: (name) => name.startsWith(m.book_subject_read() + ' ·') });
+    await expectSelectValue(parent, longSerial.membership(2010));
+    const readings = () => page.queryAllByRole('link', { name: (name) => name.startsWith(m.book_catalogue_read()) });
     await expect(readings()).toHaveLength(0);
     const restore = prepareWithdrawnRelease();
     try {
-      await userEvent.selectOptions(parent, longSerial.membership(2006));
+      await chooseSelectValue(parent, longSerial.membership(2006));
       await page.findByText(m.book_reader_unavailable());
       await expect(readings()).toHaveLength(0);
     } finally {
@@ -173,7 +308,7 @@ export const EditionPlacements: Story = {
     }
     await userEvent.click(page.getByRole('button', { name: m.book_reader_retry() }));
     for (const edition of ['earlier', 'current'] as const) {
-      if (edition === 'current') await userEvent.selectOptions(parent, longSerial.membership(2016));
+      if (edition === 'current') await chooseSelectValue(parent, longSerial.membership(2016));
       const { identity, occurrence } = await releaseStoryChapter(edition);
       await waitFor(() => expect(readings()).toHaveLength(1));
       const address = new URL(readings()[0]!.getAttribute('href')!, window.location.origin);
@@ -186,9 +321,9 @@ export const EditionPlacements: Story = {
     }
     await userEvent.click(readings()[0]!);
     await page.findByText((await releaseStoryChapter('current')).text);
-    await userEvent.click(await page.findByRole('link', { name: m.publication_back() }));
+    await userEvent.click(await page.findByRole('link', { name: m.book_reader_back_to_chapter() }));
     const returned = await page.findByRole('combobox', { name: m.book_catalogue_parent() });
-    await waitFor(() => expect(returned).toHaveValue(longSerial.membership(2016)));
+    await waitFor(() => expectSelectValue(returned, longSerial.membership(2016)));
     const contents = within(page.getByRole('navigation', { name: m.subject_contents() }));
     await userEvent.click(contents.getByRole('link'));
     await waitFor(() =>
@@ -230,13 +365,16 @@ export const ProposeReading: Story = {
   render: () => <Serial view="overview" subject={longSerial.chapter(2003)} />,
   play: async ({ canvasElement }) => {
     const page = within(canvasElement);
-    const parent = await page.findByRole('combobox', { name: m.book_catalogue_parent() });
-    await waitFor(() => expect(parent).toBeEnabled());
-    await userEvent.selectOptions(parent, longSerial.membership(2016));
-    const read = await page.findByRole('link', { name: (label) => label.startsWith(m.book_subject_read() + ' ·') });
+    const parent = await waitFor(async () => {
+      const field = page.getByRole('combobox', { name: m.book_catalogue_parent() });
+      await expect(field).toBeEnabled();
+      return field;
+    });
+    await chooseSelectValue(parent, longSerial.membership(2016));
+    const read = await page.findByRole('link', { name: (label) => label.startsWith(m.book_catalogue_read()) });
     const url = new URL(read.getAttribute('href')!, window.location.origin);
     url.searchParams.delete('workReturn');
-    await userEvent.selectOptions(parent, longSerial.membership(2010));
+    await chooseSelectValue(parent, longSerial.membership(2010));
     await userEvent.click(page.getByText(m.chapter_edit_single()));
     await userEvent.click(page.getByText(m.book_catalogue_bind()));
     await userEvent.click(page.getByRole('textbox', { name: m.bd_guide_link() }));
@@ -247,7 +385,7 @@ export const ProposeReading: Story = {
     const book = classicSummary(longSerial.revised, getLocale()).label.value;
     await userEvent.click(page.getByRole('checkbox', { name: m.chapter_edit_placement({ book, position: '1' }) }));
     await expect(submit).toBeEnabled();
-    await userEvent.selectOptions(parent, longSerial.membership(2016));
+    await chooseSelectValue(parent, longSerial.membership(2016));
     await expect(await page.findByText(m.chapter_edit_changed())).toBeVisible();
     await expect(submit).toBeDisabled();
   },
@@ -269,7 +407,7 @@ export const Repeated: Story = {
     await waitFor(() => expect(book).toBeEnabled());
     await expectSelectValue(book, longSerial.membership(1600));
     await chooseSelectValue(book, longSerial.membership(16));
-    await page.findByText(m.book_reader_previous());
+    await page.findByText(m.book_catalogue_previous());
     const parent = within(page.getByRole('navigation', { name: m.subject_contents() }));
     await userEvent.click(parent.getByRole('link'));
     await waitFor(() => expect(placement(16)).toHaveFocus());

@@ -1,6 +1,10 @@
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 
+export function replyParentLink(name: string) {
+  return name === m.thread_reply_parent() || name.startsWith(m.conversation_reply());
+}
+
 export function mountedReplyEditor(canvas: ReturnType<typeof within>) {
   return waitFor(async () => {
     const editor = canvas.getByRole('textbox', { name: m.thread_reply_label() });

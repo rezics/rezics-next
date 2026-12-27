@@ -983,7 +983,7 @@ test('A tokenless reader sees current native slot facts and can retry reads; tok
   });
   await paint();
   await act(async () => reads.at(-1)!.reject(new Error('read unavailable')));
-  await click(m.library_selection_retry());
+  await click(m.library_subject_reload());
   const data = {
     ...editable(),
     csrfToken: null,

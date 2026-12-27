@@ -1,29 +1,89 @@
 ---
 title: "Book publishing"
-description: "Publish selected chapters, correct an opening privately and choose when readers see the update."
+description: "Add one chapter, correct a published version or replace the table of contents in Studio."
 ---
 
-You can publish an introduction while chapter one is still a private draft. Readers can
-then visit the book from its shared link. The first public release targets complete books
-and serialized novels hosted in REZICS.
+If 200 chapters are live and you want to add chapter 201, choose **Review one chapter for
+publication** in [Studio](studio.md). Readers keep the published version of chapter 42 even
+if you have already selected a correction in the draft outline.
 
-## Release a chapter
+## Add the next chapter
 
-1. Open the book in [Studio](studio.md). In **Book opening**, choose **Review visibility**
-   and check the title, text and references before publishing the opening.
-2. Reopen the book and review its table of contents. **Inspect version** shows the exact
-   saved chapter used at a position. It can differ from the latest private draft. If two
-   chapters share a title, check the note by the later chapter. **Compare chapters** lets
-   you read both versions when the texts differ. It leaves your selection unchanged.
-3. Select **every chapter** you want readers to have in the new release, including chapters
-   you want to keep from the last one. For a [Gamebook](#release-a-gamebook), choose the starting
-   chapter now. Choose **Review publication** and check the order, versions and languages.
-4. For an original manuscript, choose **Publish reviewed chapters**. Open the [Reader](../applications/reader.md) link
-   to check the result. Keep the review open if confirmation is interrupted so you can retry
-   the same operation.
+1. Save the chapter. Choose **Review addition to outline** and **Append this saved chapter**.
+   If the chapter is already in the outline, skip this step.
+2. Choose **Review one chapter for publication** on the saved outline result or under
+   **Prepare and publish** in the book. You can also get there from **Edit outline**.
+3. Choose **Add a public chapter**. In **Book outline**, use **Next outline page** as needed,
+   select the saved chapter and choose **Reread this exact saved version**.
+4. Check **Top level** and **At the end** to continue the serial. To insert elsewhere, choose
+   a part or a chapter to insert before. For a chapter inside a part, review each parent.
+   Confirm existing public parts and include the titles of any new parts you want to publish.
+5. Choose **Review edit**. Check the text and placement, then **Confirm this exact publication**.
+   This includes the default text and all attached language alternatives.
 
-After publishing or reopening the book in **Works**, choose **Share opening** → **Copy link**.
-Readers can use the link right away. Title searches in Books only find catalogue entries.
+## Correct a chapter
+
+Open the chapter from the table of contents. Save the correction, choose **Review outline
+change** and **Use this version in the outline**. The correction is still private.
+
+1. Choose **Review one chapter for publication** → **Replace a public revision**.
+2. Select the saved chapter and reread its version. Use **Compare published chapter** to
+   check the public version. In **Expected public outline**, select the matching placement.
+3. Choose **Review edit** and confirm the correction and attached languages. The public
+   title, parent part and position stay the same. To rename or move a public chapter,
+   [replace the table of contents](#publish-the-first-chapters-or-replace-the-table-of-contents).
+
+## Check what a reader can open
+
+Under **Published snapshot**, choose **Read** followed by the chapter title. The link opens
+that chapter in the [Reader](../applications/reader.md), even if it is beyond the first
+page of the outline. Share that address with a reader to check the text. **View published
+Book** opens the release. To share just the introduction, choose **Share opening** →
+**Copy link**. Readers with the link can open the introduction even without a catalogue entry.
+
+If the result is unknown, stay on the page and choose **Retry the same operation**.
+If publication is confirmed but the link is missing, choose **Retry this outline page**.
+Check the current release in **Publication history** before making another change.
+If a draft or release changed before confirmation, choose **Refresh draft and public
+snapshots**, select the chapter again and review the saved version.
+
+## Help readers find an opening by title
+
+For an original with no references in the published opening, choose **Share opening** →
+**Full title lookup settings**. Check the published title and Book ID, then choose
+**Allow full title lookup**. This is off by default. Choose **Stop listing this opening**
+to remove it. Publishing the opening again requires a fresh choice.
+
+In Books, search for the complete title and choose **Find originals by full title** even
+if you see a catalogue work with that name. Keep the same capitalization and punctuation.
+Compare Book IDs and choose **Read opening**. Chapter availability depends on the current release.
+
+To check an existing catalogue record, choose **Check this title in Books** in the share dialog.
+Review the work and edition before adding a reference in **Book opening** → **Licence and optional references**.
+
+## Publish the first chapters or replace the table of contents
+
+1. For the first release, open **Book opening** → **Review visibility**. Check the title,
+   introduction and references, then **Publish opening**. You can share just the opening
+   while chapter one is private. Reopen the book from **Works**.
+2. In **Prepare and publish**, select **every chapter** readers should have. Selecting only
+   chapter 201 here leaves chapters 1–200 out of the new release. **All chapters** includes
+   chapter 42's correction if you selected it in the outline. Use **Inspect version** to check
+   the saved text. If two chapters share a title, check the note by the later chapter.
+   **Compare chapters** lets you read both versions when the texts differ.
+3. For a [Gamebook](#release-a-gamebook), choose the starting chapter. Choose
+   **Review publication…**. Check omissions, changed versions, order and languages.
+   The review shows how the new selection affects the current edition.
+4. For an original manuscript, choose **Publish reviewed chapters** and open the
+   [Reader](../applications/reader.md) link to check the result. If confirmation is
+   interrupted, keep the review open to retry the same operation.
+
+For a long book, use **Prepare the whole Book** and confirm the draft and release versions.
+Choose **Start whole-draft preparation** or **Choose chapters across draft pages**. For a
+selection, include every parent part and choose **Freeze stored selection**. When ready,
+choose **Seal private candidate**. The current release stays public. Choose **Check this
+sealed candidate** and finish the checks before choosing **Activate this exact release**.
+If you publish a chapter in the meantime, review the new release before preparing again.
 
 ## Release a Gamebook
 
@@ -62,12 +122,6 @@ Your previous draft stays in **Version history**.
 
 If the result is unknown, keep the review open and retry the same operation. If Studio says the saved
 version changed, reopen the book and check the latest draft before making another decision.
-
-## Correct a chapter
-
-Save the correction, choose **Review outline change**, then **Use this version in the
-outline**. This updates the selected placement. To show the correction to readers, review
-and publish the next release. Check **Publication history** to find an earlier release.
 
 ## Hide the entire book or withdraw a chapter release
 

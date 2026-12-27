@@ -99,9 +99,14 @@ export function MinecraftMods({
               </SelectTrigger>
               <SelectContent alignItemWithTrigger={false}>
                 <SelectGroup>
-                  {choices.map(({ value, label }) => (
+                  {choices.map(({ value, label, candidate }) => (
                     <SelectItem key={value} value={value}>
-                      <span className="min-w-0 wrap-anywhere">{label}</span>
+                      <span className="min-w-0 wrap-anywhere">
+                        {label}
+                        <span className="muted block">
+                          {candidate.minecraft?.prepared ? 'Installed' : 'Not installed'}
+                        </span>
+                      </span>
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -134,7 +139,7 @@ export function MinecraftMods({
           )}
           {!game.prepared && !preparing && (
             <div className="actions">
-              <p className="muted">Install the game before playing. Mods belong to this instance only.</p>
+              <p className="muted">You can add mods to this instance now. Install Minecraft to play.</p>
               {selectPanel && (
                 <Button
                   variant="outline"

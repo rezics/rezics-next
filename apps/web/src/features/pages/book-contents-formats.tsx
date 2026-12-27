@@ -68,7 +68,7 @@ export function BookContentsFormats(props: Props) {
       const region = contents.current;
       if (!region || region.closest('[hidden], [inert]')) return;
       const active = region.ownerDocument.activeElement;
-      if (active !== region.ownerDocument.body && active !== region) return;
+      if (active !== region.ownerDocument.body && active !== region && active !== region.closest('main')) return;
       const selected = region.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]');
       if (!selected) return;
       if (located.current) {
@@ -139,11 +139,19 @@ function Formats({
           : 'volumes',
   );
   const visited = useVisitedTabs(format);
+  // A catalogue row or search visit belongs to the other list. Hosted search results
+  // supply their own return token, while the ordinary outline returns to its tab.
+  let outlineReturn = workReturn;
+  if (workReturn && chapterFocus) {
+    const url = new URL(workReturn, 'https://rezics.invalid');
+    url.searchParams.delete('focus');
+    outlineReturn = url.pathname + url.search + url.hash;
+  }
   const chapters = (
     <HostedSubjectContents
       subjectId={subjectId}
       locale={locale}
-      workReturn={workReturn}
+      workReturn={outlineReturn}
       discovery={discovery && { ...discovery, visit: visit?.source.kind === 'hosted' ? visit : undefined }}
     />
   );
@@ -174,7 +182,7 @@ function Formats({
               value="catalogue"
               className="h-auto min-h-9 max-w-full flex-auto whitespace-normal wrap-anywhere"
             >
-              {m.book_contents_chapters({}, options)}
+              {m.book_catalogue_records({}, options)}
             </TabsTrigger>
           )}
           {!onlineOnly && (

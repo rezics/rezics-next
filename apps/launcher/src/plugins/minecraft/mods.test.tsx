@@ -253,6 +253,29 @@ test('switching targets drops an unfinished review, late results and old provide
     expect(props.calls.listInstalled).not.toHaveBeenCalledWith('plain');
   }));
 
+test('rescan reconciles a missing managed file with the folder without counting it twice', () =>
+  withDesktop(async ({ root, text, button, click }) => {
+    let present = false;
+    const oak = installed[0]!;
+    const props = fixture({
+      listInstalled: async () => [present ? oak : { ...oak, fileIssue: 'missing' }],
+      readMinecraftModFolder: async () => ({
+        exists: present,
+        files: present ? [folder.files[0]!] : [],
+        duplicates: [],
+      }),
+    });
+    await renderMods(root, props);
+    expect(button('Open mods folder')?.disabled).toBe(true);
+    expect(button('Repair from JAR')).toBeDefined();
+    present = true;
+    await click('Rescan files');
+    expect(button('Open mods folder')?.disabled).toBe(false);
+    expect(button('Repair from JAR')).toBeUndefined();
+    expect(text()).toContain('1 of 1 shown');
+    expect(text()).toContain('1 managed by Launcher');
+  }));
+
 test('offline management searches manual and managed metadata, filters ownership and uses the local file revision', () =>
   withDesktop(async ({ root, button, text, click, input, window, network }) => {
     await network(false);

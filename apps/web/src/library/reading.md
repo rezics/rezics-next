@@ -56,6 +56,22 @@ An unconfirmed deletion offers **Retry and verify save** with the same operation
 revision. A conflict requires a fresh read before another decision. A confirmed deletion
 returns to the newest saves.
 
+## Account bookmarks
+
+Offer **Account bookmarks** on the landing shelf even when empty. The shortcut opens the same
+section on **Continue**. Keep its reads independent of saved chapters and works in progress.
+Opening it reads one [page of private names](../../../../services/kernel/src/library/hosted-reading.md#account-bookmark-directory).
+Show up to three names in each publication before **Show more**. Compare short references on this
+page only. A reader can open the next page without expanding any names.
+
+Selecting one name checks its publication, chapter and language. Label a disclosed book title
+as current. **Open saved passage** repeats the exact private and chapter reads and hands
+the block to the [reader](../books/reader/progress.md#passage-bookmarks) once. Keep only a bounded
+cursor trail and the return choice in memory, scoped to the same router, account observation,
+language and history entry. Reread the page on Back and focus the same row if still present.
+A missing bookmark or withdrawn chapter never redirects to a sibling. An expired page can restart
+at the first page. No Subject, checkpoint, export or device bookmark participates.
+
 ## Saved hosted Book chapters
 
 The unfiltered first shelf page reads up to three recent saves. Below 48rem of section width, show the
@@ -122,7 +138,7 @@ window must still match the current recovery observation. Modified clicks and ne
 link. Do not preload a private chapter on hover. Navigation supplies no text, authorization, position
 or account data from the list. The Book loader reopens the chapter and the checkpoint owner reads the
 position for that visit. The [reader](../books/reader/README.md) uses that release's chapter metadata to open
-Contents at the parent part. A first passage save can populate Saved chapters while tracked entries remain empty.
+Contents at the parent part. A first checkpoint can populate Saved chapters while tracked entries remain empty.
 Opening the Library or continuing a chapter never starts a Progress session.
 
 For Back from a chapter, keep [one return page](hosted-checkpoint-return.ts) in router memory.

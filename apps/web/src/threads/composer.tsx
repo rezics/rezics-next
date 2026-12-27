@@ -1,7 +1,6 @@
 import { ResourceIdentifier } from '../resource-identifier';
 import { replyParentExcerpt } from './reply-parent-read';
 import { DraftDetails } from './own-drafts/details';
-import { ChevronDownIcon } from 'lucide-react';
 import { replacePreviewUploads } from '@rezics/document';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { sessionCsrfToken, sessionQueryKey, type BrowserSession } from '../reader/lifetime/index';
@@ -803,6 +802,7 @@ type PostComposerProps<T, Context> = {
   replyTargetId?: string | null;
   quoteReplyRef?: RefObject<ReplyQuoteReceiver | null>;
   replyContext?: ReactNode;
+  replyDelivery?: { target: ReactNode; action: ReactNode } | undefined;
   docked?: boolean;
   onCollapse?: (hasDraft: boolean) => void;
   slowModeAdvice?: import('./thread-page').ThreadPageObservation['slowMode'] | undefined;
@@ -851,6 +851,7 @@ function PostComposerContent<T, Context = undefined>({
   replyTargetId,
   quoteReplyRef,
   replyContext,
+  replyDelivery,
   docked = false,
   onCollapse,
   slowModeAdvice,
@@ -862,6 +863,7 @@ function PostComposerContent<T, Context = undefined>({
   onSuccess,
 }: PostComposerProps<T, Context>) {
   const formId = useId();
+  const deliveryId = useId();
   const lifetime = useComposerLifetime();
   const locale = getLocale();
   const labels = useMemo(() => editorLabels(), [locale]);
@@ -1633,10 +1635,31 @@ function PostComposerContent<T, Context = undefined>({
   ) : null;
   const retryPosting = failure?.reason === 'rate-limited' && lastAccountDraft.current === !!opening?.accountDraft;
   const showWait = retryPosting && !!(openingScope?.placeId || boardId);
+  const hasReplyDraft = bodyCanSend || pendingUploads > 0 || replyIntent.current.unresolved;
+  const deliveryContext = replyDelivery && (
+    <div className="flex min-w-0 items-start gap-2 px-1 pt-1 text-sm max-md:items-center [overflow-wrap:anywhere]">
+      <div
+        id={deliveryId}
+        role="status"
+        aria-atomic="true"
+        className="min-w-0 flex-1 [&_[data-slot=reply-context]]:mb-0 [&_[data-slot=reply-context]]:space-y-0"
+      >
+        {replyDelivery.target}
+        {publishing.control && !publishing.blocked && (
+          <p className="text-muted-foreground">
+            {m.publishing_as()}{' '}
+            <bdi className="font-medium text-foreground">{publishing.name ?? m.publishing_myself()}</bdi>
+          </p>
+        )}
+      </div>
+      {replyDelivery.action}
+    </div>
+  );
   const send = (
     <Button
       type="submit"
       form={formId}
+      aria-describedby={deliveryContext ? deliveryId : undefined}
       className={`${authoringActionClassName} ${isReply ? 'min-w-20 px-5' : opening?.draftChoice ? 'min-w-24 max-w-[46%] shrink-0' : 'min-w-24 flex-1 sm:flex-none'}`}
       disabled={!ready || submitting || pendingUploads > 0 || storageChanged}
     >
@@ -1721,6 +1744,7 @@ function PostComposerContent<T, Context = undefined>({
                   placeholder: m.thread_reply_placeholder(),
                   replyControls: {
                     docked,
+                    deliveryContext,
                     mode: replyMode,
                     onModeChange: setReplyMode,
                     fullEditor: m.thread_reply_full_editor(),
@@ -1741,16 +1765,14 @@ function PostComposerContent<T, Context = undefined>({
                     <Button
                       type="button"
                       variant="ghost"
-                      className={cn(authoringActionClassName, 'max-md:size-11 max-md:p-0')}
+                      className={cn(authoringActionClassName, 'max-md:px-2')}
                       disabled={submitting}
                       onClick={() => {
-                        const hasDraft = bodyCanSend || pendingUploads > 0 || replyIntent.current.unresolved;
-                        if (!hasDraft) publishing.clear();
-                        onCollapse(hasDraft);
+                        if (!hasReplyDraft) publishing.clear();
+                        onCollapse(hasReplyDraft);
                       }}
                     >
-                      <ChevronDownIcon aria-hidden className="md:hidden" />
-                      <span className="max-md:sr-only">{m.action_cancel()}</span>
+                      {hasReplyDraft || replyTargetId ? m.thread_reply_minimize() : m.action_cancel()}
                     </Button>
                   ) : null}
                   {send}

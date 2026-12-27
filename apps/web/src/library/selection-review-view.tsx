@@ -6,12 +6,13 @@ import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { m } from '../paraglide/messages.js';
-import { selectionIdentity } from './selection-identity';
+import { selectionIdentity, type SelectionIdentityItem } from './selection-identity';
 import type { ShelfWorkContext } from './shelf-work-context/context';
 
 export type SelectionReviewItem = Readonly<{
   subjectId: string;
   title: string;
+  state?: string;
   stateLabel?: string;
   context?: ShelfWorkContext | null;
 }>;
@@ -21,6 +22,8 @@ type ReviewListProps = {
   items: readonly SelectionReviewItem[];
   labelledBy: string;
   summary?: ReactNode;
+  requestedState?: string | undefined;
+  peers?: readonly SelectionIdentityItem[] | undefined;
 };
 
 export function SelectionReviewList(props: ReviewListProps) {
@@ -28,12 +31,12 @@ export function SelectionReviewList(props: ReviewListProps) {
   return <ReviewItems key={JSON.stringify(props.items.map((item) => item.subjectId))} {...props} />;
 }
 
-function ReviewItems({ items, labelledBy, summary }: ReviewListProps) {
+function ReviewItems({ items, labelledBy, summary, requestedState, peers = [] }: ReviewListProps) {
   const [start, setStart] = useState(0);
   const end = Math.min(start + reviewPageSize, items.length);
   const paged = items.length > reviewPageSize;
   const id = useId();
-  const identity = selectionIdentity(items);
+  const identity = selectionIdentity([...items, ...peers]);
   return (
     <div className="min-w-0">
       {paged ? summary : null}
@@ -91,7 +94,11 @@ function ReviewItems({ items, labelledBy, summary }: ReviewListProps) {
             <div className="flex min-w-0 flex-wrap items-baseline gap-x-3 gap-y-1">
               {identity(item)}
               {item.stateLabel ? (
-                <bdi className="min-w-0 max-w-full wrap-anywhere text-muted-foreground">{item.stateLabel}</bdi>
+                <bdi className="min-w-0 max-w-full wrap-anywhere text-muted-foreground">
+                  {requestedState && item.state === requestedState
+                    ? m.library_bulk_status_already({ status: item.stateLabel })
+                    : item.stateLabel}
+                </bdi>
               ) : null}
             </div>
           </li>
@@ -101,11 +108,65 @@ function ReviewItems({ items, labelledBy, summary }: ReviewListProps) {
   );
 }
 
+/** Compare the full reviewed selection, independently of the five titles currently visible. */
+export function StatusChangeSummary({
+  id,
+  items,
+  state,
+  status,
+  excluded = 0,
+}: {
+  id?: string;
+  items: readonly SelectionReviewItem[];
+  state: string;
+  status: string;
+  excluded?: number;
+}) {
+  const already = items.filter((item) => item.state === state).length;
+  const known = items.every((item) => !!item.state);
+  const single = items.length === 1 && items[0]?.stateLabel;
+  return (
+    <div id={id} role="status" aria-atomic="true" className="space-y-1 text-sm wrap-anywhere">
+      <p className="font-medium">
+        {single ? (
+          <>
+            {m.library_collection_selection_count({ count: 1 })} ·{' '}
+            {already ? (
+              m.library_bulk_status_no_change()
+            ) : (
+              <>
+                <bdi>{single}</bdi> → <bdi>{status}</bdi>
+              </>
+            )}
+          </>
+        ) : (
+          m.library_bulk_status_review_summary({ count: items.length, status })
+        )}
+      </p>
+      {known && !single ? <p>{m.library_bulk_status_estimate({ changes: items.length - already, already })}</p> : null}
+      {excluded > 0 ? <p>{m.library_selection_excluded({ count: excluded })}</p> : null}
+    </div>
+  );
+}
+
+export function visibleSelectionLauncher(opener: HTMLButtonElement | null) {
+  if (!opener?.isConnected) return null;
+  // SelectionBar mounts separate desktop and phone actions. Stay in this live bar after a resize.
+  if (opener.getClientRects().length) return opener;
+  const actions = opener
+    .closest('[role="region"]')
+    ?.querySelectorAll<HTMLButtonElement>('[data-selection-review-opener]');
+  return Array.from(actions ?? []).find((action) => action.getClientRects().length) ?? opener;
+}
+
 export function SelectionReviewView({
   open,
   onOpenChange,
   items,
-  actionMeaning,
+  excluded = 0,
+  peers,
+  correction,
+  nextFocus,
   statusChoices,
   statusValue,
   statusAllowed,
@@ -121,7 +182,10 @@ export function SelectionReviewView({
   open: boolean;
   onOpenChange: (open: boolean) => void;
   items: readonly SelectionReviewItem[];
-  actionMeaning?: ReactNode;
+  excluded?: number;
+  peers?: readonly SelectionIdentityItem[];
+  correction?: ReactNode;
+  nextFocus?: () => HTMLElement | null;
   statusChoices: readonly { id: string; label: { text: string; lang: string } }[];
   statusValue: string;
   statusAllowed: boolean;
@@ -160,42 +224,45 @@ export function SelectionReviewView({
   const returnFocus = () => {
     const opener = launcher.current;
     if (!isCurrentEpisode() || !isCurrent() || !opener?.isConnected) return false;
-    // SelectionBar mounts separate desktop and phone actions. Stay in this live bar after a resize.
-    if (opener.getClientRects().length) return opener;
-    const actions = opener
-      .closest('[role="region"]')
-      ?.querySelectorAll<HTMLButtonElement>('[data-selection-review-opener]');
-    return Array.from(actions ?? []).find((action) => action.getClientRects().length) ?? opener;
+    const next = nextFocus?.();
+    if (next?.isConnected) return next;
+    return visibleSelectionLauncher(opener) ?? false;
   };
   const selectionStateOptions = [
     { value: null, label: m.library_selection_choose() },
     ...statusChoices.map((choice) => ({ value: choice.id, label: choice.label.text, lang: choice.label.lang })),
   ];
   const description = !statusAllowed
-    ? m.library_selection_status_unavailable()
+    ? m.library_selection_status_access()
     : statusBlocked
       ? m.library_selection_unknown()
       : !statusChoices.length
         ? m.library_selection_no_common()
-        : m.library_selection_review_description();
+        : items.length > reviewPageSize
+          ? m.library_selection_review_pages()
+          : m.library_selection_review_description();
   const summary = (
     <>
       <SelectionReviewList
         items={items}
         labelledBy={m.library_selection_heading()}
+        peers={peers}
+        requestedState={statusAllowed ? selectedChoice?.id : undefined}
         summary={
-          <p role="status" className="min-w-0 text-sm font-medium wrap-anywhere">
-            {statusAllowed && actionMeaning
-              ? actionMeaning
-              : m.library_collection_selection_count({ count: items.length })}
-          </p>
+          !statusAllowed || !selectedChoice ? (
+            <p role="status" className="min-w-0 text-sm font-medium wrap-anywhere">
+              {excluded > 0
+                ? m.library_selection_page_count({ total: items.length + excluded, here: items.length })
+                : m.library_collection_selection_count({ count: items.length })}
+            </p>
+          ) : undefined
         }
       />
       {statusAllowed ? (
         <section aria-label={m.library_menu_status()} className="space-y-2">
           <Field className="grid gap-2 text-sm">
             <FieldLabel id={`${selectionStateSelectId}-label`} htmlFor={selectionStateSelectId}>
-              {m.library_selection_state()}
+              {items.length === 1 ? m.library_selection_state_single() : m.library_selection_state()}
             </FieldLabel>
             <Select<string, false>
               items={selectionStateOptions}
@@ -221,11 +288,20 @@ export function SelectionReviewView({
               </SelectContent>
             </Select>
           </Field>
+          {selectedChoice ? (
+            <StatusChangeSummary
+              items={items}
+              state={selectedChoice.id}
+              status={selectedChoice.label.text}
+              excluded={excluded}
+            />
+          ) : null}
           <Button className="ui-control w-full sm:w-auto" disabled={!canReviewStatus} onClick={onReviewStatus}>
             {m.library_bulk_status_review()}
           </Button>
         </section>
       ) : null}
+      {correction}
     </>
   );
 
@@ -233,7 +309,7 @@ export function SelectionReviewView({
     <ResponsiveDialog
       open={current}
       onOpenChange={close}
-      title={m.library_selection_review_title()}
+      title={items.length === 1 ? m.library_selection_review() : m.library_selection_review_title()}
       description={description}
       closeLabel={m.library_entry_reading_close()}
       className="sm:max-w-lg"

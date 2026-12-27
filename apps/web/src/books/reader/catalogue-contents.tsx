@@ -3,7 +3,7 @@ import { QueryClientContext, useInfiniteQuery, useQuery } from '@tanstack/react-
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
-import { ArrowLeft, ArrowRight, BookOpen, ChevronUp } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, ChevronUp, List } from 'lucide-react';
 import { useContext, useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { spoilerLevel } from '../../features/pages/shared';
 import { withSubjectVisitReturn } from '../../features/pages/subject-visit-return';
@@ -11,13 +11,23 @@ import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { readerSessionSource } from '../../reader/lifetime';
 import { useSession } from '../../session/query';
+import { languageName } from '../../subject/language';
 import type { Subject } from '../../subject/types';
 import { subjectViewHref } from '../../subject/subject-href';
 import { bookWorkReturn, hostedBookHref, parseCanonicalChapterHref } from './address';
+import { chapterRecordFragment } from './book-link';
 import { chapterReading, placementOrdinals, type ChapterPlacement, type ChapterSeek } from './catalogue-chapters';
 import { printedChapterPosition } from './chapter-number';
 import { ChapterSearch, type ChapterSearchEntry } from './chapter-search';
-import { ChapterContentsList, ChapterContentsRow, PlacementLabel } from './chapter-contents-list';
+import {
+  ChapterContentsList,
+  ChapterContentsRow,
+  isChapterNumberLabel,
+  chapterRowLink,
+  MissingChapterEntry,
+  PlacementLabel,
+  useChapterReturnFocus,
+} from './chapter-contents-list';
 import { ContentsDisclosure, contentsPreviewSize } from './contents-disclosure';
 import { readCatalogueChapterWindow, readLinkedChapter } from './subject-contents-read';
 
@@ -268,7 +278,11 @@ export function CatalogueContents({
   const missing = !pending && !status && target && !found;
   useEffect(() => {
     if (pending || !anchor || !selected.current) return;
-    if (jump.current === document.activeElement || document.activeElement === document.body) {
+    if (
+      jump.current === document.activeElement ||
+      document.activeElement === document.body ||
+      (target?.statement && document.activeElement === selected.current.closest('main'))
+    ) {
       selected.current.focus({ preventScroll: true });
       selected.current.scrollIntoView({ block: 'nearest' });
     }
@@ -307,19 +321,20 @@ export function CatalogueContents({
       <section
         id={list}
         data-slot="catalogue-chapters"
-        aria-label={m.book_contents_chapters({}, o)}
+        aria-label={m.book_catalogue_records({}, o)}
         aria-busy={pending}
         className="min-w-0"
       >
-        {online && <h4 className="px-2 text-sm font-medium">{m.book_contents_chapters({}, o)}</h4>}
+        {online && <h4 className="px-2 text-sm font-medium">{m.book_catalogue_records({}, o)}</h4>}
         <ChapterSearch entry={discovery} jump={jumpControl}>
-          {missing && (
-            <p className="px-2 py-2 text-sm text-muted-foreground" role="status">
-              {target.statement
-                ? m.book_catalogue_missing({}, o)
-                : m.book_catalogue_no_number({ position: target.position }, o)}
-            </p>
-          )}
+          {missing &&
+            (target.statement ? (
+              <MissingChapterEntry locale={o.locale} />
+            ) : (
+              <p className="px-2 py-2 text-sm text-muted-foreground" role="status">
+                {m.book_catalogue_no_number({ position: target.position }, o)}
+              </p>
+            ))}
           {hasEarlier && (
             <Button
               type="button"
@@ -348,7 +363,7 @@ export function CatalogueContents({
                     ref={row.statement === anchor ? selected : undefined}
                     aria-current={row.statement === anchor ? 'location' : undefined}
                     href={chapterAddress(row, { id: scope.id, label }, scope)}
-                    className="ui-control-sm flex min-w-0 items-center gap-3 rounded px-2 py-2 text-sm hover:bg-muted aria-[current=location]:bg-muted aria-[current=location]:font-semibold scroll-my-28 focus-visible:ring-2 focus-visible:ring-ring"
+                    className={chapterRowLink}
                   >
                     <PlacementLabel row={row} locale={o.locale} ordinal={ordinals.get(row.statement)} />
                   </a>
@@ -402,7 +417,7 @@ function Neighbours({ scope, parent }: { scope: Scope; parent: ChapterPlacement 
     >
       <span className={`flex items-center gap-1 text-sm text-muted-foreground ${before ? '' : 'justify-end'}`}>
         {before && <ArrowLeft className="size-4 shrink-0 rtl:rotate-180" aria-hidden />}
-        {before ? m.book_reader_previous({}, o) : m.book_reader_next({}, o)}
+        {before ? m.book_catalogue_previous({}, o) : m.book_catalogue_next({}, o)}
         {!before && <ArrowRight className="size-4 shrink-0 rtl:rotate-180" aria-hidden />}
       </span>
       <span className={`flex min-w-0 items-baseline gap-2 font-medium ${before ? '' : 'justify-end'}`}>
@@ -413,7 +428,7 @@ function Neighbours({ scope, parent }: { scope: Scope; parent: ChapterPlacement 
   const earlier = previous.items[0];
   const next = forward.items[1];
   return (
-    <div className="grid grid-cols-2 gap-4">
+    <div className="grid max-w-lg grid-cols-2 gap-4">
       {earlier && link(earlier, true)}
       {next && link(next, false)}
       {((!earlier && previous.more) || (!next && forward.more)) && (
@@ -437,12 +452,14 @@ type ParentChoice = ChapterPlacement & { positionLabel: string };
 
 function ParentContents({
   scope,
+  title,
   origin,
   children,
   preferencesPending,
 }: {
   preferencesPending: boolean;
   scope: Scope;
+  title: string;
   origin?: string | undefined;
   children: (
     contents: string | undefined,
@@ -480,6 +497,26 @@ function ParentContents({
     const number = ordinals.get(item.statement);
     return number && m.literary_edition_chapters_entry({ number }, o);
   }
+  function placementLabel(item: ChapterPlacement) {
+    const entry = entryNumber(item);
+    const position =
+      item.position && (choose || !isChapterNumberLabel(title, item.position, o.locale))
+        ? m.book_catalogue_position({ position: item.position }, o)
+        : undefined;
+    return (
+      <span className="min-w-0 wrap-anywhere">
+        {position && (
+          <>
+            <bdi>{position}</bdi> ·{' '}
+          </>
+        )}
+        <bdi lang={item.lang} className="font-medium">
+          {item.label || m.subject_value_unlabelled({}, o)}
+        </bdi>
+        {entry && <> · {entry}</>}
+      </span>
+    );
+  }
   const choice = parent && {
     ...parent,
     positionLabel: [parent.position || m.literary_edition_chapters_unknown({}, o), entryNumber(parent)]
@@ -495,10 +532,27 @@ function ParentContents({
     <>
       {(parent || parents.more || from || status || missing) && (
         <nav aria-label={m.subject_contents({}, o)} className="grid min-w-0 gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+            {choose && (
+              <ChoiceField
+                wrap
+                className="w-fit"
+                aria-label={m.book_catalogue_parent({}, o)}
+                disabled={preferencesPending || pending}
+                value={parent?.statement ?? ''}
+                onValueChange={setSelected}
+                items={[
+                  ...(!parent ? [{ value: '', disabled: true, label: m.book_catalogue_parent({}, o) }] : []),
+                  ...items.map((item) => ({ value: item.statement, label: placementLabel(item) })),
+                ]}
+              />
+            )}
             {from && !parent && (
-              <a className="ui-control-sm inline-flex items-center gap-2 underline underline-offset-4" href={origin}>
-                <BookOpen className="size-4 shrink-0" aria-hidden />
+              <a
+                className="ui-control-sm inline-flex items-center gap-2 text-sm underline underline-offset-4"
+                href={origin}
+              >
+                <List className="size-4 shrink-0" aria-hidden />
                 {m.subject_contents({}, o)}
               </a>
             )}
@@ -507,33 +561,12 @@ function ParentContents({
                 className="inline-flex min-h-9 min-w-0 items-center gap-2 underline underline-offset-4 wrap-anywhere"
                 href={href}
               >
-                <BookOpen className="size-4 shrink-0" aria-hidden />
+                <List className="size-4 shrink-0" aria-hidden />
                 <span>
-                  <span className={choose ? 'sr-only' : undefined}>
-                    <bdi lang={parent.lang}>{parent.label || m.subject_value_unlabelled({}, o)}</bdi> ·{' '}
-                  </span>
-                  {m.subject_contents({}, o)}
+                  <span className={choose ? 'sr-only' : undefined}>{placementLabel(parent)} · </span>
+                  <span className="text-sm">{m.subject_contents({}, o)}</span>
                 </span>
               </a>
-            )}
-            {choose && (
-              <ChoiceField
-                className="w-fit"
-                aria-label={m.book_catalogue_parent({}, o)}
-                disabled={preferencesPending || pending}
-                value={parent?.statement ?? ''}
-                onValueChange={setSelected}
-                items={[
-                  ...(!parent ? [{ value: '', disabled: true, label: m.book_catalogue_parent({}, o) }] : []),
-                  ...items.map((item) => ({
-                    value: item.statement,
-                    lang: item.lang,
-                    label: [entryNumber(item), item.label || m.subject_value_unlabelled({}, o), item.position]
-                      .filter(Boolean)
-                      .join(' · '),
-                  })),
-                ]}
-              />
             )}
             {parents.more && (
               <Button size="sm" variant="ghost" disabled={pending} onClick={parents.more}>
@@ -550,7 +583,7 @@ function ParentContents({
         </nav>
       )}
       {children(
-        from || selected ? href : undefined,
+        !origin || from || selected ? href : undefined,
         choice,
         !preferencesPending && !status && !missing && !pending && (!!parent || !parents.more),
         !parents.more && items.length === 1,
@@ -576,7 +609,17 @@ export function useChapterTitle(href: string | undefined, locale: string) {
   };
 }
 
-function LinkedChapter({ href, locale, workReturn }: { href: string; locale: Locale; workReturn: string | undefined }) {
+function LinkedChapter({
+  href,
+  locale,
+  workReturn,
+  recordTitle,
+}: {
+  href: string;
+  locale: Locale;
+  workReturn: string | undefined;
+  recordTitle: string;
+}) {
   const { title, pending, retry } = useChapterTitle(href, locale);
   const chapter = parseCanonicalChapterHref(href);
   const o = { locale };
@@ -591,23 +634,42 @@ function LinkedChapter({ href, locale, workReturn }: { href: string; locale: Loc
         )}
       </div>
     );
+  const language = chapter.selection.bodyLanguage;
   return (
     <a
-      className={buttonVariants({ className: 'ui-control h-auto max-w-full whitespace-normal wrap-anywhere' })}
+      className={buttonVariants({
+        size: 'lg',
+        className:
+          'ui-control h-auto min-h-11 max-w-full min-w-[min(100%,11rem)] grow py-2 text-center whitespace-normal wrap-anywhere sm:min-w-60 sm:grow-0',
+      })}
       href={hostedBookHref(chapter.input.catalogueId, locale, {
         ...chapter.input.search,
         ...(workReturn ? { workReturn } : {}),
       })}
     >
       <BookOpen aria-hidden />
-      {m.book_subject_read({}, o)} · <bdi>{title}</bdi>
-      {chapter.selection.bodyLanguage && <bdi>{chapter.selection.bodyLanguage}</bdi>}
+      <span>
+        {m.book_catalogue_read({}, o)}
+        {title !== recordTitle && (
+          <>
+            {' '}
+            · <bdi>{title}</bdi>
+          </>
+        )}
+        {language && (
+          <>
+            {' '}
+            · <bdi>{languageName(language, locale) ?? language}</bdi>
+          </>
+        )}
+      </span>
     </a>
   );
 }
 
 export function ChapterOverview({
   subject,
+  title,
   scope,
   origin,
   workReturn,
@@ -615,13 +677,20 @@ export function ChapterOverview({
   editor,
 }: {
   subject: Subject;
+  title: string;
   scope: Scope;
   origin?: string | undefined;
   workReturn: string | undefined;
   preferencesPending: boolean;
-  editor: (parent: ParentChoice | undefined, allowUnqualified: boolean) => ReactNode;
+  editor: (
+    parent: (ParentChoice & { recordHref: string | undefined }) | undefined,
+    allowUnqualified: boolean,
+  ) => ReactNode;
 }) {
   const locale = scope.locale as Locale;
+  const record = useChapterReturnFocus<HTMLElement>(
+    !preferencesPending && !!workReturn?.endsWith(chapterRecordFragment),
+  );
   const links = (subject.statements[chapterReading] ?? []).flatMap((row) => {
     if (
       row.rank === 'deprecated' ||
@@ -636,9 +705,17 @@ export function ChapterOverview({
     return [{ href: row.value.content, qualifiers: row.qualifiers }];
   });
   return (
-    <section data-slot="chapter-overview" className="grid w-full min-w-0 gap-3 py-1">
+    <section
+      ref={record}
+      id={chapterRecordFragment.slice(1)}
+      tabIndex={-1}
+      aria-labelledby="subject-heading"
+      data-slot="chapter-overview"
+      className="grid w-full min-w-0 scroll-mt-36 gap-3 py-1"
+    >
       <ParentContents
         key={JSON.stringify([scope.id, scope.context, scope.realm, scope.locale, origin])}
+        title={title}
         scope={scope}
         origin={origin}
         preferencesPending={preferencesPending}
@@ -651,20 +728,18 @@ export function ChapterOverview({
               : [],
           );
           let back = bookWorkReturn(workReturn, locale);
-          if (contents && back) {
+          if (back) {
             const url = new URL(back, 'https://rezics.invalid');
-            url.searchParams.set('via', contents);
-            back = bookWorkReturn(url.pathname + url.search + url.hash, locale);
+            if (contents) url.searchParams.set('via', contents);
+            back = bookWorkReturn(url.pathname + url.search + chapterRecordFragment, locale) ?? back;
           }
           return (
             <div className="flex min-w-0 flex-wrap items-center gap-3">
-              {ready && !readings.size && (
-                <p className="text-sm text-muted-foreground">{m.book_catalogue_unlinked({}, { locale })}</p>
-              )}
+              {ready && !readings.size && <p className="text-sm">{m.book_catalogue_unlinked({}, { locale })}</p>}
               {[...readings].map((href) => (
-                <LinkedChapter key={href} href={href} locale={locale} workReturn={back} />
+                <LinkedChapter key={href} href={href} locale={locale} workReturn={back} recordTitle={title} />
               ))}
-              {editor(ready ? parent : undefined, ready && (!parent || unique))}
+              {editor(ready && parent ? { ...parent, recordHref: back } : undefined, ready && (!parent || unique))}
             </div>
           );
         }}

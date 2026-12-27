@@ -22,10 +22,12 @@ import { CorrectionEntry } from './correction-entry';
 import { correctionFieldId } from './correction-field-address';
 import { LANGUAGE_PROPERTY } from '../../subject/language';
 import { useCatalogueOutcomeFocus } from './catalogue-return-focus';
+import { chapterProposalReturn } from './chapter-proposal-visit';
 import { creditLabel, roleFirst } from './credit-fields';
 import { SubjectEditHeading, SubjectFieldIndex } from './subject-edit-layout';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Link } from '@tanstack/react-router';
+import { QueryClientContext } from '@tanstack/react-query';
 import { SubjectChangesLink } from './subject-changes-link';
 import { SubjectTermsEntry } from './subject-terms-entry';
 import { StatementSummary } from './statement-summary';
@@ -37,7 +39,7 @@ import {
   useCurrentReadingVisible,
   useCurrentReadingActive,
 } from './editor-lifetime';
-import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useContext, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import type { MouseEvent, ReactNode, RefObject, Ref } from 'react';
 import {
@@ -1224,6 +1226,11 @@ function SubjectFactsLive({
   }
   const current = read.ok ? read : null;
   const subject = current?.public.subject;
+  const client = useContext(QueryClientContext);
+  const chapterReturn =
+    subject?.type === 'schema:Chapter' && reviewing && !reviewing.returnHref && !reviewing.returnUnavailable
+      ? chapterProposalReturn(client, subject.id, locale, reviewing)
+      : undefined;
   const label = pageText(subject?.labels, locale).text || m.subject_value_unlabelled({}, o);
   const href = profile?.publicHref ?? (subject ? subjectHref({ id: subject.id, label }, locale).href : '');
   const admittedGroups = current ? factGroups(current) : { text: [], time: [], quantity: [] };
@@ -1733,7 +1740,7 @@ function SubjectFactsLive({
                   id: subject.id,
                   typeId: subject.type,
                   summary: current?.public.summary,
-                  href,
+                  href: chapterReturn ?? href,
                   label,
                   lang: pageText(subject.labels, locale).lang,
                   type: pageText(current?.release.types[subject.type]?.labels, locale).text,
@@ -1778,7 +1785,11 @@ function SubjectFactsLive({
                 key={JSON.stringify([reviewing.property, reviewing.candidate, reviewing.context])}
                 id={subject!.id}
                 locale={locale}
-                address={reviewing}
+                address={
+                  chapterReturn
+                    ? { ...reviewing, returnHref: chapterReturn, returnLabel: m.book_reader_back_to_chapter({}, o) }
+                    : reviewing
+                }
                 review={review}
                 onRepair={
                   !profile &&

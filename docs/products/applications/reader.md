@@ -32,6 +32,11 @@ to check the full outline if a search misses it.
   it farther down the chapter, the original passage stays selected. Choose the other excerpt to
   switch. Open a saved name to return to its paragraph. You can keep up to 32 account bookmarks
   per release, even without a catalogue entry. Device bookmarks stay in this browser.
+- **To find a passage on another device**, sign in to the same account. In **My Library**,
+  choose **Account bookmarks** or open it from **Continue**. This works with an empty shelf.
+  Choose a name to check the saved chapter and language. The book may have a new title.
+  Choose **Open saved passage** to read the original publication. Go back to compare
+  another bookmark on the same page.
 - **To track a reread or a print copy**, use [Library progress](../personal/progress.md).
   Opening a chapter or returning to a bookmark leaves that history alone.
 

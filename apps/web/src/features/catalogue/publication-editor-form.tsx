@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { pickText } from '@rezics/composition';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { metaText } from '@rezics/ui/meta-line';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ContentItemFrame, ContentItemHeading } from '@rezics/ui/content-item';
 import type { EntityPickerSearch, EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -52,6 +53,7 @@ import {
 } from './publication-editor-guidance';
 import { usePublicationEditorNavigation } from './publication-editor-navigation';
 import { PublicationReview } from './publication-editor-review';
+import { PublicationBookPicker } from './publication-isbn-work-picker';
 import { PublicationTerms } from './publication-editor-terms';
 import { emptyCreationStatement, type StatementInput } from './statement-editor';
 import { publicationEditorHref } from './publication-editor-address';
@@ -93,6 +95,7 @@ function PublicationEditorLive({
   session,
   transport,
   search,
+  searchBooks,
   onNavigate,
 }: {
   work: string;
@@ -101,6 +104,7 @@ function PublicationEditorLive({
   session: 'unknown' | 'signed-in' | 'signed-out' | 'unavailable';
   transport: PublicationTransport;
   search: EntityPickerSearch;
+  searchBooks?: EntityPickerSearch;
   onNavigate: (href: string) => void;
 }) {
   const id = useId();
@@ -261,7 +265,10 @@ function PublicationEditorLive({
   const name = (property: string) =>
     pickText(displayRelease?.properties[property]?.labels ?? {}, locale).text || draftNames[property] || '';
   const title = read ? pickText(read.public.subject.labels, locale).text : '';
-  const detail = initialIsbn && read ? parentDetail(read, locale, title) : '';
+  const directBook = !initialIsbn && currentProfile?.id === 'bf:Instance';
+  const changeWorkId = `${id}-change-work`;
+  const detail = read && (directBook || initialIsbn) ? parentDetail(read, locale, title) : '';
+  const workDetail = detail || (directBook ? shortenIdentifier(work) : '');
   const back = read ? subjectHref({ id: work, label: title }, locale).href : `/${locale}/search`;
   const searchLabel = terms.map((term) => term.label.trim()).find(Boolean) || title;
   const currentWorkLink =
@@ -304,13 +311,12 @@ function PublicationEditorLive({
         source: null,
         public: {
           related: {
-            ...(read ? { [work]: { labels: read.public.subject.labels, type: read.public.subject.type } } : {}),
             ...Object.fromEntries(
-              Object.values(picked).map((item) => [
-                item.id,
-                { labels: { [locale]: item.title }, type: item.types[0] ?? '' },
-              ]),
+              Object.values(picked)
+                .filter((item) => item.id !== work)
+                .map((item) => [item.id, { labels: { [locale]: item.title }, type: item.types[0] ?? '' }]),
             ),
+            ...(read ? { [work]: { labels: read.public.subject.labels, type: read.public.subject.type } } : {}),
           },
           subject: { type: profile?.id ?? '' },
         },
@@ -354,7 +360,9 @@ function PublicationEditorLive({
     const target = pendingHolderFocus.current;
     if (!target || (reviewing && target !== `${id}-whole-review`)) return;
     pendingHolderFocus.current = undefined;
-    document.getElementById(target)?.focus();
+    const control = document.getElementById(target);
+    if (target === changeWorkId) control?.closest('details')?.setAttribute('open', '');
+    control?.focus();
   });
 
   function keepPrivateDraft() {
@@ -634,8 +642,8 @@ function PublicationEditorLive({
             }}
             actions={<CorrectionIdentityDetails subject={read.public.subject} locale={locale} />}
           >
-            {detail && <bdi className="line-clamp-2 min-w-0">{detail}</bdi>}
-            {chooseBookHref && !detail && (
+            {workDetail && <bdi className="line-clamp-2 min-w-0">{workDetail}</bdi>}
+            {(directBook || chooseBookHref) && !detail && (
               <a href={back} target="_blank" rel="noreferrer" className={cn(linkClassName, 'min-h-11 gap-1')}>
                 {m.library_entry_reading_open_work({}, o)}
                 <ExternalLink aria-hidden className="size-3.5 shrink-0" />
@@ -756,6 +764,17 @@ function PublicationEditorLive({
             <>
               {currentProfile && !reviewing && (
                 <div className="flex flex-wrap items-center gap-x-5 border-b border-border pb-2 text-sm">
+                  {directBook && searchBooks && !locked && (
+                    <NativeDisclosure className="min-w-0 open:w-full" label={m.publication_change_work({}, o)}>
+                      <PublicationBookPicker
+                        inputId={changeWorkId}
+                        work={work}
+                        locale={locale}
+                        search={searchBooks}
+                        onNavigate={onNavigate}
+                      />
+                    </NativeDisclosure>
+                  )}
                   <a
                     href={discoverySearchHref(locale, {
                       query: searchLabel,
@@ -861,7 +880,8 @@ function PublicationEditorLive({
                   item={reviewed}
                   profile={profile}
                   relation={relation}
-                  workDetail={detail}
+                  workDetail={workDetail}
+                  changeWorkId={directBook && searchBooks ? changeWorkId : undefined}
                   terms={terms}
                   facts={facts}
                   read={reviewContext}
@@ -992,6 +1012,7 @@ function PublicationEditorLive({
                       id={id}
                       work={work}
                       workTitle={title}
+                      workDetail={directBook ? (title ? workDetail : detail) : ''}
                       relation={relation}
                       workLink={currentWorkLink}
                       facts={facts}
@@ -1092,7 +1113,19 @@ function PublicationEditorLive({
                   )}
                 </ContentItemFrame>
               )}
-              <CreateSubjectActions name={reviewing ? undefined : terms[0]?.label}>
+              <CreateSubjectActions
+                name={reviewing ? undefined : terms[0]?.label}
+                detail={
+                  reviewing &&
+                  directBook &&
+                  facts.length > 0 && (
+                    <>
+                      <bdi>{metaText([m.publication_work({}, o), title])}</bdi>
+                      <bdi className="block">{workDetail}</bdi>
+                    </>
+                  )
+                }
+              >
                 {reviewing && !uncertain && (
                   <Button
                     className={actionClassName}

@@ -2,25 +2,26 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
-import { hasKernelOrigin, kernelClient } from '../../kernel/client';
+import { hasKernelOrigin } from '../../kernel/client';
 import { locales } from '../../paraglide/runtime.js';
 import { recordPageReadCacheControl } from '../../security/page-cache';
 import type { SessionEnv } from '../../session/client';
 import { matchesExpectedReader, prepareExpectedReader } from '../../session/expected-reader';
 import { prepareSession, requestCsrfToken, sessionSubject, viewerCredential } from '../../session/request';
-import { checkpointBody } from './checkpoint-api';
-import { nativeBookSelection } from './languages';
-import { createHostedCatalogueApi, hostedId } from './native-api';
-import { bookPublicationFromNative, bookSelectionFromNative } from './native-mapper';
-import { sameSelection } from './source';
+import { hostedId } from './native-api';
+import {
+  passageAccess,
+  editionBookmarks,
+  readableChapter,
+  resolvePassage,
+  type PassageAccess,
+} from './passage-resolution';
 import {
   passageBookmarkChapter,
   passageBookmarkName,
   passageBookmarkPosition,
   passageBookmarkList,
-  readEditionPassageBookmarks,
   type PassageBookmarkAddress,
-  type PassageBookmarkChapter,
 } from './passage-bookmarks';
 
 const context = { viewer: hostedId, locale: v.picklist(locales), chapter: passageBookmarkChapter };
@@ -47,46 +48,6 @@ function privateRequest() {
   return request;
 }
 
-// Keep the Kernel session returned by a write on the same request's readback and disclosure.
-function passageAccess(authorization: string, locale: Context['locale'], signal: AbortSignal) {
-  return {
-    client: kernelClient(locale, authorization),
-    authorization,
-    fetch: { signal, cache: 'no-store', redirect: 'manual' } as const,
-  };
-}
-type PassageAccess = ReturnType<typeof passageAccess>;
-
-async function editionBookmarks(chapter: PassageBookmarkChapter, { client, fetch }: PassageAccess) {
-  const { catalogueId, publicationRevisionId } = chapter;
-  const result = await client.libraryPassageBookmarks.get({ query: { catalogueId, publicationRevisionId }, fetch });
-  if (result.status !== 200 || result.error) return null;
-  return readEditionPassageBookmarks(result.data, chapter);
-}
-
-/** Content receives only the frozen chapter selection. Names and block positions stay private to Library. */
-async function readableChapter(chapter: PassageBookmarkChapter, access: PassageAccess) {
-  const api = createHostedCatalogueApi(access.client, access.authorization, access.fetch.signal);
-  const { catalogueId, publicationRevisionId, occurrenceId, bodyLanguage } = chapter;
-  const selection = {
-    occurrenceId,
-    body: checkpointBody(chapter),
-    ...(bodyLanguage === undefined ? {} : { bodyLanguage }),
-  };
-  const result = await api.metadata(catalogueId, occurrenceId, {
-    kind: 'publication',
-    revisionId: publicationRevisionId,
-    ...nativeBookSelection(selection),
-  });
-  if (result.state !== 'ready') return false;
-  const publication = bookPublicationFromNative(result.value);
-  return (
-    publication?.id === catalogueId &&
-    publication.releaseRevisionId === publicationRevisionId &&
-    sameSelection(selection, bookSelectionFromNative(result.value.occurrence, catalogueId))
-  );
-}
-
 function currentReader(request: Request, input: Context, csrfToken: string, authorization: string) {
   return (
     !request.signal.aborted &&
@@ -102,14 +63,14 @@ async function list(
   csrfToken: string,
 ): Promise<PassageBookmarkRead> {
   const bookmarks = await editionBookmarks(input.chapter, access);
-  if (!bookmarks) return { state: 'unavailable' };
-  const { rows, elsewhere } = passageBookmarkList(bookmarks, input.chapter);
+  if (bookmarks.state !== 'ready') return { state: 'unavailable' };
+  const { rows, elsewhere } = passageBookmarkList(bookmarks.rows, input.chapter);
   // The browser supplies the active chapter. Check it once before returning any of its positions.
-  const disclose = !rows.length || (await readableChapter(input.chapter, access));
+  const disclose = !rows.length || (await readableChapter(input.chapter, access)).state === 'ready';
   if (!currentReader(request, input, csrfToken, access.authorization)) return { state: 'unavailable' };
   // A withdrawn chapter hides its positions but the owner can still remove each named bookmark.
   if (!disclose)
-    return { state: 'ready', rows: [], elsewhere: bookmarks.map(({ id, name }) => ({ id, name })), csrfToken };
+    return { state: 'ready', rows: [], elsewhere: bookmarks.rows.map(({ id, name }) => ({ id, name })), csrfToken };
   return { state: 'ready', rows, elsewhere, csrfToken };
 }
 
@@ -142,12 +103,11 @@ export const resolveAccountPassageBookmark = createServerFn({ method: 'POST' })
       });
       if (!authorization || !hasKernelOrigin()) return { state: 'unavailable' };
       const access = passageAccess(authorization, data.locale, request.signal);
-      const bookmarks = await editionBookmarks(data.chapter, access);
-      const selected = bookmarks?.find(({ id }) => id === data.id);
-      if (!selected || !currentReader(request, data, csrfToken, authorization)) return { state: 'unavailable' };
-      const readable = await readableChapter(selected.address, access);
-      if (!currentReader(request, data, csrfToken, authorization)) return { state: 'unavailable' };
-      return readable ? { state: 'ready', address: selected.address } : { state: 'withheld' };
+      const result = await resolvePassage(data.chapter, data.id, access, () =>
+        currentReader(request, data, csrfToken, authorization),
+      );
+      if (result.state === 'ready') return { state: 'ready', address: result.address };
+      return { state: result.state === 'withheld' ? 'withheld' : 'unavailable' };
     } catch {
       return { state: 'unavailable' };
     }

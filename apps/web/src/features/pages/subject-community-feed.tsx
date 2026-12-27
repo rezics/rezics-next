@@ -214,7 +214,7 @@ export function CommunityFrame({ visit, children }: { visit: CommunityWindow; ch
     } else if (stars) {
       target = section.current?.querySelector<HTMLElement>(`[data-star-band="${CSS.escape(stars)}"]`);
     } else if (previous.hasAttribute('data-review-criterion')) {
-      target = section.current?.querySelector<HTMLElement>('[data-slot="book-review-controls"] summary');
+      target = section.current?.querySelector<HTMLElement>('[data-review-criteria]');
     }
     (target ?? heading.current)?.focus();
   }, [reading.key, reading.available, updatingReading]);

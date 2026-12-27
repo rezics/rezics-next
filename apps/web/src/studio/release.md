@@ -7,6 +7,21 @@ owns what becomes readable. Review the selected occurrences, versions, translati
 and source permissions together. A prepared candidate still requires activation.
 Use [history and readback](book-history.md) to verify what readers can open.
 
+## One chapter or a complete release
+
+The [single-chapter review](outline-editing.md#review-and-publish-one-exact-chapter) opens from a saved original placement, a current
+release in **Prepare and publish** or the bounded recovery view of a nonempty release.
+`points=publish` carries the Book and expected owner viewer. It starts the same fresh visit
+as **Edit outline** → **Review one chapter for publication**. A checklist, draft placement
+or confirmation never selects a chapter on arrival.
+
+The full selection compares the proposed versions with the observed public placements beside
+the review action. Confirmation uses the reviewed target and matching release. A single affected
+placement includes its public title. The summary counts omitted placements and changed document
+versions only. Check the complete review for order, titles, languages and the Gamebook entry.
+An inline append retires the pre-append checklist until the Book is reopened. Unresolved commands
+keep their recovery controls.
+
 ## Book release selection
 
 Book and part checkboxes share one atomic current-outline chapter selection operation. A mixed checkbox

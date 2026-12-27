@@ -117,9 +117,11 @@ export function HostedReleaseReaderLink({
     : point
       ? pointChapter(address, point)
       : manifestChapter(entries, selected, selectedOccurrenceId);
+  const readChapter = chapter ? <ReaderChapter chapter={chapter} address={address} locale={locale} /> : null;
   return (
     <div className="studio-stack">
       <div className="studio-action-row">
+        {point ? readChapter : null}
         {address.openingRevisionId && !openingInWorkspace ? (
           <ShareOpening
             catalogueId={address.catalogueId}
@@ -133,7 +135,7 @@ export function HostedReleaseReaderLink({
           {m.studio_hosted_view_published_book({}, { locale })}
           <span className="sr-only"> — {m.books_catalogue_new_tab({}, { locale })}</span>
         </HostedBookReaderLink>
-        {chapter ? <ReaderChapter chapter={chapter} address={address} locale={locale} /> : null}
+        {point ? null : readChapter}
       </div>
       {receipt && entries.length > 0 ? (
         <ol className="max-w-prose list-decimal ps-5 wrap-anywhere">

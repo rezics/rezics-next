@@ -38,10 +38,10 @@ export function UnreadBadgeView({ data, failed = false }: { data?: UnreadCount |
   ) : null;
 }
 
-export function useInboxUnreadCount() {
+export function useInboxUnreadCount(refreshOnReturn = false) {
   const { now } = useInboxAmbient();
   const { viewer } = useInboxViewer();
-  const query = useQuery(unreadCountQueryFor(viewer, now));
+  const query = useQuery(unreadCountQueryFor(viewer, now, refreshOnReturn));
   const current = viewer?.isCurrent() ? viewer : null;
   return { ...query, data: current ? query.data : undefined, viewer: current };
 }
@@ -88,13 +88,15 @@ function unreadSummaryCopy(
 
 export function InboxUnreadSummary({
   loadedUnread,
+  refreshOnReturn,
   showPageStatus,
 }: {
   loadedUnread: number;
+  refreshOnReturn?: boolean;
   showPageStatus?: boolean;
 }) {
   const { now } = useInboxAmbient();
-  const { viewer, data, isPending, isError, isFetching, refetch } = useInboxUnreadCount();
+  const { viewer, data, isPending, isError, isFetching, refetch } = useInboxUnreadCount(refreshOnReturn);
   const failure = data?.signedIn && data.state === 'unavailable' ? data.failure : undefined;
   usePreferenceRetry(failure, viewer ? unreadCountRetryAt(viewer) : 0);
   if (!viewer) return null;

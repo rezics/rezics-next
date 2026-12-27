@@ -29,6 +29,7 @@ import {
   classicSummary,
   isClassicBookSubject,
   longSerial,
+  redChamberChapterId,
 } from '../fixtures/classic-books';
 import {
   communityAuthor,
@@ -100,7 +101,7 @@ function synopsisDocument(source: (typeof synopsisSources)[number]): Promise<Aut
   return document;
 }
 
-async function pageSubjectRead(id: string, locale: string, context?: string) {
+export async function pageSubjectRead(id: string, locale: string, context?: string) {
   const read = classicSubjectRead(id, locale, context);
   function link(href: string, statement: string, placement?: string) {
     (read.subject.statements['rezics:hostedChapter'] ??= []).push({
@@ -131,7 +132,7 @@ async function pageSubjectRead(id: string, locale: string, context?: string) {
     });
   }
   // Only the first catalogue chapter has an editorial match, despite similar titles in the hosted book.
-  if (id === classicFixtureId(chamber.id, 600)) {
+  if (id === redChamberChapterId(1)) {
     const reading = await savedStoryChapter(chamber.id, 1, new Request('https://rezics.invalid/'));
     if (reading)
       link(

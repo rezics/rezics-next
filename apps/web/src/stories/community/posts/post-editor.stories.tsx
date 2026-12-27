@@ -17,7 +17,7 @@ import {
   resetConversationExamples,
 } from '../../../kernel/fake/board-conversation';
 import { threadHref } from '../../../threads/thread-href';
-import { mountedReplyEditor } from '../threads/reply-editor-interaction';
+import { mountedReplyEditor, replyParentLink } from '../threads/reply-editor-interaction';
 import { m } from '../../../paraglide/messages.js';
 import type { DocumentSnapshot } from '@rezics/document';
 import { InlinePostEditor, PostComposer } from '../../../threads/composer';
@@ -84,6 +84,7 @@ const textReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   await userEvent.click(within(post).getByRole('button', { name: m.thread_reply_to_post() }));
   await waitFor(() => expect(editor).toHaveFocus());
   await userEvent.keyboard('The first time I followed the journey.{Enter}This time I listened for the pauses.');
+  await expect(send).toHaveAccessibleDescription(/Jonas Lind/u);
   await expect(editor).toHaveTextContent('The first time I followed the journey.');
   await expect(editor).toHaveTextContent('This time I listened for the pauses.');
   await waitFor(() => expect(send).toBeEnabled());
@@ -102,10 +103,7 @@ const textReplyPlay: NonNullable<Story['play']> = async ({ canvasElement }) => {
   await expect(composer.getByRole('textbox', { name: m.thread_reply_label() })).toBe(editor);
   await expect(editor).toHaveFocus();
   await expect(editor.querySelector('strong')).toHaveTextContent('A new detail.');
-  await expect(composer.getByRole('link', { name: m.thread_reply_parent() })).toHaveAttribute(
-    'href',
-    `#post-${parent.id}`,
-  );
+  await expect(composer.getByRole('link', { name: replyParentLink })).toHaveAttribute('href', `#post-${parent.id}`);
   await waitFor(() => expect(send).toBeEnabled());
 };
 function imageFile(name: string) {

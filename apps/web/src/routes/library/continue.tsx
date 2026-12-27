@@ -8,6 +8,7 @@ import { ContinueSection, useContinueRefresh, type ContinueWindowAction } from '
 import { readContinueEntries } from '../../library/continue-read';
 import { HostedCheckpointBooks } from '../../library/hosted-checkpoint-books';
 import { InteractiveReading } from '../../library/interactive-reading';
+import { AccountPassageDirectory } from '../../library/passage-directory';
 import { hostedBookHref } from '../../books/reader/address';
 import { ContentSectionTitleLink } from '@rezics/ui/content-section';
 import { SectionHeading } from '../../library/section-heading';
@@ -323,6 +324,9 @@ function ContinuePage() {
           collectionsState={navigation.data?.collectionsState ?? (navigation.isError ? 'unavailable' : 'preparing')}
         />
       </header>
+      {progressAvailable && (
+        <AccountPassageDirectory locale={locale} linked={location.hash.replace(/^#/, '') === 'account-bookmarks'} />
+      )}
       <HostedCheckpointBooks locale={locale} bookHref={hostedBookHref} />
       <InteractiveReading locale={locale} />
       <div className="border-t pt-4">

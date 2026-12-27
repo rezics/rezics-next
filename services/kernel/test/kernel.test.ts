@@ -810,6 +810,7 @@ const typed = [
   'GET /v1/knowledge/notebooks/:id/collaboration/documents/:documentId/compare',
   'GET /v1/knowledge/notebooks/:id/collaboration/outline',
   'GET /v1/libraryPassageBookmarks',
+  'GET /v1/libraryPassageBookmarks/directory',
   'GET /v1/libraryPassageNotebook',
   'GET /v1/manuscript-documents/:id/appeals',
   'GET /v1/manuscripts/:catalogueId/documents',

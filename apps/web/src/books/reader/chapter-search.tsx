@@ -9,7 +9,13 @@ import { csrfHeaders } from '../../session/browser-state';
 import { m } from '../../paraglide/messages.js';
 import type { Locale } from '../../paraglide/runtime.js';
 import { placementOrdinals } from './catalogue-chapters';
-import { ChapterContentsList, ChapterContentsRow, PlacementLabel } from './chapter-contents-list';
+import {
+  ChapterContentsList,
+  ChapterContentsRow,
+  chapterRowLink,
+  MissingChapterEntry,
+  PlacementLabel,
+} from './chapter-contents-list';
 import {
   chapterQuery,
   facets,
@@ -290,9 +296,7 @@ function SearchResults({
         !page.failed &&
         !page.preparing &&
         visit &&
-        !page.rows.some(({ item }) => searchOccurrence(item) === visit.row) && (
-          <p role="status">{m.book_catalogue_missing()}</p>
-        )}
+        !page.rows.some(({ item }) => searchOccurrence(item) === visit.row) && <MissingChapterEntry locale={locale} />}
       <ChapterContentsList>
         {page.rows.map(({ item, cursor }, index) => {
           const key = searchOccurrence(item);
@@ -334,7 +338,7 @@ function SearchResults({
                           top: event.currentTarget.getBoundingClientRect().top,
                         });
                       }}
-                      className="ui-control-sm flex min-w-0 scroll-my-28 items-center gap-3 rounded px-2 py-2 text-sm hover:bg-muted aria-[current=location]:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+                      className={chapterRowLink}
                     >
                       <PlacementLabel
                         ordinal={ordinals.get(key)}

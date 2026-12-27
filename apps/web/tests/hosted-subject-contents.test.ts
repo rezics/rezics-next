@@ -269,6 +269,9 @@ test('a valid work return is independent of the exact chapter and bounded branch
   expect(bookWorkReturn(plain, 'en')).toBe(plain);
   expect(bookWorkReturn(plain, 'de')).toBeUndefined();
   expect(bookWorkReturn(`${plain}?view=catalogues`, 'en')).toBeUndefined();
+  const record = `${plain}/the-observatory`;
+  expect(bookWorkReturn(`${record}#chapter-record`, 'en')).toBe(`${record}#chapter-record`);
+  expect(bookWorkReturn(`${record}/contents#chapter-record`, 'en')).toBeUndefined();
   expect(search).toMatchObject({
     subject: ids.post,
     release: ids.release,

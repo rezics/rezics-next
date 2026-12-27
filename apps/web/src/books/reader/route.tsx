@@ -15,6 +15,7 @@ import {
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import type { AnyRouter } from '@tanstack/react-router';
 import type { SavedChapterExit } from '../../library/hosted-checkpoint-return';
+import type { PassageExit } from '../../library/passage-directory-return';
 import { websiteSignInHref } from '../../session/return-target';
 import { readerSessionSource, type ReaderSessionSource } from '../../reader/lifetime';
 import type { ReadCredentialMode } from '../../reader/lifetime/contract';
@@ -26,7 +27,7 @@ import { ArrowLeft, BookOpen, Printer } from 'lucide-react';
 import { cn } from '@rezics/ui/utils';
 import { narrataPlayLabel } from '../../narrata/book';
 import { GamebookContents } from '../../narrata/contents/tabs';
-import { editionReadingFragment } from './book-link';
+import { chapterRecordFragment, editionReadingFragment } from './book-link';
 import { BookPublicationsList, PublicationHeading } from './book-publications-list';
 import { ContentsPagination } from './contents-pagination';
 import { m } from '../../paraglide/messages.js';
@@ -48,6 +49,7 @@ import {
   hostedBookLanguageSearch,
   hostedBookSearch,
   hostedBookSubjectHref,
+  hostedOpeningHref,
   type HostedBookSearch,
 } from './address';
 import { checkpointBody } from './checkpoint-api';
@@ -129,6 +131,7 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
   const passage = createPassageReopen();
   // One ordinary in-book activation. Shared and new-tab opening links carry no return state.
   let opening: { href: string; origin: OpeningOrigin } | undefined;
+  let releaseFromOpening: string | undefined;
   let chaptersSelected = false;
   let scope: { identity: string; preference: BookLanguagePreference | undefined } | null = null;
   let pendingFocus: HostedBookReaderProps['focusOnRead'];
@@ -177,9 +180,12 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
     openingFor(href: string) {
       return opening?.href === href ? opening.origin : undefined;
     },
-    observeOpening(href: string) {
+    observeOpening(href: string, release?: string, fromOpening = false) {
       if (opening?.href !== href) opening = undefined;
+      if (fromOpening) releaseFromOpening = release;
+      else if (release !== releaseFromOpening) releaseFromOpening = undefined;
     },
+    cameFromOpening: (release: string) => release === releaseFromOpening,
     stagePassage(owner: string, address: DevicePassageAddress, href: string, origin?: PassageOrigin) {
       cancelFocus();
       const focusOwner = document.activeElement;
@@ -205,6 +211,7 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
     },
     retireReading() {
       crossing.clear();
+      releaseFromOpening = undefined;
       passage.cancel();
       chaptersSelected = false;
       contents.retire();
@@ -215,6 +222,7 @@ export function createHostedBookNavigation(historyKey?: () => string | undefined
     retire() {
       crossing.clear();
       opening = undefined;
+      releaseFromOpening = undefined;
       passage.cancel();
       chaptersSelected = false;
       contents.retire();
@@ -280,9 +288,17 @@ export function hostedBookNavigationForRouter(
     publicRevision = revision;
   });
   if (typeof window !== 'undefined') window.addEventListener('pagehide', navigation.retire);
-  const stopRoute = router.subscribe('onBeforeLoad', ({ toLocation }) => {
+  const stopRoute = router.subscribe('onBeforeLoad', ({ fromLocation, toLocation }) => {
     navigation.crossing.observe(toLocation.publicHref);
-    navigation.observeOpening(toLocation.publicHref);
+    const release = 'release' in toLocation.search ? toLocation.search.release : undefined;
+    navigation.observeOpening(
+      toLocation.publicHref,
+      typeof release === 'string' ? release : undefined,
+      fromLocation?.pathname === toLocation.pathname &&
+        'view' in fromLocation.search &&
+        fromLocation.search.view === 'opening' &&
+        !('openingRevision' in fromLocation.search),
+    );
     if (toLocation.publicHref) navigation.passage.observe(toLocation.publicHref, toLocation.state.__TSR_key);
     if (toLocation.pathname === path) return;
     if (/\/books\/[^/]+\/read\/?$/.test(toLocation.pathname)) {
@@ -301,7 +317,7 @@ export function hostedBookNavigationForRouter(
 }
 
 export type HostedBookVisitViewProps = {
-  savedExit?: SavedChapterExit | undefined;
+  savedExit?: SavedChapterExit | PassageExit | undefined;
   visit: HostedBookVisit;
   responseVersion?: number;
   chapterDownloads?: ReactNode;
@@ -437,7 +453,7 @@ export function HostedBookVisitView({
   const catalogueReturn = chooser ? null : bookCatalogueReturn(location?.search ?? {});
   const openingOrigin =
     visit.state === 'opening' && !visit.openingRevision
-      ? coordinates.openingFor(hostedBookHref(visit.catalogueId, locale, { view: 'opening' }))
+      ? coordinates.openingFor(hostedOpeningHref(visit.catalogueId, locale))
       : undefined;
   const catalogueScope = chooser ?? catalogueReturn ?? openingOrigin?.chooser;
   const catalogueIdentity = catalogueScope
@@ -532,7 +548,9 @@ export function HostedBookVisitView({
       ? m.literary_edition_compare_change({}, options)
       : workReturn?.endsWith(editionReadingFragment)
         ? m.book_reader_back_to_edition({}, options)
-        : m.publication_back({}, options);
+        : workReturn?.endsWith(chapterRecordFragment)
+          ? m.book_reader_back_to_chapter({}, options)
+          : m.publication_back({}, options);
   const linkClass =
     'ui-control inline-flex items-center gap-2 text-sm font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:outline-2 focus-visible:outline-ring';
   const ordinaryActivation = (event: MouseEvent<HTMLElement>) =>
@@ -700,7 +718,13 @@ export function HostedBookVisitView({
       <a
         className={linkClass}
         href={localizeHref(
-          savedExit.preview === 'books' ? '/books' : savedExit.preview ? '/library' : '/library/continue',
+          savedExit.preview === 'passages'
+            ? '/library/continue#account-bookmarks'
+            : savedExit.preview === 'books'
+              ? '/books'
+              : savedExit.preview
+                ? '/library'
+                : '/library/continue',
           { locale },
         )}
         onClick={(event) => {
@@ -711,11 +735,13 @@ export function HostedBookVisitView({
       >
         <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
         <span className={exitLabel}>
-          {savedExit.preview === 'books'
-            ? m.books_discovery_return({}, options)
-            : savedExit.preview
-              ? m.library_hosted_return_shelf({}, options)
-              : m.library_hosted_return({}, options)}
+          {savedExit.preview === 'passages'
+            ? m.library_passage_back({}, options)
+            : savedExit.preview === 'books'
+              ? m.books_discovery_return({}, options)
+              : savedExit.preview
+                ? m.library_hosted_return_shelf({}, options)
+                : m.library_hosted_return({}, options)}
         </span>
       </a>
     ) : null;
@@ -864,10 +890,54 @@ export function HostedBookVisitView({
       catalogueReturn,
     );
   const currentContentsHref = contentsHref();
-  const openingHref = visit.hasPublicOpening ? hostedBookHref(bookId, locale, { view: 'opening' }) : null;
+  const openingHref = visit.hasPublicOpening ? hostedOpeningHref(bookId, locale) : null;
+  const returnToOpening =
+    viewer.kind === 'anonymous' &&
+    !savedExit &&
+    !subjectId &&
+    !workHref &&
+    !catalogueReturn &&
+    !visit.gamebookEntryId &&
+    !!openingHref &&
+    !!release &&
+    visit.address.kind === 'chapter' &&
+    coordinates.cameFromOpening(release);
   const reportVerification = visit.reportVerification;
   const downloadHref = location && offlineChapterHref({ ...location, locale });
   const action = cn(buttonVariants({ variant: 'ghost' }), 'ui-control gap-2 px-2 text-start');
+  const openingLink = (leave: (href: string) => void) =>
+    openingHref ? (
+      <a
+        className={returnToOpening ? linkClass : action}
+        href={openingHref}
+        onClick={(event) => {
+          if (!ordinaryActivation(event)) return;
+          event.preventDefault();
+          if (session.snapshot() !== openingGeneration) return;
+          leave(openingHref);
+          coordinates.stageOpening(openingHref, {
+            generation: openingGeneration,
+            chooser: catalogueReturn,
+            chapterHref:
+              visit.address.kind === 'chapter'
+                ? withBookCatalogueReturn(
+                    hostedBookAddressHref(visit.address, locale, visit.contentsReturn, subjectId, workReturn),
+                    catalogueReturn,
+                  )
+                : undefined,
+            contentsHref,
+          });
+          navigate(openingHref);
+        }}
+      >
+        {returnToOpening ? (
+          <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
+        ) : (
+          <BookOpen aria-hidden="true" className="size-4 shrink-0" />
+        )}
+        <span className={returnToOpening ? exitLabel : undefined}>{m.arc_reader_book_opening({}, options)}</span>
+      </a>
+    ) : null;
   const publicationActions = (leave: (href: string) => void) => (
     <div
       className="mx-auto flex w-full min-w-0 max-w-3xl flex-wrap items-center gap-x-3 gap-y-1 empty:hidden"
@@ -878,34 +948,7 @@ export function HostedBookVisitView({
           {workExitLabel}
         </a>
       ) : null}
-      {openingHref ? (
-        <a
-          className={action}
-          href={openingHref}
-          onClick={(event) => {
-            if (!ordinaryActivation(event)) return;
-            event.preventDefault();
-            if (session.snapshot() !== openingGeneration) return;
-            leave(openingHref);
-            coordinates.stageOpening(openingHref, {
-              generation: openingGeneration,
-              chooser: catalogueReturn,
-              chapterHref:
-                visit.address.kind === 'chapter'
-                  ? withBookCatalogueReturn(
-                      hostedBookAddressHref(visit.address, locale, visit.contentsReturn, subjectId, workReturn),
-                      catalogueReturn,
-                    )
-                  : undefined,
-              contentsHref,
-            });
-            navigate(openingHref);
-          }}
-        >
-          <BookOpen aria-hidden="true" className="size-4 shrink-0" />
-          {m.arc_reader_book_opening({}, options)}
-        </a>
-      ) : null}
+      {!returnToOpening && openingLink(leave)}
       {viewer.kind === 'anonymous' && visit.address.kind === 'chapter' && location && (
         <a className={action} href={websiteSignInHref(hostedBookHref(bookId, locale, location.search))}>
           {m.account_sign_in({}, options)}
@@ -941,6 +984,8 @@ export function HostedBookVisitView({
             <nav aria-label={catalogueReturnLink ? m.book_reader_catalogues_heading({}, options) : workExitLabel}>
               {workReturnLink ?? catalogueReturnLink}
             </nav>
+          ) : returnToOpening ? (
+            openingLink
           ) : visit.address.kind === 'chapter' ? (
             <a className={linkClass} href={localizeHref('/books', { locale })}>
               <ArrowLeft aria-hidden="true" className="size-4 shrink-0 rtl:rotate-180" />
@@ -1085,7 +1130,10 @@ export function HostedBookVisitView({
                         locale={locale}
                         position={position}
                         isCurrent={isCurrent}
-                        take={(back) => coordinates.passage.take(passageOwner, page, back)}
+                        take={(back) =>
+                          coordinates.passage.take(passageOwner, page, back) ??
+                          (savedExit?.preview === 'passages' ? savedExit.take(page) : undefined)
+                        }
                         returnTo={({ address, href }) => {
                           coordinates.stagePassage(passageOwner, address, href);
                           navigate(href);

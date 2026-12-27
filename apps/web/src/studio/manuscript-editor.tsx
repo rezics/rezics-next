@@ -1,5 +1,6 @@
 import { ShareOpening } from './manuscript-opening-share';
 import { IdentifierDetail } from '../resource-identifier';
+import { HostedPublicationPointLink } from './hosted-publication-point-link';
 import { RevisionReference } from './version-reference';
 import { WritingTitle, ScrolledTitle } from './writing-title';
 import { ArrowLeft } from 'lucide-react';
@@ -75,6 +76,8 @@ type Props = {
   selection: ManuscriptSelection;
   current: () => boolean;
   onBack: (refresh: boolean, revisionId?: string, documentId?: string) => void;
+  offerChapterReview: boolean;
+  onPlaced?: ((owner: HostedOwnedBook) => void) | undefined;
   onOpening?: ((observation: OpeningObservation) => void) | undefined;
 };
 const books: Pick<HostedBookNative, 'readOwn'> & HostedDraftPointNative & HostedRootAppendNative = {
@@ -167,6 +170,8 @@ function Editor({
   creation,
   onBack,
   onOpening,
+  offerChapterReview,
+  onPlaced,
   reopen,
 }: Props & { visit: ManuscriptEditorVisit; reopen: () => void }) {
   const { locale } = binding;
@@ -269,6 +274,10 @@ function Editor({
   const readerOpening = currentDocument && opening && published;
   const update = published && saved.openingChanged;
   const openingReview = review?.kind === 'opening' ? review : null;
+  // The adjacent release checklist was read before this chapter entered the outline.
+  useLayoutEffect(() => {
+    if (owner && state.placed && visit.isCurrent()) onPlaced?.(owner);
+  }, [owner, state.placed, visit, onPlaced]);
   // An opening decision can retire the adjacent release controls before the editor closes.
   // Do not propagate private bytes, or treat a lost acknowledgement as a confirmed withdrawal.
   const deciding = openingReview && openingReview.action !== 'discard' && (sending || phase === 'uncertain');
@@ -450,21 +459,22 @@ function Editor({
     trigger.current = action;
     void visit.reviewOpening(action);
   };
-  const reviewControl = canReview && (!opening || saved?.title) ? (
-    <Button
-      className="ui-control"
-      type="button"
-      variant={update ? 'default' : 'outline'}
-      disabled={busy || (!opening && !validManuscriptTitle(title))}
-      ref={reviewButton}
-      onClick={() => {
-        if (opening) beginOpeningReview('publish');
-        else void visit.review(title);
-      }}
-    >
-      {reviewLabel}
-    </Button>
-  ) : null;
+  const reviewControl =
+    canReview && (!opening || saved?.title) ? (
+      <Button
+        className="ui-control"
+        type="button"
+        variant={update ? 'default' : 'outline'}
+        disabled={busy || (!opening && !validManuscriptTitle(title))}
+        ref={reviewButton}
+        onClick={() => {
+          if (opening) beginOpeningReview('publish');
+          else void visit.review(title);
+        }}
+      >
+        {reviewLabel}
+      </Button>
+    ) : null;
   const reviewActions = canReview ? (
     <div hidden={previewing} className="studio-action-row">
       {reviewControl}
@@ -562,7 +572,11 @@ function Editor({
               />
             </NativeDisclosure>
           ) : null}
-          {state.placed ? <p className="studio-help">{copy.reopen}</p> : null}
+          {state.placed && offerChapterReview && owner ? (
+            <HostedPublicationPointLink owner={owner} locale={locale} />
+          ) : state.placed ? (
+            <p className="studio-help">{copy.reopen}</p>
+          ) : null}
           {destination ? (
             <BookLinks owner={destination} locale={locale} bookHref={bookHref} created={Boolean(state.created)} />
           ) : null}

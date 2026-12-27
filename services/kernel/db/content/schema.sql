@@ -4617,6 +4617,37 @@ CREATE TABLE content.manuscript (
 
 
 --
+-- Name: manuscript_discovery; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.manuscript_discovery (
+    route integer NOT NULL,
+    catalogue_id uuid NOT NULL,
+    revision_id uuid NOT NULL,
+    decision_id uuid NOT NULL,
+    title_key bytea,
+    CONSTRAINT manuscript_discovery_check CHECK ((route = ((get_byte(uuid_send(catalogue_id), 10) * 256) + get_byte(uuid_send(catalogue_id), 11)))),
+    CONSTRAINT manuscript_discovery_check1 CHECK ((route = ((get_byte(uuid_send(revision_id), 10) * 256) + get_byte(uuid_send(revision_id), 11)))),
+    CONSTRAINT manuscript_discovery_title_key_check CHECK ((octet_length(title_key) = 32))
+);
+
+
+--
+-- Name: manuscript_discovery_candidate; Type: TABLE; Schema: content; Owner: -
+--
+
+CREATE TABLE content.manuscript_discovery_candidate (
+    route integer NOT NULL,
+    decision_id uuid NOT NULL,
+    title_key bytea,
+    catalogue_id uuid,
+    CONSTRAINT manuscript_discovery_candidate_check CHECK ((route = ((get_byte(uuid_send(decision_id), 10) * 256) + get_byte(uuid_send(decision_id), 11)))),
+    CONSTRAINT manuscript_discovery_candidate_check1 CHECK (((title_key IS NULL) = (catalogue_id IS NULL))),
+    CONSTRAINT manuscript_discovery_candidate_title_key_check CHECK ((octet_length(title_key) = 32))
+);
+
+
+--
 -- Name: manuscript_revision; Type: TABLE; Schema: content; Owner: -
 --
 
@@ -7581,6 +7612,22 @@ ALTER TABLE ONLY content.knowledge_structure_revision
 
 
 --
+-- Name: manuscript_discovery_candidate manuscript_discovery_candidate_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.manuscript_discovery_candidate
+    ADD CONSTRAINT manuscript_discovery_candidate_pkey PRIMARY KEY (route, decision_id);
+
+
+--
+-- Name: manuscript_discovery manuscript_discovery_pkey; Type: CONSTRAINT; Schema: content; Owner: -
+--
+
+ALTER TABLE ONLY content.manuscript_discovery
+    ADD CONSTRAINT manuscript_discovery_pkey PRIMARY KEY (route, catalogue_id);
+
+
+--
 -- Name: manuscript manuscript_pkey; Type: CONSTRAINT; Schema: content; Owner: -
 --
 
@@ -9077,6 +9124,13 @@ CREATE INDEX manuscript_chapters ON content.manuscript USING btree (route, catal
 
 
 --
+-- Name: manuscript_discovery_page; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX manuscript_discovery_page ON content.manuscript_discovery_candidate USING btree (route, title_key, decision_id) WHERE (title_key IS NOT NULL);
+
+
+--
 -- Name: manuscript_exact_decisions; Type: INDEX; Schema: content; Owner: -
 --
 
@@ -9271,6 +9325,13 @@ CREATE INDEX notice_recipient_mention_idx ON content.notice USING btree (route, 
 --
 
 CREATE INDEX notice_recipient_moderation_idx ON content.notice USING btree (route, recipient_id, created_at DESC, notice_id DESC) WHERE (kind = 'moderation_decision'::text);
+
+
+--
+-- Name: notice_recipient_reply_idx; Type: INDEX; Schema: content; Owner: -
+--
+
+CREATE INDEX notice_recipient_reply_idx ON content.notice USING btree (route, recipient_id, created_at DESC, notice_id DESC) WHERE (kind = 'reply'::text);
 
 
 --

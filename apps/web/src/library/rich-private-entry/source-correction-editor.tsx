@@ -37,6 +37,7 @@ export type SourceCorrectionNotice =
   | 'unavailable';
 
 type SourceCorrectionEditorProps = {
+  draft: SourceCorrectionDraft | null;
   baseline: PersonalEntryObservation;
   current: PersonalEntryObservation | null;
   notice: SourceCorrectionNotice | null;
@@ -50,7 +51,7 @@ type SourceCorrectionEditorProps = {
   onRefresh: () => void;
   onReviewLatest: () => void;
   onCancel: () => void;
-  onEdit: () => void;
+  onEdit: (draft: SourceCorrectionDraft) => void;
 };
 
 function privacyFactText(value: PersonalEntryObservation['privacy']) {
@@ -544,6 +545,7 @@ function SavedResult({
 }
 
 export function SourceCorrectionEditor({
+  draft: edited,
   baseline,
   current,
   notice,
@@ -559,7 +561,7 @@ export function SourceCorrectionEditor({
   onCancel,
   onEdit,
 }: SourceCorrectionEditorProps) {
-  const [draft, setDraft] = useState<SourceCorrectionDraft>(() => sourceCorrectionDraftOf(baseline));
+  const draft = useMemo(() => edited ?? sourceCorrectionDraftOf(baseline), [edited, baseline]);
   const [reviewed, setReviewed] = useState(false);
   const baselineIdentity = `${baseline.provider}\u0000${baseline.recordId}\u0000${baseline.revision}`;
   useEffect(() => {
@@ -578,9 +580,8 @@ export function SourceCorrectionEditor({
   const canSubmit = valid && reviewed && hasChanges && !editingLocked;
 
   function changed(next: SourceCorrectionDraft) {
-    setDraft(next);
     setReviewed(false);
-    onEdit();
+    onEdit(next);
   }
 
   function submit(event: FormEvent) {
@@ -636,7 +637,7 @@ export function SourceCorrectionEditor({
             </Button>
           ) : (
             <Button className="ui-control" type="button" variant="outline" onClick={onRefresh}>
-              {m.library_selection_retry()}
+              {m.library_rich_entry_reload()}
             </Button>
           )}
         </section>

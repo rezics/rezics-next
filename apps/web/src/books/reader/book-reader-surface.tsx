@@ -93,8 +93,8 @@ export type HostedBookReaderProps = {
   /** Establish a route-owned scope at mount; return the generation only when it was replaced. */
   prepareContentsScope?: () => number | undefined;
   focusOnRead?: { focus: BookReaderFocus; owner: Element | null };
-  /** The route supplies the admitted work, chooser or Books destination. */
-  exit?: ReactNode;
+  /** Returning to an opening can retain the current chapter position just like the Tools action. */
+  exit?: ReactNode | ((leave: (href: string) => void) => ReactNode);
   /** Publication-level destinations supplied by the route, including the server render. */
   publicationActions?: ReactNode | ((leave: (href: string) => void) => ReactNode);
   /** A localized summary for the admitted publication's root contents. */
@@ -324,7 +324,7 @@ function BookReaderView({
   restart,
   hrefForAddress,
   contentsReturn,
-  exit,
+  exit: exitAction,
   publicationActions,
   contentsNote,
   interactiveReading,
@@ -803,6 +803,7 @@ function BookReaderView({
       </>,
       { appearance: 'contents', movement: 'exact' },
     );
+  const exit = typeof exitAction === 'function' ? exitAction(chapterReturn.leave) : exitAction;
   const offers =
     !offline && (page || state.state === 'idle' || state.state === 'loading')
       ? typeof publicationActions === 'function'

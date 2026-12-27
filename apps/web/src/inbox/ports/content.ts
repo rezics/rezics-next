@@ -16,6 +16,7 @@ export type InboxThreadDestination = {
 export type InboxContentPort = {
   mediaFailure: InboxContentFailureReader;
   initials: (name: string, fallback?: string) => string;
+  realmReference: (id: string, address?: string | null) => string;
   threadHref: (locale: string, destination: InboxThreadDestination) => string;
   SignInPrompt: InboxPrompt;
 };
