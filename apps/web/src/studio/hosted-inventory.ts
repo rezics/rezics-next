@@ -64,9 +64,11 @@ export class HostedInventoryVisit {
   canRestart = () =>
     this.state.kind === 'failed' && this.state.cursor !== null && this.state.error.kind === 'stale';
 
-  /** Only a previously admitted viewer can keep creating while the list recovers. */
+  /** A write session and an admitted viewer are both required, including during paging recovery. */
   authorViewer = () =>
-    this.isCurrent() && (this.state.kind !== 'failed' || this.state.error.kind === 'unavailable' || this.canRestart())
+    this.origin.csrfReady &&
+    this.isCurrent() &&
+    (this.state.kind !== 'failed' || this.state.error.kind === 'unavailable' || this.canRestart())
       ? this.binding?.viewer
       : undefined;
 

@@ -142,7 +142,8 @@ function Example({ scenario }: { scenario: Scenario }) {
   );
 }
 const meta = {
-  title: 'Content/Studio/Hosted Source Consent',
+  title: 'Studio/Books/Source permissions',
+  id: 'content-studio-hosted-source-consent',
   component: Example,
   parameters: { layout: 'fullscreen' },
   tags: ['illustrative'],

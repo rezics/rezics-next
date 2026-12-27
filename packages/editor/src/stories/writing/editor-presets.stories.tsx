@@ -32,7 +32,7 @@ export const Compact: Story = {
 };
 
 export const NarrowNotes: Story = {
-  args: { preset: 'knowledge' },
+  args: { preset: 'knowledge', initialPreferences: { pinnedCommands: ['find', 'bold'] } },
   decorators: [
     (Story) => (
       <div className="mx-auto max-w-xs">

@@ -1,8 +1,9 @@
 import type { Locale } from '../paraglide/runtime.js';
+import { creatorEntryCopy } from './creator-entry-copy';
 
 const en = {
   terms: 'REZICS terms of use',
-  newBook: 'New book',
+  newBook: creatorEntryCopy.en.newBook,
   create: 'Create private book',
   title: 'Book title',
   stale: 'The draft or outline changed. Reopen the book and review the version again.',
@@ -21,7 +22,7 @@ const en = {
   close: 'Close editor',
   reviewAddition: 'Review addition to outline',
   appendEnd: 'Add a new chapter at the end of the table of contents',
-  pinned: 'The outline uses this saved version.',
+  pinned: 'Pinned in the outline',
   listHelp: 'To change the version in the book, edit from the table of contents.',
   conflict:
     'The saved version changed. Copy your unsaved writing somewhere safe before reopening. The copy omits files, the licence and Subject references.',
@@ -46,7 +47,8 @@ const en = {
   withdraw: 'Hide book and all releases',
   publishHelp:
     'The title, opening text and Subject references will be public. Existing releases may become readable again. No new chapters will be released.',
-  withdrawHelp: 'Readers will lose access to the opening and every chapter, including through older links. Your latest draft and all releases stay saved.',
+  withdrawHelp:
+    'Readers will lose access to the opening and every chapter, including through older links. Your latest draft and all releases stay saved.',
   withdrawPending: 'Hiding the book and all releases…',
   unavailableTitle: 'Published title unavailable. You can still hide this book.',
   unavailableRelease: 'The current chapter release could not be checked.',
@@ -63,7 +65,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
   en,
   'zh-Hant': {
     terms: 'REZICS 使用條款',
-    newBook: '新增書籍',
+    newBook: creatorEntryCopy['zh-Hant'].newBook,
     create: '建立私人書籍',
     title: '書名',
     stale: '草稿或大綱已變更。請重新開啟書籍，再次檢視版本。',
@@ -82,7 +84,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     close: '關閉編輯器',
     reviewAddition: '檢視要加入目錄的章節',
     appendEnd: '在目錄末尾新增章節',
-    pinned: '目錄使用的是這個已儲存版本。',
+    pinned: '目錄已採用此版本',
     listHelp: '若要變更書中的版本，請從目錄編輯。',
     conflict: '已有較新的版本。重新開啟前，請將尚未儲存的文字複製到安全的地方。副本不含檔案、授權條款和主題參照。',
     visibility: '檢視公開設定',
@@ -116,7 +118,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
   },
   'zh-Hans': {
     terms: 'REZICS 使用条款',
-    newBook: '新建书籍',
+    newBook: creatorEntryCopy['zh-Hans'].newBook,
     create: '创建私人书籍',
     title: '书名',
     stale: '草稿或大纲已更改。请重新打开书籍，再次查看版本。',
@@ -135,7 +137,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     close: '关闭编辑器',
     reviewAddition: '核对要加入目录的章节',
     appendEnd: '在目录末尾新增章节',
-    pinned: '目录采用的是这个已保存版本。',
+    pinned: '目录已采用此版本',
     listHelp: '要更改书中的版本，请从目录编辑。',
     conflict: '已有更新的版本。重新打开前，请将未保存的文字复制到安全的地方。副本不含文件、许可和主题引用。',
     visibility: '查看公开设置',
@@ -145,7 +147,8 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     update: '公开新版开篇',
     referenceRetry: '重新读取缺失的名称',
     firstReferences: '首次公开的条目引用',
-    referenceLookup: '这些引用公开期间，按完整书名查找开篇的功能将关闭。即使在图书目录中搜不到这本书，原来的开篇链接仍可使用。',
+    referenceLookup:
+      '这些引用公开期间，按完整书名查找开篇的功能将关闭。即使在图书目录中搜不到这本书，原来的开篇链接仍可使用。',
     referenceControl: '原作仍由你管理。Wiki 条目可由大家协作编辑，引用不会添加作者署名。',
     updateHelp: '读者将看到已保存的书名、开篇正文和条目引用。已发行的章节不变。',
     reviewWithdrawal: '隐藏整本书…',
@@ -169,7 +172,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
   },
   ja: {
     terms: 'REZICS 利用規約',
-    newBook: '新しい本',
+    newBook: creatorEntryCopy.ja.newBook,
     create: '非公開の本を作成',
     title: '書名',
     stale: '下書きまたは目次が変更されました。本を開き直して版を再確認してください。',
@@ -188,7 +191,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     close: 'エディターを閉じる',
     reviewAddition: '目次への追加を確認',
     appendEnd: '目次の末尾に章を追加',
-    pinned: '目次ではこの保存済みの版を使っています。',
+    pinned: '目次にこの版を使用中',
     listHelp: '本に使う版を変更するには、目次から編集してください。',
     conflict:
       '新しい版があります。開き直す前に、未保存の文章を安全な場所にコピーしてください。ファイル、ライセンス、主題への参照は含まれません。',
@@ -227,7 +230,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
   },
   ko: {
     terms: 'REZICS 이용약관',
-    newBook: '새 책',
+    newBook: creatorEntryCopy.ko.newBook,
     create: '비공개 책 만들기',
     title: '책 제목',
     stale: '초안이나 목차가 변경되었습니다. 책을 다시 열고 버전을 확인하세요.',
@@ -246,7 +249,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     close: '편집기 닫기',
     reviewAddition: '목차에 추가할 장 검토',
     appendEnd: '목차 끝에 새 장 추가',
-    pinned: '목차에서 이 저장된 버전을 사용하고 있습니다.',
+    pinned: '목차에 이 버전 사용 중',
     listHelp: '책에 쓰인 버전을 바꾸려면 목차에서 편집하세요.',
     conflict:
       '더 최신 버전이 있습니다. 다시 열기 전에 저장하지 않은 글을 안전한 곳에 복사하세요. 파일, 라이선스와 주제 참조는 복사되지 않습니다.',
@@ -285,7 +288,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
   },
   de: {
     terms: 'REZICS-Nutzungsbedingungen',
-    newBook: 'Neues Buch',
+    newBook: creatorEntryCopy.de.newBook,
     create: 'Privates Buch erstellen',
     title: 'Buchtitel',
     stale: 'Der Entwurf oder die Gliederung hat sich geändert. Öffne das Buch erneut und prüfe die Fassung.',
@@ -305,7 +308,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     close: 'Editor schließen',
     reviewAddition: 'Ergänzung des Inhaltsverzeichnisses prüfen',
     appendEnd: 'Neues Kapitel am Ende des Inhaltsverzeichnisses hinzufügen',
-    pinned: 'Das Inhaltsverzeichnis verwendet diese gespeicherte Fassung.',
+    pinned: 'Im Inhaltsverzeichnis fixiert',
     listHelp: 'Ändere die Fassung im Buch über das Inhaltsverzeichnis.',
     conflict:
       'Eine neuere Fassung liegt vor. Kopiere deinen ungespeicherten Text vor dem erneuten Öffnen an einen sicheren Ort. Dateien, Lizenz und Themenverweise sind nicht enthalten.',
@@ -331,7 +334,8 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     withdraw: 'Buch und alle Ausgaben ausblenden',
     publishHelp:
       'Titel, Einleitung und Verweise auf Einträge werden öffentlich. Frühere Ausgaben können wieder lesbar werden. Es werden keine neuen Kapitel veröffentlicht.',
-    withdrawHelp: 'Die Einleitung und alle Kapitel sind auch über ältere Links nicht mehr zugänglich. Dein letzter Entwurf und alle Ausgaben bleiben gespeichert.',
+    withdrawHelp:
+      'Die Einleitung und alle Kapitel sind auch über ältere Links nicht mehr zugänglich. Dein letzter Entwurf und alle Ausgaben bleiben gespeichert.',
     withdrawPending: 'Buch und alle Ausgaben werden ausgeblendet…',
     unavailableTitle: 'Der veröffentlichte Titel ist nicht verfügbar. Du kannst das Buch trotzdem ausblenden.',
     unavailableRelease: 'Die aktuelle Kapitelausgabe konnte nicht geprüft werden.',
@@ -346,7 +350,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
   },
   fr: {
     terms: 'Conditions d’utilisation de REZICS',
-    newBook: 'Nouveau livre',
+    newBook: creatorEntryCopy.fr.newBook,
     create: 'Créer un livre privé',
     title: 'Titre du livre',
     stale: 'Le brouillon ou le plan a changé. Rouvrez le livre et vérifiez à nouveau la version.',
@@ -365,7 +369,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     close: 'Fermer l’éditeur',
     reviewAddition: 'Vérifier l’ajout au sommaire',
     appendEnd: 'Ajouter un chapitre à la fin du sommaire',
-    pinned: 'Le sommaire utilise cette version enregistrée.',
+    pinned: 'Version au sommaire',
     listHelp: 'Pour changer la version du livre, modifiez le chapitre depuis le sommaire.',
     conflict:
       'Une version plus récente existe. Copiez vos modifications en lieu sûr avant de rouvrir le brouillon. La copie exclut les fichiers, la licence et les références aux sujets.',
@@ -391,7 +395,8 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     withdraw: 'Masquer le livre et toutes ses éditions',
     publishHelp:
       'Le titre, le texte de l’introduction et les références aux sujets seront publics. Les éditions précédentes pourront redevenir accessibles. Aucun nouveau chapitre ne sera publié.',
-    withdrawHelp: 'Les lecteurs perdront accès à l’introduction et à tous les chapitres, même avec les anciens liens. Votre dernier brouillon et toutes les éditions seront conservés.',
+    withdrawHelp:
+      'Les lecteurs perdront accès à l’introduction et à tous les chapitres, même avec les anciens liens. Votre dernier brouillon et toutes les éditions seront conservés.',
     withdrawPending: 'Masquage du livre et de toutes ses éditions…',
     unavailableTitle: 'Le titre publié est indisponible. Vous pouvez tout de même masquer ce livre.',
     unavailableRelease: 'Impossible de vérifier l’édition actuelle des chapitres.',
@@ -405,7 +410,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
   },
   es: {
     terms: 'Condiciones de uso de REZICS',
-    newBook: 'Nuevo libro',
+    newBook: creatorEntryCopy.es.newBook,
     create: 'Crear libro privado',
     title: 'Título del libro',
     stale: 'El borrador o el índice ha cambiado. Abre el libro de nuevo y revisa la versión.',
@@ -424,7 +429,7 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     close: 'Cerrar editor',
     reviewAddition: 'Revisar incorporación al índice',
     appendEnd: 'Añadir un capítulo al final del índice',
-    pinned: 'El índice usa esta versión guardada.',
+    pinned: 'Versión fijada en el índice',
     listHelp: 'Para cambiar la versión del libro, edita el capítulo desde el índice.',
     conflict:
       'Hay una versión más reciente. Copia tus cambios en un lugar seguro antes de volver a abrir el borrador. La copia omite los archivos, la licencia y las referencias a temas.',
@@ -450,7 +455,8 @@ export const manuscriptCopy: Record<Locale, typeof en> = {
     withdraw: 'Ocultar el libro y todas sus ediciones',
     publishHelp:
       'El título, la introducción y las referencias a temas serán públicos. Las ediciones anteriores podrían volver a estar disponibles. No se publicarán capítulos nuevos.',
-    withdrawHelp: 'Los lectores perderán el acceso a la introducción y a todos los capítulos, incluso con enlaces anteriores. Se conservarán el último borrador y todas las ediciones.',
+    withdrawHelp:
+      'Los lectores perderán el acceso a la introducción y a todos los capítulos, incluso con enlaces anteriores. Se conservarán el último borrador y todas las ediciones.',
     withdrawPending: 'Ocultando el libro y todas sus ediciones…',
     unavailableTitle: 'El título publicado no está disponible. Puedes ocultar el libro de todos modos.',
     unavailableRelease: 'No se pudo comprobar la edición actual de los capítulos.',

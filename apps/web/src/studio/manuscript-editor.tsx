@@ -3,12 +3,14 @@ import { IdentifierDetail } from '../resource-identifier';
 import { HostedPublicationPointLink } from './hosted-publication-point-link';
 import { RevisionReference } from './version-reference';
 import { WritingTitle, ScrolledTitle } from './writing-title';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Eye, History, Pencil, Plus, X } from 'lucide-react';
+import { ActionBar, ToolbarButton } from '@rezics/ui/toolbar';
+import { WorkspaceSectionButton } from '../shell/workspace-section';
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { hasDocumentContent } from '@rezics/document';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
-import { Button } from '@rezics/ui/shadcn/button';
+import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { Field, FieldLabel, FieldTitle } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
@@ -67,12 +69,14 @@ export type OpeningSummary = Pick<ManuscriptView, 'title' | 'visibility' | 'open
 export type OpeningObservation = { owner: HostedOwnedBook; summary: OpeningSummary | null };
 
 type Props = {
+  directCreation?: boolean;
   fromChapterList?: boolean;
   creation?: ManuscriptSubjectReturn | undefined;
   binding: ManuscriptBinding;
   bookHref?: string | undefined;
   owner: HostedOwnedBook | undefined;
   structure?: BookStructure | null | undefined;
+  onNavigationChange?: ((structure: BookStructure | null) => void) | undefined;
   selection: ManuscriptSelection;
   current: () => boolean;
   onBack: (refresh: boolean, revisionId?: string, documentId?: string) => void;
@@ -87,16 +91,25 @@ const books: Pick<HostedBookNative, 'readOwn'> & HostedDraftPointNative & Hosted
 };
 
 export function ManuscriptEditor(props: Props) {
-  const { binding, current } = props;
+  const { binding, current, onNavigationChange } = props;
   const [restart, setRestart] = useState<{ origin: ManuscriptSelection; draft: ManuscriptSelection }>();
   const selection = restart?.origin === props.selection ? restart.draft : props.selection;
   const [visit, setVisit] = useState<ManuscriptEditorVisit>();
   useLayoutEffect(() => {
-    const editor = new ManuscriptEditorVisit(selection, binding, { native: manuscriptNative, books }, current);
+    const editor = new ManuscriptEditorVisit(
+      selection,
+      binding,
+      {
+        native: manuscriptNative,
+        books,
+        ...(onNavigationChange ? { navigation: { read: hostedBookNative.read, replace: onNavigationChange } } : {}),
+      },
+      current,
+    );
     setVisit(editor);
     void editor.open();
     return editor.dispose;
-  }, [selection, binding, current]);
+  }, [selection, binding, current, onNavigationChange]);
   if (!visit || visit.selection !== selection) return null;
   const reopen = () => {
     const target = visit.savedTarget();
@@ -139,20 +152,25 @@ function BookLinks({
         <ShellPathLink
           path="/studio"
           search={{ ...hostedOwnerBookSearch(owner.item, owner.viewer), chapter: 'new' }}
-          className="studio-skip font-semibold"
+          className={buttonVariants({ className: 'ui-control' })}
           href={href + '&chapter=new'}
         >
+          <Plus aria-hidden />
           {manuscriptCopy[locale].newChapter}
         </ShellPathLink>
       ) : null}
       {/* An inline editor already has the Book URL. Reopen the document to replace that visit and its saved pins. */}
       <ShellPathLink
-        className="studio-skip min-h-11 font-semibold"
+        className={
+          created
+            ? buttonVariants({ variant: 'secondary', className: 'ui-control' })
+            : 'studio-skip min-h-11 font-semibold'
+        }
         {...(created ? manuscriptBookLink(href) : { href })}
       >
         {manuscriptCopy[locale].openBook}
       </ShellPathLink>
-      <a className="studio-skip" href={href + '&points=1'}>
+      <a className="studio-skip min-h-11 px-2" href={href + '&points=1'}>
         {m.studio_draft_point_entry({}, { locale })}
       </a>
     </div>
@@ -166,6 +184,7 @@ function Editor({
   structure,
   owner,
   bookHref,
+  directCreation,
   fromChapterList,
   creation,
   onBack,
@@ -298,6 +317,8 @@ function Editor({
     }
   }, [selection, owner, visit, onOpening, saved, phase, deciding, stale]);
   const back = useRef<HTMLButtonElement>(null);
+  const contextHeading = useRef<HTMLHeadingElement>(null);
+  const opened = useRef(false);
   const reviewPanel = useRef<HTMLElement>(null);
   const reviewButton = useRef<HTMLButtonElement>(null);
   const withdrawButton = useRef<HTMLButtonElement>(null);
@@ -347,6 +368,13 @@ function Editor({
   useEffect(() => {
     (writing.current?.querySelector<HTMLTextAreaElement>('.studio-writing-title') ?? back.current)?.focus();
   }, [visit]);
+  // A fetched draft replaces its loading header. Keep keyboard focus in the workspace without opening the phone keyboard.
+  useLayoutEffect(() => {
+    if (phase !== 'editing' || opened.current) return;
+    opened.current = true;
+    // A loaded toolbar replaces the temporary back button. Keep keyboard focus by the title.
+    if (document.activeElement === document.body) contextHeading.current?.focus({ preventScroll: true });
+  }, [phase]);
   useEffect(() => {
     if (phase === 'review') {
       returning.current = true;
@@ -419,7 +447,8 @@ function Editor({
         : saved
           ? workbenchCopy[locale].chapter
           : copy.newChapter;
-  const Subheading = bookHref ? 'h2' : 'h3';
+  const Heading = bookHref || directCreation ? 'h1' : 'h2';
+  const Subheading = bookHref || directCreation ? 'h2' : 'h3';
   const heading = !opening && owner?.item.title?.trim() ? owner.item.title : documentHeading;
   const loading = phase === 'opening' || (phase === 'confirming' && !state.acknowledged);
   const done = phase === 'created' || phase === 'placed';
@@ -501,54 +530,91 @@ function Editor({
       ) : null}
     </div>
   ) : null;
+  const returnLabel = fromChapterList
+    ? copy.chapters
+    : placement
+      ? bookHref
+        ? copy.openBook
+        : m.studio_point_back_draft({}, options)
+      : copy.close;
+  const documentContext = (
+    <div className="studio-manuscript-context" data-placed={Boolean(bookHref && placement) || undefined}>
+      {done && placement && bookHref ? null : selection.kind === 'create' && state.acknowledged ? (
+        <a className="studio-skip me-3 min-h-11 gap-2 text-sm" href={localizeHref('/studio?books=1', options)}>
+          <ArrowLeft aria-hidden className="size-4 rtl:rotate-180" />
+          {m.studio_books_reopen({}, options)}
+        </a>
+      ) : (
+        <Button
+          className="ui-touch-target shrink-0"
+          type="button"
+          size="icon"
+          variant="ghost"
+          aria-label={returnLabel}
+          title={returnLabel}
+          ref={back}
+          onClick={() => {
+            afterDiscard.current = 'leave';
+            departure.requestDiscard(discard);
+          }}
+        >
+          {fromChapterList || placement ? <ArrowLeft aria-hidden className="rtl:rotate-180" /> : <X aria-hidden />}
+        </Button>
+      )}
+      {!state.created && (
+        <Heading
+          ref={contextHeading}
+          id={id}
+          className="studio-manuscript-heading outline-none"
+          tabIndex={-1}
+          title={heading}
+        >
+          <span>{heading}</span>
+          {bookHref && !opening && (
+            <WorkspaceSectionButton label={heading} current={m.studio_book_outline_heading({}, options)} compact />
+          )}
+        </Heading>
+      )}
+    </div>
+  );
+  const historyButton =
+    saved && !done && !review && phase !== 'failed-read' ? (
+      <ToolbarButton
+        label={history ? workbenchCopy[locale].closeHistory : m.studio_workspace_versions({}, options)}
+        icon={history ? <X /> : <History />}
+        compact={!history}
+        aria-expanded={history}
+        disabled={busy}
+        onClick={() => {
+          setPreview(false);
+          restore.current = history;
+          setHistory(!history);
+        }}
+      />
+    ) : null;
+  const placementContext = placement && !done && (
+    <span>
+      {placement.chapterNumber
+        ? m.atlas_reader_chapter({ chapter: placement.chapterNumber.toLocaleString(locale) }, options)
+        : m.studio_book_outline_heading({}, options)}
+      {placement.translation && placement.language ? ' · ' + placement.language : null}
+      {placement.title !== working.title || review || history ? (
+        <>
+          {' '}
+          · <strong>{placement.title}</strong>
+        </>
+      ) : null}
+    </span>
+  );
   return (
     <section data-slot="manuscript-editor" className="studio-stack mx-auto w-full max-w-3xl" aria-labelledby={id}>
-      <div className="studio-section-heading">
-        {bookHref ? (
-          <h1 id={id} className="studio-manuscript-heading">
-            {heading}
-          </h1>
-        ) : (
-          <h2 id={id}>{heading}</h2>
-        )}
-        {done && placement && bookHref ? null : selection.kind === 'create' && state.acknowledged ? (
-          <a className="studio-skip" href={localizeHref('/studio?books=1', options)}>
-            {m.studio_books_reopen({}, options)}
-          </a>
-        ) : (
-          <Button
-            className="ui-control"
-            type="button"
-            variant="outline"
-            ref={back}
-            onClick={() => {
-              afterDiscard.current = 'leave';
-              departure.requestDiscard(discard);
-            }}
-          >
-            {fromChapterList ? (
-              <>
-                <ArrowLeft aria-hidden="true" />
-                {copy.chapters}
-              </>
-            ) : placement ? (
-              bookHref ? (
-                copy.openBook
-              ) : (
-                m.studio_point_back_draft({}, options)
-              )
-            ) : (
-              copy.close
-            )}
-          </Button>
-        )}
-      </div>
-      {!done && placement && (placement.chapterNumber || placement.title !== saved?.title || review || history) ? (
-        <p className="studio-help">
-          {m.studio_book_outline_heading({}, options)} ·{' '}
-          {placement.chapterNumber ? new Intl.NumberFormat(locale).format(placement.chapterNumber) + '. ' : null}
-          <strong>{placement.title}</strong>
-        </p>
+      {!editable || review || history ? (
+        <>
+          <ActionBar label={documentHeading} context={documentContext}>
+            {historyButton}
+          </ActionBar>
+          {placementContext && <p className="studio-help">{placementContext}</p>}
+        </>
       ) : null}
       {loading ? (
         <div role="status">
@@ -558,11 +624,15 @@ function Editor({
       ) : null}
       {done ? (
         <div tabIndex={-1} ref={completion} className="studio-stack">
+          {state.created ? (
+            <Heading className="work-title" id={id}>
+              {state.created.item.title}
+            </Heading>
+          ) : null}
           <p role="status">
             {state.created ? m.studio_workspace_saved({}, options) : m.studio_workspace_organized({}, options)}
           </p>
           {state.placed ? <Subheading className="text-2xl leading-tight">{state.placed.title}</Subheading> : null}
-          {state.created ? <Subheading>{state.created.item.title}</Subheading> : null}
           {state.placed ? (
             <NativeDisclosure label={m.studio_book_outline_heading({}, options)}>
               <RevisionReference
@@ -670,6 +740,41 @@ function Editor({
               if (disclosure) disclosure.open = true;
             }}
           >
+            {!review && !history && (
+              <>
+                <ActionBar
+                  className="studio-document-toolbar studio-manuscript-toolbar"
+                  label={m.studio_workspace_views({}, options)}
+                  context={documentContext}
+                  primary={
+                    <Button className="ui-control" type="submit" disabled={!visit.canSave()}>
+                      {selection.kind === 'create' ? copy.create : m.studio_workspace_save({}, options)}
+                    </Button>
+                  }
+                >
+                  {!previewing && <ScrolledTitle canvas={writing} title={working.title} />}
+                  {historyButton}
+                  {!previewing && <TrialActions compact />}
+                  <ToolbarButton
+                    icon={previewing ? <Pencil /> : <Eye />}
+                    label={previewing ? m.studio_workspace_write({}, options) : m.studio_workspace_preview({}, options)}
+                    compact
+                    aria-controls={id + '-body'}
+                    disabled={!canPreview}
+                    onClick={togglePreview}
+                  />
+                </ActionBar>
+                <div className="studio-manuscript-state studio-help">
+                  {placementContext}
+                  {alreadyPinned && !previewing && !dirty && (
+                    <span className="studio-manuscript-pin">{copy.pinned}</span>
+                  )}
+                  <span role="status" className="ms-auto">
+                    {saveStatus()}
+                  </span>
+                </div>
+              </>
+            )}
             {published && !previewing && !stale ? (
               <div className="studio-stack">
                 <p className="studio-help">{copy.published}</p>
@@ -708,15 +813,12 @@ function Editor({
                 ) : null}
               </div>
             ) : null}
-            {placement && saved && !previewing && !dirty ? (
+            {placement && saved && !alreadyPinned && !previewing && !dirty ? (
               <div className="studio-action-row">
                 <p className="studio-help" role="status">
-                  {placement.translation && placement.language ? placement.language + ' · ' : null}
-                  {alreadyPinned ? copy.pinned : copy.olderPin}
+                  {copy.olderPin}
                 </p>
-                {placement.translation && !alreadyPinned ? (
-                  <p className="studio-help">{translationAttachmentHelp(locale)}</p>
-                ) : null}
+                {placement.translation ? <p className="studio-help">{translationAttachmentHelp(locale)}</p> : null}
                 {reviewActions}
               </div>
             ) : null}
@@ -726,32 +828,10 @@ function Editor({
                 {!stale ? <ManuscriptVersions head={saved} source={state.copiedFrom} locale={locale} /> : null}
               </div>
             ) : null}
-            <div className="studio-document-toolbar studio-manuscript-toolbar">
-              {!previewing ? <ScrolledTitle canvas={writing} title={working.title} /> : null}
-              <div className="studio-action-row">
-                <Button
-                  className="ui-control"
-                  type="button"
-                  variant="outline"
-                  aria-controls={id + '-body'}
-                  disabled={!canPreview}
-                  onClick={togglePreview}
-                >
-                  {previewing ? m.studio_workspace_write({}, options) : m.studio_workspace_preview({}, options)}
-                </Button>
-                {!previewing ? <TrialActions /> : null}
-                <Button className="ui-control" type="submit" disabled={!visit.canSave()}>
-                  {selection.kind === 'create' ? copy.create : m.studio_workspace_save({}, options)}
-                </Button>
-              </div>
-              <p role="status" className="studio-help">
-                {saveStatus()}
-              </p>
-            </div>
             <div
               id={id + '-body'}
               ref={writing}
-              className="studio-stack"
+              className="studio-stack studio-manuscript-page"
               hidden={previewing}
               onBlurCapture={(event) => caret.remember(event.target)}
             >
@@ -771,7 +851,7 @@ function Editor({
                   <p role="alert">{copy.titleLimit}</p>
                 ) : null}
               </Field>
-              {opening ? <p className="font-semibold">{copy.opening}</p> : null}
+              {opening ? <p className="studio-help">{copy.opening}</p> : null}
               <PreferredRichTextEditor
                 {...extensions}
                 className={hasBody ? 'studio-rich-text studio-written' : 'studio-rich-text'}
@@ -790,7 +870,16 @@ function Editor({
                 onChange={(body) => visit.edit({ body }, 'ready')}
                 onSave={() => form.current?.requestSubmit()}
               />
-              <NativeDisclosure label={m.studio_native_metadata({}, options)} ref={metadata}>
+              <NativeDisclosure
+                label={m.studio_native_metadata({}, options)}
+                ref={metadata}
+                className="scroll-mb-20"
+                onToggle={({ currentTarget }) => {
+                  // Opening near the phone navigation should reveal the newly available fields.
+                  if (currentTarget.open && document.activeElement === currentTarget.querySelector('summary'))
+                    currentTarget.scrollIntoView?.({ block: 'nearest' });
+                }}
+              >
                 <div className="studio-stack">
                   <Field>
                     <FieldLabel htmlFor={id + '-licence'}>{m.own_drafts_licence({}, options)}</FieldLabel>
@@ -858,21 +947,7 @@ function Editor({
       ) : null}
       {saved && !done && !review && phase !== 'failed-read' ? (
         <>
-          <div className="studio-action-row">
-            <Button
-              className="ui-control"
-              type="button"
-              variant="outline"
-              disabled={busy}
-              aria-expanded={history}
-              onClick={() => {
-                setPreview(false);
-                restore.current = history;
-                setHistory(!history);
-              }}
-            >
-              {history ? workbenchCopy[locale].closeHistory : m.studio_workspace_versions({}, options)}
-            </Button>
+          <div className="studio-action-row empty:hidden">
             {published && canReview && !previewing ? (
               <Button
                 ref={withdrawButton}

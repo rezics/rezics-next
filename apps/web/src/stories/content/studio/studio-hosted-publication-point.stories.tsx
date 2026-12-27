@@ -163,7 +163,8 @@ function Example({ scenario }: { scenario: Scenario }) {
   );
 }
 const meta = {
-  title: 'Content/Studio/Hosted Publication Point',
+  title: 'Studio/Books/Release a chapter',
+  id: 'content-studio-hosted-publication-point',
   component: Example,
   parameters: { layout: 'fullscreen' },
   tags: ['illustrative'],

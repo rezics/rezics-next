@@ -74,8 +74,12 @@ lists follow, with checklists in Knowledge. The row scrolls within its available
 desktop pane. **Insert** stays visible beside it and opens the available image, table and divider choices
 directly. On touch the row docks above the keyboard and keeps its space in the layout.
 
-Document utilities occupy a second row. **More tools** expands below it so authors can still see and select
-their text. It includes block Markdown, annotations, block actions, formatting and media controls. **Commands**
+Document utilities occupy a second row on wide editors. In a narrow writing or Knowledge pane,
+**More tools** beside **Insert** reveals the utilities. When formatting docks above the keyboard,
+the utilities take its place. A keyboard opening of the folded row focuses **Find and replace**.
+**More tools** also expands block Markdown, annotations, block actions, formatting and media controls
+below the row so authors can still see and select their text. Pinned commands stay visible in a
+separate group. Tab moves through its available actions and Escape returns to the draft. **Commands**
 searches available actions. Selecting text in automatic or floating mode exposes inline formatting and block
 conversion when the touch bar is undocked. The writing surface accepts clicks across its full width while
 the text keeps the configured line measure.

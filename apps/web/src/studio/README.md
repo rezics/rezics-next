@@ -1,6 +1,7 @@
 # Studio
 
-In **Works**, choose **New book** to [write an original Book](manuscript-workspace.md).
+Choose **Create → New book** to [write an original Book](manuscript-workspace.md).
+The same action is available on **Overview** and in **Works**, including when you already have Books.
 The opening and chapters are private documents. Saving a chapter, choosing a version for the outline
 and releasing that version are separate steps. None requires a discussion.
 
@@ -24,16 +25,20 @@ Find a discussion or review by title on each page and open its public reply coun
 
 ## Creator center
 
-Choose Studio from Create or the signed-in account menu. Guests return to `/studio` after sign-in.
-Overview shows up to three Books in native inventory order. Select a title for Book Studio, Chapter drafts
-for a manuscript’s saved chapters, or Manage books for Works. Discussion drafts offers the most recently
-saved eligible discussion opening on the loaded account page and New draft when the visit can create. The
-two reads settle and retry independently. The overview never reads
-manuscript bodies or device storage. A preparing draft list, sparse Book page or incomplete coverage cannot
-establish that the account has no work.
+Choose **Studio** from Create or the signed-in account menu to open `/studio`. Guests return to their
+chosen destination after sign-in. **New book** in Create leads straight to the private opening form
+at `/studio?books=new` after [author admission](works.md#hosted-author-inventory).
+
+Overview shows up to three Books in native inventory order. Select a title for Book Studio or **Manage books**
+for Works. Beside each original Book, **Chapter drafts** opens its private chapter list and **New chapter**
+starts a blank chapter. Discussion drafts offers the most recently saved eligible opening on the loaded
+account page and **New discussion draft** when the visit can create one.
+The two reads settle and retry independently. Overview reads neither manuscript bodies nor device storage.
+A preparing draft list, sparse Book page or incomplete coverage cannot establish that the account has no work.
 
 Shell hosts one workspace rail. On phones, the current section and the header open the same menu.
 Escape returns focus to the opener. A selection closes the menu and opens the named section.
+**My atlases** opens the current reader’s atlas list. Its plus button opens a new atlas when writing is available.
 Works uses `/studio?books=1` with the existing
 [owner inventory](works.md#hosted-author-inventory), exact Book destinations and bounded editing tools. Overview and Works show catalogue visibility.
 History pairs it with the original creation date and the presence of a release record. A release record can describe
@@ -43,7 +48,7 @@ a selected inventory row on demand. Closing it or changing pages retires its rea
 
 The Drafts section at `/studio?section=drafts` groups eligible account openings and explains device-only recovery separately.
 `/drafts` owns the full list, including replies and older pages. A resume link carries the Post ID to the
-existing exact reader. New draft at `/studio?section=create` opens the existing creation canvas after admission.
+existing exact reader. **New discussion draft** at `/studio?section=create` opens the discussion composer after admission.
 The writing workspace replaces the overview and supplies its own outline in the same Shell host. Its route
 links back to Overview and Works use the authoring departure guard, including during unresolved operations.
 

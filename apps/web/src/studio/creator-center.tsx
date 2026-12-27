@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Link } from '@tanstack/react-router';
 import {
   ArrowLeft,
+  ArrowRight,
   BookOpen,
   ChartNoAxesColumn,
   FilePenLine,
@@ -14,16 +15,19 @@ import {
 } from 'lucide-react';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { SidebarMenu, SidebarMenuItem } from '@rezics/ui/shadcn/sidebar';
+import { ActionBar } from '@rezics/ui/toolbar';
 import { atlasListHref, atlasNewHref, useAtlasSession } from '../atlas/api';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
 import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
 import { PageHeading } from '../shell/page-heading';
+import { ShellPathLink } from '../shell/path-link';
 import { WorkspaceSectionButton } from '../shell/workspace-section';
 import type { OwnDraftPageData } from '../threads';
 import { resumableDrafts } from './creator-drafts';
-import { workbenchCopy } from './workbench-copy';
+import { creatorEntryCopy } from './creator-entry-copy';
+import './creator-center.css';
 
 export type StudioSection = 'overview' | 'works' | 'drafts' | 'history';
 
@@ -31,28 +35,59 @@ function StudioAtlasLinks() {
   const { ready, reader, writable } = useAtlasSession();
   if (!ready || !reader) return null;
   return (
-    <>
-      <a className="ui-touch-target studio-skip min-h-10 gap-2 text-sm" href={atlasListHref({ scope: 'mine' })}>
-        <MapPinned aria-hidden="true" className="size-4" />
+    <SidebarMenuItem className="flex min-w-0 items-center">
+      <ShellPathLink
+        className={shellNavigationLinkClass}
+        href={atlasListHref({ scope: 'mine' })}
+        path="/atlases"
+        search={{ scope: 'mine' }}
+      >
+        <MapPinned aria-hidden="true" className="size-4 shrink-0" />
         {m.atlas_entry_mine()}
-      </a>
+      </ShellPathLink>
       {writable && (
-        <a className="ui-touch-target studio-skip min-h-10 gap-2 text-sm" href={atlasNewHref()}>
-          <Plus aria-hidden="true" className="size-4" />
-          {m.atlas_gallery_new()}
-        </a>
+        <ShellPathLink
+          className={buttonVariants({ variant: 'ghost', size: 'icon-sm', className: 'ui-touch-target ms-auto' })}
+          href={atlasNewHref()}
+          path="/atlases/new"
+          title={m.atlas_gallery_new()}
+          aria-label={m.atlas_gallery_new()}
+        >
+          <Plus aria-hidden="true" />
+        </ShellPathLink>
       )}
+    </SidebarMenuItem>
+  );
+}
+
+function sectionLabel(section: StudioSection) {
+  return {
+    overview: m.rw_studio_overview,
+    works: m.rw_studio_works,
+    drafts: m.nav_drafts,
+    history: m.rw_studio_history,
+  }[section]();
+}
+
+export function CreatorHeading({ section }: { section: StudioSection }) {
+  const current = sectionLabel(section);
+  return (
+    <>
+      <PageHeading>{section === 'overview' ? m.studio_title() : current}</PageHeading>
+      <WorkspaceSectionButton label={m.studio_title()} current={current} compact={section !== 'overview'} />
     </>
   );
 }
 
-export function CreatorCenter({ section, children }: { section: StudioSection; children: ReactNode }) {
-  const labels = {
-    overview: m.rw_studio_overview(),
-    works: m.rw_studio_works(),
-    drafts: m.nav_drafts(),
-    history: m.rw_studio_history(),
-  };
+export function CreatorCenter({
+  section,
+  creatingBook = false,
+  children,
+}: {
+  section: StudioSection;
+  creatingBook?: boolean;
+  children: ReactNode;
+}) {
   const destinations = [
     ['overview', LayoutDashboard, {}],
     ['works', BookOpen, { books: '1' }],
@@ -60,7 +95,7 @@ export function CreatorCenter({ section, children }: { section: StudioSection; c
     ['history', History, { section: 'history' }],
   ] as const;
   return (
-    <div className="mx-auto grid w-full min-w-0 max-w-4xl gap-5 px-1 py-3 wrap-anywhere sm:gap-8 sm:px-4 sm:py-6">
+    <div className="studio-creator mx-auto grid w-full min-w-0 max-w-4xl gap-6 px-1 py-3 wrap-anywhere sm:gap-8 sm:px-4 sm:py-6">
       <ShellContextNavigation workspace label={m.studio_title()}>
         <SidebarMenu>
           {destinations.map(([id, Icon, search]) => (
@@ -70,15 +105,16 @@ export function CreatorCenter({ section, children }: { section: StudioSection; c
                 to="/studio"
                 search={search}
                 activeOptions={{ exact: true }}
-                aria-current={section === id ? 'page' : undefined}
+                aria-current={!creatingBook && section === id ? 'page' : undefined}
                 className={shellNavigationLinkClass}
               >
                 <Icon aria-hidden="true" className="size-4 shrink-0" />
-                <span className="min-w-0 wrap-anywhere">{labels[id]}</span>
+                <span className="min-w-0 wrap-anywhere">{sectionLabel(id)}</span>
               </Link>
             </SidebarMenuItem>
           ))}
-          <SidebarMenuItem>
+          <StudioAtlasLinks />
+          <SidebarMenuItem className="mt-3 border-t border-sidebar-border pt-3">
             <Link preload={false} to="/studio/conversations" search={{}} className={shellNavigationLinkClass}>
               <MessagesSquare aria-hidden="true" className="size-4" />
               {m.conversation_title()}
@@ -104,18 +140,12 @@ export function CreatorCenter({ section, children }: { section: StudioSection; c
           </SidebarMenuItem>
         </SidebarMenu>
       </ShellContextNavigation>
-      <header className="studio-section-heading">
-        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-          <PageHeading>{section === 'overview' ? m.studio_title() : labels[section]}</PageHeading>
-          <WorkspaceSectionButton label={m.studio_title()} current={labels[section]} compact={section !== 'overview'} />
-        </div>
-      </header>
-      {children}
-      {section === 'overview' ? (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-5 gap-y-1 empty:hidden">
-          <StudioAtlasLinks />
-        </div>
+      {section === 'drafts' || section === 'history' ? (
+        <header className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <CreatorHeading section={section} />
+        </header>
       ) : null}
+      {children}
     </div>
   );
 }
@@ -133,38 +163,43 @@ export function CreatorDrafts({
   const drafts = resumableDrafts(page);
   const shown = overview ? drafts.slice(0, 1) : drafts;
   return (
-    <section aria-labelledby="studio-drafts-heading" className="grid min-w-0 gap-3">
-      <div className="studio-section-heading">
-        <h2 className="text-lg font-semibold" id="studio-drafts-heading">
-          {m.rw_studio_discussion_drafts()}
-        </h2>
+    <section aria-labelledby="studio-drafts-heading" className="grid min-w-0 gap-2">
+      <ActionBar
+        label={m.rw_studio_discussion_drafts()}
+        context={
+          <h2 className="text-lg font-semibold" id="studio-drafts-heading">
+            {m.rw_studio_discussion_drafts()}
+          </h2>
+        }
+      >
         {canCreate ? (
           <Link
             preload={false}
             to="/studio"
             search={{ section: 'create' }}
-            className={buttonVariants({ size: 'lg', className: 'ui-control-lg' })}
+            className={buttonVariants({ variant: overview ? 'outline' : 'default', className: 'ui-control' })}
           >
             <Plus aria-hidden="true" />
-            {workbenchCopy[locale].newDraft}
+            {creatorEntryCopy[locale].newDiscussion}
           </Link>
         ) : null}
-      </div>
+      </ActionBar>
       {page.state === 'preparing' ? <p role="status">{m.own_drafts_preparing()}</p> : null}
       {shown.length ? (
-        <ol className="min-w-0 divide-y">
+        <ol className="min-w-0 divide-y border-t">
           {shown.map((entry) => (
             <li key={entry.id}>
               <Link
                 preload={false}
                 to="/studio"
                 search={{ postId: entry.id }}
-                className="group flex min-w-0 flex-wrap items-center justify-between gap-3 border-t py-3 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring"
+                className="group flex min-w-0 items-center gap-3 py-3.5 hover:bg-muted/40 focus-visible:outline-2 focus-visible:outline-ring"
               >
-                <span className="grid min-w-0 flex-1 basis-48 gap-1">
-                  <span className="line-clamp-2 font-semibold wrap-anywhere">
+                <FilePenLine aria-hidden="true" className="size-5 shrink-0 text-muted-foreground" />
+                <span className="grid min-w-0 flex-1 gap-1">
+                  <bdi className="line-clamp-2 font-semibold wrap-anywhere group-hover:underline">
                     {entry.title?.trim() || m.own_drafts_no_title()}
-                  </span>
+                  </bdi>
                   <span className="text-sm text-muted-foreground">
                     {m.own_drafts_saved_at()}{' '}
                     <time dateTime={entry.savedAt}>
@@ -172,7 +207,8 @@ export function CreatorDrafts({
                     </time>
                   </span>
                 </span>
-                <span className="text-sm font-medium text-primary group-hover:underline">{m.rw_studio_resume()}</span>
+                <span className="sr-only sm:not-sr-only sm:text-sm sm:font-medium">{m.rw_studio_resume()}</span>
+                <ArrowRight aria-hidden="true" className="size-4 shrink-0" />
               </Link>
             </li>
           ))}
@@ -183,21 +219,10 @@ export function CreatorDrafts({
       {page.drafts.length > drafts.length && (!overview || !drafts.length) ? (
         <p className="text-sm text-muted-foreground">{m.studio_account_continue_drafts()}</p>
       ) : null}
-      <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        {overview && drafts.length > 1 ? (
-          <Link
-            preload={false}
-            className="ui-touch-target studio-skip min-h-10"
-            to="/studio"
-            search={{ section: 'drafts' }}
-          >
-            {m.studio_workspace_drafts()}
-          </Link>
-        ) : null}
-        <Link preload={false} className="ui-touch-target studio-skip min-h-10" to="/drafts">
-          {m.rw_studio_all_drafts()}
-        </Link>
-      </div>
+      <Link preload={false} className="studio-creator-more ui-touch-target" to="/drafts">
+        {m.rw_studio_all_drafts()}
+        <ArrowRight aria-hidden="true" className="size-4" />
+      </Link>
       {!overview ? (
         <div className="mt-3 grid gap-1 border-t pt-4">
           <h2 className="font-semibold">{m.own_drafts_browser_source()}</h2>

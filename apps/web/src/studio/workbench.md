@@ -13,7 +13,7 @@ Book chapters and Column drafts live in the main Shell sidebar through
 drawer, dismissal and focus restoration; Studio contributes one mounted navigation subtree, never a second aside,
 responsive disclosure or navigation column inside the content width. The center chooses between retained document,
 creation and Book organization canvases.
-On phones **Table of contents** opens that same workspace menu from the Book header. The rail or menu
+On phones, the current book title opens the Shell **Table of contents** menu. The rail or menu
 brings the current chapter into view when the document has one placement. A switch review identifies
 the selected destination by its displayed title. The source ID still determines which document opens.
 A private save leaves the reader version unchanged.
@@ -86,8 +86,9 @@ Publication, Book activation and producer authority keep their installed control
 
 ### The writing canvas
 
-The editable title leads the writing canvas. The toolbar reports save progress and offers Save, Preview or Write
-and the history toggle. It scrolls with the page on short screens. Book outline import follows the editor.
+The editable title leads the writing canvas. The document bar keeps the private save state beside
+**Preview** or **Write**, **Version history** and **Save draft**. Select a saved time to inspect its exact
+UTC value. The bar scrolls with the page on short screens. Book outline import follows the editor.
 Choosing Preview focuses the private reader. Escape from the reader or Write returns to the editor.
 When available, Publication opens and focuses the review area. It makes no selection or publication request.
 Chapters show their titles and inclusion choices. Their menus expose the exact revisions and digests.
@@ -165,7 +166,7 @@ The native first-save preview and the acknowledged-draft preview use `StudioDraf
 and working-state notice. Each caller admits its own snapshot and reader lifetime. The acknowledged-draft caller
 also supplies the exact saved provenance and pending-snapshot feedback.
 
-Version Browsing stories mount the installed Studio workbench for both Book and Column. Prepared history
+**Studio → Editor → Saved versions** mounts the Studio workbench for both Book and Column. Prepared history
 metadata opens the existing history canvas. The stories use supplied version and save responses and exercise
 the same toolbar, preview return and copy review as Studio.
 

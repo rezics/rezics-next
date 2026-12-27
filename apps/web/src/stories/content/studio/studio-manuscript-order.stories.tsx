@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { HandoffPage } from './studio-manuscript-handoff-fixture';
 
 const meta = {
-  title: 'Content/Studio/Chapter order',
+  title: 'Studio/Books/Share editing/Chapter order',
   id: 'pages-studio-manuscript-order',
   parameters: {
     layout: 'fullscreen',

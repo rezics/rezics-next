@@ -484,8 +484,8 @@ nativeTest(
       const target = { threadId, postId, revisionId, sha256 };
       await page.getByRole('link', { name: 'Works', exact: true }).click();
       const row = page.getByRole('listitem').filter({ has: page.getByRole('link', { name: book.title, exact: true }) });
-      await row.locator('summary').filter({ hasText: 'Organize' }).click();
-      await row.getByRole('link', { name: /Append a saved chapter.*Saved discussion opening/ }).click();
+      await row.getByRole('button', { name: `Organize ${book.title}`, exact: true }).click();
+      await page.getByRole('link', { name: 'Add a discussion draft as a chapter', exact: true }).click();
       await button(page, 'Open a saved account draft').click();
       const picker = page.getByRole('region', { name: 'Server-saved drafts', exact: true });
       const draft = button(picker, post.title);

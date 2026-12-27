@@ -283,7 +283,7 @@ const inShell: Decorator<{ scenario: Scenario }> = (Story) => (
 );
 
 const meta = {
-  title: 'Content/Studio/Native Drafts',
+  title: 'Studio/Drafts and articles/Saved drafts',
   id: 'studio-native-drafts',
   component: NativeDraftIllustration,
   args: { scenario: 'populated' },

@@ -1,4 +1,5 @@
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
+import { ToolbarButton } from '@rezics/ui/toolbar';
 import { Play, ChevronDown, GitBranch, RotateCcw } from 'lucide-react';
 import { createContext, lazy, Suspense, useContext, useState, type ReactNode, type RefObject } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -55,7 +56,7 @@ export function TryChoice({ markerId }: { markerId: string }) {
   );
 }
 
-export function TrialActions() {
+export function TrialActions({ compact = false }: { compact?: boolean }) {
   const trial = useContext(TrialContext);
   if (!trial) return null;
   const copy = trialMenuCopy(trial.locale);
@@ -72,11 +73,15 @@ export function TrialActions() {
       title={copy.menu}
       entries={entries}
       trigger={
-        <Button type="button" className="ui-control" variant="outline" disabled={trial.disabled}>
-          <Play aria-hidden />
-          {copy.menu}
-          <ChevronDown aria-hidden />
-        </Button>
+        compact ? (
+          <ToolbarButton label={copy.menu} icon={<Play />} disclosure compact disabled={trial.disabled} />
+        ) : (
+          <Button type="button" className="ui-control" variant="outline" disabled={trial.disabled}>
+            <Play aria-hidden />
+            {copy.menu}
+            <ChevronDown aria-hidden />
+          </Button>
+        )
       }
     />
   );

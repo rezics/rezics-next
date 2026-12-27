@@ -348,7 +348,7 @@ export function EditorTouchBar({
                 }
               : undefined
           }
-          onKeyDown={moveFocus}
+          onKeyDownCapture={moveFocus}
           onFocusCapture={() => onFocusChange(true)}
           onBlurCapture={(event) => {
             if (!event.relatedTarget || !event.currentTarget.contains(event.relatedTarget as Node))
@@ -382,9 +382,7 @@ export function EditorTouchBar({
             ) : null}
             {compact && blockCommands.length ? blockPicker('blocks') : null}
           </div>
-          {showInsert ? (
-            <div className="flex shrink-0 items-center border-s ps-1">{blockPicker('insert')}</div>
-          ) : null}
+          {showInsert ? <div className="flex shrink-0 items-center border-s ps-1">{blockPicker('insert')}</div> : null}
           {docked
             ? barControl(
                 'hideKeyboard',

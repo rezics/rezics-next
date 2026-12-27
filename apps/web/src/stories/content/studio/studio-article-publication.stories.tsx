@@ -222,7 +222,8 @@ function ArticlePublicationStory({ scenario }: { scenario: Scenario }) {
 }
 
 const meta = {
-  title: 'Content/Studio/Article Publication',
+  title: 'Studio/Drafts and articles/Publish an article',
+  id: 'content-studio-article-publication',
   component: ArticlePublicationStory,
   parameters: { layout: 'fullscreen' },
   args: { scenario: 'structured' },

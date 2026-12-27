@@ -7,6 +7,7 @@ import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
 import type { HostedOwnerInventory } from '../../../studio/hosted-contract';
 import { manuscriptCopy } from '../../../studio/manuscript-editor-copy';
+import { creatorEntryCopy } from '../../../studio/creator-entry-copy';
 import { workbenchCopy } from '../../../studio/workbench-copy';
 import { catalogueId, opening, prepareManuscript } from './studio-manuscript-fixture';
 import { PageStory } from '../../page';
@@ -37,6 +38,7 @@ function prepareStudio(
   return () => {
     const releaseManuscript = prepareManuscript(
       scenario === 'empty' || scenario === 'correction' ? scenario : 'returning-author',
+      { allowNewBook: scenario !== 'empty' },
     )();
     const previous = globalThis.fetch;
     let failed = false;
@@ -219,7 +221,7 @@ function StudioPage({ path = '/studio', fixture = complete }) {
 }
 
 const meta = {
-  title: 'Content/Studio/Studio Entry',
+  title: 'Studio/Home',
   id: 'pages-studio-entry',
   parameters: {
     layout: 'fullscreen',
@@ -236,21 +238,22 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Overview: Story = {
+  name: 'Studio home',
   render: () => <StudioPage />,
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const resume = await canvas.findByRole('link', { name: /How we mapped the winter shoreline/ });
     await expect(resume).toHaveAttribute('href', expect.stringContaining(`/studio?postId=${draft.id}`));
-    await expect(await canvas.findByRole('link', { name: titles[0]! })).toHaveAttribute(
-      'href',
-      expect.stringContaining(`catalogueId=${books.items[0]!.catalogueId}`),
-    );
-    const chapters = canvas.getByRole('link', { name: manuscriptCopy[getLocale()].chapters + ' — ' + opening.title });
-    await expect(chapters).toHaveAttribute(
-      'href',
-      expect.stringContaining(`catalogueId=${books.items[0]!.catalogueId}`),
-    );
+    const book = await canvas.findByRole('link', { name: opening.title });
+    const href = book.getAttribute('href');
+    await expect(href).toContain(`catalogueId=${catalogueId}`);
+    const copy = manuscriptCopy[getLocale()];
+    const chapters = canvas.getByRole('link', { name: copy.chapters + ' — ' + opening.title });
+    const chapter = canvas.getByRole('link', { name: copy.newChapter + ' — ' + opening.title });
+    await expect(chapters).toHaveAttribute('href', href + '&chapter=drafts');
+    await expect(chapter).toHaveAttribute('href', href + '&chapter=new');
+    await expect(canvas.getByRole('button', { name: copy.newBook })).toBeEnabled();
     await expect(canvas.queryByRole('form', { name: m.studio_account_create() })).not.toBeInTheDocument();
   },
 };
@@ -261,6 +264,7 @@ export const ReleasedBook: Story = {
 };
 
 export const ResumeChapter: Story = {
+  name: 'Resume a chapter',
   render: () => <StudioPage />,
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
@@ -291,7 +295,7 @@ export const ResumeChapter: Story = {
 };
 
 export const SectionMenu: Story = {
-  name: 'Reach Drafts from the creator workspace',
+  name: 'Open Drafts from Studio',
   render: () => <StudioPage />,
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
@@ -330,28 +334,33 @@ export const SectionMenu: Story = {
   },
 };
 
-export const Empty: Story = { render: () => <StudioPage fixture={empty} /> };
+export const Empty: Story = { name: 'No books or drafts', render: () => <StudioPage fixture={empty} /> };
 export const FirstBook: Story = {
   ...Empty,
+  name: 'Start a first book',
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const copy = manuscriptCopy[getLocale()];
     const start = await canvas.findByRole('button', { name: copy.newBook });
+    await expect(canvas.getByText(m.studio_workspace_private_help())).toBeVisible();
     start.focus();
     await userEvent.keyboard('{Enter}');
     const title = await canvas.findByRole('textbox', { name: copy.title });
     await waitFor(() => expect(title).toHaveFocus());
-    await expect(canvas.queryByText(m.studio_books_empty())).toBeNull();
     await expect(canvas.getByRole('button', { name: copy.create })).toBeDisabled();
     await userEvent.click(canvas.getByRole('button', { name: copy.close }));
     await waitFor(() => expect(canvas.getByRole('button', { name: copy.newBook })).toHaveFocus());
   },
 };
-export const Drafts: Story = { render: () => <StudioPage path="/studio?section=drafts" /> };
-export const Works: Story = { render: () => <StudioPage path="/studio?books=1" /> };
-export const PartialWorks: Story = { render: () => <StudioPage path="/studio?books=1" fixture={partial} /> };
+export const Drafts: Story = { name: 'Discussion drafts', render: () => <StudioPage path="/studio?section=drafts" /> };
+export const Works: Story = { name: 'My books', render: () => <StudioPage path="/studio?books=1" /> };
+export const PartialWorks: Story = {
+  name: 'Partial book list',
+  render: () => <StudioPage path="/studio?books=1" fixture={partial} />,
+};
 export const PublicationHistory: Story = {
+  name: 'Publication history',
   render: () => <StudioPage path="/studio?section=history" />,
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
@@ -370,6 +379,7 @@ export const PublicationHistory: Story = {
   },
 };
 export const DraftsUnavailable: Story = {
+  name: 'Retry loading drafts',
   render: () => <StudioPage fixture={draftsUnavailable} />,
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
@@ -388,10 +398,11 @@ export const DraftsUnavailable: Story = {
 
 export const NewDraft: Story = {
   ...Empty,
+  name: 'New discussion draft',
   tags: ['interaction'],
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const newDraft = await canvas.findByRole('link', { name: workbenchCopy[getLocale()].newDraft });
+    const newDraft = await canvas.findByRole('link', { name: creatorEntryCopy[getLocale()].newDiscussion });
     await expect(await canvas.findByRole('link', { name: m.studio_account_open_books() })).toBeVisible();
     await userEvent.click(newDraft);
     const composer = within(await canvas.findByRole('form', { name: m.studio_account_create() }));
@@ -406,6 +417,7 @@ export const NewDraft: Story = {
 };
 
 export const Unavailable: Story = {
+  name: 'Retry the book list',
   render: () => <StudioPage fixture={unavailable} />,
   tags: ['interaction'],
   play: async ({ canvasElement }) => {

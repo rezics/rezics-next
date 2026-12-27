@@ -263,7 +263,8 @@ function StoryFrame({ scenario }: { scenario: Scenario }) {
 }
 
 const meta = {
-  title: 'Content/Studio/Hosted Draft Points',
+  title: 'Studio/Books/Outline',
+  id: 'content-studio-hosted-draft-points',
   component: StoryFrame,
   parameters: {
     layout: 'fullscreen',
@@ -277,12 +278,15 @@ const meta = {
 } satisfies Meta<typeof StoryFrame>;
 export default meta;
 type Story = StoryObj<typeof meta>;
-export const AnchorVersionReview: Story = { args: { scenario: 'anchor-version-review' } };
+export const AnchorVersionReview: Story = {
+  name: 'Review a chapter and its position',
+  args: { scenario: 'anchor-version-review' },
+};
 export const StaleRecovery: Story = { args: { scenario: 'stale-recovery' } };
 export const AcknowledgedReadFailure: Story = { args: { scenario: 'acknowledged-read-failure' } };
 export const NextEditReady: Story = { args: { scenario: 'next-edit-ready' } };
 export const NextEditReadFailure: Story = { args: { scenario: 'next-edit-read-failure' } };
 
-export const MoveReview: Story = { args: { scenario: 'move-review' } };
+export const MoveReview: Story = { name: 'Move a chapter', args: { scenario: 'move-review' } };
 export const MoveStaleRecovery: Story = { args: { scenario: 'move-stale-recovery' } };
 export const MoveUncertainReplay: Story = { args: { scenario: 'move-uncertain-replay' } };

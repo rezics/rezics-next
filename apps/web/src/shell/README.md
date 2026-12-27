@@ -271,7 +271,8 @@ header while the server-rendered session is unknown.
 The header and phone Create menus use the same site navigation entries. The Library contribution
 supplies Create collection once. Global discussion always opens the Global composer with a verified Global
 list return, even inside a Realm. The local Realm composer stays with that Realm. A write session also offers
-the private discussion draft form alongside Studio for returning to books and drafts. These links never preload the composer or submit a command.
+[New book](../studio/works.md#hosted-author-inventory) and the private discussion draft form.
+Choose Studio to return to existing books and drafts. These links never preload a composer or submit a command.
 Guests choose a creation destination before sign-in. The localized form address, including its query,
 is the return target. The menu skips member-only actions and private operation checks for guests.
 The phone menu shows progress during session preparation and recovery when session preparation fails. A signed-in reader sees only actions admitted for that visit.

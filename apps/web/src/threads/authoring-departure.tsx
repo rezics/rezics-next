@@ -252,12 +252,15 @@ export function AuthoringDepartureProvider({
   navigationContext = defaultNavigationContext,
   onNavigationLeave,
   navigationMessages,
+  fallbackFocus,
   sessionBound = true,
 }: {
   children: ReactNode;
   navigationContext?: NavigationContext;
   onNavigationLeave?: () => void;
   navigationMessages?: NavigationMessages;
+  /** A transient navigation sheet may unmount its link before the user decides to stay. */
+  fallbackFocus?: (() => HTMLElement | null) | undefined;
   /** `subject` treats a same-account token refresh as the same session; `true` also binds the token. */
   sessionBound?: boolean | 'subject';
 }) {
@@ -353,7 +356,7 @@ export function AuthoringDepartureProvider({
           if (!open) navigation.stay();
         }}
       >
-        <DepartureDialog navigation={navigation} messages={navigationMessages} />
+        <DepartureDialog navigation={navigation} messages={navigationMessages} fallbackFocus={fallbackFocus} />
       </AlertDialog>
     </DepartureContext.Provider>
   );
@@ -383,9 +386,11 @@ function RouterDeparture({
 function DepartureDialog({
   navigation,
   messages,
+  fallbackFocus,
 }: {
   navigation: AuthoringDepartureState;
   messages?: NavigationMessages | undefined;
+  fallbackFocus?: (() => HTMLElement | null) | undefined;
 }) {
   const stayButton = useRef<HTMLButtonElement>(null);
   const discard = navigation.prompt?.kind === 'discard';
@@ -398,13 +403,13 @@ function DepartureDialog({
     <AlertDialogContent
       className="min-w-0 max-w-lg grid-cols-[minmax(0,1fr)] gap-6 p-5 text-start sm:max-w-xl sm:p-6"
       initialFocus={stayButton}
-      finalFocus={() =>
-        navigation.suppressFocusReturn
-          ? false
-          : navigation.returningFocus?.isConnected
-            ? navigation.returningFocus
-            : undefined
-      }
+      finalFocus={() => {
+        if (navigation.suppressFocusReturn) return false;
+        const opener = navigation.returningFocus;
+        if (opener?.isConnected && (opener !== document.body || !fallbackFocus)) return opener;
+        const fallback = fallbackFocus?.();
+        return fallback?.isConnected ? fallback : undefined;
+      }}
     >
       <AlertDialogHeader className="min-w-0 grid-cols-[minmax(0,1fr)] place-items-stretch gap-3 text-start sm:group-data-[size=default]/alert-dialog-content:place-items-stretch sm:group-data-[size=default]/alert-dialog-content:text-start">
         <AlertDialogTitle className="min-w-0 text-xl leading-snug [overflow-wrap:anywhere]">
@@ -460,17 +465,20 @@ export function AuthoringDepartureBoundary({
   sessionBound = true,
   navigationMessages,
   navigationContext,
+  fallbackFocus,
 }: {
   children: ReactNode;
   sessionBound?: boolean;
   navigationMessages?: NavigationMessages;
   navigationContext?: NavigationContext;
+  fallbackFocus?: (() => HTMLElement | null) | undefined;
 }) {
   return useContext(DepartureContext) ? (
     children
   ) : (
     <AuthoringDepartureProvider
       sessionBound={sessionBound}
+      fallbackFocus={fallbackFocus}
       {...(navigationContext ? { navigationContext } : {})}
       {...(navigationMessages ? { navigationMessages } : {})}
     >

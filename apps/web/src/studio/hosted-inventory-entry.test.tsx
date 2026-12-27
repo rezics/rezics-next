@@ -116,7 +116,7 @@ test('My Books opens the empty original workspace and returns with no discussion
       ),
     );
     const start = await waitFor(() => getByRole(host, 'button', { name: 'New book' }));
-    expect(host.textContent).toContain('You have no hosted books.');
+    expect(host.textContent).toContain('Drafts save privately.');
     await act(async () => start.click());
     const title = getByRole(host, 'textbox', { name: 'Book title' });
     const body = await waitFor(() => getByRole(host, 'textbox', { name: 'Opening text' }));

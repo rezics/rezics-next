@@ -15,7 +15,7 @@ import { installPostReadingDom } from './post-reading-dom';
 
 const dom = installPostReadingDom();
 const { createRoot } = await import('react-dom/client');
-const { getByRole, queryByRole } = await import('@testing-library/dom');
+const { findByRole, getByRole, queryByRole } = await import('@testing-library/dom');
 const { editionDocumentDigest } = await import('../src/content-editions/edition-model');
 const { HostedDraftPicker } = await import('../src/studio/hosted-draft-picker');
 const { HostedRootAppendVisit } = await import('../src/studio/hosted-root-append');
@@ -173,7 +173,7 @@ async function mount(f: Awaited<ReturnType<typeof fixture>>) {
   };
 }
 
-test('owned Book inventory offers append before any complete outline or document load', async () => {
+test('Organize carries the exact discussion-backed Book and viewer into append', async () => {
   const f = await fixture();
   const inventory = new HostedInventoryVisit(
     { listOwn: async () => ok({ ...f.owner, items: [f.owner.item], nextCursor: null }) },
@@ -187,16 +187,14 @@ test('owned Book inventory offers append before any complete outline or document
       await inventory.load();
       root.render(<HostedBookInventory visit={inventory} locale="en" />);
     });
-    const link = getByRole(host, 'link', { name: 'Append a saved chapter' }) as HTMLAnchorElement;
+    await act(async () => getByRole(host, 'button', { name: 'Organize Owned Book' }).click());
+    const link = (await findByRole(document.body, 'link', { name: 'Append a saved chapter' })) as HTMLAnchorElement;
     expect(Object.fromEntries(new URL(link.href).searchParams)).toEqual({
       catalogueId: id(1),
       ownerAccount: accountId,
       ownerEpoch: '2',
       append: '1',
     });
-    expect(f.native.readOutlineWindow).not.toHaveBeenCalled();
-    expect(f.reader.list).not.toHaveBeenCalled();
-    expect(f.readDocument).not.toHaveBeenCalled();
   } finally {
     await act(async () => root.unmount());
     inventory.dispose();

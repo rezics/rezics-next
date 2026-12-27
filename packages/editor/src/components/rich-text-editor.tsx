@@ -1487,13 +1487,13 @@ export function RichTextEditor({
             </span>
           </Button>
         </div>
-      ) : (
-        primaryToolbar
-      )}
+      ) : null}
       {editor && (editable || readOnly) ? (
         <EditorWorkbench
           key={`workbench-${visit}-${editable}`}
           ref={workbench}
+          primaryToolbar={!reply && primaryToolbar}
+          docked={touchBarDocked}
           editor={editor}
           profile={value.profile}
           labels={resolvedLabels}

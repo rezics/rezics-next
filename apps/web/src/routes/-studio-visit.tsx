@@ -1,8 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, type ParsedLocation, useRouter, useRouterState } from '@tanstack/react-router';
-import { BookOpen, LayoutDashboard, ListTree } from 'lucide-react';
-import { shellNavigationLinkClass } from '@rezics/ui/platform-bar';
-import { ShellContextNavigation } from '../shell/contextual-navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   CreatorCenter,
@@ -56,7 +53,7 @@ import { hostedReleaseTransport } from '../studio/hosted-release-preparation-act
 import { hostedReleaseActivationTransport } from '../studio/hosted-release-activation-actions';
 import { HostedBookImportEntry, HostedBookImportLink } from '../studio/hosted-import-entry';
 import { sameHostedViewer } from '../studio/hosted-contract';
-import { hostedBookAnchor, hostedOwnerBookHref, hostedOwnerBookSearch } from '../studio/hosted-inventory';
+import { hostedBookAnchor, hostedOwnerBookHref } from '../studio/hosted-inventory';
 import { HostedWithdrawalEntry } from '../studio/hosted-withdrawal-entry';
 import { StudioMessage, StudioPreparing } from './-studio-state';
 import type { StudioSearch } from './studio';
@@ -157,9 +154,10 @@ export default function StudioVisit({
     );
   if (section === 'editor' || section === 'create') return <StudioCanvas>{account}</StudioCanvas>;
   return (
-    <CreatorCenter section={section}>
+    <CreatorCenter section={section} creatingBook={search.books === 'new'}>
       {section !== 'drafts' ? (
         <StudioBooksVisit
+          startCreating={search.books === 'new'}
           source={source}
           accountId={accountId}
           cursor={search.cursor ?? null}
@@ -176,32 +174,19 @@ export default function StudioVisit({
 function StudioCanvas({
   children,
   returnBook,
-  bookSearch,
+  manuscript,
 }: {
-  bookSearch?: ReturnType<typeof hostedOwnerBookSearch>;
+  manuscript?: 'book' | 'chapter';
   children: React.ReactNode;
   returnBook?: { catalogueId: string; cursor: string | null };
 }) {
-  const linkClass = bookSearch ? shellNavigationLinkClass : 'inline-flex min-h-11 items-center hover:underline';
-  const navigation = (
+  const linkClass = 'inline-flex min-h-11 items-center hover:underline';
+  const navigation = !manuscript && (
     <nav
-      className={bookSearch ? 'grid gap-1' : 'flex flex-wrap items-center gap-x-5 text-sm text-muted-foreground'}
+      className="flex flex-wrap items-center gap-x-5 text-sm text-muted-foreground"
       aria-label={m.studio_account_sections()}
     >
-      {bookSearch ? (
-        <Link
-          className={linkClass}
-          activeOptions={{ exact: true }}
-          to="/studio"
-          preload={false}
-          search={{ ...bookSearch, ...(returnBook?.cursor ? { cursor: returnBook.cursor } : {}) }}
-        >
-          <ListTree aria-hidden="true" className="size-4 shrink-0" />
-          {m.studio_book_outline_heading()}
-        </Link>
-      ) : null}
       <Link preload={false} activeOptions={{ exact: true }} className={linkClass} to="/studio" search={{}}>
-        {bookSearch ? <LayoutDashboard aria-hidden="true" className="size-4 shrink-0" /> : null}
         {m.rw_studio_overview()}
       </Link>
       <Link
@@ -212,7 +197,6 @@ function StudioCanvas({
         preload={false}
         hashScrollIntoView={false}
       >
-        {bookSearch ? <BookOpen aria-hidden="true" className="size-4 shrink-0" /> : null}
         {m.rw_studio_works()}
       </Link>
     </nav>
@@ -220,24 +204,19 @@ function StudioCanvas({
   return (
     <div
       className={
-        bookSearch
-          ? 'studio-chapter-desk mx-auto w-full max-w-3xl px-1 pb-6'
+        manuscript === 'chapter'
+          ? 'mx-auto w-full max-w-3xl px-1 pb-6 sm:px-4'
           : 'mx-auto w-full max-w-screen-2xl px-1 pb-6 sm:px-4'
       }
     >
-      {bookSearch ? (
-        <ShellContextNavigation workspace label={m.studio_title()}>
-          {navigation}
-        </ShellContextNavigation>
-      ) : (
-        navigation
-      )}
+      {navigation}
       {children}
     </div>
   );
 }
 
 function StudioBooksVisit({
+  startCreating,
   section,
   csrfToken,
   source,
@@ -245,6 +224,7 @@ function StudioBooksVisit({
   cursor,
   locale,
 }: {
+  startCreating: boolean;
   section: Exclude<StudioSection, 'drafts'>;
   csrfToken: string | null;
   source: HistoricalReaderSource | null;
@@ -265,10 +245,17 @@ function StudioBooksVisit({
   }, [source, accountId, cursor]);
   return visit ? (
     <HostedBookInventory
+      startCreating={startCreating}
       visit={visit}
       createBook={(viewer) =>
         csrfToken ? (
-          <ManuscriptCreateBook viewer={viewer} source={visit.source} csrfToken={csrfToken} locale={locale} />
+          <ManuscriptCreateBook
+            startCreating={startCreating}
+            viewer={viewer}
+            source={visit.source}
+            csrfToken={csrfToken}
+            locale={locale}
+          />
         ) : null
       }
       locale={locale}
@@ -805,7 +792,7 @@ function BookStudioVisit({
   }
   if (manuscript && chapterTask) {
     return (
-      <StudioCanvas returnBook={returnBook} bookSearch={hostedOwnerBookSearch(opened.item, opened.viewer)}>
+      <StudioCanvas manuscript="chapter">
         <ManuscriptBookTools {...manuscript} bookHref={bookHref} initial={chapterTask} />
       </StudioCanvas>
     );
@@ -813,7 +800,7 @@ function BookStudioVisit({
   if (manuscript && chapter && outlineRevision && result?.ok) {
     const { input, port } = result.value;
     return (
-      <StudioCanvas returnBook={returnBook} bookSearch={hostedOwnerBookSearch(opened.item, opened.viewer)}>
+      <StudioCanvas manuscript="chapter">
         <ManuscriptOutlineEditor
           {...manuscript}
           bookHref={bookHref}
@@ -826,7 +813,7 @@ function BookStudioVisit({
     );
   }
   return (
-    <StudioCanvas returnBook={returnBook}>
+    <StudioCanvas returnBook={returnBook} {...(manuscript && result?.ok ? { manuscript: 'book' } : {})}>
       {manuscript && !outlineRevision ? (
         <ManuscriptBookTools
           {...manuscript}

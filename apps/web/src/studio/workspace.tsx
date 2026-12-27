@@ -13,7 +13,11 @@ import {
 } from 'react';
 import type { DocumentNode, DocumentSnapshot } from '@rezics/document';
 import { PreferredRichTextEditor as RichTextEditor } from '../editor/preferred-rich-text-editor';
+import { ActivityTime } from '@rezics/ui/relative-time';
 import { Button } from '@rezics/ui/shadcn/button';
+import { ActionBar, ToolbarButton } from '@rezics/ui/toolbar';
+import { cn } from '@rezics/ui/utils';
+import { Eye, History, PenLine, X } from 'lucide-react';
 import { WritingTitle, ScrolledTitle } from './writing-title';
 import { Input } from '@rezics/ui/shadcn/input';
 import { PostReadingBody } from '../threads/post-reading-body';
@@ -263,7 +267,15 @@ function StudioWorkbenchVisit({
     (canvas === 'document' && selected && state.operation === 'save') ||
     (creatingNative && state.operation === 'native-create');
   const bookDocument = input.profile.kind === 'book' && canvas === 'document' && selected;
+  const postBook = Boolean(bookDocument && !manuscriptHref);
   const readOnlyDocument = Boolean((bookDocument || publishedDiscussion) && !selected?.source.permissions.edit);
+  const viewButtonClass = postBook ? 'max-sm:min-h-11 max-sm:min-w-11' : 'ui-control rounded-4xl px-3';
+  const previewAction =
+    view === 'preview'
+      ? readOnlyDocument
+        ? m.studio_workspace_preview_close({}, options)
+        : m.studio_workspace_write({}, options)
+      : m.studio_workspace_preview({}, options);
   const publishingUnavailable = !input.canPublish || Boolean(input.publicationUnavailableReason);
   const showPublishingLimit = bookDocument && !chapterOnly && publishingUnavailable;
   const publishingLimit = input.publicationUnavailableReason ?? m.studio_release_unavailable({}, options);
@@ -777,12 +789,17 @@ function StudioWorkbenchVisit({
           discussion || manuscriptHref
             ? 'flex flex-wrap items-center justify-between gap-2'
             : bookDocument
-              ? 'studio-header studio-book-header'
+              ? 'studio-header studio-book-header max-md:pb-1!'
               : 'studio-header'
         }
       >
-        <div className={manuscriptHref ? 'hidden' : discussion ? 'sr-only' : 'studio-work-heading'}>
-          <p className={state.structure ? 'studio-eyebrow hidden md:block' : 'studio-eyebrow'}>
+        <div
+          className={cn(
+            manuscriptHref ? 'hidden' : discussion ? 'sr-only' : 'studio-work-heading',
+            postBook && 'max-md:basis-32!',
+          )}
+        >
+          <p className={postBook ? 'sr-only' : state.structure ? 'studio-eyebrow hidden md:block' : 'studio-eyebrow'}>
             {input.profile.kind === 'book'
               ? m.studio_workspace_book_profile({}, options)
               : input.profile.seriesTitle
@@ -791,14 +808,21 @@ function StudioWorkbenchVisit({
                   ? m.own_drafts_discussion({}, options)
                   : m.studio_workspace_articles({}, options)}
           </p>
-          <h1>{workTitle}</h1>
+          {postBook && state.structure ? (
+            <div className="group/book">
+              <h1 className="max-md:group-has-[button]/book:sr-only">{workTitle}</h1>
+              <WorkspaceSectionButton label={m.studio_book_outline_heading({}, options)} current={workTitle} />
+            </div>
+          ) : (
+            <h1>{workTitle}</h1>
+          )}
           {input.profile.kind === 'articles' && input.profile.seriesTitle ? (
             <p className="studio-help">{input.profile.seriesTitle}</p>
           ) : null}
         </div>
         {discussion ? <span className="font-semibold">{m.own_drafts_discussion({}, options)}</span> : null}
         <div className="studio-header-actions">
-          {state.structure ? (
+          {state.structure && !postBook ? (
             <WorkspaceSectionButton label={m.studio_book_outline_heading({}, options)} current={workTitle} compact />
           ) : null}
           {input.canCreateDraft && canvas !== 'create' ? (
@@ -852,7 +876,7 @@ function StudioWorkbenchVisit({
         </div>
       </header>
       {showPublishingLimit ? (
-        <p className="studio-help mb-3" role="status">
+        <p className={postBook ? 'studio-help mb-2' : 'studio-help mb-3'} role="status">
           {selected?.source.permissions.edit ? <>{m.studio_book_draft_effect({}, options)} </> : null}
           <span>{publishingLimit}</span>
         </p>
@@ -860,7 +884,10 @@ function StudioWorkbenchVisit({
       <div className="studio-status" aria-live="polite" aria-atomic="true">
         {!localProgress &&
         (state.busy ||
-          (state.result !== 'article-published' && !(chapterLanguageOwner && state.published) && state.message)) ? (
+          (state.result !== 'article-published' &&
+            !(postBook && state.result === 'saved') &&
+            !(chapterLanguageOwner && state.published) &&
+            state.message)) ? (
           <p role="status">{state.busy || state.message}</p>
         ) : null}
         {state.issue &&
@@ -1128,7 +1155,7 @@ function StudioWorkbenchVisit({
         ) : null}
         <div
           id={`${id}-document`}
-          className="studio-document"
+          className={postBook ? 'studio-document gap-2!' : 'studio-document'}
           hidden={canvas !== 'document'}
           inert={canvas !== 'document'}
           tabIndex={-1}
@@ -1161,11 +1188,17 @@ function StudioWorkbenchVisit({
                   : null
               }
             >
-              <div className="studio-document-toolbar has-[h2:focus-visible]:outline-2 has-[h2:focus-visible]:outline-ring">
+              <ActionBar
+                label={documentTitle}
+                className={cn(
+                  'studio-document-toolbar has-[h2:focus-visible]:outline-2 has-[h2:focus-visible]:outline-ring',
+                  postBook && 'py-1!',
+                )}
+              >
                 {view === 'write' && !historyOpen && !readOnlyDocument ? (
                   <ScrolledTitle key={postId} canvas={writingCanvas} title={selected.title} />
                 ) : null}
-                <div className="min-w-0 flex-1">
+                <div className={postBook ? 'min-w-0 flex-[1_0_6rem]' : 'min-w-0 flex-1'}>
                   <h2 ref={editorHeading} tabIndex={-1} className={historyOpen ? 'studio-toolbar-current' : 'sr-only'}>
                     {documentTitle}
                   </h2>
@@ -1173,36 +1206,50 @@ function StudioWorkbenchVisit({
                     <p role="status">{m.studio_workspace_readonly({}, options)}</p>
                   ) : null}
                   <p className="studio-help" role="status">
-                    {state.operation === 'save'
-                      ? m.studio_workspace_saving({}, options)
-                      : selected.conflicted
-                        ? conflictCopy.retained
-                        : unresolved && state.issue
-                          ? workspaceFailureMessage(state.issue.kind, locale)
-                          : selected.invalid
-                            ? m.studio_workspace_snapshot_error({}, options)
-                            : selected.uploading
-                              ? m.studio_workspace_upload_pending({}, options)
-                              : selected.snapshotPending
-                                ? m.studio_workspace_snapshot_pending({}, options)
-                                : selected.dirty
-                                  ? m.studio_workspace_unsaved({}, options)
-                                  : publishedDiscussion
-                                    ? m.studio_workspace_published_document({}, options)
-                                    : m.studio_workspace_saved_at(
-                                        { savedAt: fullDateTime(selected.source.revision.savedAt, locale) },
-                                        options,
-                                      )}
+                    {state.operation === 'save' ? (
+                      m.studio_workspace_saving({}, options)
+                    ) : selected.conflicted ? (
+                      conflictCopy.retained
+                    ) : unresolved && state.issue ? (
+                      workspaceFailureMessage(state.issue.kind, locale)
+                    ) : selected.invalid ? (
+                      m.studio_workspace_snapshot_error({}, options)
+                    ) : selected.uploading ? (
+                      m.studio_workspace_upload_pending({}, options)
+                    ) : selected.snapshotPending ? (
+                      m.studio_workspace_snapshot_pending({}, options)
+                    ) : selected.dirty ? (
+                      m.studio_workspace_unsaved({}, options)
+                    ) : publishedDiscussion ? (
+                      m.studio_workspace_published_document({}, options)
+                    ) : postBook ? (
+                      <span className="max-sm:text-xs">
+                        {m.studio_workspace_saved({}, options)}{' '}
+                        <ActivityTime value={selected.source.revision.savedAt} locale={locale} inspect />
+                      </span>
+                    ) : (
+                      m.studio_workspace_saved_at(
+                        { savedAt: fullDateTime(selected.source.revision.savedAt, locale) },
+                        options,
+                      )
+                    )}
                   </p>
                 </div>
-                <div className="studio-toolbar-actions">
-                  <div className="studio-action-row" role="group" aria-label={m.studio_workspace_views({}, options)}>
+                <div className={postBook ? 'flex min-w-0 flex-wrap items-center gap-1' : 'studio-toolbar-actions'}>
+                  <div
+                    role="group"
+                    className={postBook ? 'flex min-w-0 flex-wrap items-center gap-1' : 'studio-action-row'}
+                    aria-label={m.studio_workspace_views({}, options)}
+                  >
                     {!historyOpen ? (
-                      <Button
-                        className="ui-control"
+                      <ToolbarButton
+                        className={viewButtonClass}
+                        icon={!postBook ? null : view === 'write' ? <Eye /> : readOnlyDocument ? <X /> : <PenLine />}
+                        compact={postBook}
+                        label={previewAction}
                         key="preview"
                         type="button"
-                        variant="outline"
+                        variant={postBook ? 'ghost' : 'outline'}
                         aria-controls={`${id}-canvas`}
                         disabled={view === 'write' && Boolean(selected.snapshotPending || selected.uploading)}
                         onClick={() => {
@@ -1210,17 +1257,14 @@ function StudioWorkbenchVisit({
                           focusPreview.current = true;
                           setView('preview');
                         }}
-                      >
-                        {view === 'preview'
-                          ? readOnlyDocument
-                            ? m.studio_workspace_preview_close({}, options)
-                            : m.studio_workspace_write({}, options)
-                          : m.studio_workspace_preview({}, options)}
-                      </Button>
+                      />
                     ) : null}
                     {!historyOpen && view === 'write' ? <TrialActions /> : null}
-                    <Button
-                      className="ui-control"
+                    <ToolbarButton
+                      className={viewButtonClass}
+                      icon={!postBook ? null : historyOpen ? <X /> : <History />}
+                      compact={postBook}
+                      label={historyOpen ? copy.closeHistory : m.studio_workspace_versions({}, options)}
                       key="history"
                       type="button"
                       variant="ghost"
@@ -1232,9 +1276,7 @@ function StudioWorkbenchVisit({
                           ? closeHistory()
                           : showHistory(event.detail === 0 && document.activeElement === event.currentTarget)
                       }
-                    >
-                      {historyOpen ? copy.closeHistory : m.studio_workspace_versions({}, options)}
-                    </Button>
+                    />
                   </div>
                   {conflictKey ? (
                     <Button
@@ -1270,7 +1312,7 @@ function StudioWorkbenchVisit({
                     </Button>
                   ) : null}
                 </div>
-              </div>
+              </ActionBar>
               {conflictOpen ? (
                 <StudioRevisionConflict
                   key={conflictKey}
@@ -1289,7 +1331,9 @@ function StudioWorkbenchVisit({
                 hidden={view !== 'write' || historyOpen}
                 onBlurCapture={(event) => authoringSelection.remember(event.target)}
                 aria-label={m.studio_workspace_write_region({}, options)}
-                className="studio-writing-canvas studio-stack"
+                className={
+                  postBook ? 'studio-writing-canvas studio-stack gap-2!' : 'studio-writing-canvas studio-stack'
+                }
               >
                 {readOnlyDocument ? (
                   <p ref={readOnlyTitle} tabIndex={-1} className="text-xl font-semibold">

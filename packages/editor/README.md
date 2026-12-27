@@ -92,7 +92,9 @@ Run `bun run storybook` to use the existing shared UI Storybook on port 6007. Fo
 The [Editor overview](https://storybook.rezics.com/ui/?path=/story/editor-overview--catalogue) links concrete
 writing, reading and preferences examples. Open `Editor/Writing/Rich Text Editor` for the component.
 In `Editor/Writing/Presets`, try Writing, Knowledge, Compact or Read-only. Narrow Notes puts the notes
-in a small column. New Reply starts empty. Custom bold shortcut binds Bold to Ctrl/Cmd+Shift+9 and
+in a small column with **Find and replace** and **Bold** pinned. Use Tab to move between pinned
+commands and Escape to return to the note. **More tools** opens the other utilities in a narrow pane.
+New Reply starts empty. Custom bold shortcut binds Bold to Ctrl/Cmd+Shift+9 and
 disables the Italic shortcut. Save draft and Ctrl/Cmd+S keep a snapshot for this visit only.
 
 In [Block Markdown](https://storybook.rezics.com/ui/?path=/story/editor-writing-block-markdown--field-notes),

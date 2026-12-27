@@ -21,6 +21,7 @@ import {
   type HostedOutlineWindowPage,
   type HostedOwnerBook,
   type HostedOwnerBinding,
+  type HostedOwnerInventory,
 } from '../../../studio/hosted-contract';
 import { sealedStageLocator } from '../../../studio/hosted-release-preparation-locator';
 import { manuscriptNative } from '../../../studio/manuscript-actions';
@@ -45,7 +46,8 @@ const binding: HostedOwnerBinding = {
   viewer: author,
   scope: { kind: 'all-homes', route: 0, crossHome: 'complete' },
 };
-export const catalogueId = id(71);
+const bookId = (offset: number) => id(71 + offset);
+export const catalogueId = bookId(0);
 export const bookPath = `/studio?catalogueId=${catalogueId}&ownerAccount=${author.accountId}&ownerEpoch=${author.authnEpoch}`;
 export const opening = {
   title: 'The Last Ferry',
@@ -57,13 +59,12 @@ export const chapter = {
 };
 
 const inventory = `/v1/accounts/${author.accountId}/hostedCatalogues`;
-const catalogue = `/v1/hostedCatalogues/${catalogueId}`;
+const cataloguePath = (book: string) => `/v1/hostedCatalogues/${book}`;
 const manuscripts = '/v1/manuscripts';
-const documents = `${manuscripts}/${catalogueId}/documents`;
 const date = '2026-11-02T17:10:00Z';
 const missing = () => Response.json({}, { status: 404 });
 const stale = () => Response.json({}, { status: 412 });
-const target = ({ documentId, revisionId, sha256 }: ManuscriptView): ManuscriptReceipt => ({
+const target = ({ catalogueId, documentId, revisionId, sha256 }: ManuscriptView): ManuscriptReceipt => ({
   catalogueId,
   documentId,
   revisionId,
@@ -101,8 +102,11 @@ type Scenario =
   | 'changed-outline';
 
 /** One original book, bounded pages and separate document and outline revisions per visit. */
-async function manuscriptResponses(scenario: Scenario) {
-  let sequence = 100;
+async function manuscriptResponses(scenario: Scenario, offset = 0) {
+  const catalogueId = bookId(offset);
+  const catalogue = cataloguePath(catalogueId);
+  const documents = `${manuscripts}/${catalogueId}/documents`;
+  let sequence = 100 + offset;
   const review = scenario === 'trial-review';
   const problems = scenario === 'trial-problems';
   let interruptedQuay = problems;
@@ -114,7 +118,7 @@ async function manuscriptResponses(scenario: Scenario) {
   const released = scenario === 'release' || scenario === 'serial' || renamed;
   const gamebook = scenario === 'gamebook' || scenario === 'repeated-entry';
   const correction = scenario === 'correction' || scenario === 'replaced' || gamebook;
-  let headRevisionId = id(72);
+  let headRevisionId = id(72 + offset);
   let concurrentEdit = scenario === 'conflict';
   let advanceFirstSave = scenario === 'first-save-changed';
   let interruptedPreview = scenario === 'conflict';
@@ -179,6 +183,24 @@ async function manuscriptResponses(scenario: Scenario) {
     }
   }
 
+  if (scenario === 'placed') {
+    await save(id(73), {
+      title: chapter.title,
+      body: fromPlainText(
+        [
+          chapter.text,
+          'The paper was still warm. Each ticket bore the little blue heron of the ferry company, its long legs running right off the edge.',
+          '“You’ll miss her,” said a voice behind me.',
+          'Mara was standing on the landing with her bicycle. She had tied a yellow scarf around the handlebars, the way she used to on school mornings so I could pick her out in the crowd.',
+          'I held out the tickets. “They took the boat away in September.”',
+          'She nodded. Across the water, one by one, the windows of the waiting room came alight.',
+        ].join('\n'),
+        'blocks',
+      ),
+      licence: 'LicenseRef-rezics-terms',
+      subjectIds: [],
+    });
+  }
   if (scenario === 'placed' || released || correction || scenario === 'endings') {
     items.push({
       kind: 'chapter',
@@ -189,6 +211,49 @@ async function manuscriptResponses(scenario: Scenario) {
       title: chapter.title,
       target: target(versions.get(id(73))![0]!),
     });
+  }
+
+  if (scenario === 'placed') {
+    const chapters = [
+      'The landing lamps',
+      'Across the strait',
+      'Low tide',
+      'The night watch',
+      'The sound of oars',
+      'A letter for Mara',
+      'First light',
+      'The other bank',
+      'A winter timetable',
+      'The island road',
+      'Missing passengers',
+      'The night watch',
+      'Salt on the windows',
+      'The old pier',
+      'Weather report',
+      'The blue heron',
+      'Someone at the gate',
+      'On the water',
+      'A bell in the fog',
+      'The return ticket',
+    ];
+    for (const [index, title] of chapters.entries()) {
+      const documentId = id(300 + index);
+      await save(documentId, {
+        title,
+        body: fromPlainText(`Crossing ${index + 2}. I wrote “${title}” at the top of a fresh page.`, 'blocks'),
+        licence: 'LicenseRef-rezics-terms',
+        subjectIds: [],
+      });
+      items.push({
+        kind: 'chapter',
+        availability: 'available',
+        occurrenceId: id(500 + index),
+        parentId: null,
+        position: items.length,
+        title,
+        target: target(versions.get(documentId)![0]!),
+      });
+    }
   }
 
   if (bilingual) {
@@ -669,7 +734,11 @@ async function manuscriptResponses(scenario: Scenario) {
         },
       });
     }
-    if (scenario === 'serial' && method === 'GET' && (pathname === documents || pathname === catalogue + '/outline')) {
+    if (
+      (scenario === 'serial' || scenario === 'placed') &&
+      method === 'GET' &&
+      (pathname === documents || pathname === catalogue + '/outline')
+    ) {
       const start = Number(searchParams.get('cursor'));
       if (!Number.isSafeInteger(start) || start < 0 || start % 20) return missing();
       const end = start + 20;
@@ -677,7 +746,7 @@ async function manuscriptResponses(scenario: Scenario) {
         const rows = [...versions.values()]
           .map(([view]) => view!)
           .filter((row) => row.documentId !== catalogueId)
-          .reverse();
+          .sort((a, b) => b.revisionId.localeCompare(a.revisionId));
         return page(rows.slice(start, end), end < rows.length ? String(end) : null);
       }
       const revisionId = searchParams.get('revisionId');
@@ -852,7 +921,7 @@ async function manuscriptResponses(scenario: Scenario) {
         !versions.get(pinned.documentId)?.some((view) => sameHostedTarget(view, pinned))
       )
         return stale();
-      if (items.length >= 20) return missing();
+      if (items.length >= 20 && scenario !== 'placed') return missing();
       items.push({
         kind: 'chapter',
         availability: 'available',
@@ -869,7 +938,7 @@ async function manuscriptResponses(scenario: Scenario) {
     if (pathname === documents) {
       if (method === 'GET')
         return page([...versions.entries()].filter(([key]) => key !== catalogueId).map(([, history]) => history[0]!));
-      if (method === 'POST' && (scenario === 'returning-author' || versions.size <= 20)) {
+      if (method === 'POST' && (scenario === 'returning-author' || scenario === 'placed' || versions.size <= 20)) {
         const draft = v.parse(manuscriptInput, await request.json());
         const documentId = id(++sequence);
         const receipt = await save(documentId, draft);
@@ -940,9 +1009,15 @@ async function manuscriptResponses(scenario: Scenario) {
   };
 }
 
-export function prepareManuscript(scenario: Scenario) {
+export function prepareManuscript(scenario: Scenario, { allowNewBook = false } = {}) {
   return () => {
     const respond = manuscriptResponses(scenario);
+    // A returning writer can start a separate book without replacing the original or its chapters.
+    const offset = 10_000;
+    const additional = allowNewBook ? manuscriptResponses('empty', offset) : null;
+    const newId = bookId(offset);
+    const prefixes = [inventory, cataloguePath(catalogueId), manuscripts];
+    if (additional) prefixes.push(cataloguePath(newId));
     let unavailable = true;
     const previous = globalThis.fetch;
     const recorded = new Proxy(previous, {
@@ -961,11 +1036,27 @@ export function prepareManuscript(scenario: Scenario) {
             });
           }
         }
-        if (
-          url.origin === storyKernelOrigin &&
-          [inventory, catalogue, manuscripts].some((prefix) => url.pathname.startsWith(prefix))
-        ) {
-          return (await respond)(new Request(input, init));
+        if (url.origin === storyKernelOrigin && prefixes.some((prefix) => url.pathname.startsWith(prefix))) {
+          const request = new Request(input, init);
+          const { pathname } = url;
+          const next = await additional;
+          if (
+            next &&
+            ((request.method === 'POST' && pathname === manuscripts) ||
+              pathname === `${inventory}/${newId}` ||
+              pathname.startsWith(`${manuscripts}/${newId}/`) ||
+              pathname.startsWith(cataloguePath(newId)))
+          ) {
+            return next(request);
+          }
+          const current = await respond;
+          const response = await current(request);
+          if (!next || !response.ok || request.method !== 'GET' || pathname !== inventory) return response;
+          const inventoryResponse = await next(request);
+          const extra = (await inventoryResponse.json()) as HostedOwnerInventory;
+          if (!extra.items.length) return response;
+          const page = (await response.json()) as HostedOwnerInventory;
+          return Response.json({ ...page, items: [...extra.items, ...page.items] });
         }
         return fetch(input, init);
       },

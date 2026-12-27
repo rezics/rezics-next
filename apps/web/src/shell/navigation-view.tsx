@@ -314,7 +314,11 @@ function TemplateNavigation({
   return children(entry);
 }
 
-function StudioDraftEntry({ children }: { children: ReactNode }) {
+function studioCreation(id: string) {
+  return id === 'shell.studio-draft' || id === 'shell.studio-book';
+}
+
+function StudioCreationEntry({ children }: { children: ReactNode }) {
   const session = useSession();
   return session.state === 'signed-in' && session.csrfToken ? children : null;
 }
@@ -326,7 +330,7 @@ function NavigationEntry({
   entry: ResolvedNavigationEntry;
   children: (entry: ResolvedNavigationEntry) => ReactNode;
 }) {
-  if (entry.id === 'shell.studio-draft') return <StudioDraftEntry>{children(entry)}</StudioDraftEntry>;
+  if (studioCreation(entry.id)) return <StudioCreationEntry>{children(entry)}</StudioCreationEntry>;
   if (entry.id === 'templates.gallery' || entry.id === 'templates.create')
     return <TemplateNavigation entry={entry}>{children}</TemplateNavigation>;
   return entry.operation ? <OperationEntry entry={entry}>{children}</OperationEntry> : children(entry);
@@ -371,10 +375,10 @@ export function NavigationLink({
       </span>
     );
   }
-  // These two creation routes use fixed, single-valued query contracts. Other
+  // These creation routes use fixed, single-valued query contracts. Other
   // contributed addresses keep their exact native query and fragment.
   const query =
-    entry.id === 'shell.studio-draft' || entry.id === 'templates.create'
+    studioCreation(entry.id) || entry.id === 'templates.create'
       ? Object.fromEntries(new URLSearchParams(entry.path.split('?')[1]))
       : search;
   const path = query ? (entry.path.split('?')[0] as `/${string}`) : entry.path;

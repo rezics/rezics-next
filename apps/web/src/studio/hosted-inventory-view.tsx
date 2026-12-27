@@ -1,16 +1,29 @@
 import { identityPeers } from '@rezics/ui/short-identifier';
+import { useRouter } from '@tanstack/react-router';
 import { ResourceIdentifier } from '../resource-identifier';
 import { useLayoutEffect, useMemo, useRef, useSyncExternalStore, type MouseEvent, type ReactNode } from 'react';
-import { ArrowRight, BookOpen, ChevronRight } from 'lucide-react';
+import {
+  ArrowRight,
+  BookOpen,
+  ChartNoAxesColumn,
+  ChevronRight,
+  Ellipsis,
+  FilePlus2,
+  ListTree,
+  Plus,
+  UserPen,
+} from 'lucide-react';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { Menu } from '@rezics/ui/menu';
+import { ActionBar } from '@rezics/ui/toolbar';
 import { Skeleton } from '@rezics/ui/shadcn/skeleton';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { ShellPathLink } from '../shell/path-link';
 import { hostedOpeningHref } from '../books/reader/address';
 import { m } from '../paraglide/messages.js';
 import { localizeHref, type Locale } from '../paraglide/runtime.js';
-import type { StudioSection } from './creator-center';
+import { CreatorHeading, type StudioSection } from './creator-center';
+import { creatorEntryCopy } from './creator-entry-copy';
 import {
   hostedOpeningVisibility,
   type HostedBookNative,
@@ -34,14 +47,121 @@ const bookActionClass =
 
 type InventoryProps = {
   visit: HostedInventoryVisit;
+  startCreating?: boolean;
   createBook?: (viewer: HostedOwnerViewer) => ReactNode;
   locale: Locale;
   section?: Exclude<StudioSection, 'drafts'>;
   historyNative?: Pick<HostedBookNative, 'listHistory'>;
 };
 
+/** These native links preserve the selected Works row before leaving the inventory. */
+function BookActions({
+  book,
+  viewer,
+  locale,
+  label,
+  canWrite,
+  onFollow,
+}: {
+  book: HostedOwnerBook;
+  viewer: HostedOwnerViewer;
+  locale: Locale;
+  label: string;
+  canWrite: boolean;
+  onFollow: (event: MouseEvent<HTMLAnchorElement>) => void;
+}) {
+  const options = { locale };
+  const href = hostedOwnerBookHref(book, viewer);
+  const insights = localizeHref(`/insights/studio?catalogueId=${encodeURIComponent(book.catalogueId)}`, options);
+  if (!canWrite)
+    return (
+      <a className="ui-touch-target text-sm font-medium hover:underline" href={insights} onClick={onFollow}>
+        {m.rw_insights_title({}, options)}
+        <span className="sr-only"> — {label}</span>
+      </a>
+    );
+
+  const original = book.threadId === null;
+  const organize = m.studio_book_organize_title({ title: label }, options);
+  const outline = localizeHref(`${href}&points=1`, options);
+  return (
+    <>
+      {!original ? (
+        <a
+          className={buttonVariants({ variant: 'secondary', className: 'ui-control studio-book-outline' })}
+          href={outline}
+          onClick={onFollow}
+        >
+          {m.studio_draft_point_entry({}, options)}
+          <span className="sr-only"> — {label}</span>
+        </a>
+      ) : null}
+      <Menu
+        closeOnNavigation
+        title={m.studio_book_organize({}, options)}
+        sheetDescription={<bdi className="line-clamp-4 wrap-anywhere">{label}</bdi>}
+        trigger={
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            className="ui-touch-target studio-book-menu"
+            aria-label={organize}
+            title={organize}
+          >
+            <Ellipsis aria-hidden="true" />
+          </Button>
+        }
+        content={
+          <div className="ui-menu-list grid min-w-0 gap-1">
+            {original ? (
+              <a className="ui-menu-row" href={outline} onClick={onFollow}>
+                <ListTree aria-hidden="true" />
+                {m.studio_draft_point_entry({}, options)}
+              </a>
+            ) : null}
+            <a
+              className="ui-menu-row"
+              href={localizeHref(hostedOwnerBookHref(book, viewer, true), options)}
+              onClick={onFollow}
+            >
+              <FilePlus2 aria-hidden="true" />
+              {original ? creatorEntryCopy[locale].appendDiscussion : m.studio_root_append_entry({}, options)}
+            </a>
+            {original ? (
+              <>
+                <a
+                  className="ui-menu-row"
+                  href={localizeHref('/studio?titleEditor=' + book.catalogueId, options)}
+                  onClick={onFollow}
+                >
+                  <UserPen aria-hidden="true" />
+                  {titleCopy[locale].manage}
+                </a>
+                <a
+                  className="ui-menu-row"
+                  href={localizeHref('/studio?orderEditor=' + book.catalogueId, options)}
+                  onClick={onFollow}
+                >
+                  <UserPen aria-hidden="true" />
+                  {orderCopy[locale].manage}
+                </a>
+              </>
+            ) : null}
+            <a className="ui-menu-row" href={insights} onClick={onFollow}>
+              <ChartNoAxesColumn aria-hidden="true" />
+              {m.rw_insights_title({}, options)}
+            </a>
+          </div>
+        }
+      />
+    </>
+  );
+}
+
 function BookRow({
   book,
+  canWrite,
   cursor,
   page,
   visit,
@@ -51,6 +171,7 @@ function BookRow({
   sameTitle,
   peers,
 }: InventoryProps & {
+  canWrite: boolean;
   sameTitle: boolean;
   peers: readonly string[] | undefined;
   book: HostedOwnerBook;
@@ -87,6 +208,8 @@ function BookRow({
     ? book.title
     : m.studio_books_open({ id: new Date(book.createdAt).toLocaleString(locale) }, options);
   const created = new Date(book.createdAt).toLocaleString(locale);
+  const ownerSearch = hostedOwnerBookSearch(book, page.viewer);
+  const copy = manuscriptCopy[locale];
   const history = useMemo(
     () =>
       section === 'history' && historyNative
@@ -107,7 +230,7 @@ function BookRow({
     href: editorHref,
     children: (
       <>
-        <bdi className="font-semibold group-hover:underline">{label}</bdi>
+        <bdi className="min-w-0 font-work-title text-lg leading-snug font-semibold group-hover:underline">{label}</bdi>
         <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
       </>
     ),
@@ -119,14 +242,27 @@ function BookRow({
       : opening === 'protected'
         ? m.studio_books_protected({}, options)
         : m.studio_books_published({}, options);
+  const chapterLink = (chapter: 'drafts' | 'new') => (
+    <ShellPathLink
+      path={section === 'overview' ? '/studio' : undefined}
+      search={{ ...ownerSearch, chapter }}
+      className={buttonVariants({ variant: chapter === 'drafts' ? 'secondary' : 'ghost', className: 'ui-control' })}
+      href={editorHref + '&chapter=' + chapter}
+      onClick={preserveReturn}
+    >
+      {chapter === 'new' ? <Plus aria-hidden="true" /> : null}
+      {chapter === 'drafts' ? copy.chapters : copy.newChapter}
+      <span className="sr-only"> — {label}</span>
+    </ShellPathLink>
+  );
   return (
-    <li className="grid min-w-0 gap-2 py-3 wrap-anywhere">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <div className="group relative flex min-w-0 flex-1 basis-48 items-center gap-3 rounded-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
+    <li className="grid min-w-0 gap-2 py-3.5 wrap-anywhere">
+      <div className="studio-book-row">
+        <div className="group relative flex min-w-0 items-center gap-3 rounded-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
           <BookOpen className="size-5 shrink-0 text-muted-foreground" aria-hidden="true" />
           <span className="grid min-w-0 flex-1 gap-1">
             {section === 'overview' && book.threadId === null ? (
-              <ShellPathLink {...titleLink} path="/studio" search={hostedOwnerBookSearch(book, page.viewer)} />
+              <ShellPathLink {...titleLink} path="/studio" search={ownerSearch} />
             ) : (
               <a {...titleLink} ref={title} onClick={preserveReturn} />
             )}
@@ -143,9 +279,7 @@ function BookRow({
                   peers={peers}
                 />
               )}
-              {book.threadId === null && book.openingChanged ? (
-                <span>{manuscriptCopy[locale].pendingOpening}</span>
-              ) : null}
+              {book.threadId === null && book.openingChanged ? <span>{copy.pendingOpening}</span> : null}
               {section === 'history' ? (
                 <>
                   <span>{m.rw_studio_catalogue({ visibility }, options)}</span>
@@ -163,97 +297,48 @@ function BookRow({
                 </>
               ) : (
                 <span>
-                  {book.threadId === null && opening === 'published' ? manuscriptCopy[locale].opening + ' · ' : ''}
+                  {book.threadId !== null
+                    ? m.own_drafts_discussion({}, options) + ' · '
+                    : opening === 'published'
+                      ? copy.opening + ' · '
+                      : ''}
                   {visibility}
                 </span>
               )}
             </span>
+            {section === 'works' && book.threadId === null && opening === 'published' ? (
+              <a
+                className="relative inline-flex w-fit items-center text-sm underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-ring"
+                href={hostedOpeningHref(book.catalogueId, locale)}
+                target="_blank"
+                rel="noopener"
+              >
+                {m.rw_studio_read_chapter({ title: copy.opening }, options)}
+                <span className="sr-only">
+                  {' '}
+                  — {label} — {m.books_catalogue_new_tab({}, options)}
+                </span>
+              </a>
+            ) : null}
           </span>
         </div>
-        {section === 'overview' && book.threadId === null ? (
-          <ShellPathLink
-            path="/studio"
-            search={{ ...hostedOwnerBookSearch(book, page.viewer), chapter: 'drafts' }}
-            className={buttonVariants({ variant: 'secondary', className: 'ui-control' })}
-            href={editorHref + '&chapter=drafts'}
-          >
-            {manuscriptCopy[locale].chapters}
-            <span className="sr-only"> — {label}</span>
-          </ShellPathLink>
+        {canWrite && book.threadId === null ? (
+          <div className="studio-book-writing">
+            {chapterLink('drafts')}
+            {chapterLink('new')}
+          </div>
+        ) : null}
+        {section === 'works' ? (
+          <BookActions
+            book={book}
+            viewer={page.viewer}
+            locale={locale}
+            label={label}
+            canWrite={canWrite}
+            onFollow={preserveReturn}
+          />
         ) : null}
       </div>
-      {section === 'works' ? (
-        <div className="flex flex-wrap gap-x-5 gap-y-1 text-sm font-medium text-primary">
-          {book.threadId === null && opening === 'published' ? (
-            <a
-              className={bookActionClass}
-              href={hostedOpeningHref(book.catalogueId, locale)}
-              target="_blank"
-              rel="noopener"
-            >
-              {m.rw_studio_read_chapter({ title: manuscriptCopy[locale].opening }, options)}
-              <span className="sr-only">
-                {' '}
-                — {label} — {m.books_catalogue_new_tab({}, options)}
-              </span>
-            </a>
-          ) : null}
-          {book.threadId === null ? (
-            <>
-              <a className={bookActionClass} href={editorHref + '&chapter=drafts'} onClick={preserveReturn}>
-                {manuscriptCopy[locale].chapters}
-              </a>
-              <a className={bookActionClass} href={editorHref + '&chapter=new'} onClick={preserveReturn}>
-                {manuscriptCopy[locale].newChapter}
-              </a>
-              <a
-                className={bookActionClass}
-                href={localizeHref('/studio?titleEditor=' + book.catalogueId, options)}
-                onClick={preserveReturn}
-              >
-                {titleCopy[locale].manage}
-                <span className="sr-only"> — {label}</span>
-              </a>
-              <NativeDisclosure label={m.studio_book_organize({}, options)}>
-                <div className="grid gap-1">
-                  <a
-                    className={bookActionClass}
-                    href={localizeHref('/studio?orderEditor=' + book.catalogueId, options)}
-                    onClick={preserveReturn}
-                  >
-                    {orderCopy[locale].manage}
-                    <span className="sr-only"> — {label}</span>
-                  </a>
-                  <a className={bookActionClass} href={localizeHref(`${href}&points=1`, options)}>
-                    {m.studio_draft_point_entry({}, options)}
-                  </a>
-                  <a
-                    className={bookActionClass}
-                    href={localizeHref(hostedOwnerBookHref(book, page.viewer, true), options)}
-                  >
-                    {m.studio_root_append_entry({}, options)} · {m.studio_book_picker_saved({}, options)}
-                  </a>
-                </div>
-              </NativeDisclosure>
-            </>
-          ) : (
-            <>
-              <a className={bookActionClass} href={localizeHref(hostedOwnerBookHref(book, page.viewer, true), options)}>
-                {m.studio_root_append_entry({}, options)}
-              </a>
-              <a className={bookActionClass} href={localizeHref(`${href}&points=1`, options)}>
-                {m.studio_draft_point_entry({}, options)}
-              </a>
-            </>
-          )}
-          <a
-            className={bookActionClass}
-            href={localizeHref(`/insights/studio?catalogueId=${encodeURIComponent(book.catalogueId)}`, options)}
-          >
-            {m.rw_insights_title({}, options)}
-          </a>
-        </div>
-      ) : null}
       {history ? (
         <HostedHistoryDisclosure
           binding={history}
@@ -281,6 +366,7 @@ function BookRow({
 /** A preview and two tasks share the same bounded owner page and its exact continuation. */
 export function HostedBookInventory(props: InventoryProps) {
   const { visit, locale, section = 'works' } = props;
+  const router = useRouter({ warn: false });
   const state = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   const page = state.kind === 'ready' ? state.page : state.kind === 'loading' ? state.previous : null;
   const initial = state.kind === 'loading' && !page && !state.retry;
@@ -323,14 +409,17 @@ export function HostedBookInventory(props: InventoryProps) {
   useLayoutEffect(() => {
     if (section !== 'works' || !returning.current || state.kind === 'loading' || !visit.isCurrent()) return;
     returning.current = false;
-    const hash = window.location.hash;
-    if (!hash.startsWith('#studio-book-')) return;
-    const book =
-      state.kind === 'ready' && state.page.items.find((item) => '#' + hostedBookAnchor(item.catalogueId) === hash);
+    const hash = window.location.hash.slice(1) || router?.state.location.hash;
+    if (hash === 'studio-new-book') {
+      document.getElementById(hash)?.focus();
+      return;
+    }
+    if (!hash?.startsWith('studio-book-')) return;
+    const book = state.kind === 'ready' && state.page.items.find((item) => hostedBookAnchor(item.catalogueId) === hash);
     const target = book ? document.getElementById(hostedBookAnchor(book.catalogueId)) : heading.current;
     target?.focus({ preventScroll: true });
     target?.scrollIntoView?.({ block: 'start' });
-  }, [section, state, visit]);
+  }, [router, section, state, visit]);
   const restart = visit.canRestart();
   const reopen = localizeHref(section === 'history' ? `/studio?section=${section}` : '/studio?books=1', options);
   const empty =
@@ -339,25 +428,48 @@ export function HostedBookInventory(props: InventoryProps) {
     state.cursor === null &&
     page.nextCursor === null &&
     !page.items.length;
-  const viewer = section === 'works' || (overview && empty) ? visit.authorViewer() : undefined;
+  const viewer = section === 'history' ? undefined : visit.authorViewer();
+  const direct = section === 'works' && props.startCreating;
   const creation = viewer ? props.createBook?.(viewer) : null;
   return (
-    <section className="studio-stack" aria-labelledby="studio-books-heading" aria-busy={state.kind === 'loading'}>
-      <div className={section === 'works' ? 'sr-only focus-within:not-sr-only' : 'studio-section-heading'}>
-        <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold" id="studio-books-heading">
-          {m.studio_books_heading({}, options)}
-        </h2>
-        {overview ? (
-          <a
-            className="ui-touch-target inline-flex min-h-10 items-center gap-2 text-sm font-medium hover:underline"
-            href={reopen}
-          >
-            {m.studio_account_open_books({}, options)}
-            <ArrowRight aria-hidden="true" className="size-4" />
-          </a>
-        ) : null}
-      </div>
-      {creation}
+    <section
+      className="studio-stack"
+      aria-labelledby={direct ? undefined : 'studio-books-heading'}
+      aria-busy={state.kind === 'loading'}
+    >
+      {direct ? (
+        (creation ?? (
+          <>
+            <h1 className="text-2xl font-semibold">{manuscriptCopy[locale].newBook}</h1>
+            {state.kind === 'ready' ? <p role="alert">{m.studio_book_denied({}, options)}</p> : null}
+          </>
+        ))
+      ) : section !== 'history' ? (
+        <ActionBar
+          className="mb-2 sm:mb-4"
+          label={m.studio_books_heading({}, options)}
+          context={<CreatorHeading section={section} />}
+          primary={creation}
+        />
+      ) : null}
+      {!direct ? (
+        <div className={section === 'works' ? 'sr-only focus-within:not-sr-only' : 'studio-section-heading'}>
+          <h2 ref={heading} tabIndex={-1} className="scroll-mt-24 text-lg font-semibold" id="studio-books-heading">
+            {m.studio_books_heading({}, options)}
+          </h2>
+          {overview ? (
+            <ShellPathLink
+              className="studio-creator-more ui-touch-target"
+              href={reopen}
+              path="/studio"
+              search={{ books: '1' }}
+            >
+              {m.studio_account_open_books({}, options)}
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </ShellPathLink>
+          ) : null}
+        </div>
+      ) : null}
       {initial ? (
         <div role="status" className="grid gap-3">
           <span className="sr-only">{m.studio_books_loading({}, options)}</span>
@@ -391,7 +503,7 @@ export function HostedBookInventory(props: InventoryProps) {
           ) : null}
         </div>
       ) : null}
-      {page ? (
+      {page && !direct ? (
         <>
           {page.scope.crossHome !== 'complete' ? (
             <p className="studio-help" role="status">
@@ -403,12 +515,13 @@ export function HostedBookInventory(props: InventoryProps) {
           {page.items.length ? (
             <>
               {section === 'history' ? <p className="studio-help">{m.rw_studio_record_help({}, options)}</p> : null}
-              <ol className="min-w-0 divide-y border-t" inert={section === 'works' && state.kind === 'loading'}>
+              <ol className="studio-book-list min-w-0 divide-y border-t" inert={state.kind === 'loading'}>
                 {items.map((book) => (
                   <BookRow
                     key={book.catalogueId}
                     {...props}
                     section={section}
+                    canWrite={Boolean(viewer) && state.kind === 'ready'}
                     cursor={state.kind === 'ready' ? state.cursor : null}
                     book={book}
                     sameTitle={titles.has(book.catalogueId)}
@@ -418,17 +531,15 @@ export function HostedBookInventory(props: InventoryProps) {
                 ))}
               </ol>
             </>
-          ) : empty && creation ? null : (
-            <p>{empty ? m.studio_books_empty({}, options) : m.studio_books_empty_page({}, options)}</p>
+          ) : (
+            <p className="studio-help">
+              {empty
+                ? creation
+                  ? m.studio_workspace_private_help({}, options)
+                  : m.studio_books_empty({}, options)
+                : m.studio_books_empty_page({}, options)}
+            </p>
           )}
-          {empty && section === 'works' ? (
-            <a
-              className="ui-touch-target studio-skip min-h-10 w-fit"
-              href={localizeHref('/studio?section=create', options)}
-            >
-              {m.studio_account_create({}, options)}
-            </a>
-          ) : null}
           {page.nextCursor !== null && (!overview || !page.items.length) ? (
             <Button
               className="ui-control"
@@ -444,7 +555,9 @@ export function HostedBookInventory(props: InventoryProps) {
       ) : null}
       {!overview &&
       !restart &&
-      (state.kind === 'ended' || state.kind === 'failed' || (page && page.scope.crossHome !== 'complete')) ? (
+      (state.kind === 'ended' ||
+        state.kind === 'failed' ||
+        (page && (direct ? !creation : page.scope.crossHome !== 'complete'))) ? (
         <a className={`${bookActionClass} border-t pt-3 text-sm font-medium text-primary`} href={reopen}>
           {m.studio_books_reopen({}, options)}
         </a>

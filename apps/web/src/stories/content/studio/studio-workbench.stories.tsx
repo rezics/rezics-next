@@ -6,7 +6,7 @@ import { workbenchCopy } from '../../../studio/workbench-copy';
 import { StudioWorkbenchReview } from './studio-workbench-review';
 
 const meta = {
-  title: 'Content/Studio/Workbench',
+  title: 'Studio/Editor/Workbench',
   id: 'pages-studio-workbench',
   component: StudioWorkbenchReview,
   parameters: {
@@ -14,7 +14,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Stable manual review entries using the installed workbench and real controller in the routed signed-in shell. Constructed responses support local saves, bounded saved-version history, exact inspection, comparison and draft-only copy review. Native publication is unavailable in every scenario; no release is invented. Use all eight locale globals, both themes and phone390/desktop1280. Dirty reviews retain working text after a supplied stale save: choose another draft, then save, discard or keep editing. Comparison starts with one explicitly selected saved version. Open Studio Entry for the signed-in route and Workbench Interactions for scripted checks; native, visual and promoted acceptance remain verifier work.',
+          'Stable manual review entries using the installed workbench and real controller in the routed signed-in shell. Constructed responses support local saves, bounded saved-version history, exact inspection, comparison and draft-only copy review. Native publication is unavailable in every scenario; no release is invented. Use all eight locale globals, both themes and phone390/desktop1280. Dirty reviews retain working text after a supplied stale save: choose another draft, then save, discard or keep editing. Comparison starts with one explicitly selected saved version. Open Studio → Home for the signed-in route and Studio → Editor → Workbench interactions for scripted checks.',
       },
     },
   },
@@ -23,6 +23,7 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Book: Story = {
+  name: 'Edit a book chapter',
   args: { profile: 'book', scenario: 'populated' },
   parameters: {
     docs: {
@@ -43,6 +44,7 @@ export const BookReadOnly: Story = {
 };
 
 export const Column: Story = {
+  name: 'Edit a column',
   args: { profile: 'column', scenario: 'populated' },
   parameters: {
     docs: {

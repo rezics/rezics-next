@@ -1,7 +1,7 @@
 import { fromPlainText, hasDocumentContent, type DocumentNode } from '@rezics/document';
 import type { Locale } from '../paraglide/runtime.js';
 import type { HistoricalReaderSource } from '../threads/historical-reader-provenance';
-import type { StudioFailure, StudioResult } from './contract';
+import { sameBookDocument, type BookStructure, type StudioFailure, type StudioResult } from './contract';
 import {
   sameHostedTarget,
   sameHostedViewer,
@@ -12,7 +12,7 @@ import {
   type HostedOwnerViewer,
   type HostedRootAppendNative,
 } from './hosted-contract';
-import { hostedOccurrenceId } from './hosted-structure';
+import { hostedBookStructure, hostedOccurrenceId } from './hosted-structure';
 import type { ManuscriptInput, ManuscriptNative, ManuscriptReceipt, ManuscriptView } from './manuscript-contract';
 
 export type ManuscriptBinding = {
@@ -53,6 +53,10 @@ export type ManuscriptSelection =
 type Ports = {
   native: ManuscriptNative;
   books: Pick<HostedBookNative, 'readOwn'> & HostedRootAppendNative & HostedDraftPointNative;
+  navigation?: {
+    read: HostedBookNative['read'];
+    replace: (structure: BookStructure | null) => void;
+  };
 };
 type Intent =
   | { kind: 'save'; body: ManuscriptInput; base: ManuscriptView | null; titleFromRevisionId?: string }
@@ -153,6 +157,7 @@ export class ManuscriptEditorVisit {
     if (!this.isCurrent() || this.selection.kind !== 'chapter' || this.state.phase !== 'editing') return false;
     if ((this.appendedHead ?? this.selection.placement?.revisionId ?? expected) !== expected) return false;
     this.appendedHead = revisionId;
+    void this.refreshNavigation(revisionId);
     return true;
   };
   private publishedRevisionId: string | undefined;
@@ -216,6 +221,27 @@ export class ManuscriptEditorVisit {
     if (item.threadId !== null || item.catalogueId !== catalogueId || !sameHostedViewer(viewer, actual))
       return { ok: false as const, error: { kind: 'denied' as const, message: '' } };
     return result;
+  }
+
+  /** A receipt retires the old links immediately. It cannot supply the new placements. */
+  private async refreshNavigation(revisionId: string, pin?: HostedDocumentTarget) {
+    const { navigation } = this.ports;
+    if (!navigation || this.selection.kind !== 'chapter' || !this.selection.placement) return;
+    const { catalogueId, placement } = this.selection;
+    navigation.replace(null);
+    const current = () => this.isCurrent() && (this.state.placed?.revisionId ?? this.appendedHead) === revisionId;
+    try {
+      const read = await navigation.read({ kind: 'structure', catalogueId, revisionId }, this.signal);
+      if (!current() || !read.ok || read.value.revision.kind !== 'structure') return;
+      const structure = hostedBookStructure(read.value);
+      if (structure.catalogueId !== catalogueId || structure.revision !== revisionId) return;
+      const row = structure.placements.find((item) => item.occurrenceId === placement.occurrenceId);
+      if (row?.target.kind !== 'chapter' || (pin && !sameBookDocument(row.target.document, pin))) return;
+      const owner = await this.owner(catalogueId);
+      if (current() && owner.ok && owner.value.item.headRevisionId === revisionId) navigation.replace(structure);
+    } catch {
+      // The write succeeded. Keep the receipt and the link to reopen the book even if the outline is unavailable.
+    }
   }
 
   private async head(catalogueId: string, documentId: string): Promise<StudioResult<ManuscriptView>> {
@@ -621,6 +647,7 @@ export class ManuscriptEditorVisit {
           return uncertain();
         this.command = null;
         this.update({ phase: 'placed', placed: { revisionId: result.value.revisionId, title }, review: null });
+        if (command.kind === 'repin') void this.refreshNavigation(result.value.revisionId, data.body.target);
         return;
       }
       const result = await this.writeDocument(command);
