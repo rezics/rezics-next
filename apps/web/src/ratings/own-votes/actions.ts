@@ -31,7 +31,7 @@ export type OwnVotesRead =
 
 export type OwnVoteCommandResult =
   | { kind: 'acknowledged'; readback: OwnVoteReadback }
-  | { kind: 'rejected' | 'uncertain' | 'signed-out' | 'stale' };
+  | { kind: 'rejected' | 'uncertain' | 'signed-out' | 'stale' | 'conflict' };
 
 type Address = { cursor: string | null; valid: boolean; audience?: 'private' | 'public' };
 function readInput(value: unknown): Address {
@@ -163,11 +163,9 @@ async function currentCommand(intent: OwnVoteIntent): Promise<OwnVoteCommandResu
   try {
     const response =
       intent.method === 'PUT'
-        ? intent.body
-          ? await vote.put(intent.body, { headers })
-          : null
-        : await vote.delete(undefined, { headers });
-    if (!response) return { kind: 'stale' };
+        ? await vote.put(intent.body, { headers })
+        : await vote.delete(undefined, { headers, query: intent.query });
+    if (intent.method === 'DELETE' && response.status === 409) return { kind: 'conflict' };
     const outcome = commandOutcome(response.status, response.error);
     if (outcome !== 'acknowledged') return { kind: outcome };
     const readback = await readOriginalOwnVote(

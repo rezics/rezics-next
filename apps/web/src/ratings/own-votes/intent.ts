@@ -1,19 +1,24 @@
 import type { OwnVoteActions, OwnVoteEntry } from './types';
+import { validVoteRevision } from '../question-contract';
 import { votePairKey } from './inventory';
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-export type OwnVoteIntent = Readonly<{
-  viewer: string;
-  targetId: string;
-  questionId: string;
-  pair: string;
-  method: 'PUT' | 'DELETE';
-  path: string;
-  body: Readonly<{ units: number; audience: 'private' | 'public'; expectedRevision: number }> | null;
-  key: string;
-  actions: OwnVoteActions;
-}>;
+type VoteChange =
+  | { method: 'PUT'; body: Readonly<{ units: number; audience: 'private' | 'public'; expectedRevision: number }> }
+  | { method: 'DELETE'; body: null; query: Readonly<{ expectedRevision: number }> };
+
+export type OwnVoteIntent = Readonly<
+  VoteChange & {
+    viewer: string;
+    targetId: string;
+    questionId: string;
+    pair: string;
+    path: string;
+    key: string;
+    actions: OwnVoteActions;
+  }
+>;
 
 export function ownVotePath(targetId: string, questionId: string): string {
   return `/v1/subjects/${targetId}/ratings/${questionId}/vote`;
@@ -55,9 +60,16 @@ export function createOwnVoteIntent(
   key = crypto.randomUUID(),
   audience = entry.own.audience,
 ): OwnVoteIntent {
-  let body: OwnVoteIntent['body'] = null;
-  if (!uuid.test(viewer) || !uuid.test(entry.targetId) || !uuid.test(entry.questionId) || !uuid.test(key))
+  const expectedRevision = entry.own.revision;
+  if (
+    !uuid.test(viewer) ||
+    !uuid.test(entry.targetId) ||
+    !uuid.test(entry.questionId) ||
+    !uuid.test(key) ||
+    !validVoteRevision(expectedRevision)
+  )
     throw new Error('This rating is no longer available. Review the current page.');
+  let change: VoteChange;
   if (method === 'PUT') {
     if (
       entry.actions.state !== 'editable' ||
@@ -67,22 +79,23 @@ export function createOwnVoteIntent(
       !validOwnVoteUnits(units, entry.question.scale)
     )
       throw new Error('Choose a value on this question’s scale.');
-    body = Object.freeze({ units, audience, expectedRevision: entry.own.revision });
+    change = { method, body: Object.freeze({ units, audience, expectedRevision }) };
   } else if (
     (entry.actions.state !== 'editable' && entry.actions.state !== 'retired') ||
     !isAdmittedVoteAction(entry, entry.actions, 'DELETE') ||
     !isAdmittedVoteAction(entry, entry.actions, 'GET')
   ) {
     throw new Error('This rating cannot be cleared from its current page.');
+  } else {
+    change = { method, body: null, query: Object.freeze({ expectedRevision }) };
   }
   return Object.freeze({
     viewer,
     targetId: entry.targetId,
     questionId: entry.questionId,
     pair: votePairKey(entry),
-    method,
+    ...change,
     path: ownVotePath(entry.targetId, entry.questionId),
-    body,
     key,
     actions: Object.freeze({ ...entry.actions }),
   });
@@ -135,16 +148,11 @@ export function parseOwnVoteIntent(input: unknown): OwnVoteIntent | null {
   if (method === 'PUT') {
     if (!record(rawBody) || typeof rawBody.units !== 'number' || !Number.isSafeInteger(rawBody.units)) return null;
     const { audience, expectedRevision } = rawBody;
-    if (
-      (audience !== 'public' && audience !== 'private') ||
-      typeof expectedRevision !== 'number' ||
-      !Number.isSafeInteger(expectedRevision) ||
-      expectedRevision < 1
-    )
-      return null;
+    if ((audience !== 'public' && audience !== 'private') || !validVoteRevision(expectedRevision)) return null;
     return { ...common, method, body: Object.freeze({ units: rawBody.units, audience, expectedRevision }) };
   }
-  return rawBody === null ? { ...common, method, body: null } : null;
+  if (rawBody !== null || !record(value.query) || !validVoteRevision(value.query.expectedRevision)) return null;
+  return { ...common, method, body: null, query: Object.freeze({ expectedRevision: value.query.expectedRevision }) };
 }
 
 function parseActions(value: unknown): OwnVoteActions | null {

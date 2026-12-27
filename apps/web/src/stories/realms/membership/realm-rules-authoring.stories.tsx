@@ -4,8 +4,14 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
 import { RealmAppearanceSettings } from '../../../community/realm-presentation-settings';
-import type { RealmAppearanceAdapter } from '../../../community/realm-presentation';
-import { rulesLicence, type RulesAuthoringRead } from '../../../community/realm-rules-authoring/contract';
+import type { RealmAppearanceAdapter, RealmAppearanceSnapshot } from '../../../community/realm-presentation';
+import { createRealmAppearanceCallerLifetime } from '../../../community/realm-appearance-caller-lifetime';
+import { getLocale } from '../../../paraglide/runtime.js';
+import {
+  rulesLicence,
+  type PublishedRulesRevision,
+  type RulesAuthoringRead,
+} from '../../../community/realm-rules-authoring/contract';
 import { available, fixtureAdapter, imageId, revisionId } from '../appearance/presentation/fixtures';
 import { PatternStory } from '../../page';
 import realm from '../../../kernel/recorded/realm.json';
@@ -30,7 +36,7 @@ const snapshot = {
   },
 };
 
-const exactReady: RulesAuthoringRead = {
+const exactReady = {
   kind: 'ready',
   value: {
     realm: { realmId: snapshot.realmId, head: snapshot.head },
@@ -49,7 +55,7 @@ const exactReady: RulesAuthoringRead = {
     },
     actions: { attach: { state: 'allowed' }, create: { state: 'allowed' }, edit: { state: 'allowed' } },
   },
-};
+} satisfies RulesAuthoringRead;
 
 const managerWithoutPost: RulesAuthoringRead = {
   kind: 'ready',
@@ -66,8 +72,8 @@ function adapter(preparation: RulesAuthoringRead): RealmAppearanceAdapter {
     publishRules: async (command) => ({
       ok: true,
       value: {
-        postId: imageId,
-        revisionId,
+        postId: crypto.randomUUID(),
+        revisionId: crypto.randomUUID(),
         title: command.title,
         authorId: realm.realm.author,
         body: command.body,
@@ -128,6 +134,117 @@ export const ManagerWithoutPostPermission: Story = {
   render,
 };
 
+// Keep publication separate from the visit's adopted reference, including when both titles match.
+function publicationVisit() {
+  const base = adapter(exactReady);
+  let candidate: PublishedRulesRevision | undefined;
+  let saved: RealmAppearanceSnapshot = snapshot;
+  let prepared: RulesAuthoringRead = exactReady;
+  const visit: RealmAppearanceAdapter = {
+    ...base,
+    read: async () => ({ kind: 'ready', snapshot: saved }),
+    prepareRules: async () => prepared,
+    publishRules: async (command, token) => {
+      const result = await base.publishRules!(command, token);
+      if (result.ok) candidate = result.value;
+      return result;
+    },
+    select: async (choice) => {
+      if (choice.kind !== 'rules') return base.select(choice);
+      if (!candidate || choice.postId !== candidate.postId || choice.revisionId !== candidate.revisionId)
+        return { kind: 'unavailable' };
+      return {
+        kind: 'rules',
+        rules: {
+          postId: candidate.postId,
+          revisionId: candidate.revisionId,
+          title: candidate.title ?? '',
+          summary: '',
+          sections: realmRuleSections(candidate.body),
+        },
+      };
+    },
+    change: async (command) => {
+      const reference = command.presentation.rules;
+      if (command.head !== saved.head) return { kind: 'conflict' };
+      if (!candidate || !reference) return base.change(command);
+      const selection = await visit.select({ kind: 'rules', realmId: command.realmId, ...reference });
+      if (selection.kind !== 'rules') return { kind: 'invalid' };
+      saved = {
+        ...saved,
+        head: crypto.randomUUID(),
+        presentation: command.presentation,
+        rules: { state: 'available', value: selection.rules },
+      };
+      prepared = {
+        kind: 'ready',
+        value: {
+          ...exactReady.value,
+          realm: { realmId: saved.realmId, head: saved.head },
+          current: {
+            state: 'available',
+            title: candidate.title,
+            authorId: candidate.authorId,
+            body: candidate.body,
+            language: candidate.language,
+            licence: candidate.licence,
+            sha256: candidate.sha256,
+            reference,
+            threadId: '01a1a000-0000-7000-8000-000000000020',
+            currentRevision: true,
+            mediaIds: [],
+          },
+        },
+      };
+      return { kind: 'confirmed', snapshot: saved };
+    },
+  };
+  const lifetime = createRealmAppearanceCallerLifetime({
+    realmId: snapshot.realmId,
+    source: null,
+    client: null,
+    revision: 0,
+    dataUpdateCount: 0,
+    dataUpdatedAt: 0,
+    subject: realm.realm.author,
+    csrfToken: 'recorded-only',
+    locale: getLocale(),
+    ready: true,
+    adapter: visit,
+    valid: () => true,
+  });
+  return { adapter: visit, lifetime };
+}
+
+export const PublicationPreview: Story = {
+  name: 'Publish a rules post, then decide whether to attach it',
+  args: settingsArgs,
+  loaders: [async () => ({ visit: publicationVisit() })],
+  render: (args, context) => render({ ...args, ...context.loaded.visit }, context),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    await userEvent.click(await view.findByRole('button', { name: m.realm_rules_authoring_create() }));
+    await userEvent.type(view.getByLabelText(m.thread_title_label()), snapshot.rules.value.title);
+    const body = await view.findByRole('textbox', { name: m.realm_appearance_rules() });
+    await userEvent.type(body, snapshot.rules.value.title);
+    await expect(view.getByText(m.realm_rules_report_empty())).toBeVisible();
+    for (const [heading, explanation] of [
+      ['Respect readers', 'Keep replies focused on the book.'],
+      ['Mark spoilers', 'Keep endings out of titles.'],
+      ['Mark spoilers', 'Hide spoilers in replies until Sunday.'],
+    ] as const) {
+      await userEvent.keyboard('{Enter}## ');
+      await userEvent.paste(heading);
+      await userEvent.keyboard('{Enter}');
+      await userEvent.paste(explanation);
+    }
+    const preview = await view.findByText(m.realm_rules_report_choices({ count: 3 }));
+    await userEvent.click(preview);
+    await expect(await view.findByRole('list')).toHaveTextContent('3. Mark spoilers');
+    await expect(view.getByRole('button', { name: m.realm_rules_authoring_publish() })).toBeDisabled();
+  },
+};
+
 export const VisitLocalDraftExit: Story = {
   args: settingsArgs,
   render,
@@ -144,7 +261,7 @@ export const VisitLocalDraftExit: Story = {
     await userEvent.click(write);
     await userEvent.type(view.getByLabelText(m.thread_title_label()), 'A multilingual rules update');
     await userEvent.type(
-      view.getByRole('textbox', { name: m.thread_new_body_label() }),
+      view.getByRole('textbox', { name: m.realm_appearance_rules() }),
       '請照顧每位讀者。 Respect every reader.',
     );
     await userEvent.keyboard('{Tab}');

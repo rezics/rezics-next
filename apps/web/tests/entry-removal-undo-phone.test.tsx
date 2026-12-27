@@ -166,7 +166,7 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
     const messages = {
       occupied: m.library_restore_occupied(),
       stale: m.library_restore_stale(),
-      expired: m.library_restore_expired(),
+      expired: m.library_entry_restore_deadline_ended(),
       closed: m.platform_closed_message(),
       unavailable: m.library_subject_unavailable(),
     };
@@ -176,7 +176,10 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
       await show(<EntryFormPage locale="en" restore={restore} csrfToken="original-csrf" returnTo={returnTo} />);
       expect(host.querySelector('[role="status"]')?.textContent).toBe(messages[reason]);
       expect(host.querySelector('form')).toBeNull();
-      expect(host.querySelector('a')?.getAttribute('href')).toBe(returnTo);
+      expect(host.querySelector('a:last-child')?.getAttribute('href')).toBe(returnTo);
+      if (reason === 'expired' || reason === 'stale') {
+        expect(host.querySelector('a[href="/en/library"]')?.textContent).toBe(m.library_entry_restore_check());
+      }
       const article = host.querySelector('article[data-restored-entry]');
       expect(article !== null).toBe(reason === 'occupied');
       if (article) {
@@ -185,6 +188,23 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
         expect(article.textContent).toBe(title + stateLabel);
       }
     }
+    const interrupted = { ok: false, reason: 'unavailable' } as const;
+    await show(
+      <EntryFormPage locale="en" undo={receipt} restore={interrupted} csrfToken="original-csrf" returnTo={returnTo} />,
+    );
+    expect(host.querySelector('form')).toBeNull();
+    await show(
+      <EntryFormPage
+        locale="en"
+        undo={{ ...receipt, idempotencyKey }}
+        restore={interrupted}
+        csrfToken="original-csrf"
+        returnTo={returnTo}
+      />,
+    );
+    expect(host.querySelector<HTMLInputElement>('[name="idempotencyKey"]')?.value).toBe(idempotencyKey);
+    expect(host.textContent).toContain(m.library_entry_restore_original_deadline());
+    expect(host.textContent).not.toContain(m.library_removed());
     await show(<EntryRestoreFeedback locale="en" restore={{ ok: false, reason: 'occupied' }} />);
     expect(host.textContent).toBe(messages.occupied);
     expect(host.querySelector('article')).toBeNull();
@@ -199,9 +219,11 @@ test('actual POST controls preserve operands, keyboard order, result facts and a
     );
     expect(host.querySelector('article')?.textContent).toBe(m.library_subject_unavailable() + '0');
     expect(host.textContent).not.toContain(title);
-    await show(<EntryFormPage locale="en" removed conflict csrfToken={null} returnTo={returnTo} />);
+    await show(
+      <EntryFormPage locale="en" conflict restore={{ ok: true, entry }} csrfToken={null} returnTo={returnTo} />,
+    );
+    expect(host.querySelector('article')?.textContent).toBe(title + stateLabel);
     expect([...host.querySelectorAll('[role="status"]')].map((node) => node.textContent)).toEqual([
-      m.library_removed(),
       m.library_conflict(),
     ]);
     expect(host.querySelector('form,button,[name="deletionId"]')).toBeNull();

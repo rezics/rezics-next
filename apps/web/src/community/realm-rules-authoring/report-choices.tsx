@@ -57,7 +57,13 @@ export function DocumentReportChoices({ body, editing }: { body: DocumentSnapsho
           {m.realm_rules_report_guide({ blocks: `¶ ${m.editor_blocks()}`, heading: m.editor_heading_2() })}
         </p>
       )}
-      {(!editing || sections.length > 0) && <ReportChoices sections={sections} />}
+      {editing && !sections.length ? (
+        <p role="status" className="text-sm">
+          {m.realm_rules_report_empty()}
+        </p>
+      ) : (
+        <ReportChoices sections={sections} />
+      )}
     </div>
   );
 }
