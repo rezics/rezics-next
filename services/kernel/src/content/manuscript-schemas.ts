@@ -94,3 +94,26 @@ export const ManuscriptPageSchema = t.Object(
   },
   closed,
 );
+export const ManuscriptDiscoveryChoiceSchema = t.Object({ revisionId: HostedIdSchema, enabled: t.Boolean() }, closed);
+export const ManuscriptDiscoverySchema = t.Object(
+  {
+    ...ManuscriptDiscoveryChoiceSchema.properties,
+    catalogueId: HostedIdSchema,
+    independent: t.Boolean(),
+    title: t.Union([title, t.Null()]),
+  },
+  closed,
+);
+export const OpeningLookupQuerySchema = t.Object(
+  { title, cursor: ManuscriptPageQuerySchema.properties.cursor },
+  closed,
+);
+export const OpeningLookupPageSchema = t.Object(
+  {
+    items: t.Array(t.Object({ catalogueId: HostedIdSchema, revisionId: HostedIdSchema, title }, closed), {
+      maxItems: 4,
+    }),
+    nextCursor: ManuscriptPageSchema.properties.nextCursor,
+  },
+  closed,
+);
