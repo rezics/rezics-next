@@ -11,6 +11,7 @@ const en = {
     'The editor sees chapter labels and can swap marked neighbors in the same section on any page of this draft. Future pairs are included. Only you can change the text or publish.',
   editorScope:
     'Choose two marked neighbors to review their new order in the draft. Numbers show positions in the full outline.',
+  review: 'Check the book ID and both proposed positions before saving.',
   saved: 'New order saved in the draft',
   empty: 'No chapters can be swapped on this page.',
   none: 'Only the author can reorder chapters.',
@@ -34,6 +35,7 @@ export const orderCopy: Record<Locale, typeof en> = {
     scope:
       '受託人可查看目錄標題，對調同一卷或目錄最外層的相鄰兩章。委託涵蓋整份草稿中有標記的章節，也包含日後符合條件的章節。只有你能修改內文或發表。',
     editorScope: '選擇標記為相鄰的兩章，先檢視對調後的草稿順序。數字表示在完整目錄中的位置。',
+    review: '儲存前，請核對書籍 ID 以及對調後兩章的位置。',
     saved: '新順序已儲存至草稿',
     empty: '本頁沒有可對調的章節。',
     none: '目前只有作者能調整章節順序。',
@@ -54,6 +56,7 @@ export const orderCopy: Record<Locale, typeof en> = {
     scope:
       '受托人能查看目录标题，调换同一卷或目录最外层的相邻两章。委托涵盖整份草稿中有标记的章节，也包括今后符合条件的章节。只有你能修改正文或发布作品。',
     editorScope: '选择标为相邻的两章，先查看调换后的草稿顺序。数字表示在完整目录中的位置。',
+    review: '保存前，请核对书籍 ID 和调换后两章的位置。',
     saved: '新顺序已保存到草稿',
     empty: '本页没有可调换的章节。',
     none: '目前只有作者能调整章节顺序。',
@@ -74,6 +77,7 @@ export const orderCopy: Record<Locale, typeof en> = {
     scope:
       '担当者はこれらの目次の見出しを閲覧し、下書き全体で同じ階層に並ぶ印付きの隣り合う章を入れ替えられます。今後対象となる章も含みます。本文の変更と公開は著者だけが行えます。',
     editorScope: '印が付いた隣り合う章を選び、入れ替え後の順序を確認してください。数字は目次全体での位置です。',
+    review: '保存する前に、書籍 ID と入れ替え後の両方の章の位置を確認してください。',
     saved: '新しい順序を下書きに保存しました',
     empty: 'このページに入れ替えられる章はありません。',
     none: '現在、章を並べ替えられるのは著者だけです。',
@@ -94,6 +98,7 @@ export const orderCopy: Record<Locale, typeof en> = {
     scope:
       '편집자는 이 목차 제목을 보고 초안 전체에서 같은 구역에 표시된 이웃한 두 장의 순서를 바꿀 수 있습니다. 앞으로 조건을 충족할 장도 포함됩니다. 본문 수정과 출판은 저자만 할 수 있습니다.',
     editorScope: '표시된 이웃한 두 장을 선택해 바뀔 순서를 확인하세요. 숫자는 전체 목차에서의 위치입니다.',
+    review: '저장하기 전에 도서 ID와 순서를 바꾼 두 장의 위치를 확인하세요.',
     saved: '새 순서를 초안에 저장했습니다',
     empty: '이 페이지에는 순서를 바꿀 수 있는 장이 없습니다.',
     none: '현재 저자만 장 순서를 변경할 수 있습니다.',
@@ -115,6 +120,7 @@ export const orderCopy: Record<Locale, typeof en> = {
       'Die Freigabe zeigt diese Kapitelüberschriften und erlaubt den Tausch markierter Nachbarpaare innerhalb desselben Abschnitts im gesamten Entwurf. Das gilt auch für künftige Paare. Nur du kannst Text ändern oder veröffentlichen.',
     editorScope:
       'Wähle ein markiertes Nachbarpaar und prüfe die neue Reihenfolge im Entwurf. Die Zahlen zeigen die Positionen im gesamten Verzeichnis.',
+    review: 'Prüfe vor dem Speichern die Buch-ID und die neuen Positionen beider Kapitel.',
     saved: 'Neue Reihenfolge im Entwurf gespeichert',
     empty: 'Auf dieser Seite lassen sich keine Kapitel tauschen.',
     none: 'Nur der Autor kann die Kapitel umordnen.',
@@ -138,6 +144,7 @@ export const orderCopy: Record<Locale, typeof en> = {
       'La personne désignée voit ces titres et peut permuter les chapitres voisins signalés dans chaque section du brouillon, y compris les futures paires. Vous seul pouvez modifier le texte ou publier.',
     editorScope:
       'Choisissez une paire de chapitres voisins signalée pour vérifier le nouvel ordre. Les numéros indiquent les positions dans le sommaire complet.',
+    review: 'Avant d’enregistrer, vérifiez l’identifiant du livre et la nouvelle position de chaque chapitre.',
     saved: 'Nouvel ordre enregistré dans le brouillon',
     empty: 'Aucune paire à permuter sur cette page.',
     none: 'Seul l’auteur peut réordonner les chapitres.',
@@ -161,6 +168,7 @@ export const orderCopy: Record<Locale, typeof en> = {
       'La persona elegida verá estos títulos y podrá intercambiar los capítulos contiguos marcados en cada sección del borrador, incluidos los pares que se añadan más adelante. Solo tú puedes editar el texto o publicar.',
     editorScope:
       'Elige un par marcado de capítulos contiguos para revisar el nuevo orden. Los números indican su posición en el índice completo.',
+    review: 'Antes de guardar, comprueba el ID del libro y las nuevas posiciones de ambos capítulos.',
     saved: 'Nuevo orden guardado en el borrador',
     empty: 'En esta página no hay capítulos que se puedan intercambiar.',
     none: 'Solo el autor puede cambiar el orden de los capítulos.',

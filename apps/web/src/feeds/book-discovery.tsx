@@ -29,6 +29,7 @@ import {
   bookFacetProperties,
   bookFacetSize,
   bookPlans,
+  cataloguePreviewQuery,
   catalogueQuery,
   catalogueSearch,
   changePlans,
@@ -257,7 +258,7 @@ function Discovery({
   });
   const [view, setView] = useState<View>(resume?.view ?? initial);
   const [opening, setOpening] = useState(resume?.opening);
-  const [day] = useState(() => resume?.day ?? Math.floor(Date.now() / 86_400_000));
+  const [day] = useState(() => resume?.day ?? Math.max(0, Math.floor(Date.now() / 86_400_000)));
   const [error, setError] = useState<{ key: string; message: string; pins: string; limit?: true }>();
   const pinIds = (sidebar.settings.bookShelfPins ?? []).join(',');
   const root = useRef<HTMLDivElement>(null);
@@ -314,7 +315,15 @@ function Discovery({
       queries: plans.map((plan) => {
         const language = planLanguage(plan, locale);
         const frontier = view.windows?.[previewKey(plan, locale)]?.cursor;
-        const queryKey = ['book-discovery', owner, origin.boundary.id, plan.key, language, frontier];
+        const queryKey = [
+          'book-discovery',
+          owner,
+          origin.boundary.id,
+          plan.key,
+          language,
+          frontier,
+          ...(plan.kind === 'all' ? [day] : []),
+        ];
         return {
           ...queryOptions,
           queryKey,
@@ -324,7 +333,7 @@ function Discovery({
               return actions.loadCataloguePreview({
                 data: {
                   locale,
-                  selection: catalogueQuery(plan),
+                  selection: cataloguePreviewQuery(plan, day),
                   language,
                   ...(frontier ? { cursor: frontier } : {}),
                 },

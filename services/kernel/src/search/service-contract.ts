@@ -44,6 +44,8 @@ export type SearchRequest = {
   filter?: unknown;
   geo?: SearchGeoCriteria;
   sort?: SearchOrder;
+  /** All books preview. The held UTC day stays fixed through the last page. */
+  bookPreviewDay?: number;
   spoilerThreshold?: number;
   population?: { realm: string };
   limit?: number;

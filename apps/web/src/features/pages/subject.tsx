@@ -45,7 +45,7 @@ import { isScreenType } from '../catalogue/screen-profile';
 import { softwareOverviewReading } from '../catalogue/software-overview/model';
 import { SoftwareOverview } from '../catalogue/software-overview/view';
 import { composedSubjectRead } from '../catalogue/music-reader';
-import { SoftwareHistoryReturn } from '../catalogue/software-releases/navigation';
+import { SoftwareHistoryReturn, useSoftwareFileReturn } from '../catalogue/software-releases/navigation';
 import { releaseFileScope } from '../catalogue/software-releases/file-model';
 import { projectSoftwareFacts } from '../catalogue/software-releases/model';
 import { SoftwareApplicationFacts, SoftwareReleaseFacts } from '../catalogue/software-releases/view';
@@ -703,6 +703,7 @@ export function SubjectPage({
   const visitReturn = !framed && isShelfRow(requestedReturn) ? shelf : requestedReturn;
   const volumeReturn = visitReturn && isSeriesReturn(visitReturn);
   const returnToSeries = useSeriesReturn();
+  const returnToFilePair = useSoftwareFileReturn();
   const collectionVisit = !framed && visitReturn?.startsWith(`/${locale}/collections/`) ? visitReturn : undefined;
   const bookRead =
     read ??
@@ -2787,7 +2788,13 @@ export function SubjectPage({
               <a
                 className={`${linkClass} ${linkColor} inline-flex items-center underline underline-offset-4`}
                 href={visitReturn}
-                onClick={volumeReturn ? returnToSeries : undefined}
+                onClick={
+                  volumeReturn
+                    ? returnToSeries
+                    : visitReturn.endsWith('#software-releases')
+                      ? returnToFilePair
+                      : undefined
+                }
               >
                 {volumeReturn
                   ? m.literary_series_return({}, { locale: locale as never })
@@ -3344,7 +3351,7 @@ export function SubjectPage({
   const readingReturn =
     bookEdition && bookTop && !selectedNode && literaryReturn
       ? literaryReturn.replace(/#literary-reader$/, editionReadingFragment)
-      : literaryReturn ?? mangaReturn;
+      : (literaryReturn ?? mangaReturn);
   const readingSurface =
     contents && read && actions ? (
       <BookReadActionProvider

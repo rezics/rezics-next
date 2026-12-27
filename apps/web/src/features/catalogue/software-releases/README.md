@@ -60,6 +60,24 @@ without a URL. Keep URL qualifiers with their location and flag inconsistent cla
 page owns complete statement inspection, media rights and local comparison. This view never
 requests artifact bodies or examines the device.
 
+## Files across two releases
+
+In the application's Releases view, choose two distinct releases from the current history page.
+Keep the order of selection. Only **Compare files** requests their overviews. Each side must confirm
+the original release, its unique application and the exact membership statement in the same reading.
+A failed side can retry without replacing the other. Board views do not offer this comparison.
+
+Each admitted release with file links starts its own bounded file window as above. Choose one file
+on each side. The two selected descriptions stay together on narrow screens. Inspect version sources,
+release links and technical evidence separately. A shared filename or similar description does not
+establish a match. Changing a file or release on one side leaves the other in place.
+
+Opening the selected file remembers only reading coordinates for this history entry. Browser Back
+and the file's return link reacquire both release overviews and the selected file windows. Restore
+a selection only when the same release membership, file ID and file association still appear.
+A changed page can require restarting that side. A copied link carries no pair. Technical details
+remain closed until requested again. See [Compare Release Files and Release Pair Return](../../../stories/subjects/software/software-showcase.stories.tsx).
+
 ## Correcting a file description
 
 Signed-in readers in the Global context without a Realm or Board can open the exact file’s Terms
@@ -70,7 +88,11 @@ and `file` otherwise. The Terms reader still owns permission, revision and confl
 
 Pass an existing language fragment for the disclosed description, including `und`. Select that
 language only if the editor still reads a description in it. Otherwise ask the contributor to
-choose a language. After saving, return to the release tab and explicitly refresh the current
+choose a language. In the file editor and review, show the language name alongside its tag.
+**Language unspecified (und)** identifies the existing wording when its language is unknown.
+Correct that entry to change the wording. A translation in another language has its own entry.
+
+After saving, return to the release tab and explicitly refresh the current
 comparison page. Recognize the file by ID only. Retain the failed cursor for retry when available
 and offer a fresh start if the reading has expired.
 

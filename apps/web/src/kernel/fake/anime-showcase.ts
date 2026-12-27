@@ -72,6 +72,7 @@ type AnimeFailure =
   | 'failed-listings';
 export type AnimeScenario =
   | 'rich'
+  | 'mixed-episode-positions'
   | 'checklist-pages'
   | 'realm-fallback'
   | 'synopses'
@@ -276,6 +277,14 @@ function collections(id: string) {
   }));
 }
 
+// Vary only the disclosed membership. The episode's own number and the native row order stay intact.
+const mixedEpisodePositions = new Map<string, string[]>([
+  [animeEpisodes[13]!.id, []],
+  [animeEpisodes[14]!.id, ['15', '34']],
+  [animeEpisodes[15]!.id, ['SP 1']],
+  [animeEpisodes[16]!.id, ['28']],
+]);
+
 /** Membership assertions supply both directions. Array order is the fixture's native order. */
 export function animeRelationRows(id: string, property: string, inverse: boolean, locale = 'en') {
   const owners = inverse ? animeSubjects : [animeSubjectMap.get(id)!];
@@ -286,6 +295,19 @@ export function animeRelationRows(id: string, property: string, inverse: boolean
       const target = inverse ? owner.id : statement.value.content;
       if (!animeSubjectMap.has(target)) return [];
       const summary = animeSummary(target, locale);
+      const positions =
+        scenario === 'mixed-episode-positions' && inverse && property === 'schema:isPartOf'
+          ? mixedEpisodePositions.get(owner.id)
+          : undefined;
+      const assertion = positions
+        ? {
+            ...statement,
+            qualifiers: positions.map((content) => ({
+              property: { id: 'schema:position', data_type: 'string' },
+              value: { type: 'value' as const, content },
+            })),
+          }
+        : statement;
       return [
         {
           subject: target,
@@ -296,7 +318,7 @@ export function animeRelationRows(id: string, property: string, inverse: boolean
           type: summary.type,
           summary,
           statement,
-          assertion: statement,
+          assertion,
           related: animeRelated([statement], locale),
         },
       ];

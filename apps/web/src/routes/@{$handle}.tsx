@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { PublicAccountState } from '../accounts/public-profile/view';
 import { useProfileCollectionReturn } from '../accounts/public-profile/collection-windows/return';
 import { useSuspenseQuery } from '@tanstack/react-query';
@@ -74,9 +75,9 @@ function AgentRoute() {
   const { handle } = Route.useParams();
   const locale = getLocale();
   const router = useRouter();
-  const { searchStr } = useLocation();
+  const { searchStr, publicHref } = useLocation();
   const query = agentPageQuery(handle, locale, searchStr);
-  const { data } = useSuspenseQuery(query);
+  const { data, dataUpdatedAt } = useSuspenseQuery(query);
   const withdrawal = useProfileCollectionReturn(JSON.stringify(query.queryKey));
   const reading = useProfileReading({
     handle,
@@ -85,12 +86,30 @@ function AgentRoute() {
     enabled: !withdrawal && data.kind === 'page',
     owner: data,
   });
+  const retryAddress = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    const requested = retryAddress.current;
+    retryAddress.current = null;
+    if (requested !== publicHref || withdrawal || data.kind !== 'page' || document.activeElement !== document.body)
+      return;
+    document.querySelector<HTMLElement>('main [data-slot="agent-header"] h1')?.focus();
+  }, [publicHref, dataUpdatedAt, data.kind, withdrawal]);
   if (withdrawal) return <PublicAccountState page {...withdrawal} />;
   if (data.kind === 'redirect') {
     throw redirect({ href: data.redirectTo, statusCode: 302, headers: { 'Cache-Control': 'private, no-store' } });
   }
   if (data.kind === 'state')
-    return <PublicAccountState page state={data.state} retry={() => void router.invalidate()} />;
+    return (
+      <PublicAccountState
+        page
+        requestedHandle={handle}
+        state={data.state}
+        retry={(event) => {
+          retryAddress.current = event.currentTarget === document.activeElement ? publicHref : null;
+          void router.invalidate();
+        }}
+      />
+    );
   return (
     <>
       {new URLSearchParams(searchStr).get('viewUnavailable') === '1' && (

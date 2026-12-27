@@ -23,6 +23,14 @@ temporary outage or question choice can be inferred. Keep the search intact and 
 or filters. The reader can inspect available Realm figures for individual works or editions there by
 following the original entries. Back restores the search. Keep transient read recovery separate.
 
+For a new Apply, the [shared Collection operand](../../../../docs/library/owner-search.md) is still
+pending. Both Discovery and Subject search reject membership before ordering, including Global
+and Relevance. [Keep Apply unavailable](search-scope-restart.ts) while that scope or a Collection
+condition remains in the draft. Explain why next to the action and keep the selectors editable.
+Do not replace the population, retire the current window or remove the filter on the reader's
+behalf. A Collection result kind is independent of membership. Revisit this guard when Search
+admits the operand and check each order against its producer.
+
 ## Native outcomes
 
 The control preserves the selected population and explains each native outcome:

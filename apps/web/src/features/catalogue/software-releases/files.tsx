@@ -4,17 +4,18 @@ import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { ArrowUpRight, ChevronDown } from 'lucide-react';
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useId, useRef, useState, useSyncExternalStore, type MouseEventHandler } from 'react';
 import { m } from '../../../paraglide/messages.js';
 import { useSession } from '../../../session/query';
 import { PageReadError } from '../../pages/page-read-failure';
 import { loadSubjectConnections } from '../../pages/subject-connections-query';
-import { createConnectionWindow } from '../../pages/subject-connections-window';
+import { createConnectionWindow, type ConnectionWindowResume } from '../../pages/subject-connections-window';
 import { subjectPageQuery } from '../../pages/subject-queries';
 import { isRecord } from '../../pages/shared';
 import { StatementReferenceGroups } from '../statement-reference-groups';
 import { candidateContext } from '../candidate-context';
 import { catalogueEntries } from '../catalogue-entry';
+import { fileDescriptionLanguage } from '../file-description-language';
 import { fileDescriptionHref } from '../subject-terms-link';
 import { fileStream, fileWindow, technicalFacts, type FileScope } from './file-model';
 import { SubjectLink, type Reading } from './links';
@@ -23,11 +24,15 @@ import type { ReleaseDestination, ReleaseLinks } from './model';
 export type { FileScope };
 type Props = Reading & { files: ReleaseLinks; scope?: FileScope | undefined };
 type Visit = Props & { scope: FileScope; viewer?: string | undefined };
-type Item = Reading & { target: ReleaseDestination; peers?: readonly string[] | undefined };
+type Item = Reading & {
+  onVisit?: MouseEventHandler<HTMLAnchorElement> | undefined;
+  target: ReleaseDestination;
+  peers?: readonly string[] | undefined;
+};
 type OpenedFile = { id: string; peers: Item['peers']; refreshed?: boolean };
 type Editing = { opened?: OpenedFile | undefined; onEdit?: ((file: OpenedFile) => void) | undefined };
 
-function Evidence({
+export function Evidence({
   row,
   locale,
   label,
@@ -135,7 +140,15 @@ function Facts({ details, locale }: { details: NonNullable<ReturnType<typeof tec
 }
 
 /** A disabled observer only reads on an explicit press, including after an error or a reopen. */
-function FileRow({ scope, target, peers, onEdit, opened, ...reading }: Item & Editing & { scope: FileScope }) {
+export function FileRow({
+  scope,
+  target,
+  peers,
+  onEdit,
+  opened,
+  onWithdraw,
+  ...reading
+}: Item & Editing & { scope: FileScope; onWithdraw?: (id: string) => void }) {
   const { locale, realm } = reading;
   const o = { locale: locale as never };
   const panel = useId();
@@ -164,6 +177,9 @@ function FileRow({ scope, target, peers, onEdit, opened, ...reading }: Item & Ed
     if (removed && restore.current && document.activeElement === document.body)
       status.current?.focus({ preventScroll: true });
   }, [removed]);
+  useEffect(() => {
+    if (removed) onWithdraw?.(target.id);
+  }, [removed, onWithdraw, target.id]);
   if (removed)
     return (
       <p tabIndex={-1} ref={status} role="status" className="py-3 text-muted-foreground">
@@ -205,7 +221,7 @@ function FileRow({ scope, target, peers, onEdit, opened, ...reading }: Item & Ed
           </Button>
           {onEdit && (
             <a
-              className="ui-touch-target inline-flex items-center gap-1 text-sm text-destination hover:underline focus-visible:underline"
+              className="ui-touch-target inline-flex min-w-0 max-w-full items-center gap-1 text-sm text-destination hover:underline focus-visible:underline"
               href={fileDescriptionHref(
                 catalogueEntries.terms({ id: target.id, label: target.label, locale }).href,
                 peers ? 'same-name' : 'file',
@@ -218,7 +234,7 @@ function FileRow({ scope, target, peers, onEdit, opened, ...reading }: Item & Ed
               {target.description ? m.software_file_description_edit({}, o) : m.software_file_description_add({}, o)}
               {lang && (
                 <span className="text-xs text-muted-foreground">
-                  · <bdi>{lang}</bdi>
+                  · <bdi>{fileDescriptionLanguage(lang, locale)}</bdi>
                 </span>
               )}
               <ArrowUpRight aria-hidden className="size-4 shrink-0" />
@@ -284,9 +300,12 @@ function Heading({ files }: Pick<Props, 'files'>) {
   );
 }
 
-function Comparison({ files, scope, viewer, ...reading }: Visit) {
-  const { locale, realm } = reading;
-  const o = { locale: locale as never };
+export function useFileWindow(
+  { scope, viewer, locale, realm }: Pick<Visit, 'scope' | 'viewer' | 'locale' | 'realm'>,
+  start?: { resume?: ConnectionWindowResume | undefined },
+) {
+  const [initialPage] = useState(start);
+  const cursor = initialPage?.resume?.history[initialPage.resume.index]?.cursor;
   const [visit] = useState(() =>
     createConnectionWindow(
       {
@@ -299,19 +318,60 @@ function Comparison({ files, scope, viewer, ...reading }: Visit) {
         only: 'relations',
       },
       (data, signal) => loadSubjectConnections({ data, signal }),
+      initialPage?.resume,
     ),
   );
   const snapshot = useSyncExternalStore(visit.subscribe, visit.snapshot, visit.snapshot);
   useEffect(() => {
     visit.activate();
+    // Restore the bounded history, then refresh the chosen cursor without requiring its old contents.
+    if (initialPage) void visit.load('relations', { stream: fileStream, ...(cursor ? { cursor } : {}) });
     return () => visit.retire(true);
-  }, [visit]);
+  }, [visit, initialPage, cursor]);
   const busy = snapshot.pending.size > 0;
   const loaded = snapshot.visit && fileWindow(scope, snapshot.visit, realm);
   const page = snapshot.pages?.relations;
   const current = snapshot.visit?.sections.relations?.section;
   const failure = snapshot.failure ?? (current && !current.ok ? current.status : undefined);
   const initial = !snapshot.visit && !snapshot.failure && !busy;
+  return { visit, snapshot, busy, loaded, page, failure, initial };
+}
+
+export function FilePages({
+  page,
+  next,
+  locale,
+  move,
+}: {
+  page: ReturnType<typeof useFileWindow>['page'];
+  next: boolean;
+  locale: string;
+  move: (direction: 'previous' | 'next') => void;
+}) {
+  const o = { locale: locale as never };
+  return (
+    (!!page?.index || next || (page?.page ?? 1) > 1) && (
+      <div className="flex flex-wrap items-center gap-2">
+        {!!page?.index && (
+          <Button type="button" variant="outline" onClick={() => move('previous')}>
+            {m.subject_connections_previous({}, o)}
+          </Button>
+        )}
+        <span role="status">{m.subject_connections_page_status({ page: page?.page ?? 1 }, o)}</span>
+        {next && (
+          <Button type="button" variant="outline" onClick={() => move('next')}>
+            {m.subject_connections_next({}, o)}
+          </Button>
+        )}
+      </div>
+    )
+  );
+}
+
+function Comparison({ files, scope, viewer, ...reading }: Visit) {
+  const { locale, realm } = reading;
+  const o = { locale: locale as never };
+  const { visit, snapshot, busy, loaded, page, failure, initial } = useFileWindow({ scope, viewer, locale, realm });
   const [opened, setOpened] = useState<OpenedFile>();
   const canEdit =
     viewer &&
@@ -394,21 +454,7 @@ function Comparison({ files, scope, viewer, ...reading }: Visit) {
               opened={opened}
               {...reading}
             />
-            {(!!page?.index || loaded.next || (page?.page ?? 1) > 1) && (
-              <div className="flex flex-wrap items-center gap-2">
-                {!!page?.index && (
-                  <Button type="button" variant="outline" onClick={() => move('previous')}>
-                    {m.subject_connections_previous({}, o)}
-                  </Button>
-                )}
-                <span role="status">{m.subject_connections_page_status({ page: page?.page ?? 1 }, o)}</span>
-                {loaded.next && (
-                  <Button type="button" variant="outline" onClick={() => move('next')}>
-                    {m.subject_connections_next({}, o)}
-                  </Button>
-                )}
-              </div>
-            )}
+            <FilePages page={page} next={loaded.next} locale={locale} move={move} />
           </>
         )}
       </div>
@@ -416,7 +462,7 @@ function Comparison({ files, scope, viewer, ...reading }: Visit) {
   );
 }
 
-function ScopedFiles({ scope, ...props }: Props & { scope: FileScope }) {
+export function useFileViewer(scope: FileScope) {
   const session = useSession();
   const viewer = session.state === 'signed-in' ? (session.subject ?? undefined) : undefined;
   if (
@@ -425,12 +471,20 @@ function ScopedFiles({ scope, ...props }: Props & { scope: FileScope }) {
     (session.state === 'signed-in' && !viewer) ||
     (scope.requestedReader && scope.requestedReader !== viewer)
   )
+    return;
+  return { viewer, session };
+}
+
+function ScopedFiles({ scope, ...props }: Props & { scope: FileScope }) {
+  const admitted = useFileViewer(scope);
+  if (!admitted)
     return (
       <>
         <Heading files={props.files} />
         <List {...props} />
       </>
     );
+  const { viewer, session } = admitted;
   return (
     <Comparison
       key={JSON.stringify([scope, props.realm, props.locale, viewer, session.state, session.csrfToken])}

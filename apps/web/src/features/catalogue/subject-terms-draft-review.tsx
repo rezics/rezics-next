@@ -17,6 +17,7 @@ export function TermsDraftReview({
   busy,
   locked,
   fieldLabel,
+  tagLabel,
   onReach,
 }: {
   id: string;
@@ -26,6 +27,7 @@ export function TermsDraftReview({
   busy: boolean;
   locked: boolean;
   fieldLabel: (field: TermField) => string;
+  tagLabel: (tag: string) => string;
   onReach: (event: MouseEvent<HTMLButtonElement>, tag: string, destination: DraftDestination) => void;
 }) {
   const options = { locale: isLocale(locale) ? locale : getLocale() };
@@ -54,14 +56,14 @@ export function TermsDraftReview({
               className="grid min-w-0 items-start gap-1 py-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] sm:gap-4"
             >
               <Button
-                className={`${actionClassName} justify-self-start`}
+                className={`${actionClassName} max-w-full justify-self-start whitespace-normal wrap-anywhere`}
                 type="button"
                 variant={language === tag ? 'secondary' : 'outline'}
                 disabled={busy}
                 aria-pressed={language === tag}
                 onClick={(event) => onReach(event, tag, { field })}
               >
-                {tag}: {fieldLabel(field)}
+                {tagLabel(tag)}: {fieldLabel(field)}
               </Button>
               {edit.mode === 'remove' ? (
                 <p className="py-1.5 text-muted-foreground">{m.rwaliasentry_removal({}, options)}</p>
@@ -78,7 +80,7 @@ export function TermsDraftReview({
                         onClick={(event) => onReach(event, tag, { field, aliasIndex })}
                       >
                         <span className="text-muted-foreground tabular-nums">
-                          <span className="sr-only">{tag} </span>
+                          <span className="sr-only">{tagLabel(tag)} </span>
                           {m.rwaliasentry_line({ line: String(aliasIndex + 1) }, options)}
                         </span>
                         {value(tag, alias)}
