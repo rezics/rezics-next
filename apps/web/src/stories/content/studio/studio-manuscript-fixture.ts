@@ -247,6 +247,42 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
     if (scenario === 'export-long') {
       for (let day = 22; day <= 521; day++) chapters.push('Crossing ' + day);
     }
+    const crossings = new Map([
+      [3, 'Mara held the handlebars while I passed the bicycle to the deckhand. He took it without looking at us.'],
+      [
+        4,
+        'At low tide the roofs of the drowned village showed above the water. By the time we reached the narrows even the steeple was gone.',
+      ],
+      [
+        5,
+        'From the watch room we could see both shores. Just before four the bell rang once and the lights on the far side went out.',
+      ],
+      [6, 'Something was keeping pace with the engines. Two strokes of an oar, a splash and a long silence.'],
+      [7, 'The letter arrived the following day. Mara read it once and folded it carefully along the old crease.'],
+      [8, 'At sunrise we counted the lamps again. There were five on the landing and six in the reflection.'],
+      [9, 'Across the river a woman in a yellow scarf was reaching for the bell. I held my breath.'],
+      [10, 'There was a new timetable on the door. Every crossing had been cancelled except the one we had just made.'],
+      [11, 'The island road took a sudden turn to the east and we found ourselves back at the landing.'],
+      [
+        12,
+        'The purser checked his list twice. Two names were missing, both written in the same blue pencil on the backs of our tickets.',
+      ],
+      [13, '[Finish the confrontation here.]'],
+      [
+        14,
+        'In the morning I traced my name in the salt on the window. On the other side someone had already written it backwards.',
+      ],
+      [15, 'Under the old pier a bicycle lay on its side. A yellow ribbon fluttered from the handlebars.'],
+      [
+        16,
+        'The shipping forecast came through at last. Clear skies until midnight, then fog over the whole of the strait.',
+      ],
+      [17, 'A heron stepped onto the deck and stood motionless beside the coils of rope until we left the harbour.'],
+      [18, 'The gate swung open as we approached. I could just make out the outline of a man in uniform.'],
+      [19, 'We drifted for an hour before the first pale streak of light appeared on the water ahead of us.'],
+      [20, 'Somewhere behind us a bell began to ring. The deckhand put down his rope and turned to listen.'],
+      [21, 'I gave Mara the return ticket. She tucked it under the brass latch and we walked home together.'],
+    ]);
     for (const [index, title] of chapters.entries()) {
       const documentId = id((scenario === 'export-long' ? 3000 : 300) + index);
       await save(documentId, {
@@ -262,7 +298,11 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
                   '[^lamps]: My father counted four in his log that winter.',
                 ].join('\n\n'),
               )
-            : fromPlainText(`Crossing ${index + 2}. I wrote “${title}” at the top of a fresh page.`, 'blocks'),
+            : fromPlainText(
+                (exportBook && crossings.get(index + 2)) ||
+                  `Crossing ${index + 2}. I wrote “${title}” at the top of a fresh page.`,
+                'blocks',
+              ),
         licence: 'LicenseRef-rezics-terms',
         subjectIds: [],
       });
@@ -301,6 +341,21 @@ async function manuscriptResponses(scenario: Scenario, offset = 0, bookTitle = o
       item.selectedLanguage = 'en';
       item.parentId = part;
     }
+    // Only the unfinished second night watch belongs to this part. Leaving it out
+    // must also drop the heading when the next chapter returns to Winter service.
+    const unfinished = items[12]!;
+    const insert = id(712);
+    unfinished.parentId = insert;
+    unfinished.position = 0;
+    items.splice(12, 0, {
+      kind: 'part',
+      availability: 'available',
+      occurrenceId: insert,
+      parentId: part,
+      position: 12,
+      title: 'Interlude at the quay',
+      target: null,
+    });
     items.unshift({
       kind: 'part',
       availability: 'available',
