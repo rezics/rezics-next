@@ -40,6 +40,7 @@ type ReturnScope =
   | 'library-diary'
   | 'library-copies'
   | 'library-shelf'
+  | 'library-rail'
   | 'settings-collections'
   | 'settings-records'
   | 'account-activity'
@@ -80,6 +81,7 @@ const publicDirectories = new Set<ReturnScope>([
 const shortcuts = new Map<ReturnScope, WeakMap<AnyRouter, Origin>>([
   ['home-tabs', new WeakMap()],
   ['library-diary', new WeakMap()],
+  ['library-rail', new WeakMap()],
   ['daily-activity', new WeakMap()],
   ['subject-community', new WeakMap()],
   ['subject-conversation', new WeakMap()],
@@ -219,6 +221,7 @@ export function beginHistoryReturnFocus(router: AnyRouter, location: Location, d
   // Follow the same destination only until the next input or navigation.
   const remounts =
     origin.scope === 'saved-chapters' ||
+    origin.scope === 'library-rail' ||
     origin.scope === 'book-relations' ||
     origin.scope === 'book-directory' ||
     origin.scope === 'series-overview' ||

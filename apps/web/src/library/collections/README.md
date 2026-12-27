@@ -12,6 +12,9 @@ ordering, originating page and selected member together. Use the
 The [Library rail](../workspace/collection-rail.tsx) and phone chooser separate two actions. The title
 opens the ordinary Collection reader. The disclosure shows members in place and leaves the main pane
 alone. Keep only one group expanded. Resizing or reopening the chooser uses the same admitted page.
+Browser Back from a title [returns focus](../workspace/rail-return.ts) to that same destination on
+desktop or to the closed chooser on a phone. Require the original history entry, session and viewer.
+Respect a newer focus choice while the rail is loading.
 An unavailable pin has neither action. The directory preview can lack occurrence IDs, so never use a
 thumbnail, title or Subject match to identify a placement.
 

@@ -1,4 +1,4 @@
-import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useContext, useLayoutEffect, useRef, useState, type ReactNode, type RefCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { LibraryRailGroup, LibraryRailItem } from '@rezics/ui/library-rail';
 import { dismissMenuForNavigation } from '@rezics/ui/menu';
@@ -20,10 +20,21 @@ import { m } from '../../paraglide/messages.js';
 import type { ContinueEntry } from '../continue/continue-source';
 import type { LibraryNavigationEntry } from './library-nav';
 import { useLibraryPanes } from './panes';
+import { useRailReturn } from './rail-return';
 import { MemberInspection } from './member-inspection';
 import { RailMembers, useRailMembers, type RailMembersModel, type RailSelection } from './rail-members';
 
-function ContinueItems({ locale, entries }: { locale: string; entries: readonly ContinueEntry[] }) {
+type RailReturn = ReturnType<typeof useRailReturn>;
+
+function ContinueItems({
+  locale,
+  entries,
+  railReturn,
+}: {
+  locale: string;
+  entries: readonly ContinueEntry[];
+  railReturn: RailReturn;
+}) {
   return (
     <div className="mt-3 space-y-0.5 border-t pt-2">
       <h3 className="px-2 py-1 text-xs font-semibold text-muted-foreground">{m.library_continue()}</h3>
@@ -46,7 +57,11 @@ function ContinueItems({ locale, entries }: { locale: string; entries: readonly 
               />
             }
             label={<bdi lang={entry.language}>{entry.label || m.subject_value_unlabelled()}</bdi>}
-            render={(content) => <a href={href}>{content}</a>}
+            render={(content) => (
+              <a href={href} {...railReturn?.link(`progress:${entry.subjectId}`)}>
+                {content}
+              </a>
+            )}
           />
         );
       })}
@@ -63,7 +78,7 @@ type RailProps = {
   resume?: readonly ContinueEntry[] | undefined;
   currentDirectory?: string | undefined;
   privateLinks: boolean;
-  host: (content: ReactNode) => ReactNode;
+  host: (content: ReactNode, attach?: RefCallback<HTMLElement>) => ReactNode;
 };
 
 /** The rail owns expansion across shell and sheet replacement. A pin never supplies member authority. */
@@ -92,6 +107,7 @@ function LiveRail({
 }) {
   const session = useSession();
   const viewer = session.state === 'signed-in' ? session.subject : undefined;
+  const railReturn = useRailReturn(props.privateLinks ? viewer : undefined);
   const canCreate = useOperation('collection.create');
   const canRead = useOperation('collection.get');
   const canList = useOperation('collection_member.list');
@@ -106,6 +122,7 @@ function LiveRail({
     <RailView
       {...props}
       group={current}
+      railReturn={railReturn}
       canCreate={canCreate}
       progress={progress}
       members={members}
@@ -131,7 +148,9 @@ function RailView({
   expand,
   canCreate,
   progress,
+  railReturn,
 }: RailProps & {
+  railReturn?: RailReturn;
   group?: LibraryNavigationEntry | undefined;
   members?: RailMembersModel;
   expand?: ((id: string | null) => void) | undefined;
@@ -247,7 +266,11 @@ function RailView({
             label={entry.label}
             count={entry.collection?.count}
             render={(content) => (
-              <a href={collectionLink(entry)} aria-current={entry.current ? 'page' : undefined}>
+              <a
+                href={collectionLink(entry)}
+                {...railReturn?.link(entry.id, entry.current)}
+                aria-current={entry.current ? 'page' : undefined}
+              >
                 {content}
               </a>
             )}
@@ -312,7 +335,11 @@ function RailView({
                     current={entry.current}
                     count={entry.collection?.count}
                     render={(content) => (
-                      <a href={collectionLink(entry)} aria-current={entry.current ? 'page' : undefined}>
+                      <a
+                        href={collectionLink(entry)}
+                        {...railReturn?.link(entry.id, entry.current)}
+                        aria-current={entry.current ? 'page' : undefined}
+                      >
                         {content}
                       </a>
                     )}
@@ -328,7 +355,11 @@ function RailView({
                 count={count}
                 current={all.current}
                 render={(content) => (
-                  <a href={directory} aria-current={all.current ? 'page' : undefined}>
+                  <a
+                    href={directory}
+                    {...railReturn?.link(all.id, all.current)}
+                    aria-current={all.current ? 'page' : undefined}
+                  >
                     {content}
                   </a>
                 )}
@@ -371,9 +402,10 @@ function RailView({
           ) : null}
           <div ref={workspace?.attachRail} className="empty:hidden" data-library-source-list />
           {!group && !inspecting && progress && resume?.length ? (
-            <ContinueItems entries={resume} locale={locale} />
+            <ContinueItems entries={resume} locale={locale} railReturn={railReturn} />
           ) : null}
         </div>,
+        railReturn?.attach,
       )}
       {active && group && workspace?.pane
         ? createPortal(

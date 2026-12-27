@@ -154,6 +154,16 @@ export const MemberOccurrence: Story = {
     await expect(next).toHaveFocus();
     await expect(next.getAttribute('href')).toMatch(/\?cursor=[^#]+#find-member-/);
     await expect(rail.queryAllByRole('link', atlasLinks)).toHaveLength(0);
+
+    const destination = { name: (name: string) => name.startsWith(title) };
+    await enterLinkOrButton(rail.getByRole('link', destination));
+    await view.findByRole('heading', { level: 1, name: title });
+    canvasElement.ownerDocument.defaultView!.history.back();
+    await libraryEntriesReady(context);
+    const opener = phoneLibrary()
+      ? view.getByRole('button', { name: `${m.library_nav_tracked_entries()} ${m.library_nav_selector()}` })
+      : within(await shortcuts()).getByRole('link', destination);
+    await waitFor(() => expect(opener).toHaveFocus());
   },
 };
 

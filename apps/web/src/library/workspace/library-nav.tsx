@@ -5,7 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { ShellContextNavigation } from '../../shell/contextual-navigation';
 import { ChevronDownIcon, PanelLeftIcon } from 'lucide-react';
-import { useId, type ReactNode } from 'react';
+import { useId, type ReactNode, type RefCallback } from 'react';
 import { useTemplateMode } from '../../templates/api';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
@@ -153,6 +153,7 @@ function DestinationMenu({
       closeOnNavigation
       trigger={
         <Button
+          data-library-chooser
           aria-labelledby={`${titleId} ${purposeId}`}
           variant={besideTitle ? 'ghost' : 'outline'}
           size={besideTitle ? 'icon' : 'default'}
@@ -218,7 +219,7 @@ export function LibraryNavigation({
       showCollectionsNotice={showCollectionsNotice}
     />
   );
-  const host = (content: ReactNode) => {
+  const host = (content: ReactNode, attach?: RefCallback<HTMLElement>) => {
     const template =
       templateMode !== 'off' ? (
         <a
@@ -231,6 +232,7 @@ export function LibraryNavigation({
     if (mobile || reader)
       return (
         <nav
+          ref={attach}
           aria-label={m.library_nav_sidebar_label()}
           data-library-navigation
           data-collections-state={collectionsState}
@@ -245,7 +247,12 @@ export function LibraryNavigation({
       );
     return (
       <ShellContextNavigation workspace label={m.library_nav_sidebar_label()}>
-        <div data-library-navigation data-collections-state={collectionsState} className="min-w-0 space-y-2">
+        <div
+          ref={attach}
+          data-library-navigation
+          data-collections-state={collectionsState}
+          className="min-w-0 space-y-2"
+        >
           {content}
           {template}
           {notice}
