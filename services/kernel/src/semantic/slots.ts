@@ -1,6 +1,7 @@
 import { jsonObjectParameter, jsonParameter } from '../database/json.ts';
 import { collectSemanticRecordFacts, currentSemanticRecordSourceSet } from './record-source-set.ts';
 import listRelationContexts from './relation-context-list.sql';
+import visibilityContexts from './relation-visibility-contexts.sql';
 import listRelationReplacements from './relation-context-replacements.sql';
 import { AccessUnavailableError } from '../access/unavailable.ts';
 import type { CommandTransaction } from '../command/command.ts';
@@ -279,7 +280,13 @@ async function discloseSlotFacts(tx: CommandTransaction, subject: string, view: 
   return { ...view, facts };
 }
 
-export type LocalCredit = { fact: FactRow; slot: string; through: string; visible: boolean };
+export type CreditVisibility = {
+  scope: 'local' | 'global';
+  fact: FactRow;
+  slot: string;
+  through: string;
+  visible: boolean;
+};
 
 /** A one-candidate visibility transition never edits a selection or an acceptance.
  * Test its raw Global input here, before hidden or deleted statements are removed.
@@ -293,23 +300,39 @@ export async function candidateVisibilityStart(
   candidate: string,
   relation: boolean | null | undefined,
   credit: boolean,
-): Promise<{ before: FactRow[]; registrations: string[]; localCredit?: LocalCredit }> {
+): Promise<{ before: FactRow[]; registrations: string[]; creditVisibility?: CreditVisibility }> {
   const head = await readSlotHead(tx, subject, slot);
   const raw = await globalSlotView(tx, subject, property, slot, head);
   const { facts: before } = await discloseSlotFacts(tx, subject, { facts: raw });
   if (!relation) return { before, registrations: [] };
   const address = { route: routeOf(subject)!, subject_id: subject, slot_id: slot };
   const key = candidate.toLowerCase();
+  const inline = 8;
+  const global = raw.find((fact) => fact.statement_id?.toLowerCase() === key);
+  if (credit && global && (global.body as Statement).rank !== 'deprecated') {
+    // Global credit suppressions can come from defaults as well as edits.
+    // Capture the registry end before changing disclosure in this transaction.
+    const registered = await visibilityContexts.run(tx, {
+      ...address,
+      after: '00000000-0000-0000-0000-000000000000',
+      through: null,
+      page_size: inline + 1,
+    });
+    if (registered.length <= inline) return { before, registrations: registered.map((row) => row.context_id!) };
+    const through = registered[0]!.last_context;
+    if (!through) throw new Error('Missing Global credit registration bound');
+    return {
+      before,
+      registrations: [],
+      creditVisibility: { scope: 'global', fact: global, slot, through, visible: before.includes(global) },
+    };
+  }
   // Keep the full walk on compact expansion and whenever a caller is collecting
   // source provenance for every Context it reads.
-  const localOnly =
-    head?.operation === 'expand' &&
-    !currentSemanticRecordSourceSet(tx) &&
-    !raw.some((fact) => fact.statement_id?.toLowerCase() === key);
+  const localOnly = head?.operation === 'expand' && !currentSemanticRecordSourceSet(tx) && !global;
   if (!localOnly) return { before, registrations: await listRelationContexts.run(tx, address) };
   // Keep the small synchronous path, bounding edited Contexts even when
   // none of the latest heads still select this particular credit.
-  const inline = 8;
   const replacements = await listRelationReplacements.run(tx, {
     ...address,
     candidate_id: candidate,
@@ -323,7 +346,7 @@ export async function candidateVisibilityStart(
     const [fact] = await selectionFacts(tx, subject, property, [{ candidate, rank: 'normal' }]);
     if (!fact || !through) throw new Error('Missing local credit repair input');
     const visible = (await omitHidden(tx, subject, [fact])).length === 1;
-    return { before, registrations: [], localCredit: { fact, slot, through, visible } };
+    return { before, registrations: [], creditVisibility: { scope: 'local', fact, slot, through, visible } };
   }
   const registrations = replacements
     .filter((row) => row.registered && row.selected)

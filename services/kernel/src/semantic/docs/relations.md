@@ -17,45 +17,48 @@ Generic relation, reference and history exhaustion uses authored native fixtures
 
 ## Withdrawing a candidate selected by a Context
 
-For one candidate's deletion, moderation or restoration, [inspect the raw Global
-display](../slots.ts) before filtering hidden candidates. A hidden or deleted selection
-can reappear on restore. Include the bounded deprecated suffix. If the candidate is
-there, the slot needs expansion, or the caller collects full record provenance,
-retain the walk over every registered Context.
+For deletion, moderation or restoration of one credit, [inspect the raw Global
+display](../slots.ts) before omitting hidden candidates. An undisclosed selection can
+reappear on restore. There are two different upper bounds for the Context work.
 
-Otherwise only a registered local replacement can select that candidate. Seek
-[distinct edited Contexts](../relation-context-replacements.sql) for the exact holder and
-slot. Test each latest head, skipping older heads. Passive registrations contribute no
-slot reconstruction. For credits, the ninth edited Context moves mirror work into
-[relation publication](../relation-publication.ts). Smaller credit slots and other
-relations keep the before and after reads for matching replacements.
+- A normal or preferred Global credit can affect every registered suppression, even
+  with no local pin. Seek the [last registered Context and the first nine
+  registrations](../relation-visibility-contexts.sql) of this exact holder and slot.
+- Outside the raw Global display, including its deprecated suffix, only an explicit
+  replacement can select a candidate on an expanded slot. Seek the [last edited key
+  and first nine edited Contexts](../relation-context-replacements.sql), skipping
+  older adoption heads and Global. Check one registration and a latest selection
+  of at most 32 per edit. Passive registrations require no slot reconstruction.
 
-Price the final edited key, then at most nine distinct heads with one extra seek
-to skip Global. Each edit has one registration probe and a latest selection of
-at most 32. The small path pays for two slot reads and defaults per match. The
-large path checks the candidate before and after disclosure and registers the
-origin. Two [1,508-byte ordering keys](../link-keys.ts) per mirror change explain
-why even sparse positioned credits can overflow synchronous publication.
+Through eight entries the command keeps defaults and both slot reads for each
+possible match. The ninth moves delivery into [relation publication](../relation-publication.ts).
+Non-credit visibility, deprecated history and local resolution requiring expansion or
+full provenance retain their prior selectors. The writer changes disclosure and
+security immediately and commits Page effects, receipt, and [exact candidate
+addresses](../candidate-visibility-publication.ts) with the origin. Only an actual
+visibility transition emits repair. Address events omit copied payload and sort keys.
 
-The source command still changes disclosure immediately, increments security once and
-commits its receipt and Page effects. For a large local credit it records the candidate's
-exact edge addresses, direction of the visibility change and last edited Context in
-the same origin. No Global membership changes. The [worker](../links.ts) arms both
-receiving ranges and freezes one page of Context memberships at a time. Even an unpin
-while hidden can leave an old physical edge. Withdrawal checks every edited address
-and sends versioned absences only where a mirror remains present. The source lock admits
-a deleted candidate only for those non-Global absences. Only irreversible native
-withdrawal can enter physical purge.
+[Delivery](../links.ts) arms the holder and inverse ranges. A Global visibility cut
+first reconciles the exact Global memberships and counts. A local-only cut skips
+that step. Both freeze one bounded page at a time through the captured key. Withdrawal
+removes the candidate's sparse memberships, including suppressions and pins changed
+while hidden. A deleted source can authorize only scoped absences. A matching pin
+requires no extra copy of a restored Global edge. Restore rechecks the latest retained
+selection, defaults and rejections, obtains current public evidence, and reauthorizes
+each positive delivery. Later edits own later versions. A restart probes both directions
+and sends only missing deliveries. Settlement releases the holds and clears the input.
 
-Restore reads the latest retained replacement and requires current public evidence
-again when filling and delivering the positive edge. A [newer withdrawal of that
-candidate](../local-credit-restore-superseded.sql) can supersede a pending local
-restore. Missing evidence alone keeps it pending. Ordinary Global adoption keeps its
-existing parked-page rules. New selections have their own ordered effects.
+A first bulk retraction with adoption history uses the Global absence path even for a
+local-only selection. A [newer native decision](../read-relation-repair-candidates.sql)
+can supersede an interrupted restore. Earlier adoptions can omit a retracted candidate
+only with the first retraction's exact revision, transaction, source position and
+pending withdrawal. Other candidates continue independently. Temporary deletion
+retains ordinary adoption's parked-page rules. Only irreversible minimization proves
+physical purge. Missing proof cannot authorize a positive delivery.
 
-See [costs](../../../../../docs/development/performance/launch-costs.md#withdrawing-a-local-credit),
-[small and Global cases](../../../test/semantic/context-default-current-reading.test.ts)
-and [interrupted local delivery](../../../test/semantic/local-credit-withdrawal.test.ts).
+See [costs](../../../../../docs/development/performance/launch-costs.md#withdrawing-a-global-credit),
+[defaults and retirement](../../../test/semantic/context-default-current-reading.test.ts)
+and [interrupted local and Global delivery](../../../test/semantic/local-credit-withdrawal.test.ts).
 
 ## Relation properties
 

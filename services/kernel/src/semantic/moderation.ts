@@ -33,8 +33,8 @@ import moderationUpsertHidden from './moderation-upsert-hidden.sql';
 import readRedirect from './read-redirect.sql';
 import readVisibility from './read-visibility.sql';
 import { recordPrivacyReduction } from './public-filter-source.ts';
-import { recordRelationPublication } from './relation-publication.ts';
-import { candidateVisibilityStart, expandSlot, hiddenCandidateKeys, slotView, type LocalCredit } from './slots.ts';
+import { publishCandidateVisibility } from './candidate-visibility-publication.ts';
+import { candidateVisibilityStart, expandSlot, hiddenCandidateKeys, slotView, type CreditVisibility } from './slots.ts';
 import { readContextDefaults, type ContextRecord } from './context.ts';
 import { reserveSelectedFollowsCandidateRestore } from './selected-follows-adoption-reservation.ts';
 
@@ -156,10 +156,10 @@ export async function moderationLinks(
   before: FactRow[],
   after: FactRow[],
   contexts: Map<string, { before: FactRow[]; after: FactRow[] }>,
-  localCredit?: LocalCredit,
+  creditVisibility?: CreditVisibility,
 ): Promise<{ type: string; subject: string; data: unknown }[]> {
-  if (localCredit) {
-    const { fact, visible } = localCredit;
+  if (creditVisibility) {
+    const { fact, visible } = creditVisibility;
     const hidden = await hiddenCandidateKeys(tx, [
       { route: routeOf(subject)!, subject_id: subject, candidate_id: fact.statement_id! },
     ]);
@@ -169,36 +169,20 @@ export async function moderationLinks(
   if (!release) throw new Error('Subject revision release is missing');
   const identity = await holderFacts(tx, subject, release);
   const metadata = { subject, release, type: identity.type, identityFacts: identity.facts };
-  if (localCredit) {
-    // Only operation addresses survive minimization. A restore must obtain
-    // the current public payload again at delivery, including every qualifier.
-    const { fact, slot, through, visible } = localCredit;
-    const changes = linkChanges([fact], [], factDataTypes(release, [fact]), metadata).map((key) => {
-      if (!key.relation || key.slot_id !== slot || !key.filter_value)
-        throw new Error('Invalid local credit repair key');
-      return {
-        property: key.property,
-        statement: key.statement,
-        target: key.target,
-        present: false,
-        project_outbound: key.project_outbound ?? false,
-        relation: true,
-        slot_id: slot,
-        outbound_order: key.outbound_order ?? null,
-        filter_value: key.filter_value,
-      };
-    });
-    if (!changes.length) throw new Error('Missing local credit repair keys');
-    const marker = await recordRelationPublication(tx, {
+  if (creditVisibility) {
+    const { fact, slot, through, visible, scope } = creditVisibility;
+    return publishCandidateVisibility(tx, {
       subject,
       slot,
       revision,
       securityRevision,
-      changes,
-      localCredit: { through, action: visible ? 'withdraw' : 'restore' },
+      release,
+      type: identity.type,
+      fact,
+      through,
+      scope,
+      action: visible ? 'withdraw' : 'restore',
     });
-    if (!marker) throw new Error('Missing local credit registration');
-    return linkChangeEvents(subject, revision, securityRevision, changes, marker);
   }
   const changes = linkChanges(before, after, factDataTypes(release, [...before, ...after]), metadata);
   for (const [context, facts] of contexts)
@@ -420,7 +404,7 @@ export async function moderateStatement(
         current.visibility === 'visible'
           ? await subjectPageSlot(tx, options.subject, property, slot, publicationRelease, options.routeKey)
           : new Map();
-      const { before, registrations, localCredit } =
+      const { before, registrations, creditVisibility } =
         current.visibility === 'visible'
           ? await candidateVisibilityStart(
               tx,
@@ -431,7 +415,7 @@ export async function moderateStatement(
               located.relation,
               publicationRelease.properties[property]?.relation?.group === 'credit',
             )
-          : { before: [], registrations: [], localCredit: undefined };
+          : { before: [], registrations: [], creditVisibility: undefined };
       const contexts = new Map<string, { defaults: ContextRecord['defaults']; before: FactRow[]; after: FactRow[] }>();
       for (const context_id of registrations) {
         const defaults = await readContextDefaults(tx, context_id);
@@ -509,7 +493,7 @@ export async function moderateStatement(
         before,
         after,
         contexts,
-        localCredit,
+        creditVisibility,
       );
       events.push(...links);
       await recordSubjectPageDiff(
