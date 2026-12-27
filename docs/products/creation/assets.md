@@ -74,6 +74,11 @@ returns you to the item and releases both files.
 | Audio | Loop a section to hear the transition. |
 | Particles | Move the emitter and step through the effect. |
 
+For a texture, choose **3 × 3 tiles** and **Inspect joins**. Four corners meet at 1:1.
+Use the arrow keys to cross the join. On a 512 px wide texture, moving left from
+column 0 takes you to column 511. Zoom in or choose **Alpha** to examine the edge.
+The swatch and RGBA values follow the decoded pixel in the local image.
+
 For a sprite sheet, compare **Record** with **Local file** in A. Check the grid lines
 for gaps or margins, even if the dimensions agree. A 128 × 64 px file under a 192 × 96 px
 record gives 32 px cells on a tightly packed 4 × 2 grid. The record suggests 48 px.
