@@ -202,10 +202,17 @@ function journey(outcome: keyof typeof subjects): Story {
         const message = {
           occupied: m.library_restore_occupied(),
           stale: m.library_restore_stale(),
-          expired: m.library_restore_expired(),
+          expired: m.library_entry_restore_deadline_ended(),
         }[outcome];
         await expect(canvas.getByRole('status')).toHaveTextContent(message);
       } else await expect(canvas.getByRole('status')).toHaveTextContent(m.library_bulk_undo_restored());
+      if (outcome === 'expired' || outcome === 'stale') {
+        const check = canvas.getByRole('link', { name: m.library_entry_restore_check() });
+        expectTarget(check);
+        await expect(check).toHaveAttribute('href', `/${getLocale()}/library`);
+        await expect(canvasElement.querySelector('form,[name="deletionId"]')).toBeNull();
+        await keyboardFocus(check);
+      }
       const returned = canvas.getByRole('link', { name: m.library_menu_back() });
       await expect(returned).toHaveAttribute('href', backHref());
       await keyboardFocus(returned);

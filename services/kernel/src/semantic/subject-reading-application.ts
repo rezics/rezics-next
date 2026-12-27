@@ -15,7 +15,7 @@ import type { AccessWorkAccounting } from '../access/work.ts';
 import type { AnonymousSubjectDecision, AnonymousSubjectRead } from '../access/anonymous-subject-read.ts';
 import type { Release } from '@rezics/definitions';
 import type { Source } from '@rezics/definitions/bulk';
-import { readNativeCalendarDate } from '@rezics/filter';
+import { publicationDate } from './publication-date.ts';
 import type { Pool, PoolClient } from 'pg';
 import type { ContentCoverRef, ContentImportedFieldGroup } from './contract/domain-ports.ts';
 import type { SubjectComponent } from './contract/subject-values.ts';
@@ -306,6 +306,8 @@ export type SummaryReadOptions = {
   coverAspectRatio?: number;
   languages?: readonly string[];
   publicationDateFor?: ReadonlySet<string>;
+  /** Optional inverse-page facts must use the same snapshot as the holder decisions. */
+  observeReleaseHolders?: (client: PoolClient, summaries: ReadonlyMap<string, DisplaySummary | null>) => Promise<void>;
   /** Internal Discovery composition, called only on the successful anonymous Summary snapshot. */
   observeBookSummaries?: (
     summaries: ReadonlyMap<string, DisplaySummary | null>,
@@ -619,19 +621,6 @@ export async function sameBookSummarySelections(
   });
 }
 
-function publicationDate(statement: StoredStatement): string | undefined {
-  if (statement.qualifiers?.length || statement.value.type !== 'value') return;
-  const value = statement.value.content as { timezone?: number; before?: number; after?: number } | null;
-  if (!value || [value.timezone, value.before, value.after].some((part) => part !== undefined && part !== 0)) return;
-  const date = readNativeCalendarDate(value);
-  if (!date || date.year <= 0) return;
-  return [
-    String(date.year).padStart(4, '0'),
-    ...(date.month === undefined ? [] : [String(date.month).padStart(2, '0')]),
-    ...(date.day === undefined ? [] : [String(date.day).padStart(2, '0')]),
-  ].join('-');
-}
-
 /** One bounded, shared display projection. Unknown and undisclosed ids remain explicit null entries. */
 async function readSubjectSummaries(
   ports: SubjectReadingPorts,
@@ -868,7 +857,7 @@ async function readSummaryBatch(
   ports: SubjectReadingPorts,
   deps: SummaryDependencies | SummaryReaderDependencies,
   ids: readonly string[],
-  { observeBookSummaries, ...projection }: SummaryBatchOptions,
+  { observeBookSummaries, observeReleaseHolders, ...projection }: SummaryBatchOptions,
 ): Promise<Map<string, DisplaySummary | null>> {
   const { observe, bookPage, coverAspectRatio, artwork } = projection;
   if (!(deps.routeKey instanceof Uint8Array) || deps.routeKey.byteLength < 32)
@@ -958,6 +947,7 @@ async function readSummaryBatch(
               bookPage: bookOpening ? bookPage : undefined,
             },
           );
+          if (observeReleaseHolders) await observeReleaseHolders(client, summaries);
           if (observeBookSummaries && bookOpening) {
             const allowed = new Set(
               [...summaries].flatMap(([id, summary]) => (summary?.type === 'schema:Book' ? [id] : [])),
