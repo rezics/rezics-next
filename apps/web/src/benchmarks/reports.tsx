@@ -578,7 +578,7 @@ export function ReportDetail({
         <PageHeading>{m.benchmark_report()}</PageHeading>
         <div className={row}>
           {first.visibility === 'public' && <CopyBenchmarkLink address={href({ view: 'reports', id: first.id })} />}
-          {first.owned && send && <Remove report id={first.id} locked={locked} send={send} />}
+          {first.owned && send && <Remove report={first} labels={labels} locked={locked} send={send} />}
         </div>
       </div>
       <Method report={first} labels={labels} />
