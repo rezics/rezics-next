@@ -102,6 +102,11 @@ export const RecentXpActivity: Story = {
   },
 };
 
+export const SameNameRealms: Story = {
+  parameters: { admitted: ['checkin_global_xp', 'checkin_realm_xp'] },
+  render: route(prepareCheckInFixture('namesakes'), `/check-in?realm=${interfaceRealmId}`),
+};
+
 export const SiteAndSpace: Story = {
   parameters: { admitted: ['checkin_global_xp', 'checkin_realm_xp'] },
   render: route(prepareCheckInFixture('site-and-realm')),

@@ -1,9 +1,16 @@
 import type { CheckInXpActivity } from '../../features/check-in/server';
 import type { FakeRoute } from '../fake-modules';
 import { storySubjects } from '../story-subjects';
-import { interfaceCursors, interfaceInventory, interfaceRealmId } from './realm-home-interface';
+import {
+  interfaceCursors,
+  interfaceInventory,
+  interfaceRealmId,
+  interfaceRealmTitle,
+  interfaceRealmHome,
+} from './realm-home-interface';
 
 type CheckInStory =
+  | 'namesakes'
   | 'eligible'
   | 'reconciled'
   | 'checked-in'
@@ -18,6 +25,7 @@ type Fixture = {
   scenario: CheckInStory;
   global: ScopeState;
   realm: ScopeState;
+  namesakes: Map<string, ScopeState>;
   attendanceReadFailed: boolean;
   attendanceWriteFailed: boolean;
   historyReadFailed: boolean;
@@ -33,6 +41,11 @@ const history: CheckInXpActivity[] = [
   { day: '2026-11-28', kind: 'award', xpDelta: 25 },
   { day: '2026-11-27', kind: 'award', xpDelta: 25 },
 ];
+const namesakes = [
+  { realmId: '01a1a800-0000-7000-8000-000000000092', description: 'A monthly workshop on bilingual poetry.' },
+  { realmId: '01a1a800-0000-7000-8000-000001000092', description: 'A monthly workshop on bilingual poetry.' },
+];
+
 let active: Fixture | undefined;
 
 export function prepareCheckInFixture(scenario: CheckInStory) {
@@ -52,6 +65,16 @@ export function prepareCheckInFixture(scenario: CheckInStory) {
                 : [],
       },
       realm: { checkedIn: false, claimed: false, rows: [] },
+      namesakes: new Map<string, ScopeState>(
+        namesakes.map(({ realmId }, index) => [
+          realmId,
+          {
+            checkedIn: true,
+            claimed: index === 1,
+            rows: index === 1 ? [{ day, kind: 'award', xpDelta: 25 }] : [],
+          },
+        ]),
+      ),
       attendanceReadFailed: false,
       attendanceWriteFailed: false,
       historyReadFailed: false,
@@ -123,12 +146,39 @@ export const routes: FakeRoute[] = [
       const fixture = fixtureFor(request);
       if (!fixture) return;
       const cursor = new URL(request.url).searchParams.get('cursor');
+      if (fixture.scenario === 'namesakes' && !cursor)
+        return {
+          status: 200,
+          items: namesakes.map(({ realmId, description }) => ({
+            realmId,
+            name: interfaceRealmTitle,
+            current: { description },
+          })),
+          next: interfaceCursors.next,
+        };
       const first =
         fixture.scenario === 'attendance-only' || fixture.scenario === 'paged-history'
           ? interfaceCursors.sparse
           : interfaceCursors.member;
       const page = interfaceInventory(cursor ?? first);
       return page ? { status: 200, ...page } : { status: 400, code: 'invalid_request' };
+    },
+  },
+  {
+    method: 'GET',
+    path: /^\/v1\/realms\/([^/]+)\/presentation$/,
+    story: ({ request, match }) => {
+      if (fixtureFor(request)?.scenario !== 'namesakes') return;
+      const realm = namesakes.find(({ realmId }) => realmId === match?.[1]);
+      if (!realm) return;
+      return {
+        status: 200,
+        community: {
+          ...interfaceRealmHome(true).presentation,
+          ...realm,
+          join: { membership: 'member', action: 'leave' },
+        },
+      };
     },
   },
   ...(['GET', 'POST'] as const).map((method): FakeRoute => ({
@@ -138,8 +188,14 @@ export const routes: FakeRoute[] = [
       const fixture = fixtureFor(request);
       if (!fixture || !match) return;
       const isRealm = match[1] !== 'global';
-      if ((isRealm && match[1] !== `realms/${interfaceRealmId}`) || fixture.scenario === 'denied') return denied;
-      const scope = isRealm ? fixture.realm : fixture.global;
+      const scope = !isRealm
+        ? fixture.global
+        : match[1] === `realms/${interfaceRealmId}`
+          ? fixture.realm
+          : fixture.scenario === 'namesakes'
+            ? fixture.namesakes.get(match[1]!.slice('realms/'.length))
+            : undefined;
+      if (!scope || fixture.scenario === 'denied') return denied;
       const endpoint = match[2];
       if (endpoint && isRealm && fixture.scenario === 'attendance-only') return closed;
 
