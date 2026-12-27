@@ -64,6 +64,11 @@ its statement, footnotes and correction controls to this Subject’s footer. Swi
 hiding the passage or replacing the reading retires the previous selection. The [exact reading](#exact-selected-synopsis-sources-contract)
 checks the original binding again and returns to the selected version in Sources.
 
+When a synopsis fact has no disclosed excerpt, link to the reading beside its citations. In general
+Sources, open the current synopsis section in the same Realm or Global reading and preserve the return
+to the reading position or shelf. Only a matched exact visit can restore a specific version. Reuse its
+protected return link. Leave the text and the decision to reveal it to the Subject reader.
+
 On the general Global reader, offer **Cited by** for a work when the matching released vocabulary declares
 the inverse of `schema:citation`. Open the existing paged inverse relation reader. Count only explicit citations
 from one work to another. A reference attached to a catalogue fact, an outbound URL or a related work supplies

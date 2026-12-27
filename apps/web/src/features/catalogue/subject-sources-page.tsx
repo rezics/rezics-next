@@ -191,6 +191,23 @@ export function SubjectSourcesPage({
         ? { context: page.context.id }
         : undefined;
   const sourcesReturnHref = `${contextHref(page.sourcesHref, page.realm)}#subject-sources-heading`;
+  const readingReturn =
+    returnTo &&
+    !isShelfRow(returnTo) &&
+    (page.selectedSynopsis || !summaryReadingReturn(new URL(returnTo, 'https://rezics.invalid').hash))
+      ? returnTo
+      : undefined;
+  // Only a matched visit can restore one exact document. Ordinary Sources opens the
+  // current reading section in this context, leaving selection and disclosure to the reader.
+  const synopsisHref = page.selectedSynopsis
+    ? page.selectedSynopsis === 'matched'
+      ? readingReturn
+      : undefined
+    : withSubjectVisitReturn(
+        `${contextHref(page.href, page.realm)}#subject-summary-reading`,
+        shelf ?? readingReturn ?? '',
+        locale,
+      );
   const signInReturn = new URL(page.sourcesHref, 'https://rezics.invalid');
   if (returnTo) signInReturn.searchParams.set('via', returnTo);
   const readingHref = signInReturn.pathname + signInReturn.search;
@@ -281,13 +298,11 @@ export function SubjectSourcesPage({
         view="details"
         navigation={
           <nav aria-label={m.subject_sources({}, o)} className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
-            {returnTo &&
-              !isShelfRow(returnTo) &&
-              (page.selectedSynopsis || !summaryReadingReturn(new URL(returnTo, 'https://rezics.invalid').hash)) && (
-                <NamesReturnAnchor className={linkClassName} href={returnTo} locale={locale}>
-                  {m.subject_synopsis_return({}, o)}
-                </NamesReturnAnchor>
-              )}
+            {readingReturn && (
+              <NamesReturnAnchor className={linkClassName} href={readingReturn} locale={locale}>
+                {m.subject_synopsis_return({}, o)}
+              </NamesReturnAnchor>
+            )}
             <a
               className={linkClassName}
               href={contextHref(
@@ -538,6 +553,14 @@ export function SubjectSourcesPage({
                         >
                           {fact.synopsis ? (
                             <bdi lang={fact.synopsis.language}>{fact.synopsis.text}</bdi>
+                          ) : synopsisHref &&
+                            field.property === SUMMARY_PROPERTY &&
+                            fact.snak.property.id === SUMMARY_PROPERTY &&
+                            fact.snak.value.type !== 'novalue' &&
+                            fact.display === 'document' ? (
+                            <NamesReturnAnchor className={linkClassName} href={synopsisHref} locale={locale}>
+                              {m.sources_read_synopsis({}, o)}
+                            </NamesReturnAnchor>
                           ) : (
                             <SourceFactValue fact={fact} related={page.related} locale={locale} link={ContextLink} />
                           )}
