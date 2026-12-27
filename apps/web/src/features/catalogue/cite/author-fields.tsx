@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Plus } from 'lucide-react';
@@ -22,6 +22,7 @@ export function AuthorFields({
   oversized: boolean;
 }) {
   const o = { locale };
+  const warning = useId();
   const region = useRef<HTMLDivElement>(null);
   const focus = useRef<number | null>(null);
   useLayoutEffect(() => {
@@ -42,7 +43,7 @@ export function AuthorFields({
   }
   return (
     <div data-author-fields ref={region} className="grid min-w-0 gap-2 text-sm">
-      {entries.length > 0 && <p className="text-muted-foreground">{m.cite_author_scope({}, o)}</p>}
+      {!conflict && entries.length > 0 && <p className="text-muted-foreground">{m.cite_author_scope({}, o)}</p>}
       {conflict && <p role="alert">{m.cite_author_conflict({}, o)}</p>}
       {entries.map((author, index) => {
         const label = m.cite_author_number({ number: index + 1 }, o);
@@ -57,7 +58,8 @@ export function AuthorFields({
                 maxLength={1025}
                 value={value}
                 readOnly={conflict}
-                aria-invalid={!!value && !line(value)}
+                aria-invalid={oversized || (!!value && !line(value))}
+                aria-describedby={oversized ? warning : undefined}
                 onChange={(event) =>
                   change(
                     entries.map((entry, i) => (i === index ? { ...entry, [key]: event.currentTarget.value } : entry)),
@@ -98,6 +100,7 @@ export function AuthorFields({
         );
       })}
       {!conflict &&
+        !oversized &&
         (entries.length < authorLimit ? (
           <div className="flex flex-wrap gap-2">
             <Button
@@ -124,7 +127,11 @@ export function AuthorFields({
         ) : (
           <p role="status">{m.cite_author_limit({ limit: authorLimit }, o)}</p>
         ))}
-      {oversized && <p role="alert">{m.cite_author_size({}, o)}</p>}
+      {oversized && (
+        <p id={warning} role="alert">
+          {m.cite_author_size({}, o)}
+        </p>
+      )}
     </div>
   );
 }

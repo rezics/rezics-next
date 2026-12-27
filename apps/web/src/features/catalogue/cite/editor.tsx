@@ -290,9 +290,11 @@ export function Editor({
         />
       )}
       {changed ? (
-        <p className="text-sm text-muted-foreground">
-          {incomplete ? m.cite_author_required({}, o) : m.cite_author_switch({}, o)}
-        </p>
+        (authors || incomplete) && (
+          <p className="text-sm text-muted-foreground">
+            {incomplete ? m.cite_author_required({}, o) : m.cite_author_switch({}, o)}
+          </p>
+        )
       ) : (
         <Button type="button" className="ui-control-sm w-fit" variant="link" onClick={replace}>
           {m.geo_annotations_change({}, o)}
