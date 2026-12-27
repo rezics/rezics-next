@@ -154,3 +154,47 @@ test('in-text numbers follow first use across same-title editions and keep the m
   expect(reordered.markers[2]!.text).toBe('[2, p. 45]');
   expect(reordered.text.split('\n\n')[0]).toContain(origin + second.sourcesHref);
 });
+
+test('reader authors survive reopening once per ID and cannot override a newly disclosed catalogue author', async () => {
+  const { subject, related } = bookSubjectRead(id);
+  const book = projectSource({
+    subject,
+    related,
+    locale: 'en',
+    reader: defaultReader,
+    digest: bookShowcaseDefinitions.digest,
+    definitions: bookShowcaseDefinitions.release,
+    directions: [literaryDirection('schema:translator', 'forward')],
+  })!;
+  if (book.csl?.type !== 'book') throw new Error('Expected a book');
+  const authors = [{ literal: 'Delta Field Unit' }, { family: 'Díaz', given: 'Jo' }];
+  const rows = locations.map((row) => ({ ...row, revision: book.revision, source: book, authors }));
+  const saved = projectFile(rows, false);
+  const file = (text: string) => new File([text], 'citations.rezics.json');
+  expect(saved).not.toContain(bookTranslator.label);
+  const reopened = await openProject(file(saved));
+  expect(reopened.authors).toEqual([{ id, names: authors }]);
+  const read = (source: Source) => checkRows(reopened.citations, async () => source, new AbortController().signal);
+  const origin = 'https://example.org';
+  const checked = formatBibliography(await read(book), 'en', origin, false)!;
+  expect(checked.text.match(/Delta Field Unit/g)).toHaveLength(2);
+  expect(checked.inline.text.match(/Delta Field Unit/g)).toHaveLength(1);
+  expect(JSON.parse(formatCsl(checked.sources, origin).text!)).toMatchObject([
+    {
+      author: authors,
+      translator: [{ literal: bookTranslator.label }],
+      custom: { rezics: { readerFields: ['author'] } },
+    },
+  ]);
+  expect(book.csl.author).toBeUndefined();
+  const current = await read({ ...book, csl: { ...book.csl, author: [{ literal: 'Catalogue author' }] } });
+  expect(current.map((row) => row.review)).toEqual([true, true]);
+  expect(formatBibliography(current, 'en', origin, false)).toBeUndefined();
+  for (const bad of [
+    [{ id: bookId(103), names: authors }],
+    [{ id, names: [{ family: 'Díaz', given: 'Jo', literal: 'Group' }] }],
+    [{ id, names: [{ literal: '𠮷'.repeat(256) }] }],
+  ]) {
+    await expect(openProject(file(JSON.stringify({ ...JSON.parse(saved), authors: bad })))).rejects.toThrow();
+  }
+});

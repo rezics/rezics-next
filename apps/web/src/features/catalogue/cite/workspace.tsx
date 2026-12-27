@@ -9,6 +9,7 @@ import { browserPublicOrigin } from '../../../shell/origin';
 import { ProductHeading } from '../../../shell/page-heading';
 import { productName } from '../../../shell/product-navigation';
 import { useAuthoringDeparture } from '../../../threads/authoring-departure';
+import type { Author } from './authors';
 import { Bibliography, Output } from './bibliography';
 import { Editor, FinderField, type Draft } from './editor';
 import type { Finder } from './find';
@@ -17,7 +18,7 @@ import type { Source } from './source';
 
 type Removed = { row: Row; index: number };
 type Task = 'checking' | 'reading' | 'opening';
-type Focus = 'search' | 'location' | 'list' | 'output';
+type Focus = 'search' | 'location' | 'list' | 'output' | 'authors';
 
 export function CiteWorkspace({
   locale,
@@ -35,7 +36,7 @@ export function CiteWorkspace({
   const [removed, setRemoved] = useState<Removed>();
   const [draft, setDraft] = useState<Draft>();
   const [choosing, setChoosing] = useState(false);
-  const [output, setOutput] = useState(false);
+  const [output, setOutput] = useState<'text' | 'csl' | false>(false);
   const [numbered, setNumbered] = useState(false);
   const [task, setTask] = useState<Task>();
   const [notice, setNotice] = useState('');
@@ -52,12 +53,13 @@ export function CiteWorkspace({
     }
   });
   const active = !!draft || !!task;
-  const dirty = !!rows.length || !!draft?.location;
+  const dirty = !!rows.length || !!draft?.location || !!draft?.authors.length;
   useAuthoringDeparture(
     dirty,
     false,
     JSON.stringify([
-      rows.map(({ id, location }) => [id, location]),
+      rows.map(({ id, location, authors }) => [id, location, authors]),
+      draft?.authors,
       draft?.location,
       draft?.locationSource,
       draft?.id,
@@ -73,9 +75,11 @@ export function CiteWorkspace({
         ? list.current
         : focus === 'search'
           ? main.current?.querySelector<HTMLInputElement>('input[role="combobox"],input')
-          : focus === 'location'
-            ? main.current?.querySelector<HTMLInputElement>('input')
-            : main.current;
+          : focus === 'authors'
+            ? main.current?.querySelector<HTMLElement>('[data-author-fields] input,[data-author-fields] button:enabled')
+            : focus === 'location'
+              ? main.current?.querySelector<HTMLInputElement>('input')
+              : main.current;
     const region = focus === 'list' ? list.current : main.current;
     (target ?? region)?.focus({ preventScroll: true });
     region?.scrollIntoView({ block: 'nearest' });
@@ -99,7 +103,7 @@ export function CiteWorkspace({
     setNotice('');
     setFocus(target);
   }
-  async function inspect(id: string, position: number | null, location: string, isbn?: string) {
+  async function inspect(id: string, position: number | null, location: string, isbn?: string, fromCsl = false) {
     const signal = begin('reading');
     const fresh = await read(id, signal).catch(() => null);
     if (signal.aborted) return;
@@ -109,10 +113,20 @@ export function CiteWorkspace({
     const matches = !isbn || (!!source?.isbn && normalizeBookIsbn(source.isbn) === isbn);
     // Remember where the writer checked the locator, even across retries or multiple replacements.
     const locationSource = draft?.locationSource ?? id;
-    setDraft({ id, position, location, locationSource, isbn, source: matches ? source : null });
+    const authors = rows.find((row) => row.id === id)?.authors ?? [];
+    setDraft({
+      id,
+      position,
+      location,
+      locationSource,
+      isbn,
+      source: matches ? source : null,
+      authors,
+      fromCsl: fromCsl || !!draft?.fromCsl,
+    });
     setChoosing(false);
     setTask(undefined);
-    setFocus('location');
+    setFocus(fromCsl ? 'authors' : 'location');
   }
   useEffect(() => {
     if (initial) void inspect(initial, null, '');
@@ -128,14 +142,22 @@ export function CiteWorkspace({
       window.removeEventListener('pagehide', expire);
     };
   }, [output]);
-  function commit(source: Source, location: string) {
+  function commit(source: Source, location: string, authors: Author[]) {
     if (!draft) return;
     const next = { id: source.id, revision: source.revision, source, location };
     const position = draft.position;
     if (position === null && rows.length >= maxCitations) return;
-    setRows(position === null ? [...rows, next] : rows.map((row, index) => (index === position ? next : row)));
+    // A location is local to one row. A reader credit belongs to every passage from this exact book.
+    const entries = position === null ? [...rows, next] : rows.map((row, index) => (index === position ? next : row));
+    const corrected = entries.map((row: Row) => {
+      if (row.id !== source.id) return row;
+      const { authors: _previous, ...rest } = row;
+      return authors.length ? { ...rest, authors } : rest;
+    });
+    setRows(corrected);
     setRemoved(undefined);
     reset('list');
+    if (draft.fromCsl) void recheck('csl', undefined, corrected);
   }
   function move(from: number, to: number) {
     if (to < 0 || to >= rows.length) return;
@@ -151,12 +173,12 @@ export function CiteWorkspace({
     setRows(rows.filter((_, i) => i !== index));
     reset('list');
   }
-  async function recheck(action: 'preview' | 'restore' | 'undo', input?: File) {
+  async function recheck(action: 'preview' | 'restore' | 'undo' | 'csl', input?: File, current = rows) {
     const signal = begin(input ? 'opening' : 'checking');
     try {
       const project = input ? await openProject(input) : undefined;
       if (signal.aborted) return;
-      const entries: Row[] = project?.citations ?? [...rows];
+      const entries: Row[] = project?.citations ?? [...current];
       if (action === 'undo' && removed) entries.splice(removed.index, 0, removed.row);
       const next = await checkRows(entries, read, signal);
       if (signal.aborted) return;
@@ -166,8 +188,8 @@ export function CiteWorkspace({
       if (next.some((row) => row.review)) {
         setNotice(m.cite_review({}, o));
         setFocus('list');
-      } else if (action === 'preview') {
-        setOutput(true);
+      } else if (action === 'preview' || action === 'csl') {
+        setOutput(action === 'csl' ? 'csl' : 'text');
         setFocus('output');
       } else setFocus('list');
     } catch {
@@ -249,6 +271,8 @@ export function CiteWorkspace({
               rows={rows}
               locale={locale}
               origin={origin}
+              start={output}
+              correct={(index) => void inspect(rows[index]!.id, index, rows[index]!.location, undefined, true)}
               numbered={numbered}
               toggle={() => setNumbered(!numbered)}
               download={download}
@@ -264,12 +288,16 @@ export function CiteWorkspace({
                 setDraft({ ...draft, location, locationSource: draft.id });
                 if (location === draft.location) setFocus('location');
               }}
+              changeAuthors={(authors) => setDraft({ ...draft, authors })}
               save={commit}
               replace={() => {
                 setChoosing(true);
                 setFocus('search');
               }}
-              cancel={() => reset(draft.position === null ? 'search' : 'list')}
+              cancel={() => {
+                reset(draft.position === null ? 'search' : 'list');
+                if (draft.fromCsl) void recheck('csl');
+              }}
               retry={() => void inspect(draft.id, draft.position, draft.location, draft.isbn)}
             />
           ) : canFind ? (
