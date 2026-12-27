@@ -47,9 +47,16 @@ test('the served Changes route explains native terms and recorded adoption indep
   ).toHaveCount(0);
 
   await changes.getByRole('button', { name: m.changes_more() }).click();
-  await pageExpect(
-    changes.getByRole('button', { name: new RegExp(`Revision ${fixture.termsRevision}(?!\\d)`) }),
-  ).toBeVisible();
+  const termRow = changes.getByRole('button', { name: new RegExp(`Revision ${fixture.termsRevision}(?!\\d)`) });
+  await pageExpect(termRow).toContainText(`${m.changes_name()} · ${languageName('fr', 'en')}`);
+  await pageExpect(termRow).toContainText(`${m.changes_description()} · ${languageName('ja', 'en')}`);
+  await pageExpect(termRow).not.toContainText(`${m.changes_description()} · ${languageName('fr', 'en')}`);
+  await stack.syncKernelRequests();
+  expect(
+    stack
+      .kernelRequests()
+      .filter((request) => !request.fixtureRequest && request.url.startsWith(`/v1/subjects/${id}/revisions/`)),
+  ).toHaveLength(0);
 
   await fixture.setProposalAuthority(false);
   await explain(page, fixture.termsRevision);
@@ -172,7 +179,7 @@ test('the served Changes route explains native terms and recorded adoption indep
     }),
   });
   await explain(page, fixture.termsRevision);
-  await pageExpect(changes.getByText(m.changes_unavailable())).toBeVisible();
+  await pageExpect(changes.getByText(m.changes_detail_unavailable())).toBeVisible();
   await pageExpect(changes.getByRole('button', { name: m.changes_retry_detail() })).toBeVisible();
   await pageExpect(
     changes.getByRole('button', { name: new RegExp(`Revision ${fixture.termsRevision}(?!\\d)`) }),
@@ -183,7 +190,7 @@ test('the served Changes route explains native terms and recorded adoption indep
 
   await stack.injectKernelFailureOnce({
     method: 'GET',
-    path: `/v1/subjects/${id}/revisions/${fixture.createRevision}`,
+    path: detailPath,
     status: 404,
     body: JSON.stringify({
       type: 'https://rezics.com/problems/not_found',
@@ -193,12 +200,12 @@ test('the served Changes route explains native terms and recorded adoption indep
       detail: 'CONCEALED DETAIL',
     }),
   });
-  await explain(page, fixture.createRevision);
+  await explain(page, fixture.termsRevision);
   await pageExpect(changes.getByText(m.changes_missing())).toBeVisible();
   expect(await changes.textContent()).not.toContain('CONCEALED DETAIL');
-  await pageExpect(
-    changes.getByRole('button', { name: new RegExp(`Revision ${fixture.createRevision}(?!\\d)`) }),
-  ).toHaveAttribute('aria-pressed', 'true');
+  await pageExpect(termRow).toHaveAttribute('aria-pressed', 'true');
+  await pageExpect(termRow).toContainText(m.changes_terms_kind());
+  await pageExpect(termRow).not.toContainText(languageName('fr', 'en')!);
 
   await stack.syncKernelRequests();
   const served = stack

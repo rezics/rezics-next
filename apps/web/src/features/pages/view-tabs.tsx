@@ -2,7 +2,7 @@ import { TabsList, TabsTrigger } from '@rezics/ui/shadcn/tabs';
 import { cn } from '@rezics/ui/utils';
 import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import type { View } from '@rezics/composition';
-import { useEffect, useRef, type Ref } from 'react';
+import { useEffect, useRef, type ReactNode, type Ref } from 'react';
 import { Check, ChevronDown, ChevronRight, Ellipsis, Languages } from 'lucide-react';
 import { BookShelfLink } from '../../books/catalogue/shelf-link';
 import { languageName } from '../../subject/language';
@@ -101,18 +101,20 @@ function destination(
 // The overview and directory share one admission decision, including unknown and lower-bound counts.
 export function OverviewFactLinks({
   includeOtherViews = false,
+  history,
   ...navigation
-}: ViewNavigation & { includeOtherViews?: boolean }) {
+}: ViewNavigation & { includeOtherViews?: boolean; history?: ReactNode }) {
   const facts = (['details', 'editions', 'releases'] as const).flatMap((view) =>
     navigation.tabs.filter((tab) => tab.view === view),
   );
   const links = includeOtherViews
     ? [...facts, ...navigation.tabs.filter((tab) => tab.view !== 'overview' && !facts.includes(tab))]
     : facts;
-  if (!links.length) return null;
+  if (!links.length && !history) return null;
   const list = (
     <ul data-slot="overview-fact-links" className="flex min-w-0 flex-wrap gap-x-5 border-t border-border/70">
       {links.map((tab) => destination(navigation, 'overview', tab, 'facts'))}
+      {history && <li className="flex min-w-0 items-center">{history}</li>}
     </ul>
   );
   return includeOtherViews ? (

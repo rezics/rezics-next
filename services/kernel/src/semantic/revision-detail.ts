@@ -1,6 +1,5 @@
-import type { Source } from '@rezics/definitions/bulk';
 import type { TermChange } from './terms.ts';
-import readTermSupport from './revision-detail-term-support.sql';
+import { revisionTerms } from './revision-terms.ts';
 import type { Release } from '@rezics/definitions';
 import type { Pool, PoolClient } from 'pg';
 import { readPartition } from '../partition/partition.ts';
@@ -199,24 +198,10 @@ export async function readRevisionDetail(
     }
     let change: RevisionChange = { kind: 'record' };
     if (first.revision.kind === 'terms') {
-      const support = listed(
-        await readTermSupport.run(client, {
-          ...parameters,
-          revisions: (first.revision.term_support ?? []).map((revision) => revision!),
-        }),
-      );
-      if (
-        support.length !== (first.revision.term_support ?? []).length ||
-        (
-          await fencedIds(
-            client,
-            input.routeKey,
-            support.map((row) => ({ id: String(row.revision), source: row.source as Source | null })),
-          )
-        ).size
-      )
-        throw new SubjectNotFoundError();
-      change = { kind: 'terms', fields: first.revision.term_changes as TermChange[] };
+      const terms = await revisionTerms(client, parameters, input.routeKey, [first.revision]);
+      const fields = terms.get(input.revision);
+      if (!fields) throw new SubjectNotFoundError();
+      change = { kind: 'terms', fields };
     }
     const row = first.change;
     if (row?.kind === 'candidate' || row?.kind === 'decision') {

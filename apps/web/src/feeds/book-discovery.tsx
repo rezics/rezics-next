@@ -4,7 +4,7 @@ import { cn } from '@rezics/ui/utils';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { useRouter, type AnyRouter } from '@tanstack/react-router';
 import { ArrowRight, EyeOff, Pin, PinOff, RefreshCw, RotateCcw, Shuffle, X } from 'lucide-react';
-import { Fragment, useContext, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
+import { Fragment, useContext, useId, useLayoutEffect, useRef, useState, type MouseEvent } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 import { discoverySearchHref } from '../search/search-params';
@@ -133,6 +133,8 @@ function Discovery({
   const [error, setError] = useState<{ key: string; message: string; pins: string; limit?: true }>();
   const pinIds = (sidebar.settings.bookShelfPins ?? []).join(',');
   const root = useRef<HTMLDivElement>(null);
+  const direction = useRef<HTMLInputElement>(null);
+  const resetHint = useId();
   const capacity = useRef<HTMLDivElement>(null);
   const shuffle = useRef<HTMLButtonElement>(null);
   const toolbar = useRef<HTMLDivElement>(null);
@@ -140,7 +142,9 @@ function Discovery({
   useLayoutEffect(() => {
     if (error?.limit) capacity.current?.scrollIntoView({ block: 'nearest' });
   }, [error]);
-  const nextFocus = useRef<{ key: string; control: 'shelfKey' | 'refreshKey' | 'openKey' } | undefined>(undefined);
+  const nextFocus = useRef<'reset' | { key: string; control: 'shelfKey' | 'refreshKey' | 'openKey' } | undefined>(
+    undefined,
+  );
   const facets = useQuery(
     {
       ...queryOptions,
@@ -276,7 +280,18 @@ function Discovery({
   }, [leading]);
   useLayoutEffect(() => {
     // Moving a choice out of an overlapping group can replace the activated control.
-    if (!nextFocus.current || !root.current || busy || sidebar.busy) return;
+    if (!nextFocus.current || !root.current) return;
+    // Reset can remove Shuffle. An authored Zone may have only a group of topics and no input.
+    if (nextFocus.current === 'reset') {
+      nextFocus.current = undefined;
+      const target =
+        shuffle.current ??
+        direction.current ??
+        root.current.querySelector<HTMLElement>('[role="group"] [aria-pressed="true"], [data-open-key]');
+      target?.focus();
+      return;
+    }
+    if (busy || sidebar.busy) return;
     const { key, control } = nextFocus.current;
     nextFocus.current = undefined;
     if (document.activeElement !== document.body) return;
@@ -296,7 +311,7 @@ function Discovery({
     const target = choice ?? targets[0] ?? root.current.querySelector('button');
     target?.focus();
     if (control === 'openKey') target?.scrollIntoView({ block: 'nearest' });
-  }, [busy, sidebar.busy, pinIds, facets.dataUpdatedAt]);
+  }, [view, busy, sidebar.busy, pinIds, facets.dataUpdatedAt]);
   useLayoutEffect(() => {
     if (!root.current || (busy && !leading) || !resume || returns.get(router) !== resume) return;
     const element = root.current;
@@ -489,17 +504,24 @@ function Discovery({
               <Button
                 variant="ghost"
                 size="sm"
-                className="ui-touch-target"
+                aria-describedby={pins.length ? resetHint : undefined}
+                className="ui-touch-target h-auto max-w-full whitespace-normal py-1.5 text-start"
                 onClick={(event) => {
-                  if (!event.detail) shuffle.current?.focus();
+                  direction.current?.form?.reset();
+                  if (!event.detail) nextFocus.current = 'reset';
                   setView(initial);
                 }}
               >
-                <RotateCcw aria-hidden /> {m.books_discovery_reset()}
+                <RotateCcw aria-hidden /> {host ? m.books_discovery_reset_previews() : m.books_discovery_reset()}
               </Button>
             )}
+            {temporary && pins.length > 0 && (
+              <span id={resetHint} className="text-sm text-muted-foreground">
+                {m.books_discovery_reset_pins()}
+              </span>
+            )}
           </div>
-          {temporary && (leading || !alternatives.length) && (
+          {temporary && !pins.length && (leading || !alternatives.length) && (
             <span role="status" className="text-sm text-muted-foreground">
               {m.books_discovery_temporary()}
             </span>
@@ -544,6 +566,7 @@ function Discovery({
     <div ref={root} data-slot="book-interests" className="min-w-0 space-y-4 pb-4">
       {!host && (
         <BookDirectionForm
+          input={direction}
           settings={personal ? sidebar.settings : undefined}
           pins={pins}
           current={view.phrases}
@@ -693,7 +716,7 @@ function Discovery({
                     title={removeLabel}
                     onClick={(event) => {
                       showText(view.phrases?.filter(({ key }) => key !== plan.key) ?? []);
-                      if (!event.detail) root.current?.querySelector('input')?.focus();
+                      if (!event.detail) direction.current?.focus();
                     }}
                   >
                     <X aria-hidden />

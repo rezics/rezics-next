@@ -38,13 +38,13 @@ import {
   prose,
   row,
   Select,
+  taskName,
   type Providers,
   type Send,
 } from './shared';
 
 type Actions = { detail: BenchmarkDetail; send: Send | null; locked: boolean };
 type Props = Actions & { labels: Labels };
-const taskName = (index: number) => m.benchmark_task({ n: String(index + 1) });
 
 function Task({ detail, index, labels }: Pick<Props, 'detail' | 'labels'> & { index: number }) {
   const task = detail.tasks[index]!;
@@ -499,7 +499,7 @@ export function Version({
               <a className={link} href={href({ subjectId: detail.subjectId })}>
                 {m.benchmark_versions()}
               </a>
-              {send && detail.owned && <Remove id={detail.id} send={send} locked={locked} />}
+              {send && detail.owned && <Remove detail={detail} send={send} locked={locked} />}
             </div>
             {arena && (
               <p>
@@ -535,12 +535,30 @@ export function Version({
         )}
         {detail.jobs.length > 0 && (
           <NativeDisclosure label={m.benchmark_jobs() + ' · ' + detail.jobs.length}>
-            {detail.jobs.map((job) => (
-              <div className={row} key={job.id}>
-                {taskName(job.task)} · {job.state === 'pending' ? m.benchmark_pending() : m.orders_status_failed()}
-                {send && <Remove id={detail.id} entryId={job.id} send={send} locked={locked} />}
-              </div>
-            ))}
+            {detail.jobs.map((job) => {
+              const state = job.state === 'pending' ? m.benchmark_pending() : m.orders_status_failed();
+              const reference = shortenIdentifier(
+                job.id,
+                detail.jobs.map((other) => other.id),
+              );
+              const identity = (
+                <span>
+                  {state} · <bdi>{reference}</bdi>
+                </span>
+              );
+              return (
+                <div className={row} key={job.id}>
+                  <span>
+                    {taskName(job.task)} · {identity}
+                  </span>
+                  {send && (
+                    <Remove detail={detail} entry={job} send={send} locked={locked}>
+                      {identity}
+                    </Remove>
+                  )}
+                </div>
+              );
+            })}
           </NativeDisclosure>
         )}
       </header>

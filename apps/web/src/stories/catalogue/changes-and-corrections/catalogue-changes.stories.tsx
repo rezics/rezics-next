@@ -135,27 +135,29 @@ const select = async (canvasElement: HTMLElement, revision: number) => {
   );
   return canvas;
 };
-function prepareHistory(replaced = false) {
+function prepareHistory(replaced = false, recovery = false) {
   const releaseRequests = prepareStoryServerRequests();
-  const releaseHistory = prepareHistoryRecording(replaced);
+  const releaseHistory = prepareHistoryRecording(replaced, recovery);
   return () => {
     releaseHistory();
     releaseRequests();
   };
 }
 const replacedHistory = () => prepareHistory(true);
-function historyRoute(path: string, replaced = false) {
+const recoveringHistory = () => prepareHistory(false, true);
+function historyRoute(path: string, prepareFixture = prepareHistory) {
   return (
     <PageStory
       path={pagePaths.subject + path}
       visitor="Signed Out"
-      prepareFixture={replaced ? replacedHistory : prepareHistory}
+      prepareFixture={prepareFixture}
       previewNewTabs
       prepareSessionOnEntry
     />
   );
 }
 export const FromWork: Story = { render: () => historyRoute('') };
+export const FromWorkRecovery: Story = { render: () => historyRoute('', recoveringHistory) };
 export const Revisions: Story = { render: () => historyRoute('/changes') };
 export const Proposal: Story = {
   render: () => historyRoute('/changes?revision=23'),
@@ -171,7 +173,7 @@ export const Proposal: Story = {
 };
 export const ReplacedProposal: Story = {
   name: 'Same date from a different statement',
-  render: () => historyRoute('/changes?revision=23', true),
+  render: () => historyRoute('/changes?revision=23', replacedHistory),
 };
 export const FilterLoadedHistory: Story = {
   tags: ['!dev', 'interaction'],
@@ -349,7 +351,7 @@ export const LinkedRevisionRetry: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const retry = await canvas.findByRole('button', { name: m.changes_retry_detail() });
-    expect(canvas.getByRole('alert')).toHaveTextContent(m.changes_unavailable());
+    expect(canvas.getByRole('alert')).toHaveTextContent(m.changes_detail_unavailable());
     expect(canvas.queryByText(m.changes_terms())).toBeNull();
     retry.focus();
     await userEvent.keyboard('{Enter}');

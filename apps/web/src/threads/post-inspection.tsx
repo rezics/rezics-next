@@ -76,9 +76,7 @@ export function PostInspection({
           target={{ kind: 'post', id: postId }}
           key={placement.reply ? favorite?.key : undefined}
           mode={placement.reply && favorite ? undefined : 'collection'}
-          bookmarkState={
-            placement.reply && favorite ? { batch: favorite.batch, refreshing: favorite.refreshing } : undefined
-          }
+          bookmarkState={placement.reply ? favorite?.batch : undefined}
           href={undefined}
           source={placement.source}
           session="signed-in"

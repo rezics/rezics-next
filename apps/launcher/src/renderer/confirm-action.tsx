@@ -11,11 +11,12 @@ import {
   AlertDialogTrigger,
 } from '@rezics/ui/shadcn/alert-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
-import { useState } from 'react';
+import { type AriaAttributes, type ReactElement, useState } from 'react';
 import { Failure, useAction } from './actions';
 
 export function ConfirmAction({
   label,
+  triggerProps,
   title,
   description,
   disabled,
@@ -23,8 +24,9 @@ export function ConfirmAction({
   confirm,
 }: {
   label: string;
-  title: string;
-  description: string;
+  triggerProps?: Pick<AriaAttributes, 'aria-label' | 'aria-describedby'>;
+  title: string | ReactElement;
+  description: string | ReactElement;
   disabled?: boolean;
   destructive?: boolean;
   confirm: () => Promise<unknown>;
@@ -39,10 +41,10 @@ export function ConfirmAction({
         if (!action.pending) setOpen(next);
       }}
     >
-      <AlertDialogTrigger render={<Button variant="outline" size="sm" disabled={disabled} />}>
+      <AlertDialogTrigger render={<Button variant="outline" size="sm" disabled={disabled} {...triggerProps} />}>
         {label}
       </AlertDialogTrigger>
-      <AlertDialogContent>
+      <AlertDialogContent className="max-h-[90dvh] overflow-auto wrap-anywhere">
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

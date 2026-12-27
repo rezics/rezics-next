@@ -144,6 +144,8 @@ test('a prepared statement population is tied to the requested released operand 
   const catalogue = { ...input, text: undefined, generation: 1 };
   for (const property of ['schema:keywords', 'schema:genre'] as const) {
     const plan = bookFacetPlan(property, meaning);
+    const active = { ...meaning, head: 1 };
+    expect(bookFacetPlan(property, active)).toEqual(plan);
     const operand = { ...catalogue, facetPopulation: property, overflowProperties: [property] };
     expect(preparedBookFacet(plan)).toBe(property);
     expect(bookFacetOperand(compilePublicFilterConsumerCapture(operand, meaning).capture)).toBe(property);

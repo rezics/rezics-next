@@ -13,6 +13,7 @@ import {
   reportComparison,
   releaseComparison,
   reportForm,
+  versionForm,
 } from './benchmark-fixture';
 
 const submission = () => prepareBenchmarks('submission');
@@ -257,22 +258,39 @@ const contributions = () => prepareBenchmarks('reports');
 const retryReport = () => prepareBenchmarks('reportRetry');
 const expiredReports = () => prepareBenchmarks('expiredReports');
 const sparseReports = () => prepareBenchmarks('sparseReports');
-const accountReports = (prepareFixture: typeof contributions) => (
+const accountVisit = (prepareFixture: typeof contributions, path = '/benchmarks?view=reports') => (
   <PageStory
     visitor="Signed In"
     credentialMode="session"
     accountId={accounts.accounts[0]!.id}
-    path="/benchmarks?view=reports"
+    path={path}
     prepareFixture={prepareFixture}
   />
 );
+const withdrawals = () => prepareBenchmarks('withdrawals');
+const blindWithdrawal = () => prepareBenchmarks('blindWithdrawal');
+const retryVersion = () => prepareBenchmarks('versionRetry');
+
+export const Withdrawals: Story = {
+  name: 'Review a version, run or answer before withdrawing',
+  render: () => accountVisit(withdrawals, '/benchmarks?id=' + timetable),
+};
+export const BlindWithdrawal: Story = {
+  name: 'Review a blind pair before retracting',
+  render: () => accountVisit(blindWithdrawal, '/benchmarks?id=' + timetable),
+};
+export const RetryVersion: Story = {
+  name: 'Recover an uncertain version publication',
+  render: () => accountVisit(retryVersion, versionForm),
+};
+
 export const Reports: Story = {
   name: 'Find a reported score',
-  render: () => accountReports(contributions),
+  render: () => accountVisit(contributions),
 };
 export const ExpiredReports: Story = {
   name: 'Restart a report list after its page expires',
-  render: () => accountReports(expiredReports),
+  render: () => accountVisit(expiredReports),
 };
 export const SparseReports: Story = {
   name: 'Continue past a page with no visible reports',
@@ -296,15 +314,7 @@ export const MissingConditions: Story = {
 };
 export const RetryReport: Story = {
   name: 'Recover an uncertain report submission',
-  render: () => (
-    <PageStory
-      visitor="Signed In"
-      credentialMode="session"
-      accountId={accounts.accounts[0]!.id}
-      path={reportForm}
-      prepareFixture={retryReport}
-    />
-  ),
+  render: () => accountVisit(retryReport, reportForm),
 };
 
 export const ReportVisibilityDraft: Story = {
