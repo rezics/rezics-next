@@ -1,3 +1,4 @@
+import { sameLinks } from './profile-showcase';
 import { admitProfileLinks } from './profile-showcase-read';
 import type { SettingsContentFailureReader } from './ports/content';
 import type { SessionEnv } from '../session/client';
@@ -94,6 +95,9 @@ export async function runSaveProfile(
             const current = await loadProfileRecord(client, authorization, accountId, undefined, signal);
             const patch = profileChanges(data.before, data.after);
             if (!profilePatchAdmitted(patch, current.editing)) return { ok: false as const, status: 403, message: '' };
+            // A lost reply can leave the exact proposal live. Still send its original key for acknowledgement.
+            if (patch.links && !sameLinks(current.links, data.before.links) && !sameLinks(current.links, patch.links))
+              return { ok: false as const, status: 409, message: '' };
             if (!(await admitProfileLinks(patch.links, current.links, signal)))
               return { ok: false as const, status: 422, message: '' };
             return saveProfileRecord(

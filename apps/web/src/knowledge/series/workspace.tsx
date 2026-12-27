@@ -15,7 +15,14 @@ import { publicPasteOrigin } from '../reference-paste';
 import { publicSource, sourceHref } from '../research/evidence';
 import { SourceLookup } from '../research/lookup';
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
-import { seriesEntries, seriesHref, type SeriesSearch } from './address';
+import {
+  readingHash,
+  readingPosition,
+  seriesEntries,
+  seriesHref,
+  type ReadingPosition,
+  type SeriesSearch,
+} from './address';
 import { PublicationLine, SeriesReading } from './reading';
 import { address, readNote, selection, type Entry, type Note } from './publications';
 import { Replacement } from './replacement';
@@ -56,19 +63,20 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
   const router = useRouter();
   const hash = useLocation({ select: (location) => location.hash });
   const [checking, setChecking] = useState<number | null>(null);
-  const [preview, setPreview] = useState<number | null>(null);
+  const [preview, setPreview] = useState<ReadingPosition | null>(null);
   const mounted = useHydrated();
-  const selected = mode === 'read' ? notes.findIndex((_, index) => hash === 'note-' + (index + 1)) : preview;
-  const reading = mounted && selected !== null && selected >= 0 ? selected : null;
+  const selected = mode === 'read' ? readingPosition(hash, notes) : preview;
+  const reading = mounted ? (selected?.index ?? null) : null;
   const returning = useRef<number | null>(null);
 
-  function navigate(index: number | null) {
+  function navigate(index: number | null, block?: string) {
     // A review belongs to the working order. Its address may still describe the original selection.
-    if (mode === 'review') setPreview(index);
+    if (mode === 'review') setPreview(index === null ? null : { index, ...(block ? { block } : {}) });
     else
       void router.navigate({
         search: true,
-        hash: index === null ? '' : 'note-' + (index + 1),
+        hash: index === null ? '' : readingHash(index, notes[index]!.request, block),
+        resetScroll: false,
         hashScrollIntoView: false,
       });
   }
@@ -216,6 +224,8 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
         key={reading}
         request={notes[reading]!.request}
         index={reading}
+        block={selected?.block}
+        preview={mode === 'review'}
         count={notes.length}
         navigate={navigate}
       />

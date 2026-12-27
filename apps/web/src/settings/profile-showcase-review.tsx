@@ -1,0 +1,102 @@
+import type { ReactNode } from 'react';
+import { ArrowUpRight, BookOpen, MessagesSquare } from 'lucide-react';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { Button } from '@rezics/ui/shadcn/button';
+import { m } from '../paraglide/messages.js';
+import type { ProfileLink } from './profile-model';
+import { availableLink, kindName, type useProfileShowcase } from './profile-showcase-view';
+
+export function LinkList({
+  title,
+  links,
+  action,
+}: {
+  title: string;
+  links: ProfileLink[];
+  action?: (index: number) => ReactNode;
+}) {
+  return (
+    <section className="min-w-0 text-sm">
+      <h4 className="font-semibold">
+        {title} · {links.length}/5
+      </h4>
+      <ol className="divide-y">
+        {links.map(({ label, url }, i) => (
+          <li key={i} className="flex items-center gap-2 py-2">
+            <span className="min-w-0 flex-1 wrap-anywhere">
+              {i + 1}.{' '}
+              <bdi className="font-medium">{label.trim() || m.settings_profile_link_row({ number: i + 1 })}</bdi>
+              <bdi dir="ltr" className="block text-muted-foreground">
+                {url || m.settings_profile_https_link()}
+              </bdi>
+            </span>
+            {action?.(i)}
+          </li>
+        ))}
+      </ol>
+      {!links.length && <p className="text-muted-foreground">{m.profile_showdraft_empty()}</p>}
+    </section>
+  );
+}
+
+/** A private simulation. Never hand a draft to the visitor route or turn it into navigation. */
+export function GuestLinks({
+  links,
+  showcase,
+  errors,
+}: {
+  links: ProfileLink[];
+  showcase: ReturnType<typeof useProfileShowcase>;
+  errors: Record<string, string>;
+}) {
+  const visible = links.flatMap((link, index) => {
+    const row = showcase.rows[index];
+    if (errors['label-' + index] || errors['url-' + index] || row === 'invalid' || !availableLink(row)) return [];
+    const title = row?.result?.state === 'public' ? row.result.title : new URL(link.url).host;
+    const Icon = !row ? ArrowUpRight : row.target.kind === 'collections' ? BookOpen : MessagesSquare;
+    return [{ link, title, Icon, target: row?.target }];
+  });
+  return (
+    <section className="min-w-0 text-sm">
+      <h4 className="font-semibold">{m.profile_showdraft_guest()}</h4>
+      <ol className="divide-y">
+        {visible.map(({ link, title, Icon, target }, index) => {
+          const same = visible.some(
+            (other) => other.link.label === link.label && other.title === title && other.link.url !== link.url,
+          );
+          return (
+            <li key={index} className="flex min-h-11 items-center gap-3 py-2 wrap-anywhere">
+              <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
+              <span className="min-w-0">
+                <bdi className="block font-medium">{link.label}</bdi>
+                <span className="block text-muted-foreground">
+                  {target && kindName(target) + ' · '}
+                  <bdi>{title}</bdi>
+                </span>
+                {same && (
+                  <bdi className="block text-xs text-muted-foreground">
+                    {target
+                      ? shortenIdentifier(
+                          target.id,
+                          visible.flatMap(({ target }) => (target ? [target.id] : [])),
+                        )
+                      : link.url}
+                  </bdi>
+                )}
+              </span>
+            </li>
+          );
+        })}
+      </ol>
+      {!visible.length && <p>{m.profile_showdraft_empty()}</p>}
+      {visible.length < links.length && (
+        <div className="flex flex-wrap items-center gap-2 text-muted-foreground" role="status">
+          {m.profile_showdraft_omitted()}
+          <Button type="button" variant="outline" className="ui-control" onClick={showcase.retry}>
+            {m.changes_retry()}
+          </Button>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -6,19 +6,22 @@ import type { OverviewContext } from '../../pages/overview-context';
 import { spoilerLevel } from '../../pages/shared';
 import { withSubjectVisitReturn } from '../../pages/subject-visit-navigation';
 import { musicListingIdentity } from '../music-listing-row';
-import { albumEditionProperty } from '../music-reader';
+import { currentPressing } from './pressing';
+import type { Pressing } from './track-order';
 import { EditionCopies } from './copies';
 import { loadMusicRelease } from './actions';
-import { musicReleaseMatchesAddress, musicReleasePreviousLimit, type MusicReleaseAddress } from './model';
+import { musicReleasePreviousLimit, type MusicReleaseAddress } from './model';
 import { musicReleaseReturnHref } from './navigation';
 
 export type Comparison = { source: string; recording?: { id: string; name: string } } | undefined;
 export type RecordingChoice = {
+  pair: Pressing[];
+  setPair: Dispatch<SetStateAction<Pressing[]>>;
   comparison: Comparison;
   choose: Dispatch<SetStateAction<Comparison>>;
 };
 
-type Props = RecordingChoice & {
+type PressingProps = RecordingChoice & {
   title: string;
   overview: Pick<NonNullable<ContextType<typeof OverviewContext>>, 'locale' | 'subject' | 'reader' | 'realm'>;
   membership: string;
@@ -28,8 +31,26 @@ type Props = RecordingChoice & {
 };
 
 /** Compare one recording across the open checks. An edition retains only its own cursor history. */
-export function PressingTracks(props: Props) {
-  const { title, overview, comparison, choose } = props;
+export function PressingTracks(props: PressingProps) {
+  const { title, overview, comparison, choose, pair, setPair, address, membership } = props;
+  const selected = pair.some((edition) => edition.membership === membership);
+  const other = pair[0];
+  useLayoutEffect(
+    () => () => {
+      setPair((old) => (old.some((edition) => edition.membership === membership) ? [] : old));
+    },
+    [
+      membership,
+      setPair,
+      address.id,
+      address.context,
+      address.expectedRevision,
+      address.expectedDigest,
+      overview.reader.spoilerLevel,
+      overview.locale,
+      overview.realm,
+    ],
+  );
   const source = useId();
   const picking = comparison?.source === source && !comparison.recording;
   const recording = comparison?.recording;
@@ -46,9 +67,10 @@ export function PressingTracks(props: Props) {
     <div
       className="min-w-0"
       onKeyDown={(event) => {
-        if (!event.defaultPrevented && event.key === 'Escape' && (picking || recording)) {
+        if (!event.defaultPrevented && event.key === 'Escape' && (picking || recording || selected)) {
           event.preventDefault();
           event.stopPropagation();
+          setPair([]);
           choose(undefined);
           trigger.current?.focus();
         }
@@ -63,7 +85,10 @@ export function PressingTracks(props: Props) {
           className="ui-control-sm"
           aria-description={title}
           aria-expanded={picking}
-          onClick={() => choose(picking ? undefined : { source })}
+          onClick={() => {
+            setPair([]);
+            choose(picking ? undefined : { source });
+          }}
         >
           {picking
             ? m.music_pressing_close({}, o)
@@ -85,8 +110,36 @@ export function PressingTracks(props: Props) {
             {m.music_pressing_close({}, o)}
           </Button>
         )}
+        {(!other || selected || (pair.length === 1 && other.address.id !== address.id)) && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="ui-control-sm max-w-full h-auto whitespace-normal wrap-anywhere"
+            aria-description={title}
+            onClick={(event) => {
+              choose(undefined);
+              setPair(
+                selected
+                  ? []
+                  : [...pair, { address, membership, name: title, retire: props.retire, opener: event.currentTarget }],
+              );
+            }}
+          >
+            {selected
+              ? m.music_pressing_close({}, o)
+              : other
+                ? m.music_trackorder_with({ name: other.name }, o)
+                : m.music_trackorder_start({}, o)}
+          </Button>
+        )}
         <EditionCopies edition={props.address.id} title={title} />
       </div>
+      {selected && pair.length === 1 && (
+        <p role="status" className="text-sm text-muted-foreground">
+          {m.music_trackorder_choose({}, o)}
+        </p>
+      )}
       {(picking || recording) && (
         <TrackWindow
           {...props}
@@ -111,7 +164,7 @@ function TrackWindow({
   source,
   retire,
   onPick,
-}: Props & { source: string; onPick: (id: string, name: string) => void }) {
+}: PressingProps & { source: string; onPick: (id: string, name: string) => void }) {
   const { locale, reader, realm } = overview;
   const o = { locale: locale as never };
   const [history, setHistory] = useState<MusicReleaseAddress[]>([address]);
@@ -131,21 +184,7 @@ function TrackWindow({
   const result = read.data;
   const page = result?.ok ? result : undefined;
   const invalid = page
-    ? !page.admitted ||
-      !musicReleaseMatchesAddress(page, current) ||
-      page.digest !== current.expectedDigest ||
-      page.public.subject.revision !== current.expectedRevision ||
-      !page.facts.some(
-        (fact) =>
-          fact.property === albumEditionProperty &&
-          fact.statements.some(
-            (statement) =>
-              statement.id === membership &&
-              statement.value.type === 'value' &&
-              statement.value.content === overview.subject &&
-              spoilerLevel(statement) <= reader.spoilerLevel,
-          ),
-      )
+    ? !currentPressing(page, current, membership, overview.subject, reader.spoilerLevel)
     : result?.ok === false && result.reason !== 'unavailable';
   useLayoutEffect(() => {
     if (invalid) retire();

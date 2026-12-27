@@ -1,34 +1,19 @@
-import { useId } from 'react';
+import { useId, useRef } from 'react';
 import { LibraryDisclosureSummary } from '../disclosure-summary';
 import { Link } from '@tanstack/react-router';
 import { m } from '../../paraglide/messages.js';
 import { Exposure } from '../../kernel/exposure';
-import type { ChecklistRow, ChecklistVisit } from './contract';
+import { EpisodeLink, EpisodeReturn, episodeNames } from './episode-return';
+import { getLocale } from '../../paraglide/runtime.js';
+import { foreignLanguageName } from '../../subject/language';
+import type { ChecklistVisit } from './contract';
 import { checklistActionClass, checklistPrimaryActionClass } from './states';
 import { NativeCheckbox } from '@rezics/ui/native-checkbox';
 import { Button } from '@rezics/ui/shadcn/button';
 
-function rowLabel(row: ChecklistRow, index: number): string {
-  if (row.membership === 'unavailable' || row.episodeSubjectId === null) return m.library_progress_episodes_redacted();
-  if (row.label) return row.label;
-  if (row.ordinal) return row.ordinal;
-  return m.library_progress_episodes_ordinal_unavailable({ index: index + 1 });
-}
-
 function selected(visit: ChecklistVisit, id: string, completed: boolean): boolean {
   if (completed) return !visit.selection.remove.includes(id);
   return visit.selection.add.includes(id);
-}
-
-type AdmittedEpisodeFact = Pick<ChecklistRow, 'label' | 'ordinal'>;
-
-function admittedEpisodeName(
-  visit: ChecklistVisit,
-  episodeFacts: ReadonlyMap<string, AdmittedEpisodeFact>,
-  id: string,
-): string {
-  const fact = episodeFacts.get(id) ?? visit.rows.find((row) => row.episodeSubjectId === id);
-  return fact?.label || fact?.ordinal || m.library_progress_episodes_redacted();
 }
 
 export function EpisodeChecklistReadout({ visit, embedded = false }: { visit: ChecklistVisit; embedded?: boolean }) {
@@ -72,6 +57,8 @@ export function EpisodeChecklistEditor({
   onReview,
   onClear,
   onContinue,
+  find,
+  expired,
 }: {
   visit: ChecklistVisit;
   embedded?: boolean;
@@ -81,8 +68,13 @@ export function EpisodeChecklistEditor({
   onReview: () => void;
   onClear: () => void;
   onContinue?: () => void;
+  find?: () => void;
+  expired?: boolean;
 }) {
   const headingId = useId();
+  const list = useRef<HTMLUListElement>(null);
+  const names = episodeNames(visit.rows);
+  const catalogue = !!visit.catalogue && !expired && !busy && visit.inspectRevision === visit.binding?.revision;
   const dirty = visit.selection.add.length + visit.selection.remove.length > 0;
   const marked =
     visit.rows.some((row) => row.completed !== false) ||
@@ -94,10 +86,24 @@ export function EpisodeChecklistEditor({
           {m.library_progress_episodes_heading()}
         </h3>
       ) : null}
+      {catalogue && !dirty && visit.rows.length > 0 && (
+        <EpisodeReturn
+          visit={visit}
+          names={names}
+          {...(find ? { find } : {})}
+          reveal={(index) => {
+            const input = list.current?.children[index]?.querySelector('input');
+            input?.focus({ preventScroll: true });
+            input?.scrollIntoView({ block: 'center' });
+          }}
+        />
+      )}
       {visit.rows.length ? (
-        <ul role="list" className="divide-y divide-border">
+        <ul ref={list} role="list" className="divide-y divide-border">
           {visit.rows.map((row, index) => {
             const id = row.episodeSubjectId;
+            const name = id ? names.get(id) : undefined;
+            const language = row.label && foreignLanguageName(row.language, getLocale());
             const unavailable =
               row.membership === 'unavailable' ||
               id === null ||
@@ -105,16 +111,15 @@ export function EpisodeChecklistEditor({
               (!row.completed && row.membership !== 'member');
             const checked = id !== null && row.completed !== null ? selected(visit, id, row.completed) : false;
             return (
-              <li key={id ?? `redacted:${index}`} className="min-w-0">
+              <li key={id ?? `redacted:${index}`} className="flex min-w-0 items-center gap-2">
                 {unavailable || !id || row.completed === null ? (
                   <p className="py-3 text-sm [overflow-wrap:anywhere]">
-                    {rowLabel(row, index)}
+                    {name?.text ?? m.library_progress_episodes_redacted()}
                     {row.membership === 'detached' ? ` · ${m.library_progress_episodes_detached()}` : ''}
-                    {row.membership === 'unavailable' ? ` · ${m.library_progress_episodes_redacted()}` : ''}
                     {row.completed === false ? ` · ${m.library_progress_episodes_unmarked()}` : ''}
                   </p>
                 ) : (
-                  <label className="flex min-h-11 cursor-pointer items-center gap-3 py-2 text-sm [overflow-wrap:anywhere]">
+                  <label className="flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-3 py-2 text-sm [overflow-wrap:anywhere]">
                     <NativeCheckbox
                       className="shrink-0"
                       checked={checked}
@@ -122,17 +127,17 @@ export function EpisodeChecklistEditor({
                       onChange={() => onToggle(id, row.completed === true)}
                     />
                     {row.label && row.ordinal ? (
-                      <span className="min-w-5 tabular-nums text-muted-foreground">{row.ordinal}</span>
+                      <span className="min-w-5 max-w-1/3 tabular-nums text-muted-foreground">{row.ordinal}</span>
                     ) : null}
                     <span>
-                      {rowLabel(row, index)}
+                      <bdi lang={row.language}>{row.label || row.ordinal || m.screen_episode_reader_episode()}</bdi>
+                      {language && <span className="text-muted-foreground"> · {language}</span>}
+                      {name?.reference && <bdi className="text-muted-foreground"> · {name.reference}</bdi>}
                       {row.membership === 'detached' ? ` · ${m.library_progress_episodes_detached()}` : ''}
-                      {row.ordinal === null && row.membership === 'member'
-                        ? ` · ${m.library_progress_episodes_ordinal_unavailable({ index: index + 1 })}`
-                        : ''}
                     </span>
                   </label>
                 )}
+                {catalogue && name && <EpisodeLink row={row} name={name.text} />}
               </li>
             );
           })}
@@ -199,7 +204,7 @@ export function EpisodeChecklistReview({
   onCancel,
 }: {
   visit: ChecklistVisit;
-  episodeFacts: ReadonlyMap<string, AdmittedEpisodeFact>;
+  episodeFacts: ReadonlyMap<string, string>;
   busy: boolean;
   clear: boolean;
   onConfirm: () => void;
@@ -216,12 +221,12 @@ export function EpisodeChecklistReview({
         <ul className="space-y-2 text-sm">
           {visit.selection.add.map((id) => (
             <li key={`add:${id}`} className="h-auto break-words">
-              {m.library_progress_episodes_mark()}: {admittedEpisodeName(visit, episodeFacts, id)}
+              {m.library_progress_episodes_mark()}: {episodeFacts.get(id) ?? m.library_progress_episodes_redacted()}
             </li>
           ))}
           {visit.selection.remove.map((id) => (
             <li key={`remove:${id}`} className="h-auto break-words">
-              {m.library_progress_episodes_unmark()}: {admittedEpisodeName(visit, episodeFacts, id)}
+              {m.library_progress_episodes_unmark()}: {episodeFacts.get(id) ?? m.library_progress_episodes_redacted()}
             </li>
           ))}
         </ul>
@@ -234,7 +239,8 @@ export function EpisodeChecklistReview({
         {!clear
           ? [...visit.selection.add, ...visit.selection.remove].map((id) => (
               <p className="text-sm" key={id}>
-                {admittedEpisodeName(visit, episodeFacts, id)} <code className="break-all text-xs">{id}</code>
+                {episodeFacts.get(id) ?? m.library_progress_episodes_redacted()}{' '}
+                <code className="break-all text-xs">{id}</code>
               </p>
             ))
           : null}

@@ -1,3 +1,4 @@
+import { DecisionEntry } from './decision-entry';
 import {
   benchmarkReportMismatches,
   type BenchmarkObservation,
@@ -98,6 +99,30 @@ function Gap({ a, b, report }: { a: BenchmarkObservation; b: BenchmarkObservatio
   );
 }
 
+export function releaseFindings(
+  reports: BenchmarkReport[],
+  comparison: BenchmarkReportComparison | undefined,
+  pair: Pair,
+) {
+  const first = reports[0]!;
+  const mismatches = comparison?.mismatches ?? benchmarkReportMismatches(first, first);
+  const rows = reports.map((report) => ({
+    report,
+    a: report.results.find((r) => r.releaseId === pair[0]),
+    b: report.results.find((r) => r.releaseId === pair[1]),
+  }));
+  // Keep the custodian's source judgment and never mix a partial row into a complete one.
+  const shared =
+    comparison?.sameSource &&
+    comparison.rows.filter((entry) => pair.includes(entry.releaseId) && entry.first !== null && entry.second !== null);
+  const conflict = shared && shared.some((entry) => entry.repeated === 'conflict');
+  const comparable = !mismatches.length && !conflict;
+  const split = !rows.some(({ a, b }) => a && b);
+  const signs = rows.map(({ a, b }) => (a && b ? Math.sign(b.score - a.score) : 0));
+  const reversed = comparable && signs.includes(1) && signs.includes(-1);
+  return { mismatches, rows, shared, conflict, comparable, split, reversed };
+}
+
 export function ReleaseDecision({
   reports,
   identity,
@@ -114,21 +139,11 @@ export function ReleaseDecision({
   const first = reports[0]!;
   const ids = releases(reports);
   const valid = pair[0] !== pair[1] && pair.every((id) => ids.includes(id));
-  const mismatches = comparison?.mismatches ?? benchmarkReportMismatches(first, first);
-  const rows = reports.map((report) => ({
-    report,
-    a: report.results.find((r) => r.releaseId === pair[0]),
-    b: report.results.find((r) => r.releaseId === pair[1]),
-  }));
-  // Keep the custodian's source judgment and never mix a partial row into a complete one.
-  const shared =
-    comparison?.sameSource &&
-    comparison.rows.filter((entry) => pair.includes(entry.releaseId) && entry.first !== null && entry.second !== null);
-  const conflict = shared && shared.some((entry) => entry.repeated === 'conflict');
-  const comparable = !mismatches.length && !conflict;
-  const split = !rows.some(({ a, b }) => a && b);
-  const signs = rows.map(({ a, b }) => (a && b ? Math.sign(b.score - a.score) : 0));
-  const reversed = comparable && signs.includes(1) && signs.includes(-1);
+  const { mismatches, rows, shared, conflict, comparable, split, reversed } = releaseFindings(
+    reports,
+    comparison,
+    pair,
+  );
   const side = (index: number) => (index === 0 ? 'A' : 'B');
   return (
     <>
@@ -148,6 +163,7 @@ export function ReleaseDecision({
         <p role="status">{m.benchmark_release_missing()}</p>
       ) : (
         <>
+          <DecisionEntry accountId={accountId} reports={reports} comparison={comparison} pair={pair} />
           {mismatches.length ? (
             <p>
               {m.benchmark_incompatible()} <strong>{mismatchNames(mismatches)}</strong>

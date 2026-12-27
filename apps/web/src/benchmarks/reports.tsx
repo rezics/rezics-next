@@ -1,3 +1,4 @@
+import { DecisionEntry, sheetAddress } from './decision-entry';
 import { catalogueWebUrl } from '@rezics/definitions/contract';
 import {
   benchmarkReportMismatches,
@@ -204,7 +205,12 @@ export function ReportDirectory({
         }}
         refreshing={refreshing || pinned.isFetching}
       />
-      <DirectoryLookups query={directory} canPublish={canPublish} />
+      <div className={row + ' justify-between'}>
+        <DirectoryLookups query={directory} canPublish={canPublish} />
+        <a className={link + ' underline'} href={sheetAddress()}>
+          {m.benchmark_sheet()}
+        </a>
+      </div>
       {first ? (
         <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-1">
           <a
@@ -409,6 +415,7 @@ function ReportComparison({
         )}
       </div>
       <ReleasePicker reports={reports} identity={identity} />
+      <DecisionEntry accountId={accountId} reports={reports} comparison={comparison} />
       {compatible && <Method report={first} identity={identity} />}
       {!compatible && (
         <div className="grid min-w-0 grid-cols-2 gap-3 @2xl:grid-cols-3">
@@ -617,6 +624,7 @@ export function ReportDetail({
         </section>
       )}
       <ReleasePicker reports={reports} identity={identity} initial={selected?.releaseId} />
+      <DecisionEntry accountId={accountId} reports={reports} comparison={comparison} />
       <Method report={first} identity={identity} />
       <Attribution report={first} />
       {!!others.length && (

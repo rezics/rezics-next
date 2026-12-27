@@ -45,6 +45,11 @@ use the unfiltered version.
   The Web-only `releaseA` and `releaseB` keys retain the choice. **Change releases** edits
   it and **All model releases** restores the full report scope. Follow a score or report
   and return to the same decision. [Rules](../../../../docs/benchmarks.md#comparing-releases)
+- **Start decision sheet** saves the public release pair and its first requirement. Add public
+  report scopes from other pages. **Reports → Decision sheet** opens the local editor at
+  `?view=reports&sheet=1`. This address bypasses the directory read. Each row reuses the session-bound
+  report read. [Storage and limits](../../../../docs/benchmarks.md#decision-sheet)
+
 - **Publish a version** opens an independent form. The Subject is preselected when opened from the
   Subject directory. Choose the scoring method, visibility and tasks. A successful submission opens
   the immutable version. Withdrawal returns to its Subject directory.
@@ -142,6 +147,11 @@ In **Withdrawals**, compare the two Cloud Nine answers to Task 1 and check the t
 before retracting either one. **Blind Withdrawal** shows both answers without attribution.
 **Expired Reports** asks you to restart after **Next page**. **Sparse Reports** leads through an
 empty page to another result.
+**Choose releases across requirements** starts signed out. Compare Kestrel 3.2 and 3.3 on the first
+timetable report. Start a sheet, then compare the translation reports on page two and add them.
+Check an 80% accuracy minimum and a 7% error maximum. Save a note, reopen the sheet and follow
+the 6% score. The latency report has no observation for B.
+
 **Submitted Answer** accepts
 a local fixture response only and returns to the matching owned answer.
 **Measured Answers** opens a version from Browse and compares the same release under two temperatures.

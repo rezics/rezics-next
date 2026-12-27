@@ -288,6 +288,11 @@ export const RetryVersion: Story = {
   render: () => accountVisit(retryVersion, versionForm),
 };
 
+const decision = () => prepareBenchmarks('decision');
+export const DecisionSheet: Story = {
+  name: 'Choose releases across requirements',
+  render: () => <PageStory visitor="Signed Out" path="/benchmarks?view=reports" prepareFixture={decision} />,
+};
 export const Reports: Story = {
   name: 'Find a reported score',
   render: () => accountVisit(contributions),
@@ -325,7 +330,9 @@ export const ComparedReleases: Story = {
 };
 export const RepeatedEvidence: Story = {
   name: 'Inspect repeated and conflicting evidence',
-  render: () => <PageStory visitor="Signed Out" path={reportComparison('conflict')} prepareFixture={repeatedEvidence} />,
+  render: () => (
+    <PageStory visitor="Signed Out" path={reportComparison('conflict')} prepareFixture={repeatedEvidence} />
+  ),
 };
 export const MissingConditions: Story = {
   name: 'Compare a paper with a declaration in other units',

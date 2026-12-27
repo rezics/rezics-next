@@ -50,3 +50,13 @@ export function profileLinkInput(url: string, origin: string, locale: string) {
 export function newProfileLinks(links: ProfileLink[], current: ProfileLink[]) {
   return links.filter((link) => !current.some((saved) => saved.url === link.url && saved.label === link.label));
 }
+
+export function sameLinks(left: ProfileLink[], right: ProfileLink[]) {
+  return (
+    left.length === right.length &&
+    left.every(({ label, url }, i) => {
+      const other = right[i]!;
+      return label === other.label && url === other.url;
+    })
+  );
+}
