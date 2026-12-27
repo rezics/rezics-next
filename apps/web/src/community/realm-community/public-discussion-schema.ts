@@ -6,7 +6,13 @@ import type {
   PublicDiscussionLabelsPage,
 } from '@rezics/client';
 import * as v from 'valibot';
-import { discussionOpening, id, subjects } from './discussion-policy-schema';
+import {
+  discussionOpening,
+  id,
+  policyDescription,
+  policyName as shortName,
+  subjects,
+} from './discussion-policy-schema';
 import { directoryPosition, isSubjectType, matchesSubjectSelection } from './linked-subject-address';
 import { validChoiceIds, validManagedQuery } from './managed-address';
 
@@ -21,12 +27,6 @@ const next = v.nullable(cursor);
 const yes = v.exactOptional(v.literal('yes'));
 const coverage = v.picklist(['current', 'incomplete']);
 const source = v.picklist(['assignment', 'approval']);
-const shortName = v.pipe(
-  v.string(),
-  v.minLength(1),
-  v.maxLength(80),
-  v.check((value) => !!value.trim()),
-);
 const name = v.pipe(
   v.string(),
   v.minLength(1),
@@ -62,6 +62,7 @@ export const labelsRequest = v.strictObject({ ...visit, threadId: id, openingRev
 const option = v.strictObject({
   id,
   label: v.exactOptional(shortName),
+  description: v.exactOptional(policyDescription),
   subjectId: v.exactOptional(id),
   parentId: v.exactOptional(id),
 });

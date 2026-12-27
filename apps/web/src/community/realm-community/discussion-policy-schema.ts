@@ -11,11 +11,33 @@ export const discussionOpening = {
   ),
   question: v.boolean(),
 };
-const name = v.pipe(v.string(), v.minLength(1), v.maxLength(80));
+// The Kernel counts Unicode code points after normalization. A supplementary character
+// uses two UTF-16 units in a browser, but still occupies one place in the policy.
+export function validPolicyText(value: string, maximum: number): boolean {
+  return (
+    value.length > 0 &&
+    value.length <= 2 * maximum &&
+    value.isWellFormed() &&
+    !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(value) &&
+    value === value.trim() &&
+    value === value.normalize('NFC') &&
+    [...value].length <= maximum
+  );
+}
+
+export const policyName = v.pipe(
+  v.string(),
+  v.check((value) => validPolicyText(value, 80)),
+);
+export const policyDescription = v.pipe(
+  v.string(),
+  v.check((value) => validPolicyText(value, 64)),
+);
 export const revision = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(2147483647));
 const option = v.strictObject({
   id,
-  label: v.exactOptional(name),
+  label: v.exactOptional(policyName),
+  description: v.exactOptional(policyDescription),
   subjectId: v.exactOptional(id),
   parentId: v.exactOptional(id),
   managerOnly: v.boolean(),
@@ -25,7 +47,7 @@ export const fields = v.pipe(
   v.array(
     v.strictObject({
       id,
-      name,
+      name: policyName,
       source: v.picklist(['assignment', 'approval']),
       required: v.boolean(),
       maximum: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8)),
