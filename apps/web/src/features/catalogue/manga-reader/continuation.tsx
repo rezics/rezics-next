@@ -3,12 +3,11 @@ import { NativeDisclosureSummary } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
-import { useQuery } from '@tanstack/react-query';
+import { EpisodeComparison } from './episode-comparison';
+import { ChapterPicker } from './chapter-picker';
 import { ArrowUp, ArrowUpRight, Copy, X } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { ChapterJump, useChapterViewer } from '../../../books/reader/catalogue-contents';
-import { printedChapterPosition } from '../../../books/reader/chapter-number';
-import { readCatalogueChapterWindow } from '../../../books/reader/subject-contents-read';
+import { useChapterViewer } from '../../../books/reader/catalogue-contents';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { browserPublicOrigin } from '../../../shell/origin';
@@ -16,168 +15,7 @@ import { subjectViewHref } from '../../../subject/subject-href';
 import type { Related, Subject, PageLink } from '../../pages/shared';
 import type { MangaReaderRow } from './model';
 
-import {
-  chapterChoices,
-  holdersFor,
-  screenWorks,
-  maxCatchUp,
-  type Book,
-  type Picked,
-  type Scope,
-} from './continuation-choices';
-
-function ChapterPicker({
-  book,
-  scope,
-  viewer,
-  generation,
-  titles,
-  direct,
-  earlier,
-  pick,
-}: {
-  book: Book;
-  scope: Scope;
-  viewer: string | null;
-  generation: number;
-  titles: boolean;
-  direct: Picked | undefined;
-  earlier: Picked[];
-  pick: (chapter: Picked, first: boolean) => void;
-}) {
-  const { locale, context, spoiler } = scope;
-  const o = { locale };
-  const [cursor, setCursor] = useState<string | null>(null);
-  const [position, setPosition] = useState<string>();
-  const [statement, select] = useState('');
-  const data = {
-    id: book.id,
-    locale,
-    context,
-    viewer,
-    spoiler,
-    inverse: false,
-    cursor,
-    ...(position ? { seek: { position } } : {}),
-  };
-  const query = useQuery({
-    queryKey: ['manga-continuation', data, generation],
-    queryFn: async ({ signal }) => {
-      const page = await readCatalogueChapterWindow({ data, signal });
-      if (!page) throw new Error('Chapter window unavailable');
-      return page;
-    },
-    retry: false,
-    refetchOnWindowFocus: false,
-    gcTime: 0,
-  });
-  const page = query.isError ? undefined : query.data;
-  const rows = page?.items ?? [];
-  const choices = chapterChoices(rows, book, scope, direct ? [...earlier, direct] : earlier);
-  const chosen = choices.find((pick): pick is Picked => !!pick.href && pick.row.statement === statement);
-  const limited = earlier.length >= maxCatchUp;
-  const active = !!position || !!cursor;
-  return (
-    <div className="min-w-0 space-y-2">
-      {(active || page?.next) && (
-        <div className="flex flex-wrap items-center gap-2">
-          <ChapterJump
-            locale={locale}
-            active={active}
-            jump={(value) => {
-              select('');
-              setCursor(null);
-              setPosition(value);
-            }}
-          />
-          {page?.next && (
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                select('');
-                setPosition(undefined);
-                setCursor(page.next);
-              }}
-            >
-              {m.manga_reader_next({}, o)}
-            </Button>
-          )}
-        </div>
-      )}
-      {query.isError ? (
-        <div role="status" className="flex flex-wrap items-center gap-2">
-          {m.subject_section_failed({}, o)}
-          <Button type="button" variant="outline" onClick={() => void query.refetch()}>
-            {m.subject_section_retry({}, o)}
-          </Button>
-        </div>
-      ) : !page ? (
-        <p role="status">{m.subject_relation_loading({}, o)}</p>
-      ) : (
-        <>
-          {position && printedChapterPosition(rows[0]?.position) !== position && (
-            <p role="status">{m.book_catalogue_no_number({ position }, o)}</p>
-          )}
-          {!rows.length && !position && (
-            <p role="status">
-              {page.next
-                ? m.manga_reader_window_empty_more({}, o)
-                : cursor
-                  ? m.manga_reader_window_empty({}, o)
-                  : m.book_catalogue_empty({}, o)}
-            </p>
-          )}
-          {!!rows.length && (
-            <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <div className="min-w-0 flex-1 basis-full sm:basis-48">
-                <ChoiceField
-                  wrap
-                  aria-label={m.book_reader_chapter({}, o)}
-                  value={statement}
-                  onValueChange={select}
-                  items={[
-                    { value: '', label: m.manga_after_choose({}, o) },
-                    ...choices.map(({ row, caption, href }) => ({
-                      disabled: !href,
-                      value: row.statement,
-                      label: [caption, titles && row.label, !href && m.book_catalogue_missing({}, o)]
-                        .filter(Boolean)
-                        .join(' · '),
-                    })),
-                  ]}
-                />
-              </div>
-              <Button
-                type="button"
-                className="max-sm:flex-1"
-                disabled={!chosen || direct?.row.statement === statement}
-                onClick={() => chosen && pick(chosen, false)}
-              >
-                {m.manga_after_direct({}, o)}
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                className="max-sm:flex-1"
-                disabled={
-                  !chosen ||
-                  limited ||
-                  direct?.row.statement === statement ||
-                  earlier.some((item) => item.row.statement === statement)
-                }
-                onClick={() => chosen && pick(chosen, true)}
-              >
-                {m.manga_after_add({}, o)}
-              </Button>
-            </div>
-          )}
-          {limited && <p role="status">{m.manga_after_limit({}, o)}</p>}
-        </>
-      )}
-    </div>
-  );
-}
+import { type Screen, holdersFor, screenWorks, type Book, type Picked, type Scope } from './continuation-choices';
 
 function CopyPlan({ text, locale }: { text: string; locale: Locale }) {
   const [state, setState] = useState<'copied' | 'failed'>();
@@ -227,7 +65,7 @@ function Planner({
   works,
   link: Link,
 }: {
-  works: Book[];
+  works: Screen[];
   link: PageLink;
   books: Book[];
   scope: Scope;
@@ -250,13 +88,20 @@ function Planner({
   const screenHref = work && subjectViewHref(work, locale, 'overview', params.toString());
   const picks = direct ? [...earlier, direct] : earlier;
   const name = ({ book, caption }: Picked) => book.caption + ' · ' + caption;
-  const line = (item: Picked) => name(item) + '\n' + new URL(item.href, browserPublicOrigin()).href;
+  const line = (item: Picked) =>
+    [
+      name(item),
+      new URL(item.href, browserPublicOrigin()).href,
+      ...(item.origin ? [item.origin.caption, new URL(item.origin.href, browserPublicOrigin()).href] : []),
+    ].join('\n');
   const text = direct
     ? [
         m.manga_after_plan({}, o),
-        ...(screenHref && work ? [work.caption, new URL(screenHref, browserPublicOrigin()).href] : []),
+        ...(!picks.some((item) => item.origin) && screenHref && work
+          ? [work.caption, new URL(screenHref, browserPublicOrigin()).href]
+          : []),
         watched.trim(),
-        m.manga_after_unknown({}, o),
+        m.manga_map_limits({}, o),
         m.manga_after_jump({}, o),
         line(direct),
         ...(earlier.length ? [m.manga_after_gaps({}, o), ...earlier.map(line)] : []),
@@ -276,7 +121,8 @@ function Planner({
         >
           <bdi>
             {label}
-            {titles && item.row.label && ' · ' + item.row.label}
+            {titles && item.row.label && <span lang={item.row.lang}> · {item.row.label}</span>}
+            {item.origin && <span className="block text-xs text-muted-foreground">{item.origin.caption}</span>}
           </bdi>
           <ArrowUpRight className="size-4 shrink-0" aria-hidden />
           <span className="sr-only">{m.books_catalogue_new_tab({}, o)}</span>
@@ -308,7 +154,12 @@ function Planner({
           onClick={(event) => {
             const listItem = event.currentTarget.closest('li');
             const next = (listItem?.nextElementSibling ?? listItem?.previousElementSibling)?.querySelector('a');
-            (next ?? holderControl.current)?.focus();
+            if (next) next.focus();
+            else {
+              const control = holderControl.current;
+              const details = control?.closest('details');
+              (details && !details.open ? details.querySelector('summary') : control)?.focus();
+            }
             if (index === undefined) setDirect(undefined);
             else setEarlier(earlier.filter((pick) => pick !== item));
           }}
@@ -318,9 +169,48 @@ function Planner({
       </div>
     );
   }
+  const picker = {
+    scope,
+    viewer,
+    generation,
+    titles,
+    direct,
+    earlier,
+    pick(chapter: Picked, first: boolean) {
+      if (first) setEarlier([...earlier, chapter]);
+      else {
+        setDirect(chapter);
+        setEarlier(earlier.filter((item) => item.row.statement !== chapter.row.statement));
+      }
+    },
+  };
+  const manual = (
+    <div className="space-y-2">
+      <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+        <ChoiceField
+          wrap
+          ref={holderControl}
+          label={m.book_catalogue_parent({}, o)}
+          value={holder}
+          onValueChange={setHolder}
+          items={books.map(({ id, caption }) => ({ value: id, label: caption }))}
+        />
+        <label className="flex min-w-0 flex-col gap-1.5 font-medium">
+          {m.manga_after_watched({}, o)}
+          <Input
+            value={watched}
+            maxLength={128}
+            autoComplete="off"
+            onChange={(event) => setWatched(event.target.value)}
+          />
+        </label>
+      </div>
+      {book && <ChapterPicker key={book.id} book={book} {...picker} />}
+    </div>
+  );
   return (
     <div className="min-w-0 space-y-3">
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2">
+      <div className="grid min-w-0 gap-2 sm:grid-cols-2">
         {works.length > 0 && (
           <div className="flex min-w-0 items-end gap-2">
             <div className="min-w-0 flex-1">
@@ -349,40 +239,21 @@ function Planner({
             )}
           </div>
         )}
-        <label className="flex min-w-0 flex-col gap-1.5 font-medium">
-          {m.manga_after_watched({}, o)}
-          <Input
-            value={watched}
-            maxLength={128}
-            autoComplete="off"
-            onChange={(event) => setWatched(event.target.value)}
-          />
-        </label>
-        <ChoiceField
-          wrap
-          ref={holderControl}
-          label={m.book_catalogue_parent({}, o)}
-          value={holder}
-          onValueChange={setHolder}
-          items={books.map(({ id, caption }) => ({ value: id, label: caption }))}
-        />
         <label className="ui-touch-target inline-flex items-center gap-2 self-end">
           <Checkbox checked={titles} onCheckedChange={setTitles} />
-          {m.manga_after_titles({}, o)}
+          {m.manga_map_titles({}, o)}
         </label>
       </div>
-      {book && (
-        <ChapterPicker
-          key={book.id}
-          {...{ book, scope, viewer, generation, titles, direct, earlier }}
-          pick={(chapter, first) => {
-            if (first) setEarlier([...earlier, chapter]);
-            else {
-              setDirect(chapter);
-              setEarlier(earlier.filter((item) => item.row.statement !== chapter.row.statement));
-            }
-          }}
-        />
+      {work ? (
+        <>
+          <EpisodeComparison key={work.id} screen={work} picker={picker} />
+          <details className="space-y-2 border-t pt-2">
+            <NativeDisclosureSummary className="font-medium">{m.manga_map_manual({}, o)}</NativeDisclosureSummary>
+            {manual}
+          </details>
+        </>
+      ) : (
+        manual
       )}
       {!!picks.length && (
         <section className="space-y-2 border-t pt-3">
@@ -430,7 +301,7 @@ function ContinuationVisit({ subject, label, related, rows, scope, link: Link }:
   const books = holdersFor(subject, label, rows);
   return (
     <div className="max-w-3xl space-y-3 py-2 text-sm wrap-anywhere">
-      <p>{m.manga_after_unknown({}, o)}</p>
+      <p>{works.length ? m.manga_map_intro({}, o) : m.manga_after_unknown({}, o)}</p>
       {ready ? (
         <Planner
           key={JSON.stringify([viewer, generation, scope])}

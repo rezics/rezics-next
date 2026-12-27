@@ -5,17 +5,32 @@ import { printedChapterPosition } from '../../../books/reader/chapter-number';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { bestRank, pageText, spoilerLevel, type Related, type Subject } from '../../pages/shared';
+import type { ScreenType } from '../screen-current-visit';
 import type { MangaReaderRow } from './model';
 
 export type Book = { id: string; label: string; caption: string };
-export type Picked = { book: Book; row: ChapterPlacement; caption: string; href: string };
-export type Scope = { locale: Locale; context: string; realm?: string | undefined; spoiler: 0 | 1 | 2 };
+export type Screen = Book & { type: ScreenType };
+export type Picked = {
+  book: Book;
+  row: ChapterPlacement;
+  caption: string;
+  href: string;
+  origin?: { caption: string; href: string };
+};
+export type Scope = {
+  release: string;
+  locale: Locale;
+  context: string;
+  realm?: string | undefined;
+  spoiler: 0 | 1 | 2;
+};
 const counterpart = 'rezics:crossMediaCounterpart';
 const screenTypes = new Set(['schema:TVSeries', 'schema:TVSeason', 'schema:Episode', 'schema:Movie']);
 export const maxCatchUp = 12;
 
 export function screenWorks(subject: Subject, related: Related, { locale, spoiler }: Scope) {
   const works = new Map<string, string>();
+  const types = new Map<string, ScreenType>();
   for (const statement of bestRank(subject.statements[counterpart] ?? [])) {
     const target = statement.value.type === 'value' && statement.value.content;
     if (
@@ -29,12 +44,15 @@ export function screenWorks(subject: Subject, related: Related, { locale, spoile
     const work = related[target];
     if (!work?.type || !screenTypes.has(work.type)) continue;
     const label = pageText(work.labels, locale).text;
-    if (label) works.set(work.redirect ?? target, label);
+    if (!label) continue;
+    const id = work.redirect ?? target;
+    types.set(id, work.type as ScreenType);
+    works.set(id, work.type === 'schema:Episode' ? m.screen_episode_reader_episode({}, { locale }) : label);
   }
-  return namedChoices(works);
+  return namedChoices(works).map((work): Screen => ({ ...work, type: types.get(work.id)! }));
 }
 
-function positionLabel(row: ChapterPlacement, locale: Locale) {
+export function positionLabel(row: ChapterPlacement, locale: Locale) {
   const o = { locale };
   return printedChapterPosition(row.position) !== undefined
     ? m.atlas_reader_chapter({ chapter: row.position! }, o)
@@ -52,7 +70,7 @@ function destination(book: Book, row: ChapterPlacement, scope: Scope) {
   return via && chapterFocus(via) ? href : undefined;
 }
 
-function namedChoices(items: Map<string, string>): Book[] {
+export function namedChoices(items: Map<string, string>): Book[] {
   const values = Array.from(items, ([id, label]) => ({ id, label }));
   const peers = identityPeers(
     values,
