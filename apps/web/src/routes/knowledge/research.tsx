@@ -1,16 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { ResearchWorkspace } from '../../knowledge/research/workspace';
 import { researchSearch } from '../../knowledge/research/evidence';
-import { m } from '../../paraglide/messages.js';
-import { pageHead } from '../../shell/head';
+import { productHead } from '../../shell/head';
 import { pageHeadContext } from '../../shell/head-context';
 
 export const Route = createFileRoute('/knowledge/research')({
   validateSearch: researchSearch,
   staleTime: 0,
   gcTime: 0,
-  head: ({ match }) =>
-    pageHead({ title: m.research_title(), robots: 'noindex, nofollow' }, pageHeadContext(match.pathname)),
+  head: ({ match }) => productHead('research', pageHeadContext(match.pathname), { robots: 'noindex, nofollow' }),
   component: ResearchRoute,
 });
 

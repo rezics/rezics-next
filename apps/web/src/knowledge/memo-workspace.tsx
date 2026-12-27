@@ -5,7 +5,7 @@ import { Button } from '@rezics/ui/shadcn/button';
 import { EntityPicker, type EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { Check, History, Link2, LockKeyhole, Plus, Trash2, List, NotebookPen, RotateCcw } from 'lucide-react';
 import { Link } from '@tanstack/react-router';
-import { PageHeading } from '../shell/page-heading';
+import { ProductHeading } from '../shell/page-heading';
 import { MemoPortability } from './memo-portability';
 import { MemoHelp, MemoLabels, MemoOrganizationEditor, organize, pendingTag } from './memo-organization';
 import { firstMemos, type MemoPlace, type memoReturn } from './memo-return';
@@ -403,7 +403,7 @@ export function MemoWorkspace({
         ref={workspaceHeader}
         className="flex scroll-mt-20 flex-wrap items-center gap-x-3 gap-y-1 border-b border-border pb-2"
       >
-        <PageHeading>{m.notes_workspace_title()}</PageHeading>
+        <ProductHeading product="notes" />
         <div className="ms-auto flex flex-wrap items-center gap-x-2">
           {notebooks}
           <MemoPortability

@@ -6,7 +6,7 @@ import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { getLocale } from '../../paraglide/runtime.js';
 import { m } from '../../paraglide/messages.js';
-import { PageHeading } from '../../shell/page-heading';
+import { ProductHeading } from '../../shell/page-heading';
 import { readerSessionSource } from '../../reader/lifetime';
 import { useSession } from '../../session/query';
 import { websiteSignInHref } from '../../session/return-target';
@@ -276,7 +276,7 @@ function Workbench({ evidence, onContinue }: Entry & { onContinue: (draft: Knowl
     <section ref={panel} className="mx-auto w-full min-w-0 max-w-5xl space-y-6 [overflow-wrap:anywhere]">
       <header className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <PageHeading>{m.research_title()}</PageHeading>
+          <ProductHeading product="research" />
           {session.state === 'signed-in' && (
             <a className={knowledgeActionLink + ' text-sm'} href={'/' + locale + '/knowledge?view=notebooks'}>
               {m.research_notes()}

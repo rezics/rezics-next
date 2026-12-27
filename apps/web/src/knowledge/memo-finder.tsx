@@ -2,6 +2,8 @@ import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, ListFilter, Pin, Search, X } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
+import { getLocale } from '../paraglide/runtime.js';
+import { productName } from '../shell/product-navigation';
 import { m } from '../paraglide/messages.js';
 import { useRegisterHeaderSearchPreset } from '../search/header-search/preset';
 import { memoTag, validMemoTag, type MemoFilters } from './memo';
@@ -45,7 +47,7 @@ export function MemoFinder({
   }, [current, apply]);
   const visit = useId();
   const label = m.notes_workspace_search();
-  const scopeLabel = m.notes_workspace_title();
+  const scopeLabel = productName('notes', getLocale());
   const header = useRegisterHeaderSearchPreset(
     useMemo(
       () =>

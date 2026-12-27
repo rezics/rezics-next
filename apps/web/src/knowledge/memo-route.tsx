@@ -9,7 +9,7 @@ import { readerSessionSource } from '../reader/lifetime';
 import { useWorkspaceAdmission } from '../reader/workspace-admission';
 import { useSession } from '../session/query';
 import { websiteSignInHref } from '../session/return-target';
-import { PageHeading } from '../shell/page-heading';
+import { ProductHeading } from '../shell/page-heading';
 import { AuthoringDepartureBoundary } from '../threads/authoring-departure';
 import { KnowledgeNavigationRoute } from './navigation-route';
 import { usePrivateNoteEntry } from './note-entry';
@@ -137,7 +137,7 @@ export function KnowledgeHome({ notebooks = false, capture = false }: { notebook
     <div className="mx-auto w-full min-w-0 max-w-6xl space-y-4 pb-12 [overflow-wrap:anywhere]">
       {(!access || failed || retired === owner || (!canCapture && !canList)) && (
         <header className="flex flex-wrap items-center justify-between gap-2">
-          <PageHeading>{m.notes_workspace_title()}</PageHeading>
+          <ProductHeading product="notes" />
           {session.state === 'signed-in' && notebookAction}
         </header>
       )}
