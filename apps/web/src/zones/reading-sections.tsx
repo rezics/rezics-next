@@ -18,6 +18,7 @@ import { isLocale } from '../paraglide/runtime.js';
 import { saveReadingEntry } from '../shell/reading-history';
 import { OverviewContext } from '../features/pages/overview';
 import { TypeList, TypeListContext } from '../features/pages/type-list';
+import { GuideFinder } from './guide-finder';
 import { mountedReadingEntries, type ReadingEntry } from './reading-index';
 import {
   rememberListOrigin,
@@ -286,6 +287,7 @@ export function ZoneReadingSections({
   sections,
   readableLists,
   multipleLists,
+  guide,
   nodes,
   renderTab,
   children,
@@ -293,6 +295,7 @@ export function ZoneReadingSections({
   sections: Sections;
   readableLists: ReadonlySet<string>;
   multipleLists: boolean;
+  guide?: boolean;
   children: ReactNode;
 } & ListReader) {
   const address = zoneVisitHref(visit);
@@ -325,6 +328,10 @@ export function ZoneReadingSections({
         ? (sections.find(({ node }) => node === focus)?.id ?? 'type-list:' + focus)
         : undefined);
     const heading = position && returnHeading(root, position, sections, readableLists);
+    if (guide && !heading && (headingId || focus)) {
+      setMissing(true);
+      return;
+    }
     if (!heading && !headingId) {
       setMissing(!!(origin || mixed || readableLists.size) && restoreZoneFocus(root, visit, origin, { move }));
       return;
@@ -340,7 +347,7 @@ export function ZoneReadingSections({
         heading.scrollIntoView({ block: 'start', inline: 'nearest' });
     });
     return () => browser.cancelAnimationFrame(frame);
-  }, [address, page, nodes, mixed, visit, sections, readableLists]);
+  }, [address, page, nodes, mixed, visit, sections, readableLists, guide]);
 
   function leaving(event: MouseEvent<HTMLDivElement>) {
     if (!ordinaryClick(event) || rememberListOrigin(event, { visit })) return;
@@ -366,7 +373,7 @@ export function ZoneReadingSections({
 
   const options = { locale: isLocale(visit.locale) ? visit.locale : 'en' } as const;
   const label = m.rwzonespot_on_this_page({}, options);
-  const compact = !mixed && entries.length <= 3;
+  const compact = !guide && !mixed && entries.length <= 3;
   const links = (
     <ol className={cn('min-w-0 gap-x-5', compact ? 'flex flex-wrap' : 'grid sm:grid-cols-2 xl:grid-cols-3')}>
       {entries.map(({ id, text, lang, anchor }) => (
@@ -398,7 +405,11 @@ export function ZoneReadingSections({
     </ol>
   );
   const index = entries.length > 1 && (
-    <nav data-zone-index="" aria-label={label} className="mb-4 min-w-0 border-b border-border">
+    <nav
+      data-zone-index=""
+      aria-label={label}
+      className={guide ? 'min-w-0 flex-1' : 'mb-4 min-w-0 border-b border-border'}
+    >
       {compact ? (
         links
       ) : (
@@ -410,7 +421,14 @@ export function ZoneReadingSections({
   );
   return (
     <>
-      {index}
+      {guide ? (
+        <div className="sticky top-(--shell-rail-top) z-20 mb-3 flex flex-wrap items-start justify-between gap-x-2 border-b bg-background has-[details[open]]:max-h-[50dvh] has-[details[open]]:overflow-y-auto">
+          {index}
+          <GuideFinder key={JSON.stringify([address, page.zone.revision])} zone={page.zone} locale={visit.locale} />
+        </div>
+      ) : (
+        index
+      )}
       <div
         ref={content}
         tabIndex={-1}
