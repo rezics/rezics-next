@@ -1,11 +1,14 @@
 import { useState } from 'react';
-import { SlidersHorizontal, BookmarkPlus } from 'lucide-react';
+import { Sigma, SlidersHorizontal, BookmarkPlus } from 'lucide-react';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { m } from '../../paraglide/messages.js';
 import { knowledgeControl } from '../workspace';
+import { propertyLabel } from './labels';
 import { AnswerFields } from './answers';
+import { totalsCopy } from './totals-copy';
+import { getLocale } from '../../paraglide/runtime.js';
 import type { TableCopy } from './copy';
 import { defaultView, stages, type ResearchTable, type Property, type View } from './records';
 
@@ -15,12 +18,14 @@ export function ViewControls({
   change,
   copy,
   save,
+  totals,
 }: {
   table: ResearchTable;
   view: View;
   change: (view: View) => void;
   copy: TableCopy;
   save: () => void;
+  totals: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const { choices, sorts, groups, summary } = describeView(view, properties, copy);
@@ -65,6 +70,10 @@ export function ViewControls({
         >
           <SlidersHorizontal aria-hidden />
           {copy.organize}
+        </Button>
+        <Button data-action="totals" variant="ghost" className={knowledgeControl} onClick={totals}>
+          <Sigma aria-hidden />
+          {totalsCopy[getLocale()].title}
         </Button>
         <Button data-action="save" variant="ghost" className={knowledgeControl} onClick={save}>
           <BookmarkPlus aria-hidden />
@@ -154,21 +163,21 @@ export function describeView(view: View, properties: Property[], copy: TableCopy
   const choices = properties.filter((p) => p.type === 'choice');
   const groups = [
     { value: 'status' as const, label: copy.status },
-    ...choices.map((p) => ({ value: p.key, label: p.name })),
+    ...choices.map((p) => ({ value: p.key, label: propertyLabel(p.name, copy) })),
   ];
   const sorts = [
     { value: '', label: copy.order },
     { value: 'title', label: copy.title },
     { value: 'year', label: copy.year },
     { value: 'status', label: copy.status },
-    ...properties.map((p) => ({ value: p.key, label: p.name })),
+    ...properties.map((p) => ({ value: p.key, label: propertyLabel(p.name, copy) })),
   ] as const;
   const summary = [
     view.status && copy[view.status],
     view.year,
     ...properties.map(({ key, name, type }) =>
       view.where[key] !== undefined
-        ? `${name} ${type === 'count' ? '≥' : type === 'text' ? '~' : '='} ${view.where[key]}`
+        ? `${propertyLabel(name, copy)} ${type === 'count' ? '≥' : type === 'text' ? '~' : '='} ${view.where[key]}`
         : '',
     ),
     view.sort && `${sorts.find((s) => s.value === view.sort)?.label} ${view.descending ? '↓' : '↑'}`,

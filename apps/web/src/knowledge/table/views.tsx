@@ -4,6 +4,8 @@ import { noteKind } from './note-review';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { knowledgeActionLink } from '../workspace';
 import { m } from '../../paraglide/messages.js';
+import { optionLabel, propertyLabel } from './labels';
+import { groupValue } from './totals';
 import { stages, withAnswer, type Property, type Study, type View } from './records';
 import type { TableCopy } from './copy';
 
@@ -73,7 +75,7 @@ export function StudyViews({
         {fields.map(({ key, name }) => (
           <div className="min-w-0" key={key}>
             <dt className="inline text-muted-foreground">
-              <bdi>{name}</bdi> ·{' '}
+              <bdi>{propertyLabel(name, copy)}</bdi> ·{' '}
             </dt>
             <dd className="inline font-medium">
               <bdi>{row.answers?.[key]}</bdi>
@@ -85,14 +87,16 @@ export function StudyViews({
   };
   if (view.board) {
     const groups = choice
-      ? [...choice.options.map((value) => ({ value, label: value })), { value: '', label: m.subject_value_none() }]
+      ? [
+          ...choice.options.map((value) => ({ value, label: optionLabel(choice, value) })),
+          { value: '', label: m.subject_value_none() },
+        ]
       : stages.map((value) => ({ value, label: copy[value] }));
-    const groupValue = (row: Study) => (choice ? (row.answers?.[choice.key] ?? '') : row.status);
     return (
       <div className="grid min-w-0 gap-5 @2xl:grid-cols-3">
         {groups.map(({ value, label }) => {
-          const group = rows.filter((row) => groupValue(row) === value);
-          const total = matches.filter((row) => groupValue(row) === value).length;
+          const group = rows.filter((row) => groupValue(row, choice) === value);
+          const total = matches.filter((row) => groupValue(row, choice) === value).length;
           return (
             <section key={value} className="min-w-0 space-y-2">
               <h2 className="flex items-center justify-between gap-2 border-b border-border pb-2 font-semibold">
@@ -122,7 +126,7 @@ export function StudyViews({
                     {choice ? (
                       <ChoiceField
                         wrap
-                        aria-label={`${choice.name} #${row.id} · ${row.title}`}
+                        aria-label={`${propertyLabel(choice.name, copy)} #${row.id} · ${row.title}`}
                         items={groups}
                         value={value}
                         onValueChange={(next) => {

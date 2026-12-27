@@ -35,6 +35,7 @@ import {
 import { ViewControls } from './controls';
 import { PropertyEditor, ViewEditor } from './properties';
 import { SelectionBar, StatusReview, pick, type Selection } from './batch';
+import { TotalsPanel } from './totals-panel';
 import { StudyViews } from './views';
 
 const pageSize = 12;
@@ -74,6 +75,7 @@ type Panel =
   | { kind: 'save' }
   | { kind: 'csv' }
   | { kind: 'batch' }
+  | { kind: 'totals' }
   | { kind: 'export' };
 
 function TableVisit({ copy }: { copy: TableCopy }) {
@@ -127,6 +129,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
     setPage(1);
   }
   function closePanel() {
+    if (panel?.kind === 'totals') setPage(Math.max(1, Math.min(page, pages)));
     focus.current = panel?.kind ?? 'results';
     setPanel(undefined);
   }
@@ -142,6 +145,8 @@ function TableVisit({ copy }: { copy: TableCopy }) {
   function show(next: ResearchTable, id: number) {
     setTable(next);
     setEditing(undefined);
+    // A summary correction leaves its caller's page in place until the panel closes.
+    if (panel?.kind === 'totals') return;
 
     const matched = matchingRows(next, view);
     const index = matched.findIndex((row) => row.id === id);
@@ -160,6 +165,24 @@ function TableVisit({ copy }: { copy: TableCopy }) {
     setChange({ before: table, row, removed, outcome });
     if (removed) setSelected(pick(selected, [row], false));
     show(next, row.id);
+  }
+
+  function undo() {
+    if (!change) return;
+    // Retire all numbers issued by an addition or import, including later selections.
+    const issued = change.before.nextId !== table.nextId;
+    const before = issued ? { ...change.before, nextId: table.nextId } : change.before;
+    if (issued) setSelected(new Set([...selected].filter((id) => id < change.before.nextId)));
+    if ('previous' in change) {
+      setTable(before);
+      setView(change.previous);
+      setPage(change.resume?.page ?? 1);
+      if (change.resume) setSelected(change.resume.selected);
+      focus.current = 'results';
+    } else {
+      show(before, change.row.id);
+    }
+    setChange(undefined);
   }
 
   function replace(next: ResearchTable) {
@@ -205,7 +228,17 @@ function TableVisit({ copy }: { copy: TableCopy }) {
         </p>
       </header>
 
-      {panel?.kind === 'batch' ? (
+      {panel?.kind === 'totals' ? (
+        <TotalsPanel
+          table={table}
+          view={view}
+          matches={matches}
+          copy={copy}
+          apply={apply}
+          undo={undo}
+          close={closePanel}
+        />
+      ) : panel?.kind === 'batch' ? (
         <StatusReview
           table={table}
           matches={matches}
@@ -365,6 +398,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
               view={view}
               change={filter}
               save={() => setPanel({ kind: 'save' })}
+              totals={() => setPanel({ kind: 'totals' })}
             />
           ) : null}
           <div
@@ -403,26 +437,7 @@ function TableVisit({ copy }: { copy: TableCopy }) {
                       {!change.removed && !matches.some((row) => row.id === change.row.id) && ` · ${copy.hidden}`}
                     </span>
                   )}
-                  <Button
-                    variant="ghost"
-                    className={knowledgeControl}
-                    onClick={() => {
-                      // Retire all numbers issued by an addition or import, including later selections.
-                      const issued = change.before.nextId !== table.nextId;
-                      const before = issued ? { ...change.before, nextId: table.nextId } : change.before;
-                      if (issued) setSelected(new Set([...selected].filter((id) => id < change.before.nextId)));
-                      if ('previous' in change) {
-                        setTable(before);
-                        setView(change.previous);
-                        setPage(change.resume?.page ?? 1);
-                        if (change.resume) setSelected(change.resume.selected);
-                        focus.current = 'results';
-                      } else {
-                        show(before, change.row.id);
-                      }
-                      setChange(undefined);
-                    }}
-                  >
+                  <Button variant="ghost" className={knowledgeControl} onClick={undo}>
                     <Undo2 aria-hidden />
                     {m.editor_undo()}
                   </Button>
