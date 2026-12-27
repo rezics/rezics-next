@@ -4,7 +4,7 @@ import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { prepareSubjectCollections } from '../../../kernel/fake/collection-subject-choice';
 import { likeVisit } from '../../support/like-visit';
 import { collectionReadStoryIds } from '../../../kernel/fake/collection-read-stories';
-import { musicSubjects } from '../../../kernel/fake/music-showcase';
+import { interruptSceneContinuation, musicSubjects } from '../../../kernel/fake/music-showcase';
 import accounts from '../../../kernel/recorded/accounts.json';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale } from '../../../paraglide/runtime.js';
@@ -128,6 +128,29 @@ export const AlbumWithoutRecordings: Story = {
 export const SparseAlbum: Story = { args: { entry: 'sparse' } };
 export const Edition: Story = { args: { entry: 'edition' } };
 export const Recording: Story = { args: { entry: 'recording' } };
+export const RecordingScenes: Story = {
+  name: 'Follow a recording to another scene',
+  render: () => (
+    <PageStory
+      path={
+        subjectHref({ id: musicSubjects.recording.id, label: musicSubjects.recording.labels.en! }, getLocale()).href
+      }
+      visitor="Signed Out"
+      credentialMode="anonymous"
+      audienceFixture="music"
+      prepareFixture={interruptSceneContinuation}
+    />
+  ),
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Follow the closing credits to cue 13, then return. Compare the two recordings in A light on shore. Expand the list and retry the interrupted second page to reach Across the strait.',
+      },
+    },
+  },
+};
+export const NoScenes: Story = { name: 'Recording without visible scenes', args: { entry: 'unplaced' } };
 export const Composition: Story = { args: { entry: 'composition' } };
 const saving = likeVisit(false);
 function preparePlaylist() {
