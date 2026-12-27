@@ -19,7 +19,7 @@ test('rating admission performs one indexed terminal lookup and checks only the 
     },
   );
 
-  expect(result).toEqual({ status: 'admitted', subjectId: resolvedTargetId });
+  expect(result).toEqual({ status: 'admitted', subjectId: resolvedTargetId, subjectType: 'schema:Book' });
   expect(probe.queries).toHaveLength(1);
   const sql = queryText(probe.queries[0]);
   expect(sql).toContain('redirect_row.route = input.route');

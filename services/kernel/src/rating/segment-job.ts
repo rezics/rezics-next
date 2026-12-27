@@ -36,6 +36,8 @@ import ensureVoterState from './voter-state-ensure.sql';
 import readVoterState from './voter-state-read.sql';
 import updateVoterState from './voter-state-update.sql';
 import deleteVotePage from './voter-votes-delete-page.sql';
+import deletePersonalVotes from './erasure-delete-personal-votes.sql';
+import deletePersonalQuestions from './erasure-delete-personal-questions.sql';
 import deleteVoterRealms from './erasure-status-delete-realms.sql';
 import { finishVoterRealmRemoval, type VoterRealmJob } from './voter-realms.ts';
 import { reconcileMergedSubjectVote, resolveSubjectTarget } from './merge-job.ts';
@@ -78,6 +80,7 @@ export type SegmentPageEventData = {
   votes: SegmentVote[];
 };
 export type SegmentPageResult = {
+  cleanupId?: string;
   eventTime?: string;
   cursor: SegmentCursor | null;
   done: boolean;
@@ -299,12 +302,14 @@ export async function finishRatingPopulationJob(
 /** Page in the voter home; production receipts replay the committed page until its aggregate delivery completes. */
 export async function processRatingSegmentPage(
   pool: Pool,
-  input: RatingSegmentJob & { after: SegmentCursor | null },
+  input: RatingSegmentJob & { after: SegmentCursor | null; cleanupId?: string },
   ratingCounter?: RatingCounter,
   capabilities?: RatingCapabilities,
 ): Promise<SegmentPageResult> {
   const { voterRoute } = validateJob(input);
   validateCursor(input.after);
+  if (input.cleanupId !== undefined && (!isRatingEligibilityJob(input) || !validId(input.cleanupId)))
+    throw new TypeError('Invalid rating erasure continuation');
   const data = (votes: SegmentVote[], allowMissing = true): SegmentPageEventData =>
     isRatingRekeyJob(input)
       ? { voterId: input.voterId, direction: 'rekey', at: input.at, allowMissing, votes }
@@ -316,7 +321,9 @@ export async function processRatingSegmentPage(
         principal: { kind: 'account' as const, id: input.voterId },
         receipt: {
           kind: 'rating.segment.page',
-          key: `${input.transitionId}:${input.after?.questionId ?? ''}:${input.after?.targetId ?? ''}`,
+          key: input.cleanupId
+            ? `${input.transitionId}:cleanup:${input.cleanupId}`
+            : `${input.transitionId}:${input.after?.questionId ?? ''}:${input.after?.targetId ?? ''}`,
           digest: createHash('sha256').update(canonicalize(input)!).digest(),
         },
       }
@@ -429,12 +436,26 @@ export async function processRatingSegmentPage(
       }
 
       if (row.purgeVotes) {
-        const deleted = await deleteVoterRealms.run(tx, { route: voterRoute, voter_id: input.voterId });
-        if (deleted.length === RATING_SEGMENT_PAGE_SIZE)
-          return {
-            value: { cursor, done: false, eventData: empty, nextJobs: [] },
-            events: [{ type: SEGMENT_PAGE, subject: input.voterId, data: empty }],
-          };
+        // A full cleanup page leaves the vote cursor unchanged. Give the next step
+        // its own receipt key so replay cannot strand any of the three queues.
+        const more = () => ({
+          value: { cursor, cleanupId: command.transactionId, done: false, eventData: empty, nextJobs: [] },
+          events: [{ type: SEGMENT_PAGE, subject: input.voterId, data: empty }],
+        });
+        const owner = { route: voterRoute, voter_id: input.voterId };
+        const personal = await deletePersonalVotes.run(tx, owner);
+        const definitions =
+          personal.length === RATING_SEGMENT_PAGE_SIZE
+            ? []
+            : await deletePersonalQuestions.run(tx, { owner_id: input.voterId });
+        // Retain presence across pages. Completion also requires ineligible state,
+        // empty account prefixes and every ordinary population acknowledgement.
+        if (personal.length || definitions.length)
+          await recordErasurePage.run(tx, { ...owner, page_id: row.transitionId, terminal: true, had_votes: true });
+        if (personal.length === RATING_SEGMENT_PAGE_SIZE || definitions.length === RATING_SEGMENT_PAGE_SIZE)
+          return more();
+        const deleted = await deleteVoterRealms.run(tx, owner);
+        if (deleted.length === RATING_SEGMENT_PAGE_SIZE) return more();
         await recordErasurePage.run(tx, {
           route: voterRoute,
           voter_id: input.voterId,
@@ -697,8 +718,13 @@ export function registerRatingSegmentWork(
   installEffect = true,
 ): void {
   const processPage = (capabilities?.workflows ?? nativeRatingWorkflows).registerStep(
-    async (job: RatingSegmentJob, after: SegmentCursor | null) =>
-      processRatingSegmentPage(context.pool, { ...job, after }, ratingCounter, capabilities),
+    async (job: RatingSegmentJob, after: SegmentCursor | null, cleanupId: string | null) =>
+      processRatingSegmentPage(
+        context.pool,
+        { ...job, after, ...(cleanupId && { cleanupId }) },
+        ratingCounter,
+        capabilities,
+      ),
     { name: 'rating.processSegmentPage', ...COMMAND_STEP_RETRIES },
   );
   const finishJob = (capabilities?.workflows ?? nativeRatingWorkflows).registerStep(
@@ -709,8 +735,10 @@ export function registerRatingSegmentWork(
   (capabilities?.workflows ?? nativeRatingWorkflows).registerWorkflow(
     async (job: RatingSegmentJob) => {
       let after: SegmentCursor | null = null;
+      let cleanupId: string | null = null;
       for (;;) {
-        const result = await processPage(job, after);
+        const result = await processPage(job, after, cleanupId);
+        cleanupId = result.cleanupId ?? null;
         if (result.done) {
           await finishJob(job, result.nextJobs);
           return;

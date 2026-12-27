@@ -145,16 +145,41 @@ at the 100 ms budget, including unissued visits. Direct Character Detail remains
 ## Mixed record placement
 
 Run `psql -X -v ON_ERROR_STOP=1 -f scripts/performance/mixed-record-placement.sql` on an isolated migrated
-database. The [scenario](mixed-record-placement.sql) reads the installed catalogue. The
-[receipt test](../../services/kernel/test/performance/mixed-record-placement.test.ts) recomputes the basket
-independently at 1B, 3B and 10B logical records. Each output pair gives objects per hundred and counted
-fixed-width bytes for one object, including its listed secondary rows. Each projected Subject enters both
-Subject and Discovery. The table gives documents per projection, with their physical bytes still to be added.
+database. The [scenario](mixed-record-placement.sql) reads fixed field widths from the installed catalogue.
+Require all three population rows. A missing relation fails the query. Missing named fields, uncovered
+components or an invalid basket suppress the estimates. The [receipt test](../../services/kernel/test/performance/mixed-record-placement.test.ts)
+checks independent counts and widths, including the inventory subtraction.
 
-Keep the single-label authored Book inventory case separate from the sensitivity without those rows. The
-latter is a lower bound even if the inventory could be compressed to zero. Both omit field payloads, heap
-and index overhead, extra history, other discovery documents, WAL, scratch and rebuild space. Either bound
-can rule out a placement. Neither can certify one.
+Each `committed_mix` triple gives units per hundred, listed rows per unit and fixed bytes per unit.
+Only logical objects count toward the hundred. Six Books and four cited Subjects each enter Subject and
+Discovery once, giving 100M, 300M and 1B documents **per projection** at the three populations.
+Each cited Subject retains a physical candidate. Four threads include their opening posts. Twenty replies,
+ten extra retained post revisions and forty active votes count separately. Twelve private checkpoints each
+carry [one target UUID](../../services/kernel/db/library/schema.sql#L5330). Two unredacted adoptions in
+different Realms share the Subject evidence. Two [catalogue publications](../../services/kernel/src/content/hosted-version-revision.ts#L109-L146)
+each retain a structure revision and a version descriptor. One publication can release many chapters.
+
+| Book inventory case | Listed rows per 100 | Fixed bytes per 100 | 1B objects, GB | 3B objects, GB | 10B objects, GB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Excluded | 238 | 16,528 | 165.28 | 495.84 | 1,652.80 |
+| Committed original | 244 | 17,032 | 170.32 | 510.96 | 1,703.20 |
+| Expanded sensitivity | 418 | 23,188 | 231.88 | 695.64 | 2,318.80 |
+
+The [fresh authored Book](../../services/kernel/test/semantic/book-canonical-birth.test.ts#L155-L177)
+has one English label. Of its 754 common bytes, 475 cover Subject, revision, Source set and member,
+Fact, term head and two [initializations](../../services/kernel/src/access/resource-initialization-subject-birth.sql)
+with one ballot. The author grant uses 60 bytes, ready selection state 41, the Page publication, change
+and component 149, and provenance 29. These rows remain in all three cases.
+At commit [one original](../../services/kernel/test/semantic/book-canonical-birth.test.ts#L348-L375)
+adds 84 fixed bytes. Its image array is variable. The expanded sensitivity substitutes 15 locators and
+15 source records, counting only 37 mandatory fixed bytes each. The previous 380-row, 20,738-byte
+estimate used this same expansion with a narrower set of common rows and fields.
+
+Figures use decimal GB. Even excluding inventory, the 10B mix exceeds 1 TiB in counted fields alone.
+`rejects_nominal_tib` compares the committed subset with that threshold. A smaller result cannot certify
+fit. Budget variable payloads, other nullable fields and relations, command and History retention, heap
+and index overhead, both search projections, WAL, scratch and rebuild space separately under
+[large-data acceptance](../../docs/areas/performance.md#large-data-acceptance).
 
 ## Observing PostgreSQL pools
 

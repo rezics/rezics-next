@@ -38,16 +38,20 @@ import { releaseDigest, type Release } from '@rezics/definitions';
 import { linkPageBinding } from './link-page-binding.ts';
 import { activeRelease, readBaseReleases, readRelease, verifiedBaseReleaseBody } from './definition-release-read.ts';
 import { GLOBAL_SUBJECT_CONTEXT as GLOBAL_CONTEXT } from './contract/subject-values.ts';
-import { readItemTypes, readLinkTargetNames, readSubjectPageStates } from './public-subject-facts.ts';
+import { readLinkTargetNames } from './public-subject-facts.ts';
 import { loadRelatedIdentities } from './related-subject-read.ts';
 import { languageRanges } from './language.ts';
 import checkLinkDate from './link-date-check.sql';
-import { installedDate, readLinkDate, readLinkDates, type DateCopy } from './link-date.ts';
-import { holderFacts, holderKeys, labelOrderKey, positionKey, readHolderKeys } from './link-keys.ts';
+import { readLinkDate, readLinkDates } from './link-date.ts';
+import { installedKeys, readLinkEndpoints, type LinkCopy } from './link-endpoints.ts';
+import checkInstalled from './link-installed.sql';
+import { jsonParameter } from '../database/json.ts';
+import { holderFacts, holderKeys, labelOrderKey, positionKey } from './link-keys.ts';
 import { factDataTypes, resolveItem, type Statement, type FactRow } from './item.ts';
-import { contextLinkChanges, contextRelationMembership, linkChanges, relationRepairPayload } from './link-changes.ts';
-import { hiddenCandidateKeys, slotView } from './slots.ts';
-import { readContextDefaults, readContextDefaultsSnapshot, type ContextRecord } from './context.ts';
+import { contextRelationMembership, relationRepairPayload } from './link-changes.ts';
+import { restoreLinkMembers } from './link-visibility.ts';
+import { hiddenCandidateKeys } from './slots.ts';
+import { readContextDefaultsSnapshot, type ContextRecord } from './context.ts';
 import {
   readSubjectSummaries,
   type DisplaySummary,
@@ -59,7 +63,7 @@ import { matchesTarget } from './targets.ts';
 import { currentReadSnapshot, withReadTransaction } from './read.ts';
 import type { Pool, PoolClient } from 'pg';
 import { runCommand, type CommandTransaction } from '../command/command.ts';
-import { hasQueryAccounting, partitionReadClients, withConnection } from '../database/pool.ts';
+import { hasQueryAccounting, partitionReadClients } from '../database/pool.ts';
 import { partitionReadClientObservation } from '../database/read-snapshot.ts';
 import { projectBatch, type Envelope } from '../events/log.ts';
 import type { Relay } from '../events/relays.ts';
@@ -130,6 +134,7 @@ import readVisibility from './read-visibility.sql';
 import upsertInboundLinks from './upsert-inbound-links.sql';
 import quotationOriginalPublication from './quotation-original-publication.sql';
 import upsertOutboundLinks from './upsert-outbound-links.sql';
+import { writeOutboundLinks } from './outbound-membership.ts';
 import listOutboundLinksByProperty from './list-outbound-links-by-property.sql';
 import listOutboundKeyReemit from './list-outbound-key-reemit.sql';
 import listInboundKeyReemit from './list-inbound-key-reemit.sql';
@@ -160,6 +165,7 @@ type LinkChangeRow = {
   target: string | null;
   present: boolean;
   project_outbound?: boolean;
+  character_target?: string;
   relation?: boolean;
   slot_id?: string;
   external?: string | null;
@@ -182,7 +188,7 @@ type LinkKeysChanged = {
   subject: string;
   direction: 'holder' | 'target';
   cause: 'name' | 'date' | 'type';
-  installed?: DateCopy;
+  installed?: LinkCopy;
   revision: number;
   security_revision: number;
   cursor: (string | number)[];
@@ -193,7 +199,7 @@ type LinksVisibilityChanged = {
   security_revision: number;
   release: string;
   visible: boolean;
-  cursor: (string | number)[];
+  cursor: [] | [context: string, property: string, filter: string, statement: string];
 };
 type StoredChange = {
   context_id?: string;
@@ -209,6 +215,7 @@ type StoredChange = {
   outboundOrder?: LinkChangeRow['outbound_order'];
   sourceDateVersion?: string;
   refreshKeys?: boolean;
+  redirected?: boolean;
   present: boolean;
   position: bigint;
   sourceType: string;
@@ -223,6 +230,7 @@ type StoredOutboundChange = {
   property: string;
   statementId: string;
   target: string | null;
+  characterTarget?: string;
   targetOrderKey?: string;
   targetRevision?: number;
   targetType?: string;
@@ -245,7 +253,12 @@ type StoredOutboundChange = {
   filterValue: string;
 };
 
-function olderChange(revision: number, security: number, position: bigint, current: StoredChange): boolean {
+function olderChange(
+  revision: number,
+  security: number,
+  position: bigint,
+  current: StoredChange | StoredOutboundChange,
+): boolean {
   if (revision !== current.sourceRevision) return revision < current.sourceRevision;
   if (security !== current.sourceSecurityRevision) return security < current.sourceSecurityRevision;
   return position < current.position;
@@ -307,26 +320,25 @@ function newestOutboundChanges(envelopes: readonly RelationProjectionInput[]): M
       const security = Number(data.security_revision);
       for (const [index, change] of data.changes.entries()) {
         if (!change.project_outbound || !change.slot_id || envelope.repairReceivers?.[index] === 'inbound') continue;
-        const key = `${change.context_id ?? GLOBAL_CONTEXT}\0${data.subject}\0${change.property}\0${change.statement}\0${change.target ?? ''}\0${change.external ?? ''}\0${change.filter_value ?? NIL_UUID}`;
+        const key = `${holder}\0${data.subject}\0${change.context_id ?? GLOBAL_CONTEXT}\0${change.property}\0${change.filter_value ?? NIL_UUID}\0${change.statement}`;
         const current = newest.get(key);
-        if (
-          current &&
-          olderChange(data.revision, security, envelope.position, {
-            route: holder,
-            subjectId: data.subject,
-            property: change.property,
-            sourceSubjectId: data.subject,
-            statementId: change.statement,
-            sourceRevision: current.sourceRevision,
-            sourceSecurityRevision: current.sourceSecurityRevision,
-            present: current.present,
-            position: current.position,
-            sourceType: current.sourceType,
-            orderKey: current.sourceOrderKey,
-            filterValue: current.filterValue,
-          })
-        )
-          continue;
+        if (current) {
+          if (current.slotId !== change.slot_id) throw new TypeError('Outbound membership cannot change slot');
+          if (olderChange(data.revision, security, envelope.position, current)) continue;
+          // A diff is sorted by target and can span events in one envelope.
+          // The installed address wins over the removed one in either order.
+          // The inverse receiver still needs both addresses.
+          if (
+            current.sourceRevision === data.revision &&
+            current.sourceSecurityRevision === security &&
+            current.position === envelope.position &&
+            (current.target !== change.target || current.external !== (change.external ?? null)) &&
+            current.present
+          ) {
+            if (change.present) throw new TypeError('Conflicting outbound membership values');
+            continue;
+          }
+        }
         newest.set(key, {
           context_id: change.context_id ?? GLOBAL_CONTEXT,
           suppressed: change.suppressed ?? false,
@@ -335,6 +347,7 @@ function newestOutboundChanges(envelopes: readonly RelationProjectionInput[]): M
           property: change.property,
           statementId: change.statement,
           target: change.target,
+          ...(change.character_target !== undefined && { characterTarget: change.character_target }),
           slotId: change.slot_id,
           relation: change.relation === true,
           external: change.external ?? null,
@@ -401,6 +414,7 @@ async function applyChanges(
   changes: StoredChange[],
   publication?: RelationProjectionClaim,
   ordinary?: OrdinaryLinkPages,
+  reconcile?: SparseRelationDispatch,
 ): Promise<void> {
   // Relay batches, key re-emissions, visibility changes, and redirects can all span receiving homes.
   const grouped = new Map<number, StoredChange[]>();
@@ -411,7 +425,7 @@ async function applyChanges(
     grouped.set(partition, list);
   }
   for (const partition of [...grouped.keys()].sort((a, b) => a - b))
-    await applyChangesAtHome(pool, partition, grouped.get(partition)!, publication, ordinary);
+    await applyChangesAtHome(pool, partition, grouped.get(partition)!, publication, ordinary, undefined, reconcile);
 }
 
 async function applyChangesAtHome(
@@ -421,6 +435,7 @@ async function applyChangesAtHome(
   publication?: RelationProjectionClaim,
   ordinary?: OrdinaryLinkPages,
   direct?: InitialTarget & { dependencies: ReceivedDependency[] },
+  reconcile?: SparseRelationDispatch,
 ): Promise<void> {
   const newest = new Map<string, StoredChange>();
   for (const change of changes) {
@@ -493,6 +508,8 @@ async function applyChangesAtHome(
       const forwarded: StoredChange[] = [];
       const local: StoredChange[] = [];
       const subjects = [...new Set(page.map((change) => change.subjectId))];
+      if (reconcile && (!(await reconcile.authorize(tx)) || !(await ordinaryReceiverReady(tx, partition, subjects))))
+        throw new RelationPublicationSourceUnavailableError();
       if (direct) {
         if (!(await ordinaryReceiverReady(tx, partition, subjects)))
           throw new RelationPublicationSourceUnavailableError();
@@ -512,10 +529,10 @@ async function applyChangesAtHome(
       const redirects = new Map(heads.map((row) => [row.subject_id, row.target]));
       for (const change of page) {
         const redirect = redirects.get(change.subjectId);
-        if (redirect) forwarded.push({ ...change, subjectId: redirect, route: routeOf(redirect)! });
+        if (redirect) forwarded.push({ ...change, subjectId: redirect, route: routeOf(redirect)!, redirected: true });
         else local.push(change);
       }
-      if (ordinary?.sparse && forwarded.length) throw new RelationPublicationSourceUnavailableError();
+      if ((reconcile || ordinary?.sparse) && forwarded.length) throw new RelationPublicationSourceUnavailableError();
       if (publication)
         await requireCurrentRelationReceiver(
           tx,
@@ -566,7 +583,7 @@ async function applyChangesAtHome(
                 type: LINKS_PROJECTED,
                 data: { subjects: [...new Set(local.map((change) => change.subjectId))].sort() },
               },
-              ...local.flatMap(dateInstall),
+              ...local.flatMap((change) => installEvent(change, !!publication || !!change.redirected)),
             ]
           : [{ type: LINKS_PROJECTED, data: { subjects: [...new Set(page.map((change) => change.subjectId))] } }],
       };
@@ -608,20 +625,12 @@ async function applyOutboundChanges(
           if (change.target) setTargetDate(change, dates.get(change.target)!);
         }
       }
-      const typeTargets = page.flatMap((change) =>
-        change.target && change.targetType === undefined ? [change.target] : [],
-      );
-      const nameTargets = new Set(
-        page.flatMap((change) =>
-          change.target && change.targetOrderKey === undefined && change.outboundOrder === 'name'
-            ? [change.target]
-            : [],
-        ),
-      );
-      const [types, namedTargets] = await Promise.all([
-        readItemTypes(pool, [...new Set(typeTargets.filter((target) => !nameTargets.has(target)))]),
-        readLinkTargetNames(pool, [...nameTargets]),
-      ]);
+      // The direct birth protocol compares the actual holder in the
+      // receiving transaction. Preserve its single original name probe.
+      const namedTarget = initial
+        ? (await readLinkTargetNames(pool, [initial.target])).get(initial.target)
+        : undefined;
+      if (!initial) await prepareTargets(pool, page);
       const roleSources = page.map(({ subjectId, statementId }) => ({ subjectId, candidateId: statementId }));
       const partition = partitionOf(route);
       const options = {
@@ -663,12 +672,11 @@ async function applyOutboundChanges(
           page.length === 1
             ? preparedStatementClient(tx, upsertOutboundLinks['~standard'].query.text, 'semantic_link_one_outbound_v1')
             : tx;
-        await upsertOutboundLinks.run(writer, {
+        await writeOutboundLinks(writer, {
           route,
           transaction_id: transactionId,
           changes: page.map((change, index) => {
             const target = change.target;
-            const namedTarget = target === null ? undefined : namedTargets.get(target);
             const unresolved = target === null;
             const external = change.external;
             const targetOrder =
@@ -691,6 +699,7 @@ async function applyOutboundChanges(
               filter_value: change.filterValue,
               order_key: targetOrder,
               target_subject_id: target ?? NIL_UUID,
+              ...(change.characterTarget !== undefined && { character_target: change.characterTarget }),
               statement_id: change.statementId,
               slot_id: change.slotId,
               relation: change.relation,
@@ -704,7 +713,7 @@ async function applyOutboundChanges(
               source_date_version: change.sourceDateVersion,
               target_date_version: change.targetDateVersion,
               target_revision: change.targetRevision ?? 0,
-              target_type: change.targetType ?? namedTarget?.type ?? (target === null ? '' : (types.get(target) ?? '')),
+              target_type: change.targetType ?? namedTarget?.type ?? '',
               external,
               value: change.value,
               present: change.present,
@@ -715,13 +724,12 @@ async function applyOutboundChanges(
           value: null,
           events: [
             { type: LINKS_PROJECTED, data: { subjects: [...new Set(page.map((change) => change.subjectId))] } },
-            ...page.flatMap(dateInstall),
+            ...page.flatMap((change) => installEvent(change, !!publication)),
           ],
         };
       };
       const receive = () => runSemanticCopyCommand(pool, options, install);
-      const target = initial && namedTargets.get(initial.target);
-      const writing = initial && target ? receiveInitialHolder(pool, initial, target, receive) : receive();
+      const writing = initial && namedTarget ? receiveInitialHolder(pool, initial, namedTarget, receive) : receive();
       if (join) await join(writing);
       else await writing;
       ordinary?.pages.add(pageKey);
@@ -729,23 +737,49 @@ async function applyOutboundChanges(
   }
 }
 
-function dateInstall(change: StoredChange | StoredOutboundChange) {
-  if (!change.present || change.refreshKeys || change.outboundOrder !== 'date') return [];
+type Proposal = StoredChange | StoredOutboundChange;
+
+// Holder keys travel with the source event or with the restore snapshot's
+// source_key_revision. Only the independently owned endpoint is unresolved.
+async function prepareTargets(pool: Pool, page: StoredOutboundChange[]) {
+  const positive = page.filter((row) =>
+    row.present && row.target && !row.refreshKeys && row.outboundOrder !== 'date',
+  );
+  const endpoints = await readLinkEndpoints(
+    pool,
+    positive.map((row) => ({ id: row.target!, named: row.outboundOrder === 'name' })),
+  );
+  for (const row of positive) {
+    const target = endpoints.get(row.target!);
+    if (!target) continue;
+    row.targetRevision = target.revision;
+    row.targetType = target.type;
+    if (row.outboundOrder === 'name') row.targetOrderKey = target.name;
+  }
+}
+
+function linkCopy(change: Proposal): LinkCopy {
   const inbound = 'sourceSubjectId' in change;
+  return {
+    holder: inbound ? change.sourceSubjectId : change.subjectId,
+    target: inbound ? change.subjectId : change.target,
+    property: change.property,
+    statement: change.statementId,
+    context: change.context_id ?? GLOBAL_CONTEXT,
+    filter: change.filterValue,
+    suppressed: change.suppressed ?? false,
+  };
+}
+
+function installEvent(change: Proposal, split: boolean) {
+  if (!change.present || change.refreshKeys || (!split && change.outboundOrder !== 'date')) return [];
   return [
-    installedDate(
-      {
-        holder: inbound ? change.sourceSubjectId : change.subjectId,
-        target: inbound ? change.subjectId : change.target,
-        property: change.property,
-        statement: change.statementId,
-        context: change.context_id ?? GLOBAL_CONTEXT,
-        filter: change.filterValue,
-        suppressed: change.suppressed ?? false,
-      },
-      inbound ? 'inbound' : 'outbound',
+    installedKeys(
+      linkCopy(change),
+      'sourceSubjectId' in change ? 'inbound' : 'outbound',
       change.sourceRevision,
       change.sourceSecurityRevision,
+      change.outboundOrder === 'date' ? 'date' : 'type',
     ),
   ];
 }
@@ -759,6 +793,7 @@ type OutboundProjectionRow = {
   statement_id: string;
   slot_id: string;
   target: string | null;
+  character_target?: string | null;
   filter_value: string;
   order_key: string;
   relation: boolean;
@@ -774,7 +809,10 @@ type OutboundProjectionRow = {
   value: string;
 };
 
-function outboundProjectionRow(row: OutboundProjectionRow): StoredOutboundChange {
+function outboundProjectionRow(row: OutboundProjectionRow): StoredOutboundChange & {
+  targetOrderKey: string;
+  targetRevision: number;
+} {
   return {
     context_id: String(row.context_id ?? GLOBAL_CONTEXT),
     suppressed: row.suppressed === true,
@@ -783,6 +821,7 @@ function outboundProjectionRow(row: OutboundProjectionRow): StoredOutboundChange
     property: String(row.property),
     statementId: String(row.statement_id),
     target: typeof row.target === 'string' ? row.target : null,
+    ...(typeof row.character_target === 'string' && { characterTarget: row.character_target }),
     slotId: String(row.slot_id),
     relation: row.relation === true,
     external: typeof row.external === 'string' ? row.external : null,
@@ -822,9 +861,123 @@ function setTargetDate(row: StoredOutboundChange, date: LinkDate) {
   row.targetType = date.type;
 }
 
+type Installation = LinkCopy & { revision: number; security: number };
+
+/** Run after both receivers, even when one page was already receipted. A
+ * sparse receipt can cover more than one page. Its completion owns the check. */
+async function reconcileLinkInstall(
+  pool: Pool,
+  outbound: readonly StoredOutboundChange[],
+  inbound: readonly StoredChange[],
+  sparse?: SparseRelationDispatch,
+) {
+  const copies = new Map<string, Installation>();
+  for (const row of [...outbound, ...inbound]) {
+    if (!row.present || row.refreshKeys || row.outboundOrder === 'date') continue;
+    const point = { ...linkCopy(row), revision: row.sourceRevision, security: row.sourceSecurityRevision };
+    copies.set(JSON.stringify(point), point);
+  }
+  await reconcileInstalledKeys(pool, [...copies.values()], sparse);
+}
+
+async function reconcileInstalledKeys(pool: Pool, copies: Installation[], sparse?: SparseRelationDispatch) {
+  for (let offset = 0; offset < copies.length; offset += 100) {
+    const page = copies.slice(offset, offset + 100);
+    const stale = await checkInstalled.run(pool, {
+      points: jsonParameter(page.map((copy, idx) => ({
+        ...copy, idx, hr: routeOf(copy.holder), tr: copy.target ? routeOf(copy.target) : null,
+        target: copy.target ?? NIL_UUID,
+      }))),
+    });
+    if (!stale.length) continue;
+    const proofs = await readLinkEndpoints(pool, stale.flatMap((row) => {
+      const copy = page[row.idx!]!;
+      const named = row.outbound_order === 'name';
+      return [
+        ...(row.holder_stale ? [{ id: copy.holder, named }] : []),
+        ...(copy.target && row.target_stale ? [{ id: copy.target, named }] : []),
+      ];
+    }));
+    const inbound: StoredChange[] = [];
+    const holders: StoredOutboundChange[] = [];
+    const targets: StoredOutboundChange[] = [];
+    for (const row of stale) {
+      const copy = page[row.idx!]!;
+      const holder = row.holder_stale && proofs.get(copy.holder);
+      const target = row.target_stale && copy.target && proofs.get(copy.target);
+      const order = row.outbound_order === 'name' || row.outbound_order === 'position' ? row.outbound_order : null;
+      const sourceKey = holder && order === 'name' ? holder.name : row.order_key!;
+      const refreshHolder = holder && holder.revision > row.source_key_revision! &&
+        (holder.type !== row.source_type || sourceKey !== row.order_key);
+      if (row.side === 'inbound') {
+        if (refreshHolder && holder && copy.target) inbound.push({
+          route: routeOf(copy.target)!,
+          subjectId: copy.target,
+          sourceSubjectId: copy.holder,
+          context_id: copy.context,
+          suppressed: copy.suppressed,
+          property: copy.property,
+          statementId: copy.statement,
+          filterValue: copy.filter,
+          sourceRevision: copy.revision,
+          sourceSecurityRevision: copy.security,
+          sourceKeyRevision: holder.revision,
+          sourceType: holder.type,
+          outboundOrder: order,
+          orderKey: sourceKey,
+          refreshKeys: true,
+          present: true,
+          position: 0n,
+        });
+        continue;
+      }
+      const installed = outboundProjectionRow({
+        route: routeOf(copy.holder)!,
+        subject_id: copy.holder,
+        context_id: copy.context,
+        suppressed: copy.suppressed,
+        property: copy.property,
+        statement_id: copy.statement,
+        filter_value: copy.filter,
+        source_revision: copy.revision,
+        source_security_revision: String(copy.security),
+        source_key_revision: row.source_key_revision!,
+        source_type: row.source_type!,
+        source_order_key: row.order_key!,
+        outbound_order: order,
+        relation: true,
+        slot_id: row.slot_id!,
+        external: row.external,
+        value: row.value!,
+        target: copy.target,
+        target_revision: row.target_revision!,
+        target_type: row.target_type!,
+        order_key: row.target_order_key!,
+      });
+      if (refreshHolder && holder)
+        holders.push({
+          ...installed, refreshKeys: 'holder', sourceKeyRevision: holder.revision,
+          sourceOrderKey: sourceKey, sourceType: holder.type,
+        });
+      if (target && target.revision > installed.targetRevision) {
+        const key = order === 'name' ? target.name : installed.targetOrderKey;
+        if (key !== installed.targetOrderKey || target.type !== installed.targetType)
+          targets.push({
+            ...installed, refreshKeys: 'target', targetRevision: target.revision,
+            targetOrderKey: key, targetType: target.type,
+          });
+      }
+    }
+    const dispatch = sparse && { reconcile: sparse };
+    if (holders.length) await applyOutboundChanges(pool, holders, undefined, dispatch);
+    if (targets.length) await applyOutboundChanges(pool, targets, undefined, dispatch);
+    if (inbound.length) await applyChanges(pool, inbound, undefined, undefined, sparse);
+  }
+}
+
 /** A walk can pass before its reverse path exists. Whichever receiver commits last
  * must also notice a stale first copy. Neither probe grants a membership write. */
-async function reconcileInstalledDate(pool: Pool, data: LinkKeysChanged, copy: DateCopy) {
+async function reconcileInstalledDate(pool: Pool, data: LinkKeysChanged, copy: LinkCopy) {
   if (data.subject !== (data.direction === 'holder' ? copy.target : copy.holder))
     throw new Error('Wrong date receiver');
   const stale = await checkLinkDate.run(pool, {
@@ -920,15 +1073,18 @@ async function reemitHolderKeys(pool: Pool, data: LinkKeysChanged): Promise<void
   const page = rows.slice(0, 100);
   if (page.length === 0) return;
   const date = page.some((row) => row.outbound_order === 'date') ? await readLinkDate(pool, data.subject) : null;
-  const keys = data.cause === 'date' ? null : await readHolderKeys(pool, data.subject);
+  const keys = data.cause === 'date'
+    ? null
+    : (await readLinkEndpoints(pool, [{ id: data.subject, named: true }])).get(data.subject);
+  if (!keys && data.cause !== 'date') return;
   const outbound = page.map((raw) => {
     const row = outboundProjectionRow({ ...raw, subject_id: data.subject, route });
     // Match the membership we actually observed. Security-only changes advance the
     // public date version, never the installed relation's membership version.
     if (date && row.outboundOrder === 'date') setHolderDate(row, date);
     else if (keys) {
-      row.sourceKeyRevision = data.revision;
-      row.sourceType = keys.source_type;
+      row.sourceKeyRevision = keys.revision;
+      row.sourceType = keys.type;
       if (row.outboundOrder === 'name') row.sourceOrderKey = keys.name;
     }
     row.refreshKeys = 'holder';
@@ -937,32 +1093,35 @@ async function reemitHolderKeys(pool: Pool, data: LinkKeysChanged): Promise<void
   await applyOutboundChanges(pool, outbound);
   await applyChanges(
     pool,
-    outbound.flatMap((change): StoredChange[] =>
-      change.target === null
-        ? []
-        : [
-            {
-              route: routeOf(change.target)!,
-              subjectId: change.target,
-              context_id: change.context_id ?? GLOBAL_CONTEXT,
-              suppressed: change.suppressed ?? false,
-              property: change.property,
-              sourceSubjectId: data.subject,
-              statementId: change.statementId,
-              sourceRevision: change.sourceRevision,
-              sourceSecurityRevision: change.sourceSecurityRevision,
-              sourceKeyRevision: change.sourceKeyRevision!,
-              ...(change.sourceDateVersion !== undefined && { sourceDateVersion: change.sourceDateVersion }),
-              outboundOrder: change.outboundOrder,
-              refreshKeys: true,
-              present: true,
-              position: 0n,
-              sourceType: change.sourceType,
-              orderKey: change.sourceOrderKey,
-              filterValue: change.filterValue,
-            },
-          ],
-    ),
+    outbound.flatMap((change): StoredChange[] => {
+      const target = change.target;
+      if (target === null) return [];
+      const inverse: StoredChange = {
+        route: routeOf(target)!,
+        subjectId: target,
+        context_id: change.context_id ?? GLOBAL_CONTEXT,
+        suppressed: change.suppressed ?? false,
+        property: change.property,
+        sourceSubjectId: data.subject,
+        statementId: change.statementId,
+        sourceRevision: change.sourceRevision,
+        sourceSecurityRevision: change.sourceSecurityRevision,
+        sourceKeyRevision: change.sourceKeyRevision!,
+        ...(change.sourceDateVersion !== undefined && { sourceDateVersion: change.sourceDateVersion }),
+        outboundOrder: change.outboundOrder,
+        refreshKeys: true,
+        present: true,
+        position: 0n,
+        sourceType: change.sourceType,
+        orderKey: change.sourceOrderKey,
+        filterValue: change.filterValue,
+      };
+      // The Character receives the holder's current key without a forward row of its own.
+      const character = change.characterTarget;
+      return character
+        ? [inverse, { ...inverse, route: routeOf(character)!, subjectId: character, filterValue: character }]
+        : [inverse];
+    }),
   );
   if (rows.length > page.length) {
     const last = page.at(-1)!;
@@ -1000,7 +1159,10 @@ async function reemitTargetKeys(pool: Pool, data: LinkKeysChanged): Promise<void
     filter_value: string;
   }[];
   if (page.length === 0) return;
-  const keys = data.cause === 'date' ? null : await readHolderKeys(pool, data.subject);
+  const keys = data.cause === 'date'
+    ? null
+    : (await readLinkEndpoints(pool, [{ id: data.subject, named: true }])).get(data.subject);
+  if (!keys && data.cause !== 'date') return;
   const byRoute = new Map<number, typeof page>();
   for (const row of page) {
     const holderRoute = routeOf(row.source);
@@ -1025,13 +1187,14 @@ async function reemitTargetKeys(pool: Pool, data: LinkKeysChanged): Promise<void
     (row) => row.target === data.subject && (data.cause === 'type' || row.outbound_order === data.cause),
   );
   const date = current.some((row) => row.outbound_order === 'date') ? await readLinkDate(pool, data.subject) : null;
-  const outbound = current.map((raw) => {
+  const pending = current.filter((raw) => raw.outbound_order === 'date' || (keys && keys.revision > raw.target_revision));
+  const outbound = pending.map((raw) => {
     const row = outboundProjectionRow(raw);
     row.refreshKeys = 'target';
     if (date && row.outboundOrder === 'date') setTargetDate(row, date);
     else if (keys) {
-      row.targetType = keys.source_type;
-      row.targetRevision = data.revision;
+      row.targetType = keys.type;
+      row.targetRevision = keys.revision;
       row.targetOrderKey =
         row.outboundOrder === 'name' ? keys.name : row.outboundOrder === 'position' ? row.outboundOrderKey : data.subject;
     }
@@ -1056,140 +1219,110 @@ async function enqueueVisibilityContinuation(pool: Pool, data: LinksVisibilityCh
   }));
 }
 
-async function applyVisibilityPage(pool: Pool, data: LinksVisibilityChanged): Promise<void> {
+type VisibilityRow = OutboundProjectionRow & {
+  present: boolean;
+  character_target: string | null;
+  source_key_revision: number;
+};
+
+async function visibilityPage(client: CommandTransaction, data: LinksVisibilityChanged) {
   const route = routeOf(data.subject)!;
-  const [afterProperty, afterTarget, afterStatement, afterFilter] = data.cursor;
-  const rows = (await listOutboundVisibility.run(pool, {
+  const [context, property, filter, statement] = data.cursor;
+  const rows = (await listOutboundVisibility.run(client, {
     route,
     subject_id: data.subject,
-    visible: data.visible,
-    after_property: typeof afterProperty === 'string' ? afterProperty : '',
-    after_target: typeof afterTarget === 'string' ? afterTarget : NIL_UUID,
-    after_statement: typeof afterStatement === 'string' ? afterStatement : NIL_UUID,
-    after_filter: typeof afterFilter === 'string' ? afterFilter : NIL_UUID,
-    after_context: typeof data.cursor[4] === 'string' ? data.cursor[4] : NIL_UUID,
-  })) as (Omit<OutboundProjectionRow, 'route' | 'subject_id' | 'statement_id' | 'slot_id'> & {
-    statement: string;
-    slot: string;
-  })[];
-  const page = rows.slice(0, 100);
-  if (page.length === 0) return;
-  const release = await readRelease(pool, data.release);
-  if (!release) throw new Error('Subject revision release is missing');
-  const keys = await readHolderKeys(pool, data.subject);
-  let changes: StoredOutboundChange[];
-  if (!data.visible) {
-    changes = page.map((raw) => {
-      const row = outboundProjectionRow({
-        ...raw,
-        subject_id: data.subject,
-        route,
-        statement_id: raw.statement,
-        slot_id: raw.slot,
+    after_context: context ?? NIL_UUID,
+    after_property: property ?? '',
+    after_filter: filter ?? NIL_UUID,
+    after_statement: statement ?? NIL_UUID,
+  })) as VisibilityRow[];
+  const last = rows.length > 100 ? rows[99] : undefined;
+  // A restore that committed its first mirror still owes inverse delivery and the install check.
+  const security = BigInt(data.security_revision);
+  const page = rows.slice(0, 100).filter((row) => {
+    if (row.source_revision !== data.revision) return row.source_revision < data.revision;
+    const stored = BigInt(row.source_security_revision);
+    return stored < security || (data.visible && row.present && stored === security);
+  });
+  return { page, last };
+}
+
+async function hideLinkMembers(pool: Pool, data: LinksVisibilityChanged, page: VisibilityRow[]) {
+  const outbound: StoredOutboundChange[] = [];
+  const inbound: StoredChange[] = [];
+  for (const row of page) {
+    const change = outboundProjectionRow(row);
+    change.sourceRevision = data.revision;
+    change.sourceSecurityRevision = data.security_revision;
+    change.present = false;
+    outbound.push(change);
+    const withdraw = (subjectId: string, filterValue: string) => {
+      inbound.push({
+        route: routeOf(subjectId)!,
+        subjectId,
+        context_id: row.context_id,
+        suppressed: row.suppressed,
+        property: row.property,
+        sourceSubjectId: data.subject,
+        statementId: row.statement_id,
+        sourceRevision: data.revision,
+        sourceSecurityRevision: data.security_revision,
+        outboundOrder: change.outboundOrder,
+        present: false,
+        sourceKeyRevision: row.source_key_revision,
+        position: 0n,
+        sourceType: row.source_type,
+        orderKey: row.source_order_key,
+        filterValue,
       });
-      row.sourceRevision = data.revision;
-      row.sourceSecurityRevision = data.security_revision;
-      row.present = false;
-      return row;
-    });
-  } else {
-    const slots = new Map<string, { property: string; slot: string; context: string }>();
-    for (const row of page) {
-      const entry = { property: String(row.property), slot: String(row.slot), context: String(row.context_id) };
-      slots.set(`${entry.property}\0${entry.slot}\0${entry.context}`, entry);
-    }
-    const identity = await withConnection(pool, (client) => holderFacts(client, data.subject, release));
-    const metadata = { subject: data.subject, release, type: identity.type, identityFacts: identity.facts };
-    const links = await withConnection(pool, async (client) => {
-      const result = [];
-      const defaults = new Map<string, ContextRecord['defaults']>();
-      for (const { context } of slots.values())
-        if (!defaults.has(context)) defaults.set(context, await readContextDefaults(client, context));
-      for (const { property, slot, context } of slots.values()) {
-        const global = (await slotView(client, data.subject, property, GLOBAL_CONTEXT, {}, slot)).facts;
-        if (context === GLOBAL_CONTEXT) {
-          result.push(...linkChanges([], global, factDataTypes(release, global), metadata));
-        } else {
-          const selected = (await slotView(client, data.subject, property, context, defaults.get(context)!, slot))
-            .facts;
-          result.push(
-            ...contextLinkChanges(
-              global,
-              global,
-              selected,
-              factDataTypes(release, [...global, ...selected]),
-              metadata,
-              context,
-            ),
-          );
-        }
-      }
-      return result;
-    });
-    changes = links.map((link) => ({
-      route,
-      subjectId: data.subject,
-      context_id: link.context_id ?? GLOBAL_CONTEXT,
-      suppressed: link.suppressed ?? false,
-      property: link.property,
-      statementId: link.statement,
-      target: link.target,
-      slotId: link.slot_id ?? '',
-      relation: link.relation === true,
-      external: link.external ?? null,
-      value: link.value ?? (link.target === null ? 'somevalue' : 'value'),
-      outboundOrder: link.outbound_order ?? null,
-      outboundOrderKey: link.outbound_order_key ?? '',
-      sourceType: keys.source_type,
-      sourceOrderKey: link.order_key ?? '',
-      sourceRevision: data.revision,
-      sourceSecurityRevision: data.security_revision,
-      present: true,
-      position: 0n,
-      filterValue: link.filter_value ?? NIL_UUID,
-    }));
+    };
+    if (row.target) withdraw(row.target, row.filter_value);
+    if (row.filter_value === NIL_UUID && row.character_target) withdraw(row.character_target, row.character_target);
   }
-  await applyOutboundChanges(pool, changes);
-  await applyChanges(
-    pool,
-    changes.flatMap((change): StoredChange[] =>
-      change.target === null
-        ? []
-        : [
-            {
-              route: routeOf(change.target)!,
-              subjectId: change.target,
-              context_id: change.context_id ?? GLOBAL_CONTEXT,
-              suppressed: change.suppressed ?? false,
-              property: change.property,
-              sourceSubjectId: data.subject,
-              statementId: change.statementId,
-              sourceRevision: data.revision,
-              sourceSecurityRevision: data.security_revision,
-              outboundOrder: change.outboundOrder,
-              present: change.present,
-              ...(change.sourceKeyRevision === undefined ? {} : { sourceKeyRevision: change.sourceKeyRevision }),
-              position: 0n,
-              sourceType: change.sourceType,
-              orderKey: change.sourceOrderKey,
-              filterValue: change.filterValue,
-            },
-          ],
-    ),
-  );
-  if (rows.length > page.length) {
-    const last = page.at(-1)!;
+  // Until every inverse returns, the forward still identifies the outstanding page on replay.
+  // Fence older absences too. Another worker may still hold a restore sampled before this hide.
+  await applyChanges(pool, inbound);
+  await applyOutboundChanges(pool, outbound);
+}
+
+async function applyVisibilityPage(pool: Pool, data: LinksVisibilityChanged): Promise<void> {
+  let last: VisibilityRow | undefined;
+  if (data.visible) {
+    const restored = await withPublicStatementReader(() =>
+      withReadTransaction(pool, async (client) => {
+        const holder = await readVisibility.run(client, { route: routeOf(data.subject)!, subject_id: data.subject });
+        if (holder?.visibility !== 'visible') return;
+        const { page, last } = await visibilityPage(client, data);
+        const changes = page.length ? await restoreLinkMembers(client, data.subject, data.release, page) : [];
+        return { last, changes };
+      }),
+    );
+    if (!restored) return;
+    last = restored.last;
+    if (restored.changes.length) {
+      const input: RelationProjectionInput[] = [
+        {
+          position: 0n,
+          events: [{ type: LINKS_CHANGED, data: { ...data, changes: restored.changes } }],
+        },
+      ];
+      const outbound = [...newestOutboundChanges(input).values()].flat();
+      const inbound = newestChanges(input);
+      await applyOutboundChanges(pool, outbound);
+      await applyChanges(pool, inbound);
+      await reconcileLinkInstall(pool, outbound, inbound);
+    }
+  } else {
+    const hidden = await visibilityPage(pool, data);
+    last = hidden.last;
+    await hideLinkMembers(pool, data, hidden.page);
+  }
+  // The lookahead belongs to the next raw page, even when no proposal survived this one.
+  if (last)
     await enqueueVisibilityContinuation(pool, {
       ...data,
-      cursor: [
-        String(last.property),
-        typeof last.target === 'string' ? last.target : NIL_UUID,
-        String(last.statement),
-        String(last.filter_value),
-        String(last.context_id),
-      ],
+      cursor: [last.context_id, last.property, last.filter_value, last.statement_id],
     });
-  }
 }
 
 /** Apply a link publication through the existing receiver upserts and receiving custody. */
@@ -1202,7 +1335,10 @@ export async function applyRelationProjection(
   const outbound = newestOutboundChanges(envelopes);
   for (const partition of [...outbound.keys()].sort((a, b) => a - b))
     await applyOutboundChanges(pool, outbound.get(partition)!, publication, ordinary);
-  await applyChanges(pool, newestChanges(envelopes), publication, ordinary);
+  const inbound = newestChanges(envelopes);
+  await applyChanges(pool, inbound, publication, ordinary);
+  if (!publication && (!ordinary || ordinary.expected.every((page) => ordinary.pages.has(page))))
+    await reconcileLinkInstall(pool, [...outbound.values()].flat(), inbound, ordinary?.sparse);
 }
 
 function repairInput(
@@ -1555,18 +1691,38 @@ async function applyLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promi
     if (link?.verified && link.receipt_id && link.agent_id === event.id)
       verificationBySubject.set(event.survivor, { account: link.account, receipt: link.receipt_id });
   }
+  const installs = new Map<string, Installation>();
   for (const envelope of envelopes) {
     for (const event of envelope.events) {
       if (event.type === LINK_KEYS_CHANGED) {
         const data = event.data as LinkKeysChanged;
-        if (data.installed) await reconcileInstalledDate(pool, data, data.installed);
+        if (data.installed && data.cause !== 'date') {
+          const copy = data.installed;
+          if (data.subject !== (data.direction === 'holder' ? copy.target : copy.holder))
+            throw new Error('Wrong link receiver');
+          const point = { ...copy, revision: data.revision, security: data.security_revision };
+          installs.set(JSON.stringify(point), point);
+        } else if (data.installed) await reconcileInstalledDate(pool, data, data.installed);
         else if (data.direction === 'holder') await reemitHolderKeys(pool, data);
         else await reemitTargetKeys(pool, data);
       } else if (event.type === LINKS_VISIBILITY_CHANGED) {
-        await applyVisibilityPage(pool, event.data as LinksVisibilityChanged);
+        const data = event.data as LinksVisibilityChanged;
+        await applyVisibilityPage(pool, data);
+        // While the endpoint was hidden, other holders could install
+        // without its name or type. Its own outgoing page cannot see them.
+        if (data.visible && !data.cursor.length)
+          await reemitTargetKeys(pool, {
+            subject: data.subject,
+            revision: data.revision,
+            security_revision: data.security_revision,
+            direction: 'target',
+            cause: 'type',
+            cursor: [],
+          });
       }
     }
   }
+  await reconcileInstalledKeys(pool, [...installs.values()]);
   const moved = new Set<string>();
   for (const envelope of envelopes) {
     for (const event of envelope.events) {
@@ -1592,55 +1748,6 @@ async function applyLinkBatch(pool: Pool, envelopes: readonly Envelope[]): Promi
 // A target key change can run before the inverse exists and therefore miss
 // this holder. Ordered recovery checks after the inverse commits, when any
 // later rename can find the edge. Refresh cannot recreate a withdrawn edge.
-async function reconcileInitialTarget(pool: Pool, envelope: Envelope, sparse?: SparseRelationDispatch) {
-  const link = initialLink([envelope]);
-  if (!link) return;
-  const [row] = (await readOutboundForTargetReemit.run(pool, {
-    links: [
-      {
-        route: link.route,
-        route_order: 0,
-        subject_id: link.subject,
-        context_id: GLOBAL_CONTEXT,
-        property: link.edge.property,
-        statement_id: link.edge.statement,
-        filter_value: NIL_UUID,
-      },
-    ],
-  })) as OutboundProjectionRow[];
-  if (
-    !row ||
-    row.target !== link.target ||
-    row.outbound_order !== 'name' ||
-    row.source_revision !== 1 ||
-    Number(row.source_security_revision) !== 0
-  )
-    return;
-  const current = await withReadTransaction(pool, async (client) => {
-    const target = (await readLinkTargetNames(client, [link.target])).get(link.target);
-    if (!target || (row.target_type === target.type && row.order_key === labelOrderKey(target.labels))) return;
-    const [state] = await readSubjectPageStates(client, partitionOf(routeOf(link.target)!), [link.target]);
-    if (state?.visibility === 'visible' && !state.redirect && state.revision > row.target_revision)
-      return { type: target.type, order: labelOrderKey(target.labels), revision: state.revision };
-  });
-  if (!current) return;
-  await applyOutboundChanges(
-    pool,
-    [
-      {
-        ...outboundProjectionRow(row),
-        refreshKeys: 'target',
-        targetRevision: current.revision,
-        targetOrderKey: current.order,
-        targetType: current.type,
-      },
-    ],
-    undefined,
-    sparse && { reconcile: sparse },
-  );
-}
-
-/** Preserve ordinary prefix coalescing between independently delivered envelopes. */
 async function applyOrderedLinkBatch(
   pool: Pool,
   envelopes: readonly Envelope[],
@@ -1667,11 +1774,11 @@ async function applyOrderedLinkBatch(
         // A pre-commit refusal can race an earlier receiver or checkpoint.
         // Keep its ordinary fallback behind the same page claim.
         const pages = { ...ordinaryLinkPages(link.origin), requireDirect: invited };
-        const joined: { status?: 'joined' | 'solo' | 'retry'; private?: boolean } = {};
+        const joined: { status?: 'joined' | 'solo' | 'retry' } = {};
         try {
           await applyOutboundChanges(pool, outbound, undefined, pages, link, async (holder) => {
             joined.status = await initial.join(link, holder, invited);
-            joined.private = 'through' in (await holder);
+            await holder;
           });
           if (joined.status === 'joined') return envelopes.length;
           // Only an existing discovery invitation can split this grant.
@@ -1679,7 +1786,7 @@ async function applyOrderedLinkBatch(
           await destinations.run(partitionOf(routeOf(link.target)!), () =>
             applyChanges(pool, newestChanges([link.origin])),
           );
-          if (joined.status === 'retry' || joined.private) await reconcileInitialTarget(pool, link.origin);
+          await reconcileLinkInstall(pool, outbound, []);
           return envelopes.length;
         } catch (error) {
           if (!invited || !(error instanceof RelationPublicationSourceUnavailableError)) throw error;
@@ -1708,8 +1815,8 @@ async function applyOrderedLinkBatch(
         const outbound = newestOutboundChanges([envelope]).get(envelope.partition);
         if (outbound?.length !== 1) throw new RelationPublicationSourceUnavailableError();
         await applyOutboundChanges(pool, outbound, undefined, already, link);
+        await reconcileLinkInstall(pool, outbound, []);
       } else await applyRelationProjection(pool, [envelope], undefined, already);
-      await reconcileInitialTarget(pool, envelope);
     }
     start = index + 1;
   }
@@ -1722,9 +1829,6 @@ async function applySparseOrdinaryLinkBatch(pool: Pool, envelope: Envelope, disp
   const pages = ordinaryLinkPages(envelope, delivered.get(String(envelope.position)), dispatch);
   try {
     await applyRelationProjection(pool, [envelope], undefined, pages);
-    // A later birth can already hold its old target name while an earlier
-    // publication is parked. No ordered replay revisits a complete page.
-    if (pages.expected.every((page) => pages.pages.has(page))) await reconcileInitialTarget(pool, envelope, dispatch);
     await completeOrdinaryLinkDelivery(pool, pages);
   } catch (error) {
     if (!(error instanceof RelationPublicationSourceUnavailableError)) throw error;
@@ -2333,8 +2437,12 @@ export async function listSubjectLinks(
             page_limit: scanLimit + 1,
           });
         } else {
+          // Keep the inverse range covered. Without a pinned definition, allow for a split refresh.
+          const definition = (options.release ?? release)?.properties[options.property];
+          const order = definition?.relation?.order;
           rows = (await listInboundLinksByProperty.run(client, {
             context_id: context,
+            mutable_order: !definition || order === 'name' || order === 'date',
             route,
             subject_id: options.subject,
             property: options.property,

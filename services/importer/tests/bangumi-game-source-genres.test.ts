@@ -220,8 +220,8 @@ test.each(['scheme URL', 'Concept membership'] as const)(
     expect(await adapter.lookup.resolve({ owner, conversion, signal: new AbortController().signal })).toEqual({});
     expect(reads).toEqual([
       deprecated === 'scheme URL'
-        ? { id: schemeId, property: 'schema:url', target: bangumiGameSourceGenreScheme }
-        : { id: conceptId, property: 'skos:inScheme', target: schemeId },
+        ? { id: schemeId, property: 'schema:url', target: undefined }
+        : { id: conceptId, property: 'skos:inScheme', target: undefined },
     ]);
     expect(adapter.diagnostics()).toContainEqual({
       sourceKey: owner.external_id,
@@ -269,8 +269,18 @@ test('Game genre evidence, shared reads, and verified bindings follow importer r
       });
     },
     async reviewedCandidates(id: string, query: { property?: string; target?: string }) {
-      if (id === gameId) return { candidates: reviewedGenreCandidates, next: null, adoption: null };
-      const key = `${id}\0${query.property}\0${query.target}`;
+      if (id === gameId)
+        return {
+          candidates: reviewedGenreCandidates.filter(
+            (row) =>
+              'statement' in row &&
+              row.statement.value.type === 'value' &&
+              row.statement.value.content === query.target,
+          ),
+          next: null,
+          adoption: null,
+        };
+      const key = `${id}\0${query.property}`;
       associations.set(key, (associations.get(key) ?? 0) + 1);
       return emptyReviewedCandidates();
     },
@@ -303,8 +313,8 @@ test('Game genre evidence, shared reads, and verified bindings follow importer r
   expectReads(2);
   expect(associations).toEqual(
     new Map([
-      [`${ids[0]}\0schema:url\0${uris[0]}`, 1],
-      [`${ids[1]}\0skos:inScheme\0${schemeId}`, 1],
+      [`${ids[0]}\0schema:url`, 1],
+      [`${ids[1]}\0skos:inScheme`, 1],
     ]),
   );
 

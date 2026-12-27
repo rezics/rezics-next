@@ -4384,9 +4384,13 @@ CREATE TABLE library.collection_title_index (
     frontier text,
     due_at timestamp with time zone DEFAULT now() NOT NULL,
     publication uuid,
+    installation text,
     CONSTRAINT collection_title_index_basis_check CHECK ((octet_length(basis) = 64)),
+    CONSTRAINT collection_title_index_binding CHECK (((format IS NULL) = (installation IS NULL))),
+    CONSTRAINT collection_title_index_bound_state CHECK (((state = 'drain'::text) OR ((state = 'pending'::text) = (format IS NULL)))),
     CONSTRAINT collection_title_index_format_check CHECK ((octet_length(format) = 64)),
     CONSTRAINT collection_title_index_frontier_check CHECK ((octet_length(frontier) <= 2048)),
+    CONSTRAINT collection_title_index_installation_check CHECK (((installation COLLATE "C") ~ '^[0-9a-f]{64}$'::text)),
     CONSTRAINT collection_title_index_state_check CHECK ((state = ANY (ARRAY['pending'::text, 'scan'::text, 'repair'::text, 'ready'::text, 'drain'::text])))
 );
 
@@ -4414,6 +4418,8 @@ CREATE TABLE library.collection_title_key (
     build uuid NOT NULL,
     terminal uuid NOT NULL,
     name_key bytea NOT NULL,
+    input_proof bytea NOT NULL,
+    CONSTRAINT collection_title_key_input_proof_check CHECK (((octet_length(input_proof) = 32) OR ((octet_length(input_proof) = 0) AND (name_key = decode('7a'::text, 'hex'::text))))),
     CONSTRAINT collection_title_key_name_key_check CHECK (((octet_length(name_key) >= 1) AND (octet_length(name_key) <= 1537)))
 );
 

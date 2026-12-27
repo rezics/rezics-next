@@ -5,7 +5,13 @@ import { deriveAccess } from '../../src/access/derived-access.ts';
 import { IdempotencyConflictError } from '../../src/command/command.ts';
 import { accessCommandAuthorization, actorOf } from '../../src/request/access.ts';
 import { anchorRoute, newId, partitionOf, routeOf } from '../../src/route/route.ts';
-import { itemFacts, relationSlotId, resolveItem as resolve, SubjectInputError } from '../../src/semantic/item.ts';
+import {
+  isRelationProperty,
+  itemFacts,
+  relationSlotId,
+  resolveItem as resolve,
+  SubjectInputError,
+} from '../../src/semantic/item.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
 import { checkSubjectInput } from '@rezics/definitions/validate';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
@@ -159,10 +165,9 @@ test('a created book is anchored by its idempotency key and reads back as a Wiki
   ) as Record<string, DataType>;
   const facts = itemFacts(subject.id, book, 'bf:Instance', bundledRelease);
   const relationCounts = Object.fromEntries(
-    bundledRelease.types['bf:Instance']!.properties.filter((property) => {
-      const group = bundledRelease.properties[property]?.relation?.group;
-      return group !== undefined && group !== 'classification';
-    }).map((property) => [
+    bundledRelease.types['bf:Instance']!.properties.filter((property) =>
+      isRelationProperty(bundledRelease, property),
+    ).map((property) => [
       property,
       facts.filter((fact) => fact.kind === 'statement' && fact.operation === 'assert' && fact.property === property)
         .length,

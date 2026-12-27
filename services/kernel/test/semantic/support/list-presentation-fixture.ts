@@ -4,12 +4,13 @@ import type { Pool } from 'pg';
 import type { Source, BatchCommand } from '@rezics/definitions/bulk';
 import type { Release } from '@rezics/definitions';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
+import { statementRelationSlot } from '@rezics/definitions/contract';
 import type { Actor } from '../../../src/request/access.ts';
 import type { Admission } from '../../../src/http/admission.ts';
 import { partitionOf, routeOf } from '../../../src/route/route.ts';
 import { activeRelease, bootstrapRelease, GLOBAL_CONTEXT } from '../../../src/semantic/definitions.ts';
 import { linkProjection } from '../../../src/semantic/links.ts';
-import { isRelationProperty, relationSlotForApi } from '../../../src/semantic/item.ts';
+import { relationSlotForApi } from '../../../src/semantic/item.ts';
 import { latestAdoption } from '../../../src/semantic/slots.ts';
 import { nativeFixture } from '../../access/native-account-bindings-fixture.ts';
 import { createPersonas } from '../../support/personas.ts';
@@ -209,34 +210,7 @@ export async function createListPresentationFixture(
       const statement = proposed.statement;
       if (!record(statement.property) || statement.property.id !== property || !record(statement.value))
         throw new Error('List adoption property does not match its proposal');
-      const address: Address = {};
-      if (isRelationProperty(active.release, property)) {
-        const qualifiers = Array.isArray(statement.qualifiers) ? statement.qualifiers : [];
-        const qualifierValue = (name: string) => {
-          for (const qualifier of qualifiers) {
-            if (!record(qualifier) || !record(qualifier.property) || qualifier.property.id !== name) continue;
-            if (
-              record(qualifier.value) &&
-              qualifier.value.type === 'value' &&
-              typeof qualifier.value.content === 'string'
-            )
-              return qualifier.value.content;
-          }
-          return undefined;
-        };
-        if (
-          statement.value.type === 'value' &&
-          typeof statement.value.content === 'string' &&
-          routeOf(statement.value.content) !== null
-        ) {
-          address.target = statement.value.content;
-          const key = relation?.slotKey && qualifierValue(relation.slotKey);
-          if (typeof key === 'string') address.key = key;
-        } else if (statement.value.type === 'somevalue') {
-          const sameAs = qualifierValue('schema:sameAs');
-          if (sameAs !== undefined) address.sameAs = sameAs;
-        }
-      }
+      const address = statementRelationSlot(property, relation, statement, (id) => routeOf(id) !== null) ?? {};
       const slot = relationSlotForApi(id, property, relation, address);
       const group = groups.get(slot) ?? { address, candidates: [] };
       group.candidates.push(candidate);

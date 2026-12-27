@@ -2,7 +2,12 @@ import { ATLAS_EVENTS } from '../atlas/events.ts';
 import { TEMPLATE_EVENTS } from '../templates/events.ts';
 import { PLACE_EVENTS } from '../geo/gazetteer/events.ts';
 import { memoizedValue } from '../memoized.ts';
-import { RECENT_SEARCH_EVENTS, TRENDING_SEARCH_EVENTS, SEARCH_ERASURE_EVENTS } from '../search/query-events.ts';
+import {
+  DISCOVERY_CREDIT_EVENTS,
+  RECENT_SEARCH_EVENTS,
+  TRENDING_SEARCH_EVENTS,
+  SEARCH_ERASURE_EVENTS,
+} from '../search/query-events.ts';
 import { Type } from 'typebox';
 import { ZONE_EVENTS } from '../zones/events.ts';
 import { accountEventTypes } from './account-events.ts';
@@ -39,6 +44,7 @@ export function productEventTypes() {
         'com.rezics.economy.market.repair_accepted.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.path.changed.v1': Type.Object({}, { additionalProperties: false }),
         'com.rezics.application-data.changed.v1': Type.Object({}, { additionalProperties: false }),
+        ...DISCOVERY_CREDIT_EVENTS,
         ...RECENT_SEARCH_EVENTS,
         ...SEARCH_ERASURE_EVENTS,
         ...TRENDING_SEARCH_EVENTS,

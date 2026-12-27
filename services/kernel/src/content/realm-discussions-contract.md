@@ -5,44 +5,53 @@ selects a publication place. [Subject threads](discussions-contract.md#subject-t
 require a direct opening reference. The [mixed Subject feed](discussions-contract.md#subject-community-feed)
 can include a dedicated Realm's other discussions. Each list has its own query and continuation.
 
-## Realm discussion tags
+## Linked discussion Subjects
 
-The [Tags view](../../../../apps/web/src/community/realm-catalogue-navigation.md#realm-discussion-tags)
-calls [`GET /v1/realms/{realmId}/threadTags`](routes.ts). The [reader](realm-thread-tags.ts) requires
-a signed-in account, the platform grant `gate:realm_thread_tags` and a Realm readable both by that
-account and anonymously. Membership alone is insufficient. The response is private and uncached.
+`GET /v1/realms/{realmId}/discussionSubjects` requires a signed-in reader with the
+`gate:realm_thread_tags` grant, current Realm read authority and a publicly readable Realm.
+The response is private. [Classification](../../../../apps/web/src/community/realm-catalogue-navigation.md#linked-discussion-subjects)
+starts with the distinct types of the Subjects linked by current, published discussion openings.
+An exact `subjectType` lists those Subjects. Adding `subjectId` lists discussions for that exact
+pair even when the Subject is off the current directory page. A Book, Person, Concept, AI model
+or model release retains its original identity and type. The link carries no manager confirmation.
 
-A tag means the current published opening of a discussion in this Realm explicitly references a
-public, labelled, terminal `skos:Concept`. [Creation](commands.ts) includes any primary `subjectId`
-in the opening's `subjectIds`. [Replacing the additional references](../../test/content/realm-subject-discussion.test.ts)
-in an opening revision preserves that primary Subject. Body links, reply references, redirected IDs,
-other Subject types and [catalogue adoptions](../community/docs/publications.md#realm-home-publication-shelf)
-supply no tag.
-[Review themes](discussions-contract.md#review-themes) have separate sources.
+Only explicit opening references qualify. An edit or withdrawal changes the result. A reply,
+prose mention, catalogue adoption, review, redirected original or protected opening cannot supply
+a row. The live writer, census and identity repair project the original type on the existing
+Realm Subject candidate. The [reader](realm-discussion-subjects.ts) checks current direct Subject
+identity, type and label, published Board and Realm placement, exact opening and head revision,
+current references and reader access. It verifies the retained observations and grant before
+returning a type, label, minimum count or discussion. No cursor or projection grants access.
 
-Trace the [lifecycle event](realm-subject-lifecycle.ts) or [census](realm-subject-census.ts)
-to the candidate's original Subject, Thread, opening and revision. The [directory](realm-thread-tag-keys.sql)
-and [matching threads](realm-thread-tag-threads.sql) select only active discussion candidates with a
-public Concept marker and equal original and terminal IDs. Recheck the label, policy, Realm and
-published opening. Its Post ID, revision ID and reference must still match. A stale row left after
-deletion, withdrawal or a public revision restriction must contribute neither a link nor a count.
-See the [HTTP cases](../../test/content/realm-thread-tags-http.test.ts).
+`directoryCursor` advances types or Subjects and can resume **within** a group awaiting a first
+witness. `threadCursor` advances discussions independently. Each sealed position binds the
+reader, Realm, type, order, population observation and home epoch. Discussion positions also bind
+the Subject. Expiry or a changed observation requires a restart. An empty window can carry a next
+cursor. Before a first current witness the selection is null, even on a direct request. A resumed
+page may retain its name by rechecking a previously disclosed opening. A null cursor ends the
+observed candidate list only. Missing generation, unresolved identities, unfinished census,
+pending lifecycle deliveries or identity repairs give `coverage: incomplete`. Keep verified rows
+available and offer another read. Never present that state as a complete negative result.
 
-### Cost for Realm discussion tags
+### Cost for linked discussion Subjects
 
-- The [limits](realm-thread-tag-schemas.ts) allow six displayed tags and twelve discussions for
-  one selected `tag`, even when the Concept is outside the directory page. Inspect at most eight
-  candidate Concepts and seven openings per Concept. `minimumTopicCount` counts only those that
-  still qualify. Selection examines up to thirteen candidates and, on continuation, up to six
-  leading candidates to confirm the label. Reads use metadata without bodies or history scans.
-- `tagCursor` binds the viewer, Realm and epoch. `threadCursor` also binds the selected Concept.
-  Each list advances from its last displayed ID only if a further visible row survived its scan.
-  **A missing cursor cannot establish coverage.** With fourteen matching candidates and one
-  stale opening among the first thirteen, twelve titles appear without a cursor to the last one.
-  A Concept whose first seven openings are stale can be absent from the directory even when a
-  direct selection finds the eighth.
-- For growth evidence, vary unrelated Realms, tags and withdrawn openings at three scales.
-  Inspect native index work on first, deep, sparse and denied reads. Measurements are pending.
+- **Failure boundary.** Two stale locators among the first eight of nine Subjects or one among
+  the first thirteen of fourteen discussions used to consume the visible lookahead. Seven stale
+  openings could hide a Subject with an eighth current opening. Each seek now saves its first
+  unexamined key. A qualifying witness skips the remaining run in the directory only.
+- **Touches.** Seek the partial index by Realm, type, Subject and Thread. A recursive keyset
+  skips repeated groups. Verify at most six groups of seven associations, twelve selected
+  discussions and one previously disclosed anchor. At most 55 distinct Subjects under both disclosure checks and
+  Board/opening checks are needed. No document bodies or histories are fetched. The candidate
+  and ancestor generations, census and indexed pending-work probes are checked around disclosure.
+- **Bound.** Read up to seven group keys, six ranges of eight rows, thirteen selection rows
+  and one anchor. The extra rows are positions only. Return at most six types or Subjects and
+  twelve discussions. A count is a minimum from that group's current witnesses. A hot value
+  requires no full run to list it. A wholly rejected prefix advances seven associations inside
+  a group or twelve selected openings at a time under a stable observation.
+- **Growth check.** The [mounted fixture](../../test/content/realm-discussion-subjects-http.test.ts)
+  covers sparse traversal and withdrawal. First and late plan costs with independent growth in
+  other Realms, values and stale openings remain unmeasured.
 
 ## Realm Subject exact-candidate disclosure
 

@@ -148,7 +148,9 @@ the club as a dedicated source. It won't appear in the book's discussion list sc
 | **Questions** | Each question must be marked as such and reference the Subject in the opening, including questions in a dedicated Realm. |
 
 A reply can link to a second book without adding the thread to that book's lists. A book reference
-in the opening qualifies a thread for Subject Discussion without creating a [Realm discussion tag](../../services/kernel/src/content/realm-discussions-contract.md#realm-discussion-tags).
+in the opening can qualify it for Subject Discussion and for
+[Linked subjects](../../services/kernel/src/content/realm-discussions-contract.md#linked-discussion-subjects)
+in the Realm. Neither placement implies the Realm's endorsement of the book.
 The [Realm reading](context.md#realm-context) determines which facts the page presents.
 
 ### Choose related Realms and sources

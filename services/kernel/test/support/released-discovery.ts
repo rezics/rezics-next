@@ -2,6 +2,7 @@ import { retainedReactionSetEnabled } from './retained-reaction-policy.ts';
 import { createImportTransport } from '../../../importer/src/api/import-client.ts';
 import type { ReviewedCandidatePage } from '../../../importer/src/api/import-client.ts';
 import type { BatchWriteRequest, BatchWriteResult, Source } from '@rezics/definitions/bulk';
+import { statementRelationSlot } from '@rezics/definitions/contract';
 import type { PublicFilterDependency } from '../../src/semantic/public-filter-source-contract.ts';
 import { Importer, type ImporterOptions } from '../../../importer/src/runtime/importer.ts';
 import {
@@ -48,7 +49,6 @@ import { workerTestEnv } from './worker-env.ts';
 import { startOutcomeWorkerProcess } from '../search/support/outcome-rpc.ts';
 import { nativeSubjectReadingApplication } from '../../src/semantic/adapters/index.ts';
 import { systemClock, type KernelClock } from '../../src/clock.ts';
-import { isRelationProperty } from '../../src/semantic/item.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import { withReadTransaction } from '../../src/semantic/read.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
@@ -612,12 +612,12 @@ export async function createReleasedDiscoveryFixture(
         discoveryKey(),
       );
       expectStatus(acceptance, 200, `Accept ${candidate}`);
-      const target =
-        isRelationProperty(bundledRelease, statement.property.id) &&
-        statement.value.type === 'value' &&
-        typeof statement.value.content === 'string'
-          ? statement.value.content
-          : undefined;
+      const slot = statementRelationSlot(
+        statement.property.id,
+        bundledRelease.properties[statement.property.id]?.relation,
+        statement,
+        (id) => routeOf(id) !== null,
+      );
       const adoption = await request(
         'acceptor',
         'POST',
@@ -625,7 +625,7 @@ export async function createReleasedDiscoveryFixture(
         {
           context: driver.globalContext,
           property: statement.property.id,
-          ...(target ? { target } : {}),
+          ...slot,
           mode: 'replace',
           selection: [{ candidate, rank: statement.rank ?? 'normal' }],
           expected_head: expectedHead,

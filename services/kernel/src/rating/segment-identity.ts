@@ -1,3 +1,4 @@
+import { canCountAt } from './question-target.ts';
 import type { CommandEvent, CommandTransaction } from '../command/command.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { GLOBAL_CONTEXT_RESOURCE as GLOBAL_CONTEXT } from '../semantic/contract/global-context.ts';
@@ -58,7 +59,7 @@ export async function applyRatingIdentityPage(
     if (!source) throw new Error('Rating identity selected vote disappeared');
     const terminal = page.mode === 'withdrawal' ? null : destinations.get(source.targetId);
     if (terminal === undefined) throw new Error('Rating identity currentness omitted an original');
-    if (terminal === null) {
+    if (terminal === null || (source.units !== null && !(await canCountAt(tx, source.questionId, terminal)))) {
       if (source.countedTarget !== null) {
         const revision = Number(source.countedRevision) + 1;
         await change(source, null, revision);

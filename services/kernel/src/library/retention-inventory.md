@@ -16,9 +16,11 @@ Publication operation/source/episode references use the participant's existing p
 preparation results/headers/owner associations use its existing appended owned-graph phases.
 
 Shared curated [title orders](cost-collection-reads.md#maintaining-shared-titles) retain a curator locator,
-source and installation commitments, progress and recoverable normalized name bytes. Withheld inputs use only
-the missing-name sentinel. The header holds no native generation slot or viewer state. A different source,
-identity, installation, lost title evidence, change reset, withdrawal or erasure invalidates the order.
+source, format and installation commitments, progress and recoverable normalized name bytes. A private
+32-byte input proof is replaced and erased with the key. Withheld inputs use the missing-name sentinel
+and an empty proof. The order stores no original label column, native generation slot or viewer state.
+A different source, identity, format or installation, lost title evidence, change reset, withdrawal or
+erasure invalidates the order.
 The [worker](collection-title-index.ts) and locked [Collection cleanup](collection-retention.ts) can both
 [drain](collection-title-drain.sql) the first 64 remaining `collection_title_key` rows, then the first 64
 `collection_title_interest` records per page, then the `collection_title_index` parent. A drain cannot be

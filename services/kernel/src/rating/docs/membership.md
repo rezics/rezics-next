@@ -53,9 +53,10 @@ counts: Global and the Realm populations admitted by their `counted`, `adding` o
 subtracts those populations; return adds them. The page checkpoint commits with the event, so replay resumes from
 the stored cursor without applying a page twice.
 
-An account tombstone uses the removal transition with source deletion enabled. Each page records the vote and its
+An account tombstone uses the removal transition with source deletion enabled. Each page records the shared vote and its
 populations in the removal event before deleting those vote rows in the same voter-partition command. Once the final
-page is empty, the remaining `voter_realm` rows are deleted and the voter remains `ineligible`. A suspension retains
-both votes and Realm memberships for reinstatement.
+shared page is empty, the worker deletes [personal answers and definitions](personal-questions.md#erasure),
+then remaining `voter_realm` rows. The voter remains `ineligible`. A suspension retains definitions,
+votes and Realm memberships for reinstatement.
 
 The rating tombstone purge is participant `community`'s rating part; `readRatingErasureDone` reports its completion.

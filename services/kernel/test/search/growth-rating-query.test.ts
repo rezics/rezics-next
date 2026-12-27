@@ -1,4 +1,5 @@
 import { afterAll, expect, test } from 'bun:test';
+import image from '../../db/search/opensearch/image.json';
 import { GLOBAL_CONTEXT } from '../../src/access/gates/catalogue.ts';
 import { STANDARD_QUESTION_ID } from '../../src/rating/votes.ts';
 import { bulkLines, documentActions } from '../../src/search/document.ts';
@@ -156,7 +157,7 @@ afterAll(async () => {
 
 test('native rating candidate delivery remains within shared phase quotas as the real indexed matching population grows', async () => {
   const version = await native.request<{ version: { number: string } }>('GET', '/');
-  expect(version.body.version.number).toBe('3.9.0');
+  expect(version.body.version.number).toBe(image.version);
   await createSubjectIndex(native, prefix, generation);
   created = true;
   // Explicit disposable ENGINE fixture fields: no claim about native vote publication, privacy or API disclosure.

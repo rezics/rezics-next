@@ -4,7 +4,7 @@ WITH input AS MATERIALIZED (
            + get_byte(uuid_send(subject_id), 11) AS route
   FROM (SELECT :subject_id::uuid AS subject_id) AS identity_input
 )
-SELECT subject.subject_id::text AS "subjectId",
+SELECT subject.subject_id::text AS "subjectId", subject.type AS "subjectType",
        subject.visibility = 'visible' AS "activeTerminal",
        redirect.target::text AS redirect
 FROM input

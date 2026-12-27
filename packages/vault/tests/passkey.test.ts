@@ -89,6 +89,6 @@ test('only a verified HTTPS caller can request its own relying party, including 
     caller('https://evilstudio.example'),
   ])
     expect(() => passkeyRequest('get', { rpId, challenge, extensions })).toThrow();
-  for (const rpId of ['co.uk', 'github.io'])
+  for (const rpId of ['co.uk', 'github.io', 'kobe.jp'])
     expect(() => passkeyRequest('get', { rpId, challenge, extensions: caller('https://example.' + rpId) })).toThrow();
 });

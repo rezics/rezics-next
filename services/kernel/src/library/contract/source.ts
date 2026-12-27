@@ -255,6 +255,8 @@ export type ReadCompleteCollection = Readonly<{
   visitorLimit?: number;
   /** Only readPopulation may return read-only ranges to a funded shared visit. */
   visitorOrder?: true;
+  /** Optional no-text plan hint. Only the admitted visitor may consume a matching title observation. */
+  visitorTitleFormat?: () => string | undefined;
   /** Ordinary raw window including EOF, before disclosure and coalescing. */
   limit: number;
 }>;

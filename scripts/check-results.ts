@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import type { Database } from 'bun:sqlite';
+import searchImage from '../services/kernel/db/search/opensearch/image.json';
 
 export const CHECK_RESULT_SCHEMA = 1;
 export const CHECK_RESULT_TTL_MS = 7 * 24 * 60 * 60 * 1000;
@@ -80,8 +81,7 @@ export function checkResultFingerprint(
     os: process.platform,
     arch: process.arch,
     postgres: 'postgres:19.0@sha256:4ea94de574c17f0372722806c949757050fbb1cd7648410fe45d6bba275cc00e',
-    opensearch:
-      'opensearchproject/opensearch:3.10.1@sha256:02358b2be62b268a404a54581184d027ac0dfa8f875be15fe4c4fa3f8884f464',
+    opensearch: `opensearchproject/opensearch:${searchImage.version}@${searchImage.digest}`,
     playwright: 'playwright@1.66.1',
     ...input.toolchain,
   };

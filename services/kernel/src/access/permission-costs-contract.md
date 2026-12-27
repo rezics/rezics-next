@@ -97,6 +97,22 @@ fixed or empty inverse/assignment relations, after committed setup; unknown plan
 - Bound: Exactly 1 extra statement and 0–1 account rows per attempt, blocks `L(A)`; equivalently `O(log(N+U*t+M))` in total subjects/history, activity and media. Retries and receipt replays each pay the fresh read. Native 1/8/64 measurements assert one actor seek for generic and multi-action commands, with constant rows/statements and logarithmic blocks at fixed K=2, rather than one seek per action.
 - Growth check: `test/access/growth-command-admission.test.ts`: exact `checkGrowth` names `generic command admission` and `multi-action command admission`; test titles `generic command admission adds one account seek per attempt at all three growth scales` and `multi-action command admission adds one account seek per attempt at all three growth scales`.
 
+### Direct Subject creation
+
+For [eligible ordinary births](subject-birth-admission.ts), the executor submits T first.
+One subsequent [actor-home statement](subject-birth-account.sql) returns the seven admission
+fields, permission clocks and complete-empty inverse result. It reads the coverage flag on
+the same account point and probes the inverse prefix by route and account. A missing account
+fails admission. Nonempty or incomplete coverage releases the lease for ordinary inverse
+preparation and any required group proofs. The evidence deadline starts before dispatch.
+Authentication, rate spending, Global validation and the final formula remain independent.
+Every retry and receipt replay needs a fresh attempt.
+
+On a direct Book with a complete empty inverse, the two account points become one and
+the inverse existence probe remains. Two result rows with 22 fields become one with 10.
+Counting T, admission, the Global anchor and formula gives four submissions over the same
+two turns, down from five. Checkout count is unchanged. This gives no throughput estimate.
+
 ## Final permission check
 
 For [current Realm and Global definitions reads](authorization-contract.md#evaluator-time) in a standard

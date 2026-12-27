@@ -6,6 +6,7 @@ import { createRealAccess } from './real-access.ts';
 import { testReceiptKeys } from '../support/receipt-keys.ts';
 import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { bootstrapRelease, GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { isRelationProperty } from '../../src/semantic/item.ts';
 import { linkProjection } from '../../src/semantic/links.ts';
 import type { KeyRing } from '../../src/tokens/seal.ts';
 import { openSemanticTestDatabase } from './support/database.ts';
@@ -72,7 +73,6 @@ const as = (options: Options, fallback: string) => ({
 const relationTargets = new Map<string, Set<string>>();
 const candidateTargets = new Map<string, string>();
 const relationKey = (subject: string, property: string) => `${subject}\0${property}`;
-const relationGroups = new Set(['order', 'derivation', 'world', 'membership', 'association', 'credit', 'appearance']);
 function rememberTarget(subject: string, property: string, target: unknown): void {
   if (typeof target !== 'string') return;
   const targets = relationTargets.get(relationKey(subject, property)) ?? new Set<string>();
@@ -132,7 +132,7 @@ const adopt = (id: string, body: Record<string, unknown>, options: Options = {})
   const selection = Array.isArray(body.selection) ? (body.selection as { candidate: string }[]) : [];
   const selectedTargets = new Set(selection.map((entry) => candidateTargets.get(entry.candidate)).filter(Boolean));
   const property = String(body.property);
-  const isRelation = relationGroups.has(bundledRelease.properties[property]?.relation?.group ?? '');
+  const isRelation = isRelationProperty(bundledRelease, property);
   const knownTargets = isRelation ? relationTargets.get(relationKey(id, property)) : undefined;
   const target = isRelation
     ? selectedTargets.size === 1
@@ -156,9 +156,7 @@ async function view(id: string, context?: string) {
 async function listed(id: string, property: string, query = '') {
   const knownTargets = relationTargets.get(relationKey(id, property));
   const target =
-    relationGroups.has(bundledRelease.properties[property]?.relation?.group ?? '') &&
-    !/[?&](?:target|sameAs)=/.test(query) &&
-    knownTargets?.size === 1
+    isRelationProperty(bundledRelease, property) && !/[?&](?:target|sameAs)=/.test(query) && knownTargets?.size === 1
       ? `&target=${[...knownTargets][0]}`
       : '';
   const answer = await call(

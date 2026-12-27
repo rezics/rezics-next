@@ -21,9 +21,9 @@ several books still leads to the same conversation and the same community rules.
    and publish. For unfinished writing, check **Drafts**. If both a browser copy and a
    saved account draft exist, compare them before choosing one to edit.
 
-If you started from the Realm's [Tags view](realms.md#find-a-discussion-by-tag), select
-the Concept again under **Subjects (optional)**. The composer keeps the destination but
-leaves that picker empty. A text link or a reference in a reply won't add the thread to the tag.
+To appear in [Linked subjects](realms.md#find-a-discussion-by-subject), include the
+Subject in the opening under **Subjects (optional)**. A text link or a reply cannot
+place the thread there. Check which references are selected before publishing.
 
 ## Reply to a specific point
 

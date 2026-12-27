@@ -18,6 +18,7 @@ import { ReferenceReusePanel } from './reference-reuse-view';
 import { FactReviewIdentity, FactsResultBoard, useFactResultsFocus } from './subject-facts-review';
 import { StatementSummary } from './statement-summary';
 import { classificationStatementInput, classificationTargetUnchosen } from './classification-create-return';
+import { candidateSlotForStatement } from '../../subject/relation-candidates';
 import {
   factChanged,
   factHolder,
@@ -29,7 +30,6 @@ import {
 } from './subject-facts';
 import {
   classificationAdmitted,
-  classificationCandidateSlot,
   classificationBaselineKind,
   classificationChanges,
   classificationConfirmable,
@@ -223,7 +223,7 @@ export function ClassificationChangedSet({
           const current = source && classificationStatementInput(source);
           const isNewTarget =
             !!current &&
-            !!classificationCandidateSlot(item.statement, read.release) &&
+            !!candidateSlotForStatement(item.statement, read.release) &&
             targetKey(current) !== targetKey(item.statement);
           const revised = !!current && !!draft && factChanged({ ...draft, statement: current });
           const siblings = !readFailed && draft ? retainedClassificationSiblings(read, draft) : [];

@@ -5,8 +5,6 @@ import type { Release } from '@rezics/definitions';
 import type { FactRow } from './item.ts';
 import type { CommandTransaction } from '../command/command.ts';
 import { routeOf } from '../route/route.ts';
-import type { Pool } from 'pg';
-import { withConnection } from '../database/pool.ts';
 import { slotView } from './slots.ts';
 import readSubject from './read-holder-facts.sql';
 import { subjectLabel } from './public-subject-facts.ts';
@@ -90,12 +88,4 @@ export async function holderFacts(
   facts.push(...(await slotView(tx, subject, 'schema:datePublished')).facts);
   await collectSemanticRecordFacts(tx, subject, facts);
   return { type, facts, revision: rows[0]!.revision! };
-}
-
-/** The identity keys needed by one page of target-key re-emission. */
-export async function readHolderKeys(pool: Pool, subject: string) {
-  return withConnection(pool, async (client) => {
-    const identity = await holderFacts(client, subject);
-    return holderKeys(identity.facts, identity.type);
-  });
 }

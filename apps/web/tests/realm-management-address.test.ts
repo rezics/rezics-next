@@ -13,7 +13,7 @@ const noAccess = { manage: false, bans: false, reports: false, discussions: fals
 test('public destinations do not depend on management and private sections fail closed', () => {
   expect(parseRealmView('settings')).toBeUndefined();
   expect(realmViews).toContain('categories');
-  expect(realmViews).toContain('tags');
+  expect(realmViews).toContain('classification');
   expect(managementSearch({})).toEqual({});
   expect(managementSearch({ section: ['bans', 'appearance'] })).toEqual({ section: 'invalid' });
   expect(managementSearch({ section: 'appearance', manage: 'true' })).toEqual({ section: 'appearance' });
@@ -52,8 +52,8 @@ test('both Realm addresses retain locale, public list and valid continuation wit
       '?view=catalogue#realm-catalogue-works',
       `?view=catalogue&filter=${encodeURIComponent(JSON.stringify({ realm: { id: realm.id } }))}&searchCursor=next#search-results`,
       '?view=polls&pollStatus=closed&pollCursor=second',
-      '?view=tags&tagCursor=second',
-      `?view=tags&tag=${realm.id}&tagCursor=second&threadCursor=page-2`,
+      '?view=classification&type=skos%3AConcept&directoryCursor=second',
+      `?view=classification&type=skos%3AConcept&subject=${realm.id}&directoryCursor=second&threadCursor=page-2`,
       '?node=publications&cursor=more%2Fbooks#realm-published-heading',
       '?view=categories&node=characters&cursor=next#realm-characters-heading',
     ]) {
@@ -63,19 +63,19 @@ test('both Realm addresses retain locale, public list and valid continuation wit
   }
   for (const input of [
     `${named}?view=catalogue&filter=${encodeURIComponent(JSON.stringify({ realm: { id: '0192f3a0-6c1e-7b2a-9d4e-000000000002' } }))}#search-results`,
-    `${named}?view=tags&threadCursor=orphan`,
-    `${named}?view=tags&tag=${realm.id}&tagCursor=first&tagCursor=next`,
-    `${named}?view=tags&tag=${realm.id}&threadCursor=bad%2Fposition`,
-    `${named}?view=tags&tag=${'-'.repeat(36)}`,
+    `${named}?view=classification&threadCursor=orphan`,
+    `${named}?view=classification&type=skos%3AConcept&subject=${realm.id}&directoryCursor=first&directoryCursor=next`,
+    `${named}?view=classification&type=skos%3AConcept&subject=${realm.id}&threadCursor=bad%2Fposition`,
+    `${named}?view=classification&type=skos%3AConcept&subject=${'-'.repeat(36)}`,
     '//other.test',
     `https://site.test${named}`,
     '/en/realms/by-address/reading',
     '/fr/realms/by-address/other',
     `${byId}/manage`,
-    `${named}?view=tags&view=about`,
+    `${named}?view=classification&view=about`,
     `${byId}?token=secret`,
     `${byId}?section=bans`,
-    `${named}?view=tags&from=admin`,
+    `${named}?view=classification&from=admin`,
     `${named}?view=unknown`,
     `${byId}#private-draft`,
     `${named}?view=polls&pollStatus=unknown`,

@@ -1123,12 +1123,12 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         !request.cursor &&
         !request.kindCursor &&
         !request.population;
-      const freshRankedCatalogue =
+      const rankedCatalogue =
         Boolean(text) &&
         sort === 'relevance' &&
-        request.cursor === undefined &&
         !readContext?.savedCollection &&
         hasPublicBookSearchShape(request);
+      const freshRankedCatalogue = rankedCatalogue && request.cursor === undefined;
       const identityEpoch = await (bookPage
         ? (bookPage.identityEpoch ??= executedIdentity(deadline))
         : executedIdentity(deadline, freshRankedCatalogue));
@@ -1702,6 +1702,16 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       };
       let canonicalIds: Awaited<ReturnType<typeof resolveCanonicalKeyset<IndexedSubject>>> | undefined;
       const viewer = readContext?.bookViewer;
+      const batchBookText =
+        rankedCatalogue &&
+        principal === 'anonymous' &&
+        !viewer &&
+        !preparedScope &&
+        text?.kind === 'term' &&
+        admitted &&
+        'type' in admitted &&
+        admitted.type.in.length === 1 &&
+        admitted.type.in[0] === 'schema:Book';
       const geographicHits = new Map<string, NativeSearchHit>();
       const geographicMatches = new Map<string, SearchGeoMatch>();
       async function checkBookViewer(checked: ReadonlyMap<NativeSearchHit, IndexedSubject>) {
@@ -1767,12 +1777,21 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
                   },
                 }
               : {}),
-            ...(currentTextDisclosure && text
+            ...(batchBookText && currentTextDisclosure && text
               ? {
-                  currentText: (subject: IndexedSubject) =>
-                    requireCurrentTextMatch(currentTextDisclosure.matchesText(subject, text)),
+                  // checkHits supplies only current, eligible originals, including unconsumed lookahead.
+                  async currentTextBatch(subjects: readonly IndexedSubject[]) {
+                    const matches = await currentTextDisclosure.matchesTexts(subjects, text);
+                    if (matches.includes('not_proven')) throw indexNotReady();
+                    return matches;
+                  },
                 }
-              : {}),
+              : currentTextDisclosure && text
+                ? {
+                    currentText: (subject: IndexedSubject) =>
+                      requireCurrentTextMatch(currentTextDisclosure.matchesText(subject, text)),
+                  }
+                : {}),
           }),
         );
         if (
@@ -2117,13 +2136,7 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
             // rejected ordinal and the original predicate through continuation.
             const boundedOrder =
               (taggedCatalogue && taggedCatalogue.branching) || (indexedTypeList && (await hasNameOrder()));
-            const boundedRelevance =
-              !readContext?.savedCollection &&
-              !preparedScope &&
-              text &&
-              isBasicSearchText(text) &&
-              sort === 'relevance' &&
-              hasPublicBookSearchShape(request);
+            const boundedRelevance = rankedCatalogue && !preparedScope && text && isBasicSearchText(text);
             const snapshot = boundedOrder ? 'pit' : boundedRelevance ? 'bounded-relevance' : 'prepared';
             const bind = () =>
               runtime.bindRequest(

@@ -342,6 +342,35 @@ test('a suppressed raw page keeps continuation; dependency failure retries the s
   expect(restored.votes.map((row: { targetId: string }) => row.targetId)).toEqual([first.votes[0].targetId]);
 });
 
+test('a withdrawn work score on a reclassified target permits only its exact clear', async () => {
+  const target = await fixture.createSubject({ type: 'bf:Instance', labels: { en: 'Reclassified as an edition' } });
+  const path = votePath(target);
+  await fixture.database.admin.query(
+    `INSERT INTO rating.vote(route,voter_id,question_id,target_id,units,revision,changed_at,transaction_id)
+      VALUES ($1,$2,$3,$4,0,1,now(),$5)`,
+    [routeOf(fixture.actorId), fixture.actorId, STANDARD_QUESTION_ID, target, crypto.randomUUID()],
+  );
+  const replace = () => fixture.request('PUT', path, { body: { units: 0 } });
+  expect((await replace()).status).toBe(400);
+  await fixture.database.admin.query(
+    'UPDATE rating.vote SET counted_target=NULL, counted_revision=2 WHERE voter_id=$1 AND question_id=$2 AND target_id=$3',
+    [fixture.actorId, STANDARD_QUESTION_ID, target],
+  );
+  const page = await body(await fixture.request('GET', pagePath));
+  expect(page.votes.find((vote: { targetId: string }) => vote.targetId === target)?.actions).toEqual({
+    state: 'clear_only',
+    reason: 'target_changed',
+    clear: path,
+    readback: path,
+  });
+  expect((await replace()).status).toBe(400);
+  expect((await fixture.request('DELETE', path + '?expectedRevision=2')).status).toBe(409);
+  const key = crypto.randomUUID();
+  for (let attempt = 0; attempt < 2; attempt++)
+    expect((await fixture.request('DELETE', path + '?expectedRevision=1', { key })).status).toBe(204);
+  expect((await fixture.request('GET', path)).status).toBe(404);
+});
+
 test('a label change after summary selection requires the same-frontier retry and returns the new label', async () => {
   const target = await fixture.createSubject({
     type: 'schema:Book',
@@ -398,7 +427,7 @@ test('Realm questions keep their exact scale and retirement permits withdrawal w
     }),
     201,
   );
-  const target = await fixture.createSubject();
+  const target = await fixture.createSubject({ type: 'bf:Instance', labels: { en: 'Translated edition' } });
   const path = `/v1/subjects/${target}/ratings/${question.id}/vote`;
   await body(await call('PUT', path, { units: 0 }));
   await body(

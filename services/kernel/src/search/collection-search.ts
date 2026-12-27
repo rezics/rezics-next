@@ -6,6 +6,7 @@ import { ProblemError } from '../http/problem-error.ts';
 import {
   ORDINARY_COLLECTION_PAGE_LIMIT,
   type CollectionPopulation,
+  type CollectionTitleIndex,
   type CollectionWitness,
   type OrderedCollectionClaim,
   type OrderedCollectionRead,
@@ -47,7 +48,11 @@ import {
   readPreparedCollectionRelevance,
 } from './collection-relevance.ts';
 import { readTitlePage } from './collection-title-page.ts';
-import { collectionTitleFormat } from './collection-title-projector.ts';
+import {
+  collectionTitleFormat,
+  collectionTitleInstallation,
+  verifyCollectionTitleKey,
+} from './collection-title-projector.ts';
 import { openTitleWindow } from './collection-title-window.ts';
 import { openVisitorOrder, visitorReader } from './collection-visit-store.ts';
 import { createCurrentTextMatcher } from './disclosure/current-text.ts';
@@ -303,6 +308,17 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
   }
 
   async function stage(rank?: RealmRankFigureScope): Promise<Staged> {
+    const wantsTitles =
+      !!visit && !selected && sort === 'name' && (!page.cursor || titlePage) && (!previous || previous.title);
+    let hintedFormat: string | undefined;
+    function visitorTitleFormat() {
+      try {
+        return (hintedFormat = collectionTitleFormat(options.prefix, release));
+      } catch {
+        // Invalid configuration must still fail in its original slot after parent admission.
+        return undefined;
+      }
+    }
     const requestSource = {
       ...deps,
       actor,
@@ -310,6 +326,7 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
       deadline,
       limit: bound,
       visitorLimit: visitorWindow,
+      ...(wantsTitles && actor.kind === 'anonymous' && !text && { visitorTitleFormat }),
       allowance: work.remaining(),
     };
     const population: CollectionPopulation | UnbuiltCollectionSource = sourcePort.readPopulation
@@ -347,7 +364,23 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
       !!population.source.titles &&
       sort === 'name' &&
       !text;
-    const physical = text || !selected ? await options.index(search, guestTitle) : undefined;
+    // A ready title publication is sufficient for a no-text visit. A text
+    // matcher must still open the live allocation and pin that installation.
+    if (population.kind === 'visitor' && page.cursor && !visitorPage && !titlePage) restart();
+    const textIndex = text ? await options.index(search, guestTitle) : undefined;
+    let title: { index: CollectionTitleIndex; format: string } | undefined;
+    if (population.kind === 'visitor' && population.source.titles && wantsTitles) {
+      const format = hintedFormat ?? collectionTitleFormat(options.prefix, release);
+      const installation = textIndex && collectionTitleInstallation(options.prefix, textIndex, release);
+      const opening = await population.source.titles(format, work.remaining(), installation).catch(settleFailure);
+      work.native(opening.work);
+      if (opening.index) {
+        if (installation && opening.index.installation !== installation) restart();
+        title = { index: opening.index, format };
+      }
+    }
+    if (!title && (titlePage || previous?.title)) restart();
+    const physical = textIndex ?? (!title && !selected ? await options.index(search, guestTitle) : undefined);
     const coordinates = physical ?? { generation: release.head, indexUuid: null };
     const index = physical && subjectIndexName(options.prefix, physical.generation);
     const matcher = createCurrentTextMatcher((analyzer, values) =>
@@ -413,74 +446,61 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
       rank?.durableBasis ?? global ?? null,
     ])!;
     const prepared = orderedSelectionInputs(predicate, release, !!text, admission.spoilerThreshold);
-    // Continue an existing seal on its original plan even when a title
-    // generation has become available since that first request.
-    if (
-      population.kind === 'visitor' &&
-      population.source.titles &&
-      visit &&
-      physical &&
-      order.kind === 'name' &&
-      (!page.cursor || titlePage) &&
-      (!previous || previous.title)
-    ) {
-      const format = collectionTitleFormat(options.prefix, physical, release);
-      const opening = await population.source.titles(format, work.remaining()).catch(settleFailure);
-      work.native(opening.work);
-      const { index } = opening;
-      if (index) {
-        const identity = titleCollectionIdentity(
-          page,
-          visit.nonce,
-          collectionId,
-          canonicalize([observation, format, index.digest, index.lineage])!,
-          physical.generation,
-        );
-        if (previous && previous.digest !== identity.observation) restart();
-        const window = await openTitleWindow({
-          pool,
-          prefix: options.prefix,
-          basis: identity.basis,
-          page: identity.page,
-          observation: identity.observation,
-          deadline,
-          limit,
-          charge: (cost) => work.consume(cost),
-        });
-        if (previous && (previous.episode !== window.episode || !window.state)) restart();
-        if (window.state?.ready) work = orderedWork(2 * limit + 2, reservation, work.receipt());
-        attempt.visitor = { source: population.source, digest: identity.observation };
-        return readTitlePage({
-          coverage: { ...deps, actor, deadline, work, prepared },
-          index,
-          source: population.source,
-          identity,
-          window,
-          limit,
-          authorize,
-          checkCatalogue,
-          settleFailure,
-          project: (points, next) => project(options, points, next),
-          capture: (batches, display) =>
-            captureTitlePackets(
-              {
-                ...common,
-                prepared,
-                order,
-                termsDeadline: deadline,
-                ...(display && hitOptions.properties && { displayProperties: hitOptions.properties }),
-              },
-              predicate,
-              {
-                ...physical,
-                digest: index.digest,
-                batches: batches.map((batch) => batch.map(({ terminal }) => terminal)),
-              },
-            ),
-        });
-      }
+    if (title && population.kind === 'visitor' && visit) {
+      const { index, format } = title;
+      const identity = titleCollectionIdentity(
+        page,
+        visit.nonce,
+        collectionId,
+        canonicalize([observation, format, index.build, index.installation, index.digest, index.lineage])!,
+        coordinates.generation,
+      );
+      if (previous && previous.digest !== identity.basis) restart();
+      const window = await openTitleWindow({
+        pool,
+        prefix: options.prefix,
+        basis: identity.slot,
+        page: identity.page,
+        observation: identity.basis,
+        deadline,
+        limit,
+        charge: (cost) => work.consume(cost),
+      });
+      if (previous && (previous.episode !== window.episode || !window.state)) restart();
+      if (window.state?.ready) work = orderedWork(2 * limit + 2, reservation, work.receipt());
+      attempt.visitor = { source: population.source, digest: identity.basis };
+      return readTitlePage({
+        coverage: { ...deps, actor, deadline, work, prepared },
+        index,
+        source: population.source,
+        identity,
+        window,
+        limit,
+        authorize,
+        checkCatalogue,
+        settleFailure,
+        project: (points, next) => project(options, points, next),
+        verify(point, original) {
+          try {
+            return verifyCollectionTitleKey(format, index.build, point, original);
+          } catch {
+            restart();
+          }
+        },
+        capture: (batches, display) =>
+          captureTitlePackets(
+            {
+              ...common,
+              prepared,
+              order,
+              termsDeadline: deadline,
+              ...(display && hitOptions.properties && { displayProperties: hitOptions.properties }),
+            },
+            predicate,
+            { ...coordinates, digest: identity.basis, batches },
+          ),
+      });
     }
-    if (titlePage || previous?.title) restart();
     const identity =
       population.kind === 'visitor'
         ? visitorCollectionIdentity(
@@ -622,17 +642,22 @@ async function collectionStep(options: Options, previous?: Advanced): Promise<Pu
     };
   }
 
-  async function authorize(requireLive: () => void) {
+  async function authorize(requireLive: () => void, title?: CollectionTitleIndex) {
     if (attempt.visitor) {
       if (!visit) unavailable();
+      const { source } = attempt.visitor;
+      if (title?.closeWithSource) visit.signal?.throwIfAborted();
+      const joint = title?.closeWithSource?.(source, work.remaining());
+      if (joint) work.native(await joint.catch(settleFailure));
+      else if (title) work.native(await title.close(work.remaining()).catch(settleFailure));
       visit.signal?.throwIfAborted();
       requireLive();
-      work.native(await attempt.visitor.source.close(work.remaining()).catch(settleFailure));
+      if (!joint) work.native(await source.close(work.remaining()).catch(settleFailure));
       await visit.authorize(requireLive);
       visit.signal?.throwIfAborted();
       requireLive();
     } else {
-      if (!route) unavailable();
+      if (title || !route) unavailable();
       await route.authorize(requireLive);
     }
   }

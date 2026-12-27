@@ -48,6 +48,7 @@ import { editorLabels } from '../../threads/composer';
 import { PageHeading } from '../../shell/page-heading';
 import { CandidateReview, type CandidateTransport } from '../../subject/candidate-review';
 import type { CandidateSlot } from '../../subject/candidate-contract';
+import { candidateSlotForStatement } from '../../subject/relation-candidates';
 import { subjectHref } from '../../subject/subject-href';
 import { CandidateValue } from '../pages/data';
 import { spoilerLevel } from '../pages/shared';
@@ -1799,13 +1800,7 @@ function RecipeFieldLive({
       statement: { ...entry.statement, value: authoredFieldValue(next) },
     }));
   };
-  const slot =
-    definition.relation &&
-    definition.relation.group !== 'classification' &&
-    row.statement.value.type === 'value' &&
-    typeof row.statement.value.content === 'string'
-      ? { target: row.statement.value.content }
-      : undefined;
+  const slot = candidateSlotForStatement(row.statement, read.release);
   function prepareStatementReview() {
     if (!lifetime.active() || running.current || reviewRequired || !!command || result?.ok === true) return;
     setStatementReview(statementReviewFingerprint);

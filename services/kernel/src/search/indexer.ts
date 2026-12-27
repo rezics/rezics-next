@@ -35,6 +35,7 @@ import {
   SUBJECT_PAGE_DEPENDENCIES_CHANGED,
   SUBJECT_PAGE_WORK_COMMITTED,
 } from '../semantic/events.ts';
+import { DISCOVERY_CREDIT_POSITION_ADVANCED } from './query-events.ts';
 import { SEARCH_IDENTITY_WRITER_CHANGED } from './identity-epoch-participant-events.ts';
 
 export { IndexWriteError } from './write-actions.ts';
@@ -52,11 +53,12 @@ function record(value: unknown): value is Record<string, unknown> {
 
 export { validateIndexObservation as validateObservation } from './document.ts';
 
+const SUBJECT_LISTED = 'com.rezics.library.subject.listed.v1';
+
 /** Lifecycle invalidations carry only the native subject/candidate identities.
  * Context lifecycle events have the same event names but are not subject mutations. */
 function subjectChanged(event: Envelope['events'][number]): boolean {
-  if (event.type.startsWith('com.rezics.subject.') || event.type === 'com.rezics.library.subject.listed.v1')
-    return true;
+  if (event.type.startsWith('com.rezics.subject.') || event.type === SUBJECT_LISTED) return true;
   if (!['com.rezics.semantic.record.deleted.v1', 'com.rezics.semantic.record.restored.v1'].includes(event.type))
     return false;
   return (
@@ -313,6 +315,7 @@ const discoveryMaintenanceEvents: ReadonlySet<string> = new Set([
   CANONICAL_GENERATION_REBUILD_CONTINUED,
   SEMANTIC_LOCATOR_ADVANCED,
   SEARCH_IDENTITY_WRITER_CHANGED,
+  DISCOVERY_CREDIT_POSITION_ADVANCED,
 ]);
 
 async function readDiscoverySubjectKeys(
@@ -369,6 +372,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             collections = new Set<string>(),
             templates = new Set<string>(),
             realms = new Set<string>();
+          let creatorChanged = false;
           for (const envelope of envelopes)
             for (const event of envelope.events) {
               if (REALM_DISCOVERY_NATIVE_EVENTS.includes(event.type)) {
@@ -408,7 +412,10 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
               )
                 continue;
               if (!event.subject || subjectPartition(event.subject) !== partition) continue;
-              if (changedSubject) subjects.add(event.subject);
+              if (changedSubject) {
+                subjects.add(event.subject);
+                if (event.type !== SUBJECT_LISTED) creatorChanged = true;
+              }
               if (envelope.partition === partition && subjectBirth(event)) births.add(event.subject);
               if (event.type === 'com.rezics.rating.public_figure.changed.v1') {
                 const data = event.data;
@@ -453,7 +460,11 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             const ids = [...subjects];
             // Both readers use the captured IDs. The native kind and old copy keys are only
             // needed when assembling the writes. Keep the grant until their SQL has released.
-            const readReverse = Promise.resolve().then(() => projection.creditDependents({ creators: ids }));
+            // Listing counts and standard figures change the local document, never a credited
+            // creator's name witness. Mixed batches retain the complete invalidation set.
+            const readReverse = creatorChanged
+              ? Promise.resolve().then(() => projection.creditDependents({ creators: ids }))
+              : Promise.resolve<CreditDependents>([]);
             const [local, remote] = await settleRelayInputs(
               pool,
               readDiscoverySubjectKeys(pool, projection.target, partition, ids),
@@ -464,7 +475,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             keys.push(...local.value);
             dependents = remote.value;
           }
-          // A changed Subject can be a creator: every indexed work citing it re-projects, even in another partition.
+          // A creator change also nominates indexed credit hits in other partitions.
           const byHome = new Map<number, DiscoveryKey[]>([[partition, keys]]);
           function collect(rows: CreditDependents) {
             for (const dependent of rows) {
@@ -510,6 +521,7 @@ export function createDiscoveryIndexer(pool: Pool, projection: DiscoveryProjecti
             const through = home === partition ? (envelopes.at(-1)?.position ?? 0n) : 0n;
             if (home === partition && births.size)
               await projection.project(home, group, through, false, births, admission);
+            else if (home !== partition) await projection.project(home, group, through, 'credit-dependent');
             else await projection.project(home, group, through);
           }
           if (collections.size > 0 && projection.metadataProducers?.collection)

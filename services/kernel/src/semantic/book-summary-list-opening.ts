@@ -9,6 +9,8 @@ type BookSummaryListOpening = BookSummaryListAuthority &
   Readonly<{
     client: AccessClient;
     active: Readonly<{ digest: string; release: Release }>;
+    /** Actual activation observed with active route zero on this same snapshot. */
+    catalogueHead?: number;
     allowed: ReadonlySet<string>;
   }>;
 

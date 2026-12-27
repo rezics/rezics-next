@@ -19,12 +19,10 @@ CROSS JOIN LATERAL (
     LIMIT 12
   ) AS ordered
   JOIN LATERAL (
-    SELECT slot_id FROM semantic.outbound_link
-    WHERE (route, subject_id, context_id, property, filter_value) =
-          (ordered.route, ordered.subject_id, ordered.context_id, ordered.property, ordered.filter_value)
-      AND (order_key, target_subject_id, statement_id) BETWEEN
-          (ordered.order_key, ordered.target_subject_id, ordered.statement_id) AND
-          (ordered.order_key, ordered.target_subject_id, ordered.statement_id)
+    SELECT slot_id, present, order_key, target_subject_id FROM semantic.outbound_link
+    WHERE (route, subject_id, context_id, property, filter_value, statement_id) =
+          (ordered.route, ordered.subject_id, ordered.context_id, ordered.property, ordered.filter_value, ordered.statement_id)
     LIMIT 1
-  ) AS payload ON true
+  ) AS payload ON payload.present
+    AND (payload.order_key, payload.target_subject_id) = (ordered.order_key, ordered.target_subject_id)
 ) AS representatives;

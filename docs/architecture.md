@@ -1,155 +1,130 @@
 # Architecture principles
 
-REZICS uses a [shared index](overview.md#the-shared-index) for all knowledge. A new catalogue
-vertical normally adds definitions and presentation. Each experience can choose its own projection,
-consistency window, storage and serving budget. Preserve one authority for each decision.
+A new catalogue vertical usually adds definitions and presentation to the
+[shared index](overview.md#the-shared-index). Each experience can choose its projection,
+consistency window, storage and serving budget. Keep one authority per decision.
 
-Use the [product model](product-model.md) to separate index identity, domain records, analytics,
-delivery, client and deployment. Every field can derive useful answers from admitted records.
-Follow [Index & Analytics](entity-analysis.md) for provenance, grouping and coverage. A published
-observation must be usable without reconstructing a private workflow or starting a runner.
-
-Use [service boundaries](architecture/services.md) to decide which operations depend on another module,
-and [module ownership](architecture/README.md) to locate the production entry point.
-
-Choose the simplest design that meets the requirement. Prefer mature engines, extensions, libraries and standards.
-A custom mechanism needs evidence of the gap it fills and a comparison with the existing alternatives.
-
-Keep one current model for each repository-owned format. During pre-production update callers,
-fixtures and local data together. Remove superseded versions, readers and writers. Do not add a
-migration for discarded pre-release data. Preserve independent evidence, operational history and
-the versions defined by external standards or providers. Keep the legacy reference read-only.
+- Use the [product model](product-model.md) to separate identity, domain records,
+  analytics, delivery, client and deployment. [Index & Analytics](entity-analysis.md)
+  governs provenance, grouping and coverage. Any field can derive answers from
+  admitted records. Published observations must stand alone without a private workflow or runner.
+- Check [service boundaries](architecture/services.md) for dependencies and
+  [module ownership](architecture/README.md) for production entry points.
+- Prefer the simplest mature engine, extension, library or standard that works.
+  Show the unmet need and compare alternatives before writing a custom mechanism.
+- Keep one current model per repository-owned format. Before release, replace superseded readers, writers,
+  fixtures and local data together. Skip migrations for discarded data. Preserve independent
+  evidence, operational history, external versions and the read-only legacy reference.
 
 ## Bounded operations
 
-Start from the result the caller must be able to obtain. Choose the
-[stored keys and update paths](#choose-the-data-model) together. Use the
-[growth scenarios](#first-release-growth) for the system and the [product cardinalities](development/feature-design.md#research-and-capacity)
-for one hot scope. A billion small lists and a single very large list stress different parts of a plan.
+Start with a result the caller needs. Design [keys and updates](#choose-the-data-model)
+together. Check both [system growth](#first-release-growth) and [one hot scope](development/feature-design.md#research-and-capacity).
+A billion small lists and one huge list stress different parts of a plan.
 
 ### From a step to a complete result
 
-In the operation's existing Cost entry, distinguish the following quantities. Keep the product decision
-with the [scope owner](scope.md#what-a-release-promises). Derive the others from the implementation.
+Take the promise from the [scope owner](scope.md#what-a-release-promises).
+In the operation’s existing Cost entry, follow the first input beyond the fast path.
 
-| Question | Where a design can fail |
+| Derive from the caller | Failure to rule out |
 | --- | --- |
-| Which actor can finish which operation, over what population? | A visitor lacks the owner's preparation rights. An owner benchmark says nothing about that visitor. |
-| How much does one page return and how much can one step examine or change? | A small page can hide a broad scan, sort, join, history walk or dependency fanout. A seek budget can run out before the first match. |
-| How does the caller finish after exhausting that step? | A worker cannot resume without a durable frontier. A retry that rereads the same prefix, a refusal or a permanent wait leaves a required case open. |
-| What is the total cost under demand? | A plan retaining every match for each of `v` readers can store `v × n` rows. A fixed pool bounds occupancy while new readers wait. Show admission, useful progress, expiry and drain together. |
+| Actor, operation and population | A visitor cannot use the curator’s preparation rights. |
+| Output and work examined or changed per step | A short page hides a long scan, sort, join, history walk or fanout. |
+| Authorized path to completion | Refusal, endless waiting or restarting at the same prefix leaves a required case open. Persist the frontier. |
+| Total under demand | Keeping `n` matches for each of `v` readers can cost `v × n` rows. Price admission, progress, queueing, expiry and drain. |
 
-Follow the first input outside the fast path through the actual caller. Preserve the same scope,
-predicate, order and current authorization. A late winner must win, an empty answer needs complete
-coverage, and the next page needs a safe continuation. For a write, trace the last affected record
-through interruption and replay. If a lifetime, byte limit or retry limit stops a valid case, record
-the missing path in [area acceptance](areas/README.md) until the owner supplies it or changes the
-product promise. Never infer that promise from an implementation threshold.
+Preserve scope, predicate, order and current authority. A late winner must win.
+Prove empty results and safe continuation. Trace writes through interruption and replay
+to the final affected record. Track missing paths in [area acceptance](areas/README.md)
+until fixed or the owner changes the promise. An implementation limit cannot set product scope.
 
 ### Choose the data model
 
-Sketch a read and the write that could make its answer wrong. Include the **negative**
-answer. A Book without a particular tag can enter a result as soon as its last eligible
-assertion is withdrawn. An empty sample of that Book's tags cannot establish absence.
+Pair a read with a write that can invalidate it. Include negative results.
+Withdrawing the last eligible tag can admit a Book. Sampling its tags cannot prove absence.
 
-| Decision | What to trace in the owning code |
+| Decision | Trace in the owning code |
 | --- | --- |
-| Entity or relationship? | Keep an independently editable Chapter addressable once. Give each Edition placement its own identity and order. Follow one correction through both Editions, including a repeat placement. |
-| Which direction and order? | Write the bound prefix, first eligible key, tie-breaker and next key for both ends of a relation. Name the changes that can move an entry. A position-ordered credit and a name-ordered credit need different refreshes. |
-| Which fields travel together? | Start with the actual requested columns. Count rows, bytes, round trips and lock time separately. Group independently routed keys by physical database and observation. Recheck current authority before disclosure. |
-| What to compute at write time? | Multiply reads by saved work and edits by affected copies, index maintenance, replay and retirement. Include hot keys. Compare changing one shared name with looking up that name once per distinct visible target on a page. |
-| How long can it run? | Divide remaining IDs, order positions or retained bytes by their peak consumption rate. Include retries and aborted allocations. Distinguish a per-record revision from an allocation shared by all records. Check every persisted key, parser and consumer. |
+| Entity or relationship? | Store one editable Chapter. Give each Edition placement its own identity and order. Follow a correction through two Editions and a repeated placement. |
+| Direction and order | For both ends give the index prefix, first eligible key, tie breaker, next key and changes that move entries. Renaming a creator affects name order differently from position order. |
+| Which fields travel together? | Count requested rows, bytes, round trips and lock time. Group routed keys by database and observation. Recheck authority before disclosure. |
+| What to precompute? | Compare saved lookups per distinct visible target with edits times affected copies, index maintenance, replay and retirement. Include hot keys. |
+| Lifetime | Divide remaining IDs, positions or bytes by peak use including retries and aborted allocations. Distinguish global allocation from per-record revisions. Check stored keys, parsers and consumers. |
 
-Use the [graph and write examples](areas/performance/operations.md#price-a-data-model)
-before introducing another store. Compare the same projection, result order, update stream,
-access decisions and recovery obligations at the same resource budget.
+For [storage estimates](../scripts/performance/README.md#mixed-record-placement),
+count logical objects once. Separate rows at commit, later expansion and peak overlap.
+A Book can retain one compact inventory whose roles expand on demand. Price its
+variable payload separately. A fixed-width lower bound can rule out a device
+but cannot show that data, indexes and rebuilds will fit.
+
+Before adding a store, compare the same projection, order, updates, rights and
+recovery at a fixed budget. See the [graph and write examples](areas/performance/operations.md#price-a-data-model).
 
 ### Can the algorithm keep up?
 
-Before choosing the data layout, try to disprove it with the cheapest valid input that can
-exhaust a limit. Hold the output fixed. Grow the hottest key, the rejected prefix and unrelated
-writes separately. Trace the actual caller and every repeated producer. Compare at least these
-two cases in the existing [operation cost](areas/performance/operations.md).
+Find the cheapest valid input that breaks a bound. Hold output fixed. Grow the hottest
+key, rejected prefix and unrelated writes independently. Trace every repeated producer
+in the [operation cost](areas/performance/operations.md).
 
-- **One result after a long history.** A page containing one chapter can still read every
-  revision of that chapter. An unread list can discard every acknowledged notice before its limit.
-  Name the index prefix and the first key the engine can skip to. Count inputs to joins, sorts
-  and deduplication. After the last eligible row, prove absence for the next page as well.
-- **One change during many reads.** Price the synchronous commit and every downstream copy.
-  A change stream read independently for each of `L` lists can cost `L × w` inspections per
-  second at `w` writes/s, even when nothing matches. Identify which work an unrelated change
-  can invalidate, which part can be shared and what each reader must still authorize.
+- **One result after a long history.** Reading one chapter could scan its revisions.
+  Unread notices could skip every acknowledgement. Show where each index can seek.
+  Count join, sort and deduplication inputs through proof of exhaustion.
+- **One change during many reads.** Count commit and downstream copies. At `w` writes/s,
+  `L` independent lists can inspect `L × w` changes/s with zero matches.
+  Identify unrelated invalidations, shared work and each reader’s authorization.
 
-Use the [release workload](areas/performance.md#acceptance) for the relevant callers.
-If `c` execution slots must deliver `r` useful results/s, they have at most
-`1,000 × c / r` occupied slot-ms per result, including failed attempts. Compare this
-necessary bound with [Book creation during publication](development/performance/product-serving.md#when-to-reopen-capacity-work).
-Budget CPU, I/O and lock time separately when stages overlap.
+For the [release workload](areas/performance.md#acceptance), `c` slots delivering `r` useful
+results/s allow at most `1,000 × c / r` occupied slot-ms per result including failures.
+Budget CPU, I/O and lock time separately. See [Book creation](development/performance/product-serving.md#when-to-reopen-capacity-work).
 
-For each persisted queue, express arrivals and service in the same units. At steady input
-`a` and service `s`, a backlog of `b` takes at least `b / (s − a)` seconds to clear
-when rates stay constant and `s > a`. Otherwise it cannot drain under that load.
-Include cleanup, retry traffic and contention for the same writer or worker. Check the age
-of the oldest pending item against freshness, retention and the consumer's deadline.
-A queue that can make progress only after all writers stop needs a different design.
+For each durable queue measure arrivals `a` and service `s` in the same units per second.
+At constant rates, backlog `b` takes at least `b / (s − a)` seconds to clear if `s > a`.
+Otherwise it cannot drain. Include cleanup, retries and contention. Compare oldest age
+with freshness, retention and caller deadlines. Requiring all writers to stop fails this check.
 
-Keep measured rates tied to their revision and workload. Label an estimate and its assumptions.
-If a lower bound already fails, fix the algorithm before spending a run on it.
+Identify the revision and workload for measurements and the assumptions for estimates.
+Fix a failing lower bound before spending a run.
 
 ### Work per step
 
-Every synchronous operation or resumable step addresses a bounded neighbourhood. State its anchors,
-examined keys, expansion limits and indexed cost. Bound reads, writes, authorization, validation,
-projections and cleanup.
+Bound reads, writes, authorization, validation, projections and cleanup for each request
+or resumable step. State anchors, examined keys, expansion and indexed cost. Add all
+nested calls including repeats. Use each producer's documented static limits. Avoid
+runtime price protocols, quotes, funding ledgers and dispatch allowances.
 
-The bound applies to the rows a design reads through its own keys, fanout and expansion limits. Physical work the
-database engine does for multiversion visibility, such as skipping versions from concurrent uncommitted transactions or
-versions not yet vacuumed, belongs to the engine and its maintenance. Do not build product-level budgets or custom
-primitives to meter it; use ordinary indexed SQL and keep the engine's maintenance healthy.
+Enforce bounds with indexed points or full-key ranges, `LIMIT`, page, fanout and byte caps.
+For larger jobs persist progress without rewriting prior output. Bound examined work,
+expanded representation and output bytes independently. Count client work too.
+Accelerators preserve exact answers including negatives.
 
-A composed step's ceiling is the sum of its parts' finite bounds, including repeated calls.
-Owners set and record the numbers. Use an indexed point or range for ordinary reads where possible.
-Otherwise provide resumable stages. Moving a scan to the client leaves its cost unchanged.
+Count work through product keys. Leave multiversion visibility, including uncommitted
+and unvacuumed versions, to the database. Use indexed SQL and maintain the engine.
 
-Derive bounds on paper, enforce them with structural limits (full-key seeks, `LIMIT`, page and fan-out caps) and prove
-them with growth checks. Do not build runtime price protocols between owners: no pre-I/O quotes, prepaid funding,
-no-refill ledgers or per-profile dispatch allowances. When a contract needs a producer's cost, use the producer's
-documented static bound as a constant.
+Local indexed edits cannot grow linearly with unrelated siblings or descendants.
+Processing all `n` items takes O(n) or O(n log n) total in bounded steps without repeated
+full-prefix scans. Exceptions require an explicit product reason and measured proof.
 
-Large jobs limit examined work, expanded representation and output bytes per step independently of
-the logical set. Keep the accumulated result across steps without rewriting it. An accelerator must
-preserve the exact contract, including negative answers.
-
-Indexed local edits must not grow linearly with unrelated siblings or descendants. Work that consumes all n items
-must take O(n) or O(n log n) total work in bounded steps, without repeated full-prefix scans. Exceptions require an
-explicit product reason and measured proof.
-
-Share coverage, progress and byte-limit contracts across owners. Each domain keeps authority over its state,
-transaction, completion and effects. Reuse execution machinery only when those invariants and lifecycle agree.
-
-Trace [one operation through its producers](areas/performance/operations.md) and measure
-[total work and the delivered result](development/performance/README.md). Vary the selected population
-and unrelated data independently. Separate logical growth from [physical qualification](areas/performance.md#large-data-acceptance).
+Share coverage, progress and byte-limit contracts. Each owner controls state, transactions,
+completion and effects. Share execution only when invariants and lifecycles agree.
+Use [growth checks](areas/performance/operations.md) to vary selected and unrelated
+populations independently. Measure [work through delivery](development/performance/README.md).
+Keep [physical qualification](areas/performance.md#large-data-acceptance) separate.
 
 ## Shared capabilities
 
-Keep the same meaning and guarantees wherever a capability is used. Verify every path promised for
-[this release](scope.md#what-a-release-promises). Other kinds and interfaces can adopt the capability
-and improve their experience independently over time.
+Verticals, Realms, Zones and clients share contracts for storage, queries, permissions
+and lifecycle. A derived view has no independent authority. Verify every promised
+path in [this release](scope.md#what-a-release-promises). Other interfaces can adopt it later.
 
-One capability has one authority. Verticals, Realms, Zones and clients consume shared contracts rather than copying
-their storage, query, permission or lifecycle mechanisms. Derived indexes and views do not become another authority.
+Definitions own vocabulary. Product modules own behavior. All product operations,
+including imports, use the ordinary API for rules, permissions and state changes.
+Fix missing behavior at its backend owner. Clients cannot bypass that API. Test fixtures are outside the product write path.
 
-The product API is the authority for business rules, permissions and state transitions. Every supported product
-operation, including imports, uses the ordinary API and permission model. Fix a missing or incorrect operation at
-its backend owner; do not implement it in a client or create a privileged parallel write path. Test fixtures are
-not product write paths.
-
-Definitions own semantic vocabulary. Product modules own generic behaviour. Clients compose API results into
-interactions and presentation. When the same API operation works with the same inputs and persona but fails in
-multiple interfaces, trace the shared client boundary first. Fix the earliest shared transport, state adapter,
-interaction or component that causes the failure, and verify representative consumers. Use a page-local fix only
-when the failure is specific to that page. Representation does not determine semantic meaning or authority.
+Clients compose results into interactions. When the same API succeeds for the same
+inputs and persona but several interfaces fail, fix the earliest shared transport,
+adapter, interaction or component. Verify representative consumers. Reserve local fixes
+for local defects. Presentation cannot change meaning or authority.
 
 ### Reusing the common index
 

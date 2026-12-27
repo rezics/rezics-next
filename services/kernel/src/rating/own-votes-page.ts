@@ -44,6 +44,7 @@ import {
   VOTE_SCOPE,
   VoteInvalidError,
 } from './votes.ts';
+import { ratingTargetGrain } from './question-target.ts';
 import selectAudiencePage from './own-votes-audience-page.sql';
 import selectPage from './own-votes-page.sql';
 import selectCurrent from './own-votes-current.sql';
@@ -64,6 +65,7 @@ type CommandLinks = { clear: string; readback: string };
 export type OwnVoteActions =
   | (CommandLinks & { state: 'editable'; put: string })
   | (CommandLinks & { state: 'retired'; reason: 'question_retired' })
+  | (CommandLinks & { state: 'clear_only'; reason: 'target_changed' })
   | {
       state: 'unavailable';
       reason: 'merged_source' | 'identity_pending' | 'read_only';
@@ -86,13 +88,13 @@ export type OwnVotesPage = {
   next: string | null;
 };
 
-function ownerOf(actor: Actor): AccountActor {
+export function ownerOf(actor: Actor): AccountActor {
   if (actor.kind !== 'account' || !actor.scopes.includes(VOTE_SCOPE) || routeOf(actor.accountId) === null)
     throw new GrantDeniedError();
   return actor;
 }
 
-async function currentAccount(client: Pick<PoolClient, 'query'>, owner: AccountActor): Promise<void> {
+export async function currentAccount(client: Pick<PoolClient, 'query'>, owner: AccountActor): Promise<void> {
   const row = await readAccount(client, routeOf(owner.accountId)!, owner.accountId);
   if (
     !row ||
@@ -365,7 +367,7 @@ export function createOwnVotesReader(deps: Dependencies) {
     await requireRelease();
     if (!(await summaryObservation.current())) throw new AccessUnavailableError('contention');
     const { current, admitted, writable } = await accountRead(async (client, state) => {
-      const admitted = new Set<string>();
+      const admitted = new Map<string, string>();
       for (const id of sources) {
         const mapping = final.get(id)!;
         if (mapping.state !== 'mapped' || mapping.terminal !== id || !finalVisible.has(id)) continue;
@@ -373,7 +375,7 @@ export function createOwnVotesReader(deps: Dependencies) {
           requestedTargetId: id,
           resolvedTargetId: id,
         });
-        if (admission.status === 'admitted') admitted.add(id);
+        if (admission.status === 'admitted') admitted.set(id, admission.subjectType);
       }
       const current = await selectCurrent.run(client, {
         route,
@@ -428,11 +430,19 @@ export function createOwnVotesReader(deps: Dependencies) {
       if (row.units === null) continue;
       if (row.changedAt === null) throw new Error('Rating vote has no change time');
       const path = `/v1/subjects/${row.targetId}/ratings/${row.questionId}/vote`;
+      const incompatible =
+        admitted.has(row.targetId) && ratingTargetGrain(admitted.get(row.targetId)!) !== question.grain;
+      if (!owner && incompatible) continue;
       let actions: OwnVoteActions;
       if (row.targetId !== latest.terminal) actions = { state: 'unavailable', reason: 'merged_source' };
       else if (!writable) actions = { state: 'unavailable', reason: 'read_only' };
-      else if (row.countedTarget !== row.targetId || !admitted.has(row.targetId) || !commandReady.has(key(row)))
+      else if (
+        (row.countedTarget !== row.targetId && !(incompatible && row.countedTarget === null)) ||
+        !admitted.has(row.targetId) ||
+        !commandReady.has(key(row))
+      )
         actions = { state: 'unavailable', reason: 'identity_pending' };
+      else if (incompatible) actions = { state: 'clear_only', reason: 'target_changed', clear: path, readback: path };
       else if (question.lifecycleState === 'retired')
         actions = {
           state: 'retired',

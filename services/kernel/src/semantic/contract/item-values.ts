@@ -3,16 +3,6 @@
 export const ITEM_SLOT_NAMESPACE = 'c30d6caa-d9e8-4108-a42a-35701219e8ec';
 export const ITEM_STATEMENT_NAMESPACE = '9f44e74c-b77c-47aa-96d0-b7a4aa330182';
 export const ITEM_FACT_LIMIT = 512;
-export const ITEM_RELATION_GROUPS = [
-  'order',
-  'derivation',
-  'world',
-  'membership',
-  'association',
-  'credit',
-  'appearance',
-] as const;
-export type ItemRelationGroup = (typeof ITEM_RELATION_GROUPS)[number];
 
 export type ItemDataType =
   | 'wikibase-item'

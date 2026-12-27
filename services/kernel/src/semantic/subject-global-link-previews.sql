@@ -16,15 +16,18 @@ CROSS JOIN LATERAL (
   ORDER BY links.order_key, links.target_subject_id, links.statement_id
   LIMIT :page_limit::integer
 ) AS page
--- The live-key index also carries relation. Read payloads after applying the per-property limit.
-JOIN semantic.outbound_link AS payload
-  ON payload.route = page.route AND payload.subject_id = page.subject_id
- AND payload.context_id = '00000000-0000-8000-8000-000000000000'::uuid
- AND payload.property = wanted.property AND payload.filter_value = '00000000-0000-0000-0000-000000000000'::uuid
- -- An exact range keeps all three cursor fields on the primary key, including after an order change.
- AND (payload.order_key, payload.target_subject_id, payload.statement_id) BETWEEN
-     (page.order_key, page.target_subject_id, page.statement_id) AND
-     (page.order_key, page.target_subject_id, page.statement_id)
+-- Hydrate one membership per admitted key, then verify the live tuple from this snapshot.
+JOIN LATERAL (
+  SELECT member.slot_id, member.external, member.value, member.present, member.relation,
+         member.order_key, member.target_subject_id
+  FROM semantic.outbound_link member
+  WHERE member.route = page.route AND member.subject_id = page.subject_id
+    AND member.context_id = '00000000-0000-8000-8000-000000000000'::uuid
+    AND member.property = wanted.property AND member.filter_value = '00000000-0000-0000-0000-000000000000'::uuid
+    AND member.statement_id = page.statement_id
+  LIMIT 1
+) AS payload ON payload.present AND payload.relation
+  AND (payload.order_key, payload.target_subject_id) = (page.order_key, page.target_subject_id)
 -- Only an exact compact assertion with one native recording revision and no
 -- proposal can supply its own provenance. The public reader composes its
 -- candidate disclosure check against the same snapshot.

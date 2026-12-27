@@ -8,7 +8,7 @@ import upsertOutboundLinks from '../../src/semantic/upsert-outbound-links.sql';
 import { explainPlanEntries } from '../support/growth-plan-walk.ts';
 import { capture, openGrowthDatabase } from '../support/growth.ts';
 
-test('Link conflicts use the persisted key for real roles and still enforce inherited roles on empty copies', async () => {
+test('Link renames keep the recorded slot and every erasure origin, including later inherited roles', async () => {
   const db = await openGrowthDatabase();
   try {
     const route = 137;
@@ -20,7 +20,7 @@ test('Link conflicts use the persisted key for real roles and still enforce inhe
     const statement = newId(route);
     const slot = newId(route);
     const stores = ['inbound_link', 'outbound_link'];
-    const receive = (revision: number, present: boolean, explicit: boolean, inherited = false) =>
+    const receive = (revision: number, present: boolean, explicit: boolean, inherited = false, proposedSlot = slot) =>
       runSemanticCopyCommand(
         db.pool,
         { partition, clientId: 'internal-semantic-links' },
@@ -45,9 +45,10 @@ test('Link conflicts use the persisted key for real roles and still enforce inhe
                 ...change,
                 subject_id: holder,
                 target_subject_id: target,
-                slot_id: slot,
+                slot_id: proposedSlot,
                 relation: true,
-                target_revision: 1,
+                order_key: revision === 1 ? '0target' : '0renamed',
+                target_revision: revision === 1 ? 1 : 2,
                 target_type: 'schema:Person',
                 value: 'value',
                 source_order_key: '0holder',
@@ -67,19 +68,30 @@ test('Link conflicts use the persisted key for real roles and still enforce inhe
       );
     const read = async () =>
       (
-        await db.admin.query<{ store: string; key: string; present: boolean; tx: string; roles: unknown[] }>(
-          `SELECT 'inbound_link' AS store, erasure_key::text AS key,present,recorded_transaction_id AS tx,erasure_roles AS roles
-       FROM semantic.inbound_link WHERE route=$1 AND subject_id=$2
-       UNION ALL
-       SELECT 'outbound_link', erasure_key::text,present,recorded_transaction_id,erasure_roles
-       FROM semantic.outbound_link WHERE route=$1 AND subject_id=$3 ORDER BY store`,
+        await db.admin.query<{
+          store: string;
+          key: string;
+          present: boolean;
+          tx: string;
+          roles: unknown[];
+          order_key: string;
+          slot: string | null;
+        }>(
+          `SELECT 'inbound_link' AS store,erasure_key::text AS key,present,recorded_transaction_id AS tx,
+                  erasure_roles AS roles,order_key,NULL::uuid AS slot
+           FROM semantic.inbound_link WHERE route=$1 AND subject_id=$2
+           UNION ALL
+           SELECT 'outbound_link',erasure_key::text,present,recorded_transaction_id,erasure_roles,order_key,slot_id
+           FROM semantic.outbound_link WHERE route=$1 AND subject_id=$3 ORDER BY store`,
           [route, target, holder],
         )
       ).rows;
     const initial = await receive(1, true, false);
     const keys = await read();
     expect(keys.map((x) => x.store)).toEqual(stores);
+    expect(keys.map((x) => x.slot)).toEqual([null, slot]);
     expect(keys.every((x) => x.tx === initial.value && x.present && x.roles.length === 0)).toBe(true);
+    const renamed = keys.map((row) => (row.store === 'outbound_link' ? { ...row, order_key: '0renamed' } : row));
 
     const measure = async (revision: number, present: boolean, explicit: boolean, inherited = false) => {
       const { value, capture: measured } = await capture(db, () => receive(revision, present, explicit, inherited));
@@ -89,30 +101,40 @@ test('Link conflicts use the persisted key for real roles and still enforce inhe
           return match ? [match[1]] : [];
         }),
       );
-      expect(probes.sort()).toEqual(explicit ? stores : []);
-      expect(await read()).toEqual(keys.map((row) => ({ ...row, tx: value.value, present })));
+      // The holder UPDATE carries its own key. Only the inverse still takes the INSERT conflict path.
+      expect(probes).toEqual(explicit ? ['inbound_link'] : []);
+      expect(await read()).toEqual(renamed.map((row) => ({ ...row, tx: value.value, present })));
       return value.value;
     };
-    const evidence = async (account: string, role: string, tx: string) => {
+    const evidence = async (account: string, role: string, tx: string, expected = keys) => {
       const { rows } = await db.admin.query(
-        `SELECT store,record_key::text AS key FROM semantic.erasure_source_record
-          WHERE partition_no=$1 AND account_id=$2 AND role=$3 AND source_transaction_id=$4
-          ORDER BY store`,
-        [partition, account, role, tx],
+        `SELECT r.store,r.record_key::text AS key FROM semantic.erasure_source_record r
+          JOIN semantic.erasure_source_commit c ON (c.partition_no,c.transaction_id,c.position)=
+            (r.partition_no,r.source_transaction_id,r.source_position)
+          WHERE r.partition_no=$1 AND r.account_id=$2 AND r.role=$3 AND r.source_transaction_id=$4
+            AND r.native_present AND r.original=$5 AND r.candidate_id=$6
+          ORDER BY r.store`,
+        [partition, account, role, tx, holder, statement],
       );
-      expect(rows).toEqual(keys.map(({ store, key }) => ({ store, key })));
+      expect(rows).toEqual(expected.map(({ store, key }) => ({ store, key })));
     };
     const first = await measure(2, true, true);
     await evidence(author, 'author', first);
     const removed = await measure(3, false, false, true);
     await evidence(operator, 'operator', removed);
     await evidence(author, 'author', first);
+    // A negative row still owns its slot, even when the attempted replacement has no roles.
+    await expect(receive(4, true, false, false, newId(route))).rejects.toMatchObject({
+      code: '23514',
+      message: 'Outbound membership cannot change slot',
+    });
+    expect(await read()).toEqual(renamed.map((row) => ({ ...row, tx: removed, present: false })));
     const restored = await measure(4, true, true);
     await evidence(author, 'author', restored);
     // Holder delivery accepts the same revision again. Inverse membership
     // requires a newer revision. Neither copy can take the discarded key.
     const replay = await receive(4, true, true);
-    const saved = keys.map((row) => ({ ...row, tx: row.store === 'outbound_link' ? replay.value : restored }));
+    const saved = renamed.map((row) => ({ ...row, tx: row.store === 'outbound_link' ? replay.value : restored }));
     expect(await read()).toEqual(saved);
     await evidence(author, 'author', restored);
     await receive(3, false, false);
@@ -124,7 +146,37 @@ test('Link conflicts use the persisted key for real roles and still enforce inhe
       );
     await expect(receive(5, true, true)).rejects.toMatchObject({ code: '23514' });
     await expect(receive(5, false, false, true)).rejects.toMatchObject({ code: '23514' });
+    // Force the BEFORE INSERT conflict directly. Looking up the proposed order or target would
+    // strand the sealed role on a discarded sequence value and let this UPDATE commit.
+    const moved = newId(route);
+    const conflict = runSemanticCopyCommand(
+      db.pool,
+      { partition, clientId: 'internal-semantic-links' },
+      async (tx, transactionId) => {
+        await tx.query(
+          `INSERT INTO semantic.outbound_link
+             (route,subject_id,context_id,property,filter_value,statement_id,slot_id,relation,source_revision,
+              order_key,target_subject_id,value,present,recorded_transaction_id,erasure_roles)
+           SELECT route,subject_id,context_id,property,filter_value,statement_id,slot_id,relation,source_revision,
+                  '0moved',$3,value,present,$4,$5
+           FROM semantic.outbound_link WHERE route=$1 AND subject_id=$2
+           ON CONFLICT (route,subject_id,context_id,property,filter_value,statement_id) DO UPDATE SET
+             order_key=EXCLUDED.order_key,target_subject_id=EXCLUDED.target_subject_id,
+             recorded_transaction_id=EXCLUDED.recorded_transaction_id,erasure_roles=EXCLUDED.erasure_roles`,
+          [route, holder, moved, transactionId, JSON.stringify([{ account_id: author, role: 'author' }])],
+        );
+        return { value: transactionId, events: [{ type: LINKS_PROJECTED, data: { subjects: [holder] } }] };
+      },
+    );
+    await expect(conflict).rejects.toMatchObject({
+      code: '23514',
+      message: 'Semantic erased Source role admission is sealed',
+    });
     expect(await read()).toEqual(saved);
+    await evidence(author, 'author', first);
+    await evidence(operator, 'operator', removed);
+    await evidence(author, 'author', restored);
+    await evidence(author, 'author', replay.value, keys.filter((row) => row.store === 'outbound_link'));
   } finally {
     await db.close();
   }

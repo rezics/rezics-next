@@ -59,6 +59,30 @@ undated references sort behind dated entries. A seek advances from one quotation
 even if it has multiple statements about the same Subject. Each selected quotation still requires an
 ordinary current Subject read, visible text, and a current direct relation.
 
+## Current editorial revision
+
+The [identity check](../read-subject-identity.sql), [holder](../read-subject.sql),
+[Search headers](../search-source-subjects.sql) and [public filter points](../public-filter-identity-points.sql)
+use the [committed revision head](cost-model.md#editorial-revision-head) from their own routed Subject read.
+A null head or an assigned transaction ID on this reader requires the original latest-history probe.
+This local check neither allocates an ID nor scans other transactions. Missing history stays missing.
+Detail takes the release from the same source as the revision. Search retains the independent holder
+release and its erased-agent visibility rule.
+
+Each covered holder avoids one latest-history point per observation. A direct signed Detail with covered
+Links avoids two, one in preflight and one in the body. The final check for a matched synopsis can avoid
+a third. Keep the fresh snapshots, historical term support, current Access and Link evidence, redirect and
+source fences. The retained anonymous body has its own proof and saves no point here.
+
+[Display states](../subject-summary-states.sql) keep the same visibility, security and redirect observations.
+Each numbered Subject on a reader without an assigned transaction ID saves one latest-history point.
+Reserve the full fallback for every key. [Current summaries](../current-subject-summaries.ts) first read
+up to 100 distinct originals and then their distinct visible redirect destinations. The authorization
+check and each final verification reread the union. With one verification, 100 covered originals save
+300 points without redirects, 303 with one shared external destination or 600 with 100 distinct external
+destinations. The [single-home display helper](../public-subject-facts.ts) separately accepts up to 256
+IDs per call. Statement counts, response fields and snapshot lifetimes stay unchanged.
+
 ## Item identity metadata
 
 `readItemIdentityVersion` is an internal validation helper for callers that already read the full type through

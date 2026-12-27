@@ -13,7 +13,11 @@ import { withReadTransaction } from './read.ts';
 import { identityGenerationCapacitySql } from './identity-generation-reclaim.ts';
 import { readPartition } from '../partition/partition.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
-import { installedDate } from './link-date.ts';
+import { endpointInput, installedKeys } from './link-endpoints.ts';
+import endpoints from './link-endpoints.sql';
+import { labelOrderKey } from './link-keys.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import { asUniqueContention } from './candidate-command.ts';
 import { IDENTITY_EPOCH_PROGRESS } from './events.ts';
 import { recordIdentityEpochNativeCommit } from './identity-adapters/native-commit.ts';
 import { identityEpochStore, admittedAccountMappingSource } from './identity-adapters/index.ts';
@@ -76,6 +80,8 @@ type Phase =
   | 'outbound'
   | 'restore'
   | 'restore-target'
+  | 'restore-character'
+  | 'character-remove'
   | 'restore-outbound'
   | 'outbound-remove'
   | 'mapping'
@@ -285,6 +291,14 @@ async function readProgress(
   });
 }
 
+function inverseDestination(head: Head, phase: Phase) {
+  const row = head.payload!;
+  const character = phase === 'restore-character' || phase === 'character-remove';
+  const id = row.receiver ?? (character ? row.character_target : row.target);
+  if (typeof id !== 'string' || id === NIL) throw stale();
+  return id;
+}
+
 /** Resolve no more than two raw immutable keys, including overlap/lookahead. No current-group scan. */
 async function plan(pool: Pool, job: IdentityJobRef, saved: Saved, head: Head, measured: Work): Promise<Plan> {
   const phase = head.frontier.after[1] as Phase;
@@ -408,7 +422,9 @@ async function plan(pool: Pool, job: IdentityJobRef, saved: Saved, head: Head, m
       frontier: next(head, change.previousTerminal === change.terminal ? 'output' : 'links'),
     };
   if (phase === 'link-remove') return { ...base, home: homeOf(change.previousTerminal) };
-  if (phase === 'restore-target') return { ...base, home: homeOf(String(head.payload!.target)) };
+  if (phase === 'restore-target' || phase === 'restore-character' ||
+      phase === 'outbound-remove' || phase === 'character-remove')
+    return { ...base, home: homeOf(inverseDestination(head, phase)) };
   if (phase === 'mapping')
     return {
       ...base,
@@ -428,8 +444,6 @@ async function plan(pool: Pool, job: IdentityJobRef, saved: Saved, head: Head, m
   if (phase === 'links' || phase === 'outbound' || phase === 'restore' || phase === 'restore-outbound')
     return { ...base, home: homeOf(change.original) };
   if (phase === 'link-add') return { ...base, home: homeOf(change.terminal), frontier: next(head, 'links', keys) };
-  if (phase === 'outbound-remove')
-    return { ...base, home: homeOf(String(head.payload!.target)), frontier: next(head, 'outbound', keys) };
   if (phase === 'member-remove')
     return { ...base, home: homeOf(change.previousTerminal), frontier: next(head, 'member-add') };
   if (phase === 'member-add') return { ...base, home: homeOf(change.terminal), frontier: next(head, 'output') };
@@ -462,7 +476,9 @@ function mappingPoint(head: Head, action: Phase): MappingPoint | null {
       break;
     case 'outbound-remove':
     case 'restore-target':
-      destination = String(head.payload!.target);
+    case 'restore-character':
+    case 'character-remove':
+      destination = inverseDestination(head, action);
       break;
     default:
       return { original, destination: original, previous: previousTerminal, withdrawingSource: action === 'source' };
@@ -1462,22 +1478,17 @@ async function apply(
     }
     if (!inventory.custody) throw unavailable('Undo withdrawal lacks its actual native effect receipt');
     const retained = inventory.row as Record<string, unknown>;
-    const latest = (
-      await query(
-        tx,
-        measured,
-        `SELECT r.revision,s.security_revision FROM semantic.subject s JOIN LATERAL
-        (SELECT revision FROM semantic.revision WHERE route=s.route AND subject_id=s.subject_id ORDER BY revision DESC LIMIT 1) r ON true
-        WHERE s.route=$1 AND s.subject_id=$2`,
-        [sourceRoute, change.original],
-      )
-    ).rows[0];
-    if (!latest) throw stale();
+    const named = retained.outbound_order === 'name';
+    const latest = await mappingEndpoint(tx, measured, change.original, named);
+    if (latest.visibility !== 'visible' || latest.redirect) throw stale();
     const row = {
       ...retained,
       roles: mergedRoles(saved.roles, retained.roles),
       source_revision: latest.revision,
-      source_security_revision: latest.security_revision,
+      source_security_revision: latest.security,
+      source_key_revision: latest.revision,
+      source_type: latest.type,
+      source_order_key: named ? labelOrderKey(latest.labels) : retained.source_order_key,
       target: retained.target_subject_id,
       present: true,
     };
@@ -1494,41 +1505,51 @@ async function apply(
       payload: row,
     };
   }
-  if (plan.action === 'restore-target' || plan.action === 'restore-outbound') {
-    const outbound = plan.action === 'restore-outbound';
-    const destination = outbound ? change.original : String(head.payload!.target);
+  if (plan.action === 'restore-outbound') {
     await claimPoint();
-    let row = { ...head.payload! };
-    if (!outbound) {
-      const target = (
-        await query(
-          tx,
-          measured,
-          `SELECT s.type,r.revision FROM semantic.subject s JOIN LATERAL
-          (SELECT revision FROM semantic.revision WHERE route=s.route AND subject_id=s.subject_id ORDER BY revision DESC LIMIT 1) r ON true
-          WHERE s.route=$1 AND s.subject_id=$2`,
-          [routed(destination), destination],
-        )
-      ).rows[0];
-      if (!target) throw unavailable();
-      row = { ...row, target_type: target.type, target_revision: target.revision };
+    await linkEffect(tx, 'outbound', sourceRoute, transactionId, head.payload!, measured, events);
+    return { ...plan, frontier: next(head, 'restore', keys), payload: null };
+  }
+  if (
+    plan.action === 'restore-target' || plan.action === 'restore-character' ||
+    plan.action === 'outbound-remove' || plan.action === 'character-remove'
+  ) {
+    const positive = plan.action === 'restore-target' || plan.action === 'restore-character';
+    const character = plan.action === 'restore-character' || plan.action === 'character-remove';
+    const destination = inverseDestination(head, plan.action);
+    await claimPoint();
+    const { receiver, ...row } = head.payload!;
+    const named = row.outbound_order === 'name';
+    const point = await mappingEndpoint(tx, measured, destination, positive && !character && !receiver && named);
+    // Keep the original on the forward row. A terminal owns the inverse
+    // only. Its label and revision can never describe the original.
+    if (point.redirect) {
+      if (point.redirect === destination || point.redirect === (character ? row.character_target : row.target))
+        throw stale();
+      return {
+        ...plan,
+        frontier: next(head, plan.action, keys),
+        payload: { ...row, receiver: point.redirect },
+      };
     }
-    await linkEffect(
-      tx,
-      outbound ? 'outbound' : 'inbound',
-      routed(destination),
-      transactionId,
-      outbound
-        ? row
-        : { ...row, subject_id: destination, source_subject_id: change.original, order_key: row.source_order_key },
-      measured,
-      events,
-    );
-    return {
-      ...plan,
-      frontier: next(head, outbound ? 'restore' : 'restore-outbound', keys),
-      payload: row,
-    };
+    if (positive && !character && !receiver && point.visibility === 'visible' && row.outbound_order !== 'date') {
+      row.target_type = point.type;
+      row.target_revision = point.revision;
+      if (named) row.order_key = labelOrderKey(point.labels);
+    }
+    await linkEffect(tx, 'inbound', routed(destination), transactionId, {
+      ...row,
+      subject_id: destination,
+      source_subject_id: change.original,
+      filter_value: character ? row.character_target : row.filter_value,
+      order_key: row.source_order_key,
+      present: positive,
+    }, measured, events);
+    const companion = !character && row.character_target && row.filter_value === NIL;
+    const phase = companion
+      ? (positive ? 'restore-character' : 'character-remove')
+      : (positive ? 'restore-outbound' : 'outbound');
+    return { ...plan, frontier: next(head, phase, keys), payload: positive || companion ? row : null };
   }
   if (plan.action === 'links' || plan.action === 'outbound') {
     const outbound = plan.action === 'outbound';
@@ -1672,21 +1693,11 @@ async function apply(
     ]);
     return { ...plan, frontier: next(head, 'link-add', keys) };
   }
-  if (plan.action === 'link-add' || plan.action === 'outbound-remove') {
-    const destination = plan.action === 'link-add' ? change.terminal : String(head.payload!.target);
-    const row =
-      plan.action === 'link-add'
-        ? { ...head.payload!, subject_id: destination }
-        : {
-            ...head.payload!,
-            subject_id: destination,
-            source_subject_id: change.original,
-            present: false,
-            order_key: head.payload!.source_order_key,
-          };
+  if (plan.action === 'link-add') {
     await claimPoint();
-    await linkEffect(tx, 'inbound', routed(destination), transactionId, row, measured, events);
-    return { ...plan, frontier: next(head, plan.action === 'link-add' ? 'links' : 'outbound', keys) };
+    const row = { ...head.payload!, subject_id: change.terminal };
+    await linkEffect(tx, 'inbound', routed(change.terminal), transactionId, row, measured, events);
+    return { ...plan, frontier: next(head, 'links', keys), payload: null };
   }
   if (plan.action === 'member-remove') {
     // The member is the gate's original. The trigger advances the destination's
@@ -1839,6 +1850,14 @@ async function apply(
   }
   throw stale();
 }
+
+async function mappingEndpoint(tx: CommandTransaction, measured: Work, id: string, named: boolean) {
+  const values = nativeQueryValues(endpoints, endpointInput([{ id, named }]));
+  const point = (await query(tx, measured, endpoints.sql, values)).rows[0];
+  if (!point) throw unavailable('Missing mapping endpoint');
+  return point;
+}
+
 async function linkEffect(
   tx: CommandTransaction,
   direction: 'inbound' | 'outbound',
@@ -1849,15 +1868,20 @@ async function linkEffect(
   events: CommandEvent[],
 ) {
   if (Array.isArray(row.roles)) bindSemanticProducerRoles(tx, row.roles as SemanticCopyRole[]);
-  await query(tx, measured, (direction === 'inbound' ? inboundEffect : outboundEffect).sql, [
-    route,
-    transactionId,
-    json([row]),
-  ]);
-  if (row.present === true && row.outbound_order === 'date') {
+  try {
+    await query(tx, measured, (direction === 'inbound' ? inboundEffect : outboundEffect).sql, [
+      route,
+      transactionId,
+      json([row]),
+    ]);
+  } catch (error) {
+    if (direction === 'outbound') throw asUniqueContention(error, ['outbound_link_pkey']);
+    throw error;
+  }
+  if (row.present === true) {
     const target = direction === 'inbound' ? row.subject_id : row.target_subject_id;
     events.push(
-      installedDate(
+      installedKeys(
         {
           holder: String(direction === 'inbound' ? row.source_subject_id : row.subject_id),
           target: target === NIL ? null : String(target),
@@ -1870,6 +1894,7 @@ async function linkEffect(
         direction,
         Number(row.source_revision),
         Number(row.source_security_revision),
+        row.outbound_order === 'date' ? 'date' : 'type',
       ),
     );
   }

@@ -80,8 +80,8 @@ entire conjunction `P` is one complement clause, ordered by `name_sort` ascendin
 ascending. A known null epoch makes A empty and B all of F. A real score of zero belongs to A; stale scores and
 missing/null epochs or scores belong to B. The common query remains identical in both phases. This native order is
 equivalent to scored-first ordering only for a fixed indexed state and the validated scalar-field invariants; it
-uses no per-match rating script or fetched-prefix reranking. See the pinned OpenSearch 3.9.0
-[field sort implementation](https://github.com/opensearch-project/OpenSearch/blob/4ee42a94e87f66fbf1e62a9871b1b87f91e02472/server/src/main/java/org/opensearch/search/sort/FieldSortBuilder.java#L410-L449).
+uses no per-match rating script or fetched-prefix reranking. See the pinned OpenSearch 3.10.1
+[field sort implementation](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/search/sort/FieldSortBuilder.java#L410-L449).
 
 Resolve and pin one concrete physical generation before either phase and use it for both phases, count-only searches
 and every refill, including searches returning zero hits. Read the selected native epoch before discovery, keep it
@@ -98,8 +98,8 @@ acceptable lookahead unconsumed. Do not advance through an unconsumed A hit, str
 make a B tuple, or synthesize a sort sentinel. A's raw tuple is `[score, name_sort|null, id]`; B's is
 `[name_sort|null, id]`. Preserve the engine's null exactly. An engine short or empty response proves exhaustion only for that phase after its tuple; the API must still fill the requested page, establish final exhaustion or return preparation/readiness; timeouts, failed shards, partial responses or early termination do not prove
 order or exhaustion. OpenSearch checks tuple arity against the selected sort and preserves returned null sort values
-([`SearchAfterBuilder`](https://github.com/opensearch-project/OpenSearch/blob/4ee42a94e87f66fbf1e62a9871b1b87f91e02472/server/src/main/java/org/opensearch/search/searchafter/SearchAfterBuilder.java#L124-L149),
-[`SearchSortValues`](https://github.com/opensearch-project/OpenSearch/blob/4ee42a94e87f66fbf1e62a9871b1b87f91e02472/server/src/main/java/org/opensearch/search/SearchSortValues.java#L70-L110)).
+([`SearchAfterBuilder`](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/search/searchafter/SearchAfterBuilder.java#L124-L149),
+[`SearchSortValues`](https://github.com/opensearch-project/OpenSearch/blob/8f41a7a09efd4fc25dfb52f8fa392a1bb930c260/server/src/main/java/org/opensearch/search/SearchSortValues.java#L70-L110)).
 
 Current-source rejection consumes and drops an unsafe hit; Search never exposes its old score, relabels it as
 unscored in place or reranks it. This phase behavior alone does not establish query-level privacy or complete

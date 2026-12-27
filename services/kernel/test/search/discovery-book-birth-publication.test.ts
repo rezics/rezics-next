@@ -70,7 +70,7 @@ async function publish(
   try {
     const receipt = crypto.randomUUID();
     const wordCount = 'schema:wordCount';
-    const tag = waitForBulk || reverseCredit ? await f.create('skos:Concept') : undefined;
+    const tag = waitForBulk || reverseCredit || mode === 'readback-lost' ? await f.create('skos:Concept') : undefined;
     let existing: string | undefined;
     if (mode === 'mixed-target') {
       const home = partitionOf(subjectTarget(f.config.routeKey, f.accounts.editor, receipt).route);
@@ -147,6 +147,15 @@ async function publish(
           routeOf(original),
           original,
           target.prefix,
+        )
+      ).rows[0];
+    const lane = async () =>
+      (
+        await q(
+          `SELECT revision::text,book_rank_tip::text AS tip,cardinality(book_rank_history) AS transitions
+           FROM search.public_filter_repair_authority WHERE (physical_target,lane)=($1,$2)`,
+          index,
+          home % 4,
         )
       ).rows[0];
     const before = await liveCut();
@@ -294,6 +303,12 @@ async function publish(
         assert.deepEqual(staged?.planned?.wordCount, amount === null ? [] : [0, 0]);
         assert.equal(staged?.settled, false);
         assert.deepEqual(await liveCut(), amount === null ? before : null);
+        if (tag && !waitForBulk && writes === 1) {
+          // The relation overflow marker leaves the keyword range unbounded.
+          assert.equal(staged?.planned?.keywords, null);
+          assert.equal(staged?.rankRevision, null);
+          assert.deepEqual(await lane(), { revision: '1', tip: '0', transitions: 0 });
+        }
         const effect = {
           _id: metadata.index._id,
           _index: index,
@@ -423,6 +438,10 @@ async function publish(
       );
       assert.equal(await checkpoint(), String(through - 1n));
       assert.equal((await copy())?.settled, false);
+      if (mode === 'readback-lost') {
+        assert.equal(await liveCut(), null);
+        assert.deepEqual(await lane(), { revision: '1', tip: '0', transitions: 0 });
+      }
       if (waitForBulk) {
         assert.equal(await liveCut(), null);
         if (existing) assert.equal((await copy(existing))?.settled, false);
@@ -535,6 +554,8 @@ async function publish(
     const recorded = await copy();
     assert.ok(recorded?.settled);
     assert.equal(recorded?.previous, null);
+    if (mode === 'ordinary' && tag) assert.deepEqual(await lane(), { revision: '2', tip: '2', transitions: 1 });
+    if (mode === 'readback-lost') assert.deepEqual(await lane(), { revision: '3', tip: '3', transitions: 2 });
     if (amount === null) assert.deepEqual(await liveCut(), before);
     else {
       assert.ok(BigInt(recorded.rankRevision) > BigInt(before.lanes[home % 4]));
@@ -562,19 +583,21 @@ async function publish(
     const client = await pool.connect();
     try {
       await client.query('BEGIN');
-      const previous = async (prefix: string) =>
+      const pending = async (prefix: string) =>
         (
           await client.query(
-            `SELECT book_rank_previous_filter AS previous FROM search.discovery_copy
-           WHERE (route,source_id,prefix,generation,kind)=($1,$2,$3,1,$4)`,
+            `SELECT c.book_rank_previous_filter AS previous,a.book_rank_tip::text AS tip
+             FROM search.discovery_copy c JOIN search.public_filter_repair_authority a
+               ON (a.physical_target,a.lane)=(c.prefix||'discovery-g'||c.generation,(c.route/16)%4)
+             WHERE (c.route,c.source_id,c.prefix,c.generation,c.kind)=($1,$2,$3,1,$4) AND NOT c.settled`,
             [route, id, prefix, key.kind],
           )
-        ).rows;
+        ).rows[0];
       assert.ok((await retainDiscoveryCopyIntent(client, key, lostReplyTarget, intent))?.retained);
       assert.ok(
         (await retainDiscoveryCopyIntent(client, key, lostReplyTarget, { ...intent, bookBirth: true }))?.retained,
       );
-      assert.deepEqual(await previous(lostReplyTarget.prefix), [{ previous: null }]);
+      assert.deepEqual(await pending(lostReplyTarget.prefix), { previous: null, tip: '2' });
       assert.ok(
         (
           await retainDiscoveryCopyIntent(client, key, populatedTarget, {
@@ -584,14 +607,18 @@ async function publish(
           })
         )?.retained,
       );
-      assert.deepEqual(await previous(populatedTarget.prefix), [{ previous: absentBookRankFilter }]);
+      assert.deepEqual(await pending(populatedTarget.prefix), { previous: absentBookRankFilter, tip: '0' });
+      assert.ok(
+        (await retainDiscoveryCopyIntent(client, key, populatedTarget, { ...intent, bookBirth: true }))?.retained,
+      );
+      assert.deepEqual(await pending(populatedTarget.prefix), { previous: null, tip: '2' });
 
       await client.query(`UPDATE dbos.workflow_writer_fence_domain SET
       revision=revision+1,restore_generation=gen_random_uuid() WHERE singleton`);
       assert.ok(
         (await retainDiscoveryCopyIntent(client, key, restoreTarget, { ...intent, bookBirth: true }))?.retained,
       );
-      assert.deepEqual(await previous(restoreTarget.prefix), [{ previous: null }]);
+      assert.deepEqual(await pending(restoreTarget.prefix), { previous: null, tip: '1' });
     } finally {
       try {
         await client.query('ROLLBACK');

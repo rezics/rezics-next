@@ -9,10 +9,14 @@ WITH input AS NOT MATERIALIZED (
          moved.property, moved.source_subject_id, moved.filter_value, moved.reversal_prepared,
          moved.source_revision AS saved_source_revision,
          moved.source_security_revision AS saved_source_security_revision,
+         moved.source_key_revision AS saved_source_key_revision,
+         moved.source_date_version AS saved_source_date_version,
          moved.present AS saved_present, moved.source_type AS saved_source_type,
          moved.order_key AS saved_order_key, moved.outbound_order AS saved_order, moved.suppressed AS saved_suppressed,
          link.source_revision AS current_source_revision,
          link.source_security_revision AS current_source_security_revision,
+         link.source_key_revision AS current_source_key_revision,
+         link.source_date_version AS current_source_date_version,
          link.present AS current_present, link.source_type AS current_source_type,
          link.order_key AS current_order_key, link.outbound_order AS current_order, link.suppressed AS current_suppressed
   FROM input
@@ -23,7 +27,7 @@ WITH input AS NOT MATERIALIZED (
    AND (moved.property, moved.source_subject_id, moved.statement_id, moved.filter_value, moved.context_id) >
        (input.after_property, input.after_source, input.after_statement, input.after_filter, input.after_context)
   LEFT JOIN LATERAL (
-    SELECT link.source_revision, link.source_security_revision, link.present, link.source_type, link.order_key, link.outbound_order, link.suppressed
+    SELECT link.source_revision, link.source_security_revision, link.source_date_version, link.source_key_revision, link.present, link.source_type, link.order_key, link.outbound_order, link.suppressed
     FROM semantic.inbound_link AS link
     WHERE link.route = input.route AND link.subject_id = moved.survivor
       AND link.property = moved.property AND link.source_subject_id = moved.source_subject_id
@@ -38,6 +42,8 @@ WITH input AS NOT MATERIALIZED (
   UPDATE semantic.account_agent_moved_link AS moved
   SET source_revision = CASE WHEN page.reversal_prepared THEN page.saved_source_revision ELSE page.current_source_revision END,
       source_security_revision = CASE WHEN page.reversal_prepared THEN page.saved_source_security_revision ELSE page.current_source_security_revision END,
+      source_key_revision = CASE WHEN page.reversal_prepared THEN page.saved_source_key_revision ELSE page.current_source_key_revision END,
+      source_date_version = CASE WHEN page.reversal_prepared THEN page.saved_source_date_version ELSE page.current_source_date_version END,
       present = CASE WHEN page.reversal_prepared THEN page.saved_present ELSE page.current_present END,
       source_type = CASE WHEN page.reversal_prepared THEN page.saved_source_type ELSE page.current_source_type END,
       order_key = CASE WHEN page.reversal_prepared THEN page.saved_order_key ELSE page.current_order_key END,
@@ -52,6 +58,7 @@ WITH input AS NOT MATERIALIZED (
   RETURNING moved.context_id::text AS context_id, moved.statement_id::text AS statement_id, moved.property,
             moved.source_subject_id::text AS source_subject_id, moved.filter_value::text AS filter_value,
             moved.source_revision, moved.source_security_revision::text AS source_security_revision,
+            moved.source_key_revision, moved.source_date_version::text AS source_date_version,
             moved.present, moved.source_type, moved.order_key, moved.outbound_order, moved.suppressed
 )
 SELECT * FROM prepared ORDER BY property, source_subject_id, statement_id, filter_value, context_id;

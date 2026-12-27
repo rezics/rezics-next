@@ -73,7 +73,7 @@ export const createCatalogueGame = createServerFn({ method: 'POST', strict: fals
     }
   });
 
-/** Classification claims use a scalar competition slot, with the native item value and all its qualifiers. */
+/** Keep the complete statement so the release can determine whether this classification competes by target. */
 export const proposeGameClassification = createServerFn({ method: 'POST', strict: false })
   .validator(originalReaderInput(factCommandInput))
   .handler(async ({ data }): Promise<FactResult> => {

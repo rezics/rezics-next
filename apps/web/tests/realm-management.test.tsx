@@ -379,7 +379,7 @@ test('removal retires drafts and navigation while retaining the lifecycle receip
 test('both public links open one workspace with a scoped return and no setup read', async () => {
   const source = read(true);
   for (const path of [`/en/realms/${realmId}`, '/en/realms/by-address/reading']) {
-    const href = `${path}?view=tags`;
+    const href = `${path}?view=classification`;
     await show(
       source,
       'overview',

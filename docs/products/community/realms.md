@@ -51,19 +51,17 @@ You can't create a forum section here or move a thread into **Works**. To discus
 a book the group hasn't added, [start a thread](posts.md#start-a-thread)
 in the Realm and select the book as a Subject.
 
-### Find a discussion by tag
+### Find a discussion by subject
 
-**Tags** is available to signed-in readers with separate platform permission in a public
-Realm. Joining alone doesn't unlock it. A Realm can have tags without an encyclopedia.
+In a public Realm, open **Classification** and choose the type of thing you have in mind.
+For example, choose **AI model** and pick a model to see discussions that link it in
+their opening Post. Open the model itself to check its identity. **Copy link** shares
+the selection. **Back** returns you to the list. You need a signed-in account and
+separate platform permission. The Realm can use this directory without an encyclopedia.
 
-Choose one Concept, such as *Translation*, to see public discussions that reference it
-in the opening Post. **Switch tags** replaces that choice. Choose **Follow** for
-[updates about the Concept](follows.md) across REZICS. To return from a thread to the
-selected tag, use your browser's **Back** button.
-
-Counts are minimums. Title search and ordering apply to the current page, and the directory
-can miss discussions. If a tag is missing, try **Find Concepts across REZICS** after searching
-the tag list. Choosing a suggestion checks this Realm for matches.
+Counts are minimums. Search and title order apply to the current page. Use **Find subjects
+across REZICS** to look beyond it. A suggestion still needs a matching discussion here.
+Continue past empty pages when offered. If coverage is incomplete, retry later.
 
 ## Start a Realm
 

@@ -58,7 +58,7 @@ import { withBoundedReadConnection, withBoundedReadOnlyTransaction } from '../..
 import { httpWriteSessions } from '../../database/http-pool.ts';
 import { isRelationProperty, relationSlotForApi, SubjectInputError } from '../item.ts';
 import { createSubject, SubjectAccessDeniedError, subjectRoute, subjectTarget } from '../subject.ts';
-import { DATA_TYPES, isCastCreditProperty, type DataType, type Release } from '@rezics/definitions';
+import { DATA_TYPES, isCastCreditProperty, MAX_SLOT_SELECTION, type DataType, type Release } from '@rezics/definitions';
 import { GrantDeniedError } from '../../access/grant-commands.ts';
 import { resourceAuthorization, type AuthorizationAnchor } from '../../access/resource-authorization.ts';
 import { createResourceCreationManifest } from '../../access/creation-manifest.ts';
@@ -313,7 +313,7 @@ export const RevisionDetailSchema = t.Object(
           context: t.String({ format: 'uuid' }),
           head: t.Integer({ minimum: 1 }),
           mode: t.Union([t.Literal('inherit'), t.Literal('replace'), t.Literal('suppress')]),
-          selection: t.Array(revisionSelection, { maxItems: 32 }),
+          selection: t.Array(revisionSelection, { maxItems: MAX_SLOT_SELECTION }),
         },
         { additionalProperties: false },
       ),
@@ -624,7 +624,7 @@ const AdoptionMode = t.Union([t.Literal('inherit'), t.Literal('replace'), t.Lite
 const SelectionRank = t.Union([t.Literal('normal'), t.Literal('preferred'), t.Literal('deprecated')]);
 const Selection = t.Array(
   t.Object({ candidate: t.String({ format: 'uuid' }), rank: SelectionRank }, { additionalProperties: false }),
-  { maxItems: 32 },
+  { maxItems: MAX_SLOT_SELECTION },
 );
 const AdoptionBody = t.Object(
   {
@@ -669,7 +669,7 @@ const adoptionResponse = t.Object(
             },
             { additionalProperties: false },
           ),
-          { maxItems: 32 },
+          { maxItems: MAX_SLOT_SELECTION },
         ),
         head: t.Integer({ minimum: 1 }),
       },

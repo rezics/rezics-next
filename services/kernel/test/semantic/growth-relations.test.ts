@@ -519,7 +519,10 @@ function assertPlans(raw: Capture, scale: number): void {
   const globalNodes = nodes(global[0]);
   // Only schema:author is populated. Its preview includes the sentinel and the other properties remain empty.
   expect(Number(globalNodes[0]!['Actual Rows'])).toBe(PREVIEW + 1);
-  const limits = globalNodes.filter((node) => node['Node Type'] === 'Limit');
+  const limits = globalNodes.filter(
+    (node) =>
+      node['Node Type'] === 'Limit' && nodes(node).some((child) => child['Index Name'] === 'outbound_link_present'),
+  );
   expect(limits).toHaveLength(1);
   expect(Number(limits[0]!['Actual Loops'])).toBe(relationProperties.length);
   const seeks = nodes(limits[0]).filter((node) => node['Relation Name'] === 'outbound_link');
@@ -527,10 +530,15 @@ function assertPlans(raw: Capture, scale: number): void {
   expect(seeks[0]!['Index Name']).toBe('outbound_link_present');
   expect(Number(seeks[0]!['Actual Loops'])).toBe(relationProperties.length);
   requireIndex(limits[0], 'outbound_link_present', linkKeys, relationProperties.length * (PREVIEW + 1));
-  const payload = globalNodes.filter((node) => node['Alias'] === 'payload');
+  const payload = globalNodes.filter((node) => node['Alias'] === 'member');
   expect(payload).toHaveLength(1);
   expect(Number(payload[0]!['Actual Loops'])).toBe(PREVIEW + 1);
-  requireIndex(global[0], 'outbound_link_pkey', linkKeys, PREVIEW + 1);
+  requireIndex(
+    payload,
+    'outbound_link_pkey',
+    ['route', 'subject_id', 'context_id', 'property', 'filter_value', 'statement_id'],
+    PREVIEW + 1,
+  );
 
   const ranges = raw.plans.filter(
     (plan) => JSON.stringify(plan).includes('r_after_order') && JSON.stringify(plan).includes('sort_statement'),

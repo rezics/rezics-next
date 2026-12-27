@@ -1,1 +1,1 @@
-SELECT grain FROM rating.question WHERE id = :question_id::uuid;
+SELECT grain FROM rating.question WHERE NOT personal AND id = :question_id::uuid;

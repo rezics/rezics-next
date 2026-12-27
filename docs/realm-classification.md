@@ -15,7 +15,7 @@ and current grants still decide which actions are available.
 | --- | --- |
 | [Realm discussions](../apps/web/src/community/realm-catalogue-navigation.md#realm-discussions-and-categories) | One publication place per Thread. A discussion can have a primary Subject and other explicit references. A Realm can host discussions without a catalogue. |
 | [Catalogue categories](../services/kernel/src/community/realm-categories.ts) | Characters, Works and Concepts group published Subjects by Type. They do not assign a forum section to a discussion. |
-| [Discussion tags](../services/kernel/src/content/realm-discussions-contract.md#realm-discussion-tags) | A restricted directory derives from eligible public Concept references on current discussion openings. A reply, prose mention or catalogue decision cannot add a tag there. |
+| [Linked subjects](../services/kernel/src/content/realm-discussions-contract.md#linked-discussion-subjects) | With platform admission, follow exact public Subjects by type on current opening Posts. A reply, prose mention or catalogue decision cannot supply that link. |
 | [Subject community feed](../services/kernel/src/content/discussions-contract.md#subject-community-feed) | A direct link and publication in a designated community can both qualify a discussion. Only a direct link qualifies a question. |
 | [Place watches](../apps/web/src/threads/board-watch.md) | Watching a place covers new discussions throughout it. A filtered page needs its own subscription semantics before promising narrower updates. |
 

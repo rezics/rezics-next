@@ -181,33 +181,103 @@ test('once-public edits reuse two slots, release exact captures and revoke open 
 
     // D now has four stored occurrences behind the unlisted link. Use a paid
     // window of four including EOF so the visitor must open the ordered source.
-    async function visit() {
-      const ledger = new ScopeWork(scopeAllowance(600, randomUUID()));
+    const format = 'f'.repeat(64);
+    async function visit(paired = false) {
+      const budget = scopeAllowance(600, randomUUID());
+      const ledger = new ScopeWork(budget);
       const result = await readCollectionPopulation({
         pool,
         access: f.nativeAccess,
         actor: { kind: 'anonymous' },
         deadline: Date.now() + 30_000,
         collectionId: id,
-        allowance: ledger.remaining(),
+        allowance: paired ? { ...budget, remaining: { ...budget.remaining, emptySeeks: 10 } } : budget,
         visitorOrder: true,
+        ...(paired && { visitorTitleFormat: () => format }),
         visitorLimit: 4,
         limit: 2,
       });
       if (result.kind !== 'visitor') throw new Error('Expected ordered visitor');
       ledger.native(result.source.work);
-      expect(result.source.work.used).toMatchObject({ statements: 2, nativePoints: 13 });
-      return () => result.source.close(ledger.remaining());
+      expect(result.source.work.used).toMatchObject({
+        statements: 2,
+        nativePoints: paired ? 16 : 13,
+        emptySeeks: paired ? 4 : 1,
+      });
+      const source = result.source;
+      return { source, ledger, close: () => source.close(ledger.remaining()) };
     }
-    const close = await visit();
-    expect((await close()).used).toMatchObject({ statements: 1, nativePoints: 11 });
+    const plain = await visit();
+    expect((await plain.close()).used).toMatchObject({ statements: 1, nativePoints: 11 });
+
+    // Only the publication header is under test. An initial miss stays a
+    // miss even if the header becomes ready before the order is consumed.
+    const missing = await visit(true);
+    await pool.query(
+      `INSERT INTO library.collection_title_publication (singleton,epoch,version,lineage,stamp)
+       VALUES (true,gen_random_uuid(),1,repeat('a',64),1) ON CONFLICT (singleton) DO NOTHING`,
+    );
+    await pool.query(
+      `INSERT INTO library.collection_title_index
+         (route,collection_id,owner_account_id,generation,basis,build,state,format,installation,publication)
+       SELECT c.route,c.collection_id,c.curator_account_id,g.generation,g.basis->>'digest',
+              gen_random_uuid(),'ready',$3,repeat('b',64),p.epoch
+       FROM library.collection c JOIN library.canonical_source_head h USING(route,collection_id)
+       JOIN library.canonical_source_generation g USING(route,collection_id,generation)
+       CROSS JOIN library.collection_title_publication p
+       WHERE c.route=$1 AND c.collection_id=$2`,
+      [route, id, format],
+    );
+    expect(await missing.source.titles!(format, missing.ledger.remaining())).toMatchObject({
+      index: null,
+      work: { used: { statements: 0 } },
+    });
+    await missing.close();
+    async function openTitle() {
+      const { source, ledger } = await visit(true);
+      const { index, work } = await source.titles!(format, ledger.remaining());
+      ledger.native(work);
+      expect(work.used.statements).toBe(0);
+      if (!index?.closeWithSource) throw new Error('Missing paired title close');
+      return { source, ledger, index, close: index.closeWithSource };
+    }
+    const ready = await openTitle();
+    const changed = await openTitle();
+    const allowance = ready.ledger.remaining();
+    expect(() => ready.close(changed.source, allowance)).toThrow();
+    const receipt = await ready.close(ready.source, allowance);
+    expect(receipt?.used).toMatchObject({ statements: 1, nativePoints: 14, nativeRows: 64, emptySeeks: 4 });
+    await expect(ready.source.close(allowance)).rejects.toMatchObject({ code: 'dependency_unavailable' });
+    const tight = await openTitle();
+    const left = tight.ledger.remaining();
+    expect(tight.close(tight.source, { ...left, remaining: { ...left.remaining, emptySeeks: 12 } })).toBeUndefined();
+    tight.ledger.native(await tight.index.close(left));
+    await tight.source.close(tight.ledger.remaining());
+
+    await pool.query(
+      'UPDATE library.collection_title_index SET revision=revision+1 WHERE route=$1 AND collection_id=$2',
+      [route, id],
+    );
+    const withdrawn = await openTitle();
     const interruptedVisit = await visit();
     const withdrawal = await f.send(f.owner.bearer, 'PATCH', `/v1/collections/${id}`, {
       revision,
       visibility: 'private',
     });
     expect(withdrawal.status).toBe(200);
-    await expect(interruptedVisit()).rejects.toMatchObject({ code: 'not_found', work: { used: { statements: 1 } } });
+    await expect(interruptedVisit.close()).rejects.toMatchObject({
+      code: 'not_found',
+      work: { used: { statements: 1 } },
+    });
+    await expect(withdrawn.close(withdrawn.source, withdrawn.ledger.remaining())!).rejects.toMatchObject({
+      code: 'not_found',
+      work: { used: { statements: 1, nativeRows: 64 } },
+    });
+    // The original title failure still wins when the parent was also withdrawn.
+    await expect(changed.close(changed.source, changed.ledger.remaining())!).rejects.toMatchObject({
+      code: 'stale_cursor',
+      work: { used: { statements: 1, nativeRows: 64 } },
+    });
   } finally {
     await f.close();
   }

@@ -14,11 +14,17 @@ SELECT s.subject_id::text AS id,
        original.support_revision AS "originalSupportRevision",
        original.source AS "originalSource",
        redirect.target::text AS redirect,
-       latest.revision::text AS revision
+       COALESCE(CASE WHEN pg_current_xact_id_if_assigned() IS NULL THEN s.current_revision END, (
+         SELECT revision FROM semantic.revision
+         WHERE route = requested.route AND subject_id = requested.id
+           AND route >= input.partition_no * 16
+           AND route < (input.partition_no + 1) * 16
+         ORDER BY revision DESC LIMIT 1
+       ))::text AS revision
 FROM requested
 CROSS JOIN input
 JOIN LATERAL (
-  SELECT subject_id FROM semantic.subject
+  SELECT subject_id, current_revision FROM semantic.subject
   CROSS JOIN input
   WHERE route = requested.route AND subject_id = requested.id AND visibility = 'visible'
     AND route >= input.partition_no * 16
@@ -66,14 +72,6 @@ LEFT JOIN LATERAL (
   ORDER BY sequence DESC
   LIMIT 1
 ) AS redirect ON true
-LEFT JOIN LATERAL (
-  SELECT revision FROM semantic.revision
-  WHERE route = requested.route AND subject_id = requested.id
-    AND route >= input.partition_no * 16
-    AND route < (input.partition_no + 1) * 16
-  ORDER BY revision DESC
-  LIMIT 1
-) AS latest ON true
 LEFT JOIN LATERAL (
   WITH language_slot AS MATERIALIZED (
     SELECT statement_id, body, operation, log_seq, recorded_transaction_id
@@ -135,16 +133,14 @@ LEFT JOIN LATERAL (
         AND route >= input.partition_no * 16
         AND route < (input.partition_no + 1) * 16
       UNION ALL
+      SELECT 1 FROM semantic.retraction r
+      WHERE r.route = requested.route AND r.subject_id = requested.id AND r.candidate_id = live.id
+        AND r.route >= input.partition_no * 16 AND r.route < (input.partition_no + 1) * 16
+      UNION ALL
       SELECT 1 FROM semantic.statement_disclosure d
-      WHERE route = requested.route AND subject_id = requested.id AND candidate_id = live.id
-        AND (NOT d.disclosed OR EXISTS (
-          SELECT 1 FROM semantic.retraction t
-          WHERE t.route = d.route AND t.route >= input.partition_no * 16
-            AND t.route < (input.partition_no + 1) * 16
-            AND t.subject_id = d.subject_id AND t.candidate_id = d.candidate_id
-        ))
-        AND route >= input.partition_no * 16
-        AND route < (input.partition_no + 1) * 16
+      WHERE d.route = requested.route AND d.subject_id = requested.id AND d.candidate_id = live.id
+        AND NOT d.disclosed
+        AND d.route >= input.partition_no * 16 AND d.route < (input.partition_no + 1) * 16
       )
     ORDER BY (body->>'rank' = 'preferred') DESC NULLS LAST, ordinal, id
     LIMIT 1

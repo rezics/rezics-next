@@ -153,10 +153,12 @@ admission it checks that restoring the edge waits on the hold, then conflicts wi
 ## Candidate slots
 
 Use [`isRelationProperty`](../core/item-projection.ts) with the write release. It recognizes
-the [relation groups](../contract/item-values.ts) and the
+the [relation groups](../../../../../packages/definitions/src/portable.ts) and the
 [three classifications selected by target](../../../../../packages/definitions/docs/relations.md#ordering-filters-and-repeated-roles).
 Those classifications require an item property targeting only `skos:Concept`. Occupation also
-requires the Person property declaration.
+requires the Person property declaration. Use `statementRelationSlot` for the selection key and
+`MAX_SLOT_SELECTION` for its limit of 32 compact or adopted entries. An editor without a
+release defers slot counting until it has the property definitions.
 
 The [candidate and adoption routes](../http/subjects.ts) must address the same slot as
 the statement writer. Keep `relationSlotForApi` and `relationSlotForStatement` aligned.

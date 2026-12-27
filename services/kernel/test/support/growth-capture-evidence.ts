@@ -95,6 +95,11 @@ function requireErrorMessages(
 
 /** Rejects malformed present capture metadata while retaining optional legacy fields and unowned plans. */
 export function validateCaptureEvidence(capture: Capture): void {
+  if (
+    capture.checkoutAttempts !== undefined &&
+    (!Number.isSafeInteger(capture.checkoutAttempts) || capture.checkoutAttempts < 0)
+  )
+    throw new TypeError('Capture checkoutAttempts must be a nonnegative safe integer');
   requireDenseArray(capture.statements, 'Capture statements');
   requireDenseArray(capture.plans, 'Capture plans');
   if (capture.backgroundStatements !== undefined)
@@ -225,6 +230,7 @@ function captureWork(capture: Capture): Record<string, unknown> {
     planStatements: capture.planStatements,
     statementErrors: capture.statementErrors,
     statementErrorMessages: capture.statementErrorMessages,
+    checkoutAttempts: capture.checkoutAttempts,
     statementBackends: capture.statementBackends,
     planBackends: capture.planBackends,
     planDatabases: capture.planDatabases,

@@ -153,7 +153,7 @@ export async function openTitleWindow(input: Input): Promise<Window> {
   )
     invalid();
   const binding = createHash('sha256')
-    .update(JSON.stringify(['collection-title/v1', prefix, basis]))
+    .update(JSON.stringify(['collection-title/v2', prefix, basis]))
     .digest();
   const page = createHash('sha256')
     .update(JSON.stringify([observation, incoming, limit]))
