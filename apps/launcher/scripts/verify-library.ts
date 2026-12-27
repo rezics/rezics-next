@@ -381,7 +381,7 @@ async function verify(output: string, sandbox: string) {
       await capture('plugin-surface');
     }
     await click('Extensions');
-    await click('Disable');
+    await click('Disable Starlight travel kit');
     await byButton('Open Starlight collection').waitFor({ state: 'detached' });
     await click('Game support');
     await byButton('Browse Minecraft Java').waitFor();
@@ -404,7 +404,7 @@ async function verify(output: string, sandbox: string) {
     await click('Review included Starlight');
     await click('Install extension');
     await loader.getByText('Enabled', { exact: true }).waitFor();
-    await provider.getByRole('button', { name: 'Disable', exact: true }).click();
+    await provider.getByRole('button', { name: 'Disable Starlight', exact: true }).click();
     const warning = page.getByRole('alertdialog');
     await warning.getByText(/example\.starlight-loader/u).waitFor();
     await capture('dependency-review');
@@ -413,7 +413,7 @@ async function verify(output: string, sandbox: string) {
     await page.reload();
     await click('Extensions');
     await loader.getByText('Blocked', { exact: true }).waitFor();
-    await provider.getByRole('button', { name: 'Enable', exact: true }).click();
+    await provider.getByRole('button', { name: 'Enable Starlight', exact: true }).click();
     await loader.getByText('Enabled', { exact: true }).waitFor();
     await page.keyboard.press('Control+Shift+P');
     const searchPalette = dialog.locator('input[name="paletteSearch"]');

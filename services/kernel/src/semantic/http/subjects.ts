@@ -270,6 +270,16 @@ const revisionCandidateFields = {
   context: t.String({ format: 'uuid' }),
   reading: revisionReading,
 };
+const revisionTermFields = t.Array(
+  t.Object(
+    {
+      field: t.Union([t.Literal('labels'), t.Literal('descriptions'), t.Literal('aliases')]),
+      languages: t.Array(t.String()),
+    },
+    { additionalProperties: false },
+  ),
+  { maxItems: 3 },
+);
 export const RevisionDetailSchema = t.Object(
   {
     subject: t.String({ format: 'uuid' }),
@@ -282,16 +292,7 @@ export const RevisionDetailSchema = t.Object(
       t.Object(
         {
           kind: t.Literal('terms'),
-          fields: t.Array(
-            t.Object(
-              {
-                field: t.Union([t.Literal('labels'), t.Literal('descriptions'), t.Literal('aliases')]),
-                languages: t.Array(t.String()),
-              },
-              { additionalProperties: false },
-            ),
-            { maxItems: 3 },
-          ),
+          fields: revisionTermFields,
         },
         { additionalProperties: false },
       ),
@@ -2913,6 +2914,7 @@ function subjectRoutes(
                   revision: t.Integer(),
                   kind: t.String(),
                   release: t.String(),
+                  terms: t.Optional(revisionTermFields),
                   source: t.Union([SemanticSourceSchema(), t.Null()]),
                 }),
               ),
@@ -2937,6 +2939,7 @@ function subjectRoutes(
         try {
           const { component, ...result } = await admission.run('normal', job, () =>
             listRevisions(pool, tokens, {
+              routeKey,
               subject: params.id,
               limit: query.limit ?? 20,
               ...(query.cursor === undefined ? {} : { cursor: query.cursor }),

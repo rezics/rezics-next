@@ -202,11 +202,12 @@ export const CreationReview: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.click(await canvas.findByRole('button', { name: m.realm_question_create() }));
-    await userEvent.type(
-      canvas.getByLabelText(m.realm_question_management_meaning()),
-      'Rate adaptation fidelity independently.',
+    await userEvent.click(canvas.getByLabelText(m.rw_governance_caption()));
+    await userEvent.paste('Adaptation fidelity');
+    await userEvent.click(canvas.getByLabelText(m.realm_question_management_meaning()));
+    await userEvent.paste(
+      'How closely does the adaptation follow the original ending?\n0 means a new ending. 10 means the ending is unchanged.',
     );
-    await userEvent.type(canvas.getByLabelText(m.home_question_label()), 'Adaptation fidelity');
     const step = canvas.getByLabelText(m.rw_governance_step());
     const review = canvas.getByRole('button', { name: m.realm_question_review_definition() });
     await userEvent.clear(step);
@@ -221,8 +222,12 @@ export const CreationReview: Story = {
         .getAllByRole('listitem')
         .map((item) => item.textContent),
     ).toEqual([0, 2, 4, 6, 8, 10].map((value) => new Intl.NumberFormat(getLocale()).format(value)));
-    await userEvent.click(canvas.getByRole('button', { name: m.realm_question_review_definition() }));
-    await expect(canvas.getByRole('button', { name: m.realm_question_confirm_create() })).toBeVisible();
+    await userEvent.click(review);
+    const confirmation = within(canvas.getByRole('region', { name: m.realm_question_review_definition() }));
+    await expect(confirmation.getByRole('heading', { name: 'Adaptation fidelity' })).toBeVisible();
+    await expect(confirmation.getByText(realmId)).toBeVisible();
+    await expect(confirmation.getByRole('link')).toHaveAttribute('href', `/${getLocale()}/realms/${realmId}`);
+    await expect(confirmation.getByRole('button', { name: m.realm_question_confirm_create() })).toBeVisible();
   },
 };
 

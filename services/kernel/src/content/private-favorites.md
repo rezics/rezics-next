@@ -5,7 +5,12 @@ Zone, Realm, Subject, Collection, published Conversation, discussion, review or 
 keeps the same member, note, order and audience. **Link saved** means this target is in the current reader’s
 Favorites. Name Favorites in the receipt. A new link starts private, but another device may already have
 shared the link. Show its audience only after the current reader’s refreshed state for this target confirms
-the same save ID as the write. Keep the bookmark for this action and its pressed state.
+the same save ID as the write. Include the current disclosed title or Post byline in the receipt when
+available. Never fetch a title for the receipt or substitute a passage. An uncertain write gets no success receipt.
+
+If the saved state is unknown, offer **Check saved status**. Keep the menu open while checking the
+current reader's original request. Retry a failed discussion batch together. Show the bookmark and
+its pressed state once known. Only confirmed absence enables **Save link** on a separate press.
 
 **Add to collection** places the target in a separate [curated list](../../../../docs/library/collections.md#one-collection-abstraction).
 For example, an editor can introduce a reply near the beginning of the list and return to it with a different

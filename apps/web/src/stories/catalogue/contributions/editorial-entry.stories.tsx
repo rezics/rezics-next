@@ -61,7 +61,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Open Contribute to review a selection, correct the current subject or create a related entry. History stays beside the menu.',
+          'Open Contribute to review a selection, correct the current subject or create a related entry. On a book overview, History is available alongside current facts.',
       },
     },
   },
@@ -77,11 +77,12 @@ async function open(canvasElement: HTMLElement, visitor: 'signed-in' | 'signed-o
   } else {
     await canvas.findByRole('link', { name: m.account_sign_in() });
   }
+  const history = await canvas.findByRole('link', { name: m.wikientry_history() });
+  await expect(history).toBeVisible();
   await openReadingOverviewTools(canvasElement);
   const findTrigger = () => canvas.findByRole('button', { name: m.contribute_title() });
   const trigger = await findTrigger();
-  const actions = within(trigger.closest<HTMLElement>('[data-slot="subject-contribute"]')!);
-  const history = actions.getByRole('link', { name: m.wikientry_history() });
+  await expect(canvas.getAllByRole('link', { name: m.wikientry_history() })).toHaveLength(1);
   // History uses the router's encoded pathname. Menu anchors use the Subject's Unicode slug.
   const historyPath = decodeURI(history.getAttribute('href')!.split('?', 1)[0]!);
   await expect(historyPath).toMatch(new RegExp(`^/${getLocale()}/subjects/[^/]+/[^/]+/changes$`));
@@ -136,8 +137,8 @@ export const Review: Story = {
     <PageStory visitor="Signed In" path={subjectHref(book, getLocale()).href} prepareFixture={prepareBookShowcase} />
   ),
   play: async ({ canvasElement }) => {
-    const { panel, base, history } = await open(canvasElement);
-    const tools = history.closest<HTMLElement>('[data-slot="reading-overview-tools"]')!;
+    const { panel, base } = await open(canvasElement);
+    const tools = canvasElement.querySelector<HTMLElement>('[data-slot="reading-overview-tools"]')!;
     await expect(within(tools).queryByRole('link', { name: m.context_title(), hidden: true })).toBeNull();
     await expect(within(tools).queryByRole('link', { name: m.relation_title(), hidden: true })).toBeNull();
     await expect(base).toContain(`/subjects/${book.id}/`);
@@ -163,13 +164,11 @@ export const Explanation: Story = {
 };
 export const Keyboard: Story = {
   play: async ({ canvasElement }) => {
-    const { panel, findTrigger, history } = await open(canvasElement);
+    const { panel, findTrigger } = await open(canvasElement);
     await waitFor(() => expect(panel).not.toHaveAttribute('data-starting-style'));
     await userEvent.keyboard('{Escape}');
     const trigger = await findTrigger();
     await waitFor(() => expect(trigger).toHaveFocus());
-    await userEvent.tab();
-    await expect(history).toHaveFocus();
   },
 };
 export const SignedOut: Story = {

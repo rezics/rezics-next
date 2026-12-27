@@ -110,7 +110,7 @@ shelf registrations. Each shelf executes its exact filter with its own PIT, posi
 disclosure and final verification. Ready and retiring allocations retain the named Book
 rules. [Cost and refusal conditions](../../../../../docs/development/performance/search-service.md#prepare-public-lists)
 
-[Maintenance](../runner.ts) schedules three fixed populations for each eligible Discovery allocation.
+[Maintenance](../runner.ts) schedules the three Home and Book populations for each eligible Discovery allocation.
 On initial installation it schedules Book filters first, followed by the default Home Subject
 introductions and the mixed Home scope. Later turns prioritize previously untried work. A retained
 retiring allocation receives only Book maintenance. Each population has its own 30-second retry
@@ -118,6 +118,16 @@ interval and shares the existing bounded maintenance turn. Pending foreign Accou
 [defer the first population](../initial-discovery-population.ts) for up to 60 seconds. Consuming
 a claim advances the Account revision and can invalidate a baseline. An empty queue, elapsed
 budget or the end of population restores ordinary scheduling. Later claims require full receiver proof.
+
+On the active allocation with both asset types, maintenance also enrolls one independent
+[numeric asset population](../asset-population.ts) under the same turn and retry limits.
+It needs all six released facets and the serving owner capabilities. Its consumer generation
+isolates this work from Home, Books and type-only lists. Name-ordered model triangle ceilings
+and exact four-field sprite grids without text can [look up](../../semantic/public-filter-asset-coverage.sql-fragment)
+the fixed registration and their own registration. Only a settled original with the full
+mixed coverage proof can lend its change history. Each reader opens its own PIT with the
+original predicate and disclosure checks. Without a usable proof the ordinary preparation
+and retry path remains available. The worker has no role in activation or facet preparation.
 
 The two Home openings use the same descending identifier plans as their readers. Each unfiltered
 opening enrolls labels, aliases and descriptions so a focused request and its complement can use
