@@ -145,6 +145,36 @@ Download before leaving or refreshing. Both files include both versions and fami
   decimal per eligible occurrence. Opening reads one file of at most 128 KiB. Calculation, export
   and restore use the existing preview limits above, with no added requests or candidate reads.
 
+### Shop for several dishes
+
+1. In **Cooking checklist**, choose the servings and optionally **Cook A** or **Cook B**.
+   Open **Shopping list**. Uncheck what is already at home, then **Add selected**.
+   Shopping starts with its own checks. Cooking checks mark ingredients already used.
+2. **Save JSON** before switching recipes. In the next recipe's shopping list, **Open JSON**
+   and choose ingredients from the new dish. Save the combined list. **Download text** makes a
+   readable copy including purchased items. Keep the files private. Both include version names,
+   checks and ingredient details. Neither includes family notes, methods or citations.
+3. Check purchases by occurrence. **Still to buy** hides purchases. Turn it off to undo a check
+   or remove a dish. Save again to keep changes. Any visible cooking checklist can reopen a list.
+   Leaving or refreshing loses unsaved changes. Files stay on the device and never sync.
+
+Each addition freezes the displayed recipe, revision, serving counts, version and selected rows.
+Changing the cooking checklist later leaves that snapshot alone. Confirm **Remove dish** and add
+again to change a selection or serving count. Opening another list appends distinct dishes only.
+A repeated recipe, invalid file or excessive selection leaves the list unchanged. Treat opened
+files as personal copies. Their contents are unverified and never feed catalogue edits or scaling.
+
+Preserve source order, visible occurrence number, section, preparation and original quantity with
+its unit and bounds. JSON keeps exact statement and unit IDs. Only supported amounts get a second,
+adjusted value. Keep partial warnings and skip unnamed choices. The
+[shopping comparison](../research/product-visits/shopping.md) explains why repeated ingredients
+stay separate and the cook decides what is on hand.
+
+The checklist read caps above still apply. Opening one UTF-8 file and adding a dish each validate
+the entire result, up to 8 distinct recipes, 512 occurrences per dish, 1,024 total and 1 MiB of
+JSON. Reject larger inputs without truncation. Work is linear in the bounded copy, including a
+pass over its lines for progress and filtering. No recipe lookup or automatic storage is added.
+
 ## Original recipe composition and correction
 
 The catalogue creation entry and a Recipe subject's Contribute menu open the canonical Recipe editor at
