@@ -37,6 +37,11 @@ export function validDefinitionScale(value: unknown): value is QuestionDefinitio
   );
 }
 
+/** Native text bounds count Unicode code points, including intentional spaces. */
+export function questionTextLimit(field: 'label' | 'meaning') {
+  return field === 'label' ? 200 : 2000;
+}
+
 function validDefinition(value: unknown): value is QuestionDefinitionInput {
   const body = record(value);
   return Boolean(
@@ -44,11 +49,11 @@ function validDefinition(value: unknown): value is QuestionDefinitionInput {
     exactKeys(body, ['meaning', 'label', 'grain', 'scale']) &&
     typeof body.meaning === 'string' &&
     body.meaning.trim().length > 0 &&
-    [...body.meaning].length <= 2000 &&
+    [...body.meaning].length <= questionTextLimit('meaning') &&
     !body.meaning.includes('\0') &&
     typeof body.label === 'string' &&
     [...body.label].length >= 1 &&
-    [...body.label].length <= 200 &&
+    [...body.label].length <= questionTextLimit('label') &&
     body.label.trim().length > 0 &&
     !body.label.includes('\0') &&
     ['work', 'release', 'episode', 'character'].includes(String(body.grain)) &&
@@ -65,7 +70,7 @@ function validCaption(value: unknown): value is QuestionCaptionInput {
     (body.expectedLabelRevision as number) >= 1 &&
     typeof body.label === 'string' &&
     [...body.label].length >= 1 &&
-    [...body.label].length <= 200 &&
+    [...body.label].length <= questionTextLimit('label') &&
     body.label.trim().length > 0 &&
     !body.label.includes('\0'),
   );

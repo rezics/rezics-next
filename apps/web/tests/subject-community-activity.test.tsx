@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { m } from '../src/paraglide/messages.js';
 import { CommunityNativePresentation } from '../src/features/pages/subject-community-card-view';
 import type { CommunityNativeCard } from '../src/features/pages/subject-community-card';
 
@@ -46,7 +47,7 @@ test('Subject card previews preserve activity time and retry without repeating t
 
   const withheld = render({ state: 'withheld' });
   expect(withheld).toContain('role="status"');
-  expect(withheld).toContain('Reply activity is unavailable.');
+  expect(withheld).toContain(m.board_thread_activity_unavailable());
   expect(withheld).toContain('href="/en/subjects/book/discussion"');
   expect(withheld).not.toContain('10,000');
 });

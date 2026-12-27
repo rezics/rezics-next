@@ -72,6 +72,7 @@ type AnimeFailure =
   | 'failed-listings';
 export type AnimeScenario =
   | 'rich'
+  | 'checklist-pages'
   | 'realm-fallback'
   | 'synopses'
   | AnimeFailure
@@ -79,6 +80,7 @@ export type AnimeScenario =
   | 'withheld-cover';
 let scenario: AnimeScenario | undefined;
 let failureShown = false;
+let checklistFailure: 409 | 503 | undefined;
 let filmReaction: (typeof subjectReactionKinds)[number] | null = null;
 const entries = new Map<string, { state: string; revision: number; audience: 'private' | 'public' }>();
 const votes = new Map<string, { units: number; revision: number; audience: 'public' | 'private' }>();
@@ -100,6 +102,10 @@ const progressReplays = new Map<string, ReturnType<typeof animeProgressSession>>
 const freshness = { consistency: 'eventual', target_seconds: 10, caught_up: true };
 const language = (request: Request) => request.headers.get('accept-language')?.split(',')[0]?.trim() ?? 'en';
 const sparse = (id: string) => id === animeSeasons[2]!.id;
+
+export function failNextChecklistPage(status: 409 | 503) {
+  checklistFailure = status;
+}
 
 function failOnce(failure: AnimeFailure) {
   if (scenario !== failure || failureShown) return false;
@@ -131,6 +137,7 @@ function activeState(id: string) {
 export function selectAnimeShowcase(next?: AnimeScenario) {
   scenario = next;
   failureShown = false;
+  checklistFailure = undefined;
   filmReaction = null;
   entries.clear();
   votes.clear();
@@ -716,19 +723,22 @@ export const routes: FakeRoute[] = [
         return { status: 503, code: 'dependency_unavailable' };
       }
       const cursor = query.get('cursor') ?? undefined;
+      const seasonMembership = inverse && property === 'schema:isPartOf' && id === animeSeasons[0]!.id;
       // A failed continuation can recover to a sparse result with a later visible episode.
-      if (
-        inverse &&
-        property === 'schema:isPartOf' &&
-        id === animeSeasons[0]!.id &&
-        scenario === 'episode-page-recovery' &&
-        cursor === 'anime:schema:isPartOf:20'
-      ) {
+      if (seasonMembership && scenario === 'episode-page-recovery' && cursor === 'anime:schema:isPartOf:20') {
         if (failOnce('episode-page-recovery')) return { status: 503, code: 'dependency_unavailable' };
         return { status: 200, links: [], next: 'anime:schema:isPartOf:21', freshness };
       }
+      const checklist = seasonMembership && scenario === 'checklist-pages';
+      if (checklist && checklistFailure) {
+        const status = checklistFailure;
+        checklistFailure = undefined;
+        return { status, code: status === 409 ? 'stale_cursor' : 'dependency_unavailable' };
+      }
+      // Four short windows let readers retrace this season while another page is still ahead.
       const rows = animeRelationRows(id, property, inverse, query.get('language') ?? language(request));
-      const page = windowOf(rows, Number(query.get('limit') ?? 12), property, cursor);
+      const limit = Number(query.get('limit') ?? 12);
+      const page = windowOf(rows, checklist ? Math.min(limit, 6) : limit, property, cursor);
       const withheld = seriesMembership && scenario === 'withheld-episodes';
       return {
         status: 200,
