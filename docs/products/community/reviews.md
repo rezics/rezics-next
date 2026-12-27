@@ -42,6 +42,30 @@ The information button under **Manage answer** or **View answer** shows the
 original references for copying. After a merge, two older answers can lead to
 the same work and still belong to different originals.
 
+## Take a copy
+
+In **Library → My ratings**, choose **Export ratings and reviews**. Select up to
+12 items across pages. Ratings use the saved answer and follow the current
+audience filter on shared questions. Unsaved edits stay in the editor.
+**Reviews of this item** finds your writing on that exact target.
+Use **Your reviews** to look across works and places, including reviews without
+a rating. The rating filter does not limit your reviews.
+
+Type part of a title, question, reference or visible paragraph. This narrows the
+page. **Find next matches** looks ahead up to four pages at a time. Keep going
+when an empty page offers another search.
+
+Choose **Preview file** and remove anything you want to keep out. Your current
+answer and a score quoted in a review may differ. Check for private ratings,
+protected reviews and names in your prose before sharing. The text file omits
+marked spoilers, replies, attachments and formatting. Very long reviews are
+skipped with a notice.
+
+**Download .txt** checks the selected records again. If an entry changed or
+disappeared, go back and choose again. Closing clears the selection. The file
+is a local copy for reading or rewriting. Editing it leaves your reviews and
+ratings unchanged. [How other exports handle scores](../../research/product-visits/reviewcopy.md)
+
 ## Compare books on your own question
 
 If **My questions** is available in a book's rating dialog, choose **Add a question**.
