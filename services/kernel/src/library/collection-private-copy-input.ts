@@ -18,6 +18,7 @@ export type CollectionPrivateCopy = CollectionCopySelection &
 
 export type CollectionCopyPreview = Readonly<{
   source: { id: string; revision: number; title: string };
+  noteDigests: string[];
   members: { id: string; target: CollectionTarget; subjectId: string | null; resource?: ResourceSummary | null }[];
   previewSha256: string;
 }>;

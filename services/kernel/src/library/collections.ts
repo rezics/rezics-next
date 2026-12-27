@@ -92,6 +92,8 @@ import { runLibraryCommand } from './library-command-execution.ts';
 import { WORK_STEP_DEADLINE_MS } from './work-step-deadline.ts';
 import { localOrderKeys } from './ordinal.ts';
 import { createCollectionBatchCommands } from './collection-batch.ts';
+import { jsonParameter } from '../database/json.ts';
+import copyAttribution from './collection-copy-attribution.sql';
 import batchParents from './collection-batch-parents.sql';
 import authorizationCollection from './collection-store-collection-authorization.sql';
 import restoreWindow from './collection-store-collection-restore-window.sql';
@@ -653,12 +655,19 @@ export function createCollectionCommands(config: {
           const notes = new Map(copy?.notes?.map(({ memberId, note }) => [memberId, note] as const));
           const keys = localOrderKeys(null, null, members.length);
           if (!keys) throw new Error('Could not assign initial Collection member order');
-          await tx.query(
-            `UPDATE library.collection SET copied_from_collection_id=$3 WHERE route=$1 AND collection_id=$2`,
-            [route, id, source.id],
-          );
+          const pairs = members.map((member, index) => ({
+            original: member.id,
+            copy: newId(route),
+            digest: prepared.copied!.noteDigests[index]!,
+          }));
+          await copyAttribution.run(tx, {
+            route,
+            id,
+            source_id: source.id,
+            selection: jsonParameter({ revision: source.revision, pairs }),
+          });
           for (const [index, member] of members.entries()) {
-            const memberId = newId(route);
+            const memberId = pairs[index]!.copy;
             const added = await insertMember(
               tx,
               route,

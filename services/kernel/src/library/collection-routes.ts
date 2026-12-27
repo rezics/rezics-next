@@ -241,13 +241,68 @@ function favoritesSchema() {
     closed,
   );
 }
+function occurrenceSchemas() {
+  const { target, resource } = memberTargetSchemas();
+  const memberSchema = t.Object(
+    {
+      id,
+      target: t.Union([target, t.Null()]),
+      subjectId: t.Union([id, t.Null()]),
+      resource,
+      note: nullableString,
+      addedAt: t.String(),
+    },
+    closed,
+  );
+  const sharedMemberSchema = embedded(memberSchema, {
+    subject: t.Optional(SubjectSummarySchema),
+    facts: t.Optional(t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 })),
+  });
+  return { memberSchema, sharedMemberSchema };
+}
+
+function copyReviewSchema() {
+  return t.Object(
+    {
+      copiedRevision: revision,
+      currentRevision: revision,
+      next: nullableString,
+      others: t.Array(occurrenceSchemas().sharedMemberSchema, { maxItems: COLLECTION_COPY_LIMIT }),
+      readings: t.Array(
+        t.Object(
+          {
+            position: t.Integer({ minimum: 1, maximum: COLLECTION_COPY_LIMIT }),
+            current: t.Union([occurrenceSchemas().sharedMemberSchema, t.Null()]),
+            personalNote: nullableString,
+            inPlan: t.Boolean(),
+            noteChanged: t.Boolean(),
+          },
+          closed,
+        ),
+        { minItems: 1, maxItems: COLLECTION_COPY_LIMIT },
+      ),
+    },
+    closed,
+  );
+}
+
 function collectionDetailSchema() {
   return memoizedValue(collectionDetailSchema, () =>
     t.Union([
       favoritesSchema(),
       embedded(collectionSchema(), {
         ...curatorFields,
-        copiedFrom: t.Optional(t.Object({ id, title: t.String() }, closed)),
+        copiedFrom: t.Optional(
+          t.Object(
+            {
+              id,
+              title: t.String(),
+              canReview: t.Optional(t.Boolean()),
+              review: t.Optional(copyReviewSchema()),
+            },
+            closed,
+          ),
+        ),
       }),
       embedded(savedDynamicCollectionSchema(), curatorFields),
       embedded(dynamicCollectionSchema(), curatorFields),
@@ -694,21 +749,7 @@ function membersHttpResponse(
 /** Transport only: the merged commands and reads own authorization, privacy and ordering. */
 export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies: Dependencies) {
   const { target, resource } = memberTargetSchemas();
-  const memberSchema = t.Object(
-    {
-      id,
-      target: t.Union([target, t.Null()]),
-      subjectId: t.Union([id, t.Null()]),
-      resource,
-      note: nullableString,
-      addedAt: t.String(),
-    },
-    closed,
-  );
-  const sharedMemberSchema = embedded(memberSchema, {
-    subject: t.Optional(SubjectSummarySchema),
-    facts: t.Optional(t.Record(t.String(), t.Array(FactSchema, { maxItems: 3 }), { maxProperties: 4 })),
-  });
+  const { memberSchema, sharedMemberSchema } = occurrenceSchemas();
   const memberResponse = t.Object({ member: memberSchema }, closed);
   const copySelectionBody = {
     sourceRevision: t.Integer({ minimum: 1, maximum: 2_147_483_647 }),
@@ -956,7 +997,15 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
         if (!actor.scopes.includes('collection:create')) throw new ProblemError('forbidden');
         set.headers['cache-control'] = 'private, no-store';
         return admission.run('normal', job, () =>
-          mapped(() => read().readPrivateCopySelection(actor, params.collectionId, body, job.deadline)),
+          mapped(async () => {
+            const { source, members, previewSha256 } = await read().readPrivateCopySelection(
+              actor,
+              params.collectionId,
+              body,
+              job.deadline,
+            );
+            return { source, members, previewSha256 };
+          }),
         );
       },
     )
@@ -1138,7 +1187,15 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
     .get(
       '/v1/collections/:collectionId',
       {
-        query: t.Object({ ...viewQuery, ownerManagement: t.Optional(t.Boolean()) }, closed),
+        query: t.Object(
+          {
+            ...viewQuery,
+            ownerManagement: t.Optional(t.Boolean()),
+            reviewCopy: t.Optional(t.Boolean()),
+            reviewCursor: t.Optional(t.String()),
+          },
+          closed,
+        ),
         params: collectionParams,
         response: {
           200: t.Object({ collection: collectionDetailSchema() }, closed),
@@ -1149,7 +1206,7 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
           set.headers['cache-control'] = 'private, no-store';
         },
       },
-      async ({ params, query, actor, admission, job }) =>
+      async ({ params, query, actor, admission, job, request }) =>
         admission.run('normal', job, async () => {
           if (isFavoriteCollection(actor, params.collectionId)) {
             const { collection } = await readFavoriteCollection(
@@ -1174,6 +1231,9 @@ export function collectionRoutes(app: ReturnType<typeof createApp>, dependencies
                   undefined,
                   query.ownerManagement === true,
                   true,
+                  query.reviewCopy === true
+                    ? { languages: languageRanges(request.headers.get('accept-language')), cursor: query.reviewCursor }
+                    : undefined,
                 ),
               ),
             },
