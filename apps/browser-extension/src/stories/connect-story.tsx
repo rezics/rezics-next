@@ -9,7 +9,7 @@ import { createCapture } from './capture/runtime';
 import { createConversations } from './conversations/runtime';
 import { useRecord } from './record';
 
-type Props = Pick<ConnectProps, 'workspace' | 'section' | 'library' | 'capture'> & {
+type Props = Pick<ConnectProps, 'workspace' | 'clipLibrary' | 'section' | 'library' | 'capture'> & {
   captureServices?: CaptureServices;
   conversations?: ConversationServices;
   pending?: Intent['action'];
@@ -17,7 +17,17 @@ type Props = Pick<ConnectProps, 'workspace' | 'section' | 'library' | 'capture'>
 
 function idle() {}
 
-function Workspace({ device, id, close }: { device: ConversationServices; id?: string; close: () => void }) {
+function Workspace({
+  device,
+  id,
+  close,
+  clips,
+}: {
+  device: ConversationServices;
+  id?: string;
+  close: () => void;
+  clips?: boolean;
+}) {
   const [services] = useState<ConversationServices>(() => {
     let pending = id;
     return {
@@ -41,7 +51,7 @@ function Workspace({ device, id, close }: { device: ConversationServices; id?: s
           <ArrowLeft /> Back to side panel
         </Button>
       </div>
-      <Connect workspace mark={mark} openWorkspace={idle} />
+      <Connect workspace={!clips} clipLibrary={clips} mark={mark} openWorkspace={idle} />
     </ConversationProvider>
   );
 }
@@ -51,7 +61,7 @@ export function ConnectStory({ captureServices, conversations, pending, ...props
   const record = useRecord();
   const device = useMemo(() => conversations ?? createConversations(record), [conversations, record]);
   const tab = useMemo(() => captureServices ?? createCapture(record), [captureServices, record]);
-  const [workspace, show] = useState<{ id?: string; from: Element | null }>();
+  const [workspace, show] = useState<{ id?: string; from: Element | null; clips?: boolean }>();
   const subscribe = useMemo<ConnectProps['subscribe']>(() => {
     if (!pending) return;
     return (receive) => {
@@ -63,16 +73,17 @@ export function ConnectStory({ captureServices, conversations, pending, ...props
   function openSaved(event: MouseEvent) {
     const link = event.target instanceof Element ? event.target.closest('a') : null;
     const id = /^\.\/index\.html\?workspace#saved=([a-f0-9]{64})$/.exec(link?.getAttribute('href') ?? '')?.[1];
-    if (!id) return;
+    const clips = link?.getAttribute('href') === './index.html?clips';
+    if (!id && !clips) return;
     event.preventDefault();
-    show({ id, from: link });
+    show({ id, from: link, clips });
   }
 
   return (
     <ConversationProvider value={device}>
       <CaptureProvider value={tab}>
         <div
-          className={props.workspace ? undefined : 'demo-side-panel'}
+          className={props.workspace || props.clipLibrary ? undefined : 'demo-side-panel'}
           hidden={!!workspace}
           onClick={openSaved}
           onAuxClick={openSaved}
@@ -88,6 +99,7 @@ export function ConnectStory({ captureServices, conversations, pending, ...props
           <Workspace
             device={device}
             id={workspace.id}
+            clips={workspace.clips}
             close={() => {
               show(undefined);
               const origin = workspace.from;

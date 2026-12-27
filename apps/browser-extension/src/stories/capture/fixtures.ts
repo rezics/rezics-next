@@ -78,6 +78,7 @@ export const annotated: SavedClip = {
     '2026-05-12T14:30:00Z',
   ),
   id: 'tide-tables',
+  originalTitle: 'Tides and coastal variation',
   revision: 2,
   note: 'Compare the two harbor clocks with the first chapter of Tides. Which station did the artist use?',
   tags: 'Field notes, navigation',
@@ -90,6 +91,7 @@ export const saved: SavedClip[] = [
   {
     ...annotated,
     id: 'ferry-times',
+    originalTitle: undefined,
     url: 'https://survey.example/tides?reader=harbor-club#/field-trip',
     site: 'Coast survey',
     author: 'Mina Park',
@@ -176,4 +178,13 @@ export const fieldJournal: SavedClip[] = [
     subjectId: '',
   })),
   ...saved,
+];
+
+export const sets = [
+  { name: 'Harbor clocks', key: 'harbor clocks', revision: '1', ids: ['tide-tables', 'ferry-times'] },
+  { name: 'Coastal sound walk', key: 'coastal sound walk', revision: '2', ids: ['hydrophones', 'tides-pc'] },
+];
+
+export const interrupted = [
+  { name: 'Pier survey', key: 'pier survey', revision: '3', ids: ['tide-tables', 'missing', 'ferry-times'] },
 ];

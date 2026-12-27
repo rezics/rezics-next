@@ -10,13 +10,8 @@ import type { Candidate } from './lookup';
 import { Related } from './related';
 
 import { uuid, publicationId } from './lookup';
-import { Choices, Open, Reference, resource } from './choice';
+import { Choices, Open, Reference, resource, NewKnowledgeNote } from './choice';
 import { DiscussionDestination } from './discussion-destination';
-
-export function NewKnowledgeNote({ origin, id }: { origin: string; id: string }) {
-  if (id && !uuid.test(id)) return <p>Check the linked Subject before opening a note.</p>;
-  return <Open href={origin + '/en/knowledge/new' + (id ? '?subjectId=' + id : '')}>New Knowledge note</Open>;
-}
 
 function Destinations({ origin, id, clip }: { origin: string; id: string; clip?: SavedClip }) {
   const subject = origin + '/en/subjects/' + id;
@@ -37,7 +32,7 @@ function Destinations({ origin, id, clip }: { origin: string; id: string; clip?:
       </NativeDisclosure>
       <p className="clip-subtle">
         {clip
-          ? 'These links open REZICS without your clip. For a note, use Copy for Knowledge below.'
+          ? 'These links open REZICS without your clip. For a note, use Copy for Notes below.'
           : 'These links open REZICS in a new tab.'}
       </p>
     </section>

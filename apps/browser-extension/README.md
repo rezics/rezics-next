@@ -24,6 +24,10 @@ also lists this catalogue under **REZICS Browser**. Standalone links use local s
 - **Connect** starts with [saved conversations](http://127.0.0.1:6011/?path=/story/connect-side-panel--saved-conversations).
   Try a selection request, open the workspace, import a sample archive, inspect a branch or preview a handoff.
   Choose 320, 390 or 480 pixels for the side panel and 1280 or 1440 pixels for the workspace.
+  In the [clip library](http://127.0.0.1:6011/?path=/story/connect-web-clipper--library-tab),
+  open Harbor clocks and compare its two sources. In
+  [Interrupted review](http://127.0.0.1:6011/?path=/story/connect-web-clipper--interrupted-review),
+  choose Sets and open Pier survey. Retry, remove the missing clip and copy without clipboard access.
 - **Scripts** opens the [manager](http://127.0.0.1:6011/?path=/story/scripts-manager--catalogue).
   Compare releases, limit access to selected hosts, inspect a failed registration or edit a draft.
 - **Website integration** pairs a local article or store page with the clipper. Select text, change the site
@@ -53,12 +57,33 @@ Check actual browser grants, workers, isolated worlds and external handoffs with
 | Context and assessment | [Research](src/research.tsx) and [comparison](src/compare.ts) |
 | Private authoring | [Studio delivery](src/studio.ts) and [Web import](../web/src/conversations/editor.tsx) |
 | Site adapters and anchoring | [Web clipper](../../packages/web-clipper/README.md) and [tab access](src/capture/browser.ts) |
+| Saved clips and sets | [Device store](src/capture/saved.ts), [library](src/capture/list.tsx), [review](src/capture/sets.tsx) and [export](src/capture/export.tsx) |
 | Work discovery | [Subject lookup](src/capture/subjects.tsx), [local results](src/capture/related.tsx) and [public discussions](src/discussions.tsx) |
 
 Keep reusable data work independent of Chrome. A new provider format belongs in the archive reader or
 [Document importer](../../packages/document/src/conversation-import.ts). To recognize a work on a new
 site, add a SiteAdapter to [sources](../../packages/web-clipper/src/sources.ts). Constrain the host and
 path, return a stable identifier and cover a lookalike host. A candidate is always a reader decision.
+
+## Local clip library
+
+The side panel and `index.html?clips` read the same IndexedDB stores. The tab opens
+only saved material. A new capture compares the exact source address, mode and saved
+Markdown through one index lookup inside the write transaction. Title edits preserve
+the captured title for search. No lookup fetches the source page.
+
+A second page previously scanned the first 20 matches again. Walk the descending
+`[captured, id]` index from the last displayed key. Each cancellable read examines
+at most 64 clips, retaining 20 summaries and one lookahead per page. A sparse text
+search can still read the library once. A set page reads ten names and one lookahead
+in normalized name order. Each set holds up to 32 distinct IDs and its own revision.
+Compare revisions on replacement or deletion. Removing a clip never scans sets.
+
+Review reads only those IDs in one transaction and keeps their order. Show missing
+positions until the reader resolves them. Reopening reads current copies and resets
+export choices. Use the shared clip writer for each entry, then copy, share or save
+the exact preview. Only an explicit link shared by all entries can supply a Subject
+ID to the [Notes destination](../../docs/products/applications/connect.md#use-clips-in-notes).
 
 ## Release acceptance
 
@@ -79,7 +104,10 @@ package revision and the outcome of each applicable journey.
    the ZIP with original media. Check the keyboard path in both themes and a narrow side panel.
 5. Follow the [capture and template cases](../../packages/web-clipper/README.md#acceptance). A local
    lookup should work without a site grant. Decline an online lookup and retry. Verify a linked
-   Subject before opening its Library entry, Knowledge editor or discussion composer.
+   Subject before opening its Library entry, notebook or discussion composer. Rename a clip and
+   find it by its original title. Select from two pages, save a set, reopen it offline and check
+   the exported order. Remove one clip from another panel and reopen the set. A missing clip
+   must block partial export. Decline clipboard access and inspect the manual selection.
 6. With a compatible Web deployment, dismiss the Studio handoff and verify nothing was sent. Confirm
    it once while signed out, then retry after signing in. Review the import, save privately and reopen
    the draft. Check that no publication was created. Use a dedicated test account for any authorized

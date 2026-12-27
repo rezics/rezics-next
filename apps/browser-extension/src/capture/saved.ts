@@ -3,6 +3,7 @@ import type { Clipping } from '@rezics/web-clipper';
 export interface SavedClip extends Clipping {
   id: string;
   revision: number;
+  originalTitle?: string;
   note: string;
   tags: string;
   subjectId: string;
@@ -12,12 +13,23 @@ export interface SavedClip extends Clipping {
 }
 
 export const clipPageSize = 20;
+export const setLimit = 32;
+export const setPageSize = 10;
+
+export interface ResearchSet {
+  key: string;
+  name: string;
+  revision: string;
+  ids: string[];
+}
 
 export interface Entry {
   matchedNote: boolean;
   id: string;
   title: string;
+  originalTitle?: string;
   site: string;
+  host: string;
   mode: Clipping['mode'];
   subjectHint?: string;
   captured: string;
@@ -26,14 +38,28 @@ export interface Entry {
 }
 
 export function draft(value: Clipping): SavedClip {
-  return { ...value, id: crypto.randomUUID(), revision: 0, note: '', tags: '', subjectId: '' };
+  return {
+    ...value,
+    originalTitle: value.title,
+    id: crypto.randomUUID(),
+    revision: 0,
+    note: '',
+    tags: '',
+    subjectId: '',
+  };
 }
 
 function database() {
   return new Promise<IDBDatabase>((resolve, reject) => {
-    const request = indexedDB.open('rezics-clips', 1);
+    const request = indexedDB.open('rezics-clips', 2);
     request.onupgradeneeded = () => {
-      request.result.createObjectStore('clips', { keyPath: 'id' }).createIndex('captured', 'captured');
+      const db = request.result;
+      const clips = db.objectStoreNames.contains('clips')
+        ? request.transaction!.objectStore('clips')
+        : db.createObjectStore('clips', { keyPath: 'id' });
+      clips.createIndex('timeline', ['captured', 'id']);
+      clips.createIndex('content', ['url', 'mode', 'markdown']);
+      db.createObjectStore('sets', { keyPath: 'key' });
     };
     request.onerror = () => reject(Error('Cannot open local clips. Check browser storage.'));
     request.onsuccess = () => resolve(request.result);
@@ -41,19 +67,20 @@ function database() {
 }
 
 async function transaction<T>(
+  name: 'clips' | 'sets',
   mode: IDBTransactionMode,
   work: (store: IDBObjectStore, done: (value: T) => void, fail: (message: string) => void) => void,
 ) {
   const db = await database();
   try {
     return await new Promise<T>((resolve, reject) => {
-      const tx = db.transaction('clips', mode);
+      const tx = db.transaction(name, mode);
       let result: T;
       let failure = 'Could not access clips. Check available storage and try again.';
       tx.onabort = () => reject(Error(failure));
       tx.oncomplete = () => resolve(result);
       work(
-        tx.objectStore('clips'),
+        tx.objectStore(name),
         (value) => {
           result = value;
         },
@@ -69,7 +96,7 @@ async function transaction<T>(
 }
 
 export function getClip(id: string) {
-  return transaction<SavedClip>('readonly', (store, done, fail) => {
+  return transaction<SavedClip>('clips', 'readonly', (store, done, fail) => {
     const request = store.get(id);
     request.onsuccess = () => {
       if (!request.result) fail('This clip was deleted. Refresh the list.');
@@ -78,29 +105,63 @@ export function getClip(id: string) {
   });
 }
 
+// Read one consistent snapshot, including holes. Never substitute a different clip from the same source.
+export function readSelection(ids: string[]) {
+  return transaction<Map<string, SavedClip>>('clips', 'readonly', (store, done, fail) => {
+    if (!validSelection(ids)) return fail('Check the selection before reviewing it.');
+    const clips = new Map<string, SavedClip>();
+    for (const id of ids) {
+      const request = store.get(id);
+      request.onsuccess = () => {
+        if (request.result) clips.set(id, request.result);
+      };
+    }
+    done(clips);
+  });
+}
+
+export type Duplicate = { duplicate: SavedClip };
+
+export function sameCapture(a: SavedClip, b: SavedClip) {
+  return a.url === b.url && a.mode === b.mode && a.markdown === b.markdown;
+}
+
 // Compare in the same write transaction. Another panel may have edited or removed this note.
-export function updateClip(clip: SavedClip, remove = false) {
-  return transaction<SavedClip>('readwrite', (store, done, fail) => {
+export function updateClip(clip: SavedClip, action: 'save' | 'delete' | 'duplicate' = 'save') {
+  return transaction<SavedClip | Duplicate>('clips', 'readwrite', (store, done, fail) => {
     const request = store.get(clip.id);
     request.onsuccess = () => {
       if ((request.result?.revision ?? 0) !== clip.revision)
         return fail('The saved version changed. Copy your edits and reopen it.');
       const next = { ...clip, revision: clip.revision + 1 };
-      if (remove) store.delete(clip.id);
-      else store.put(next);
-      done(next);
+      function write() {
+        if (action === 'delete') store.delete(clip.id);
+        else store.put(next);
+        done(next);
+      }
+      if (clip.revision || action !== 'save') return write();
+      const match = store.index('content').get([clip.url, clip.mode, clip.markdown]);
+      match.onsuccess = () => (match.result ? done({ duplicate: match.result }) : write());
     };
   });
 }
 
-export function matchingEntry(item: SavedClip, term: string): Entry | undefined {
-  const { id, title, site, captured, tags, mode, subjectHint } = item;
+export type ClipFilters = { mode?: Clipping['mode']; tag?: string; annotated?: boolean };
+export type ClipCursor = [captured: string, id: string];
+
+export function matchingEntry(item: SavedClip, term: string, filters: ClipFilters = {}): Entry | undefined {
+  const { id, title, originalTitle, site, captured, tags, mode, subjectHint } = item;
+  if (filters.mode && filters.mode !== mode) return;
+  if (filters.annotated && !item.note.trim()) return;
+  const tag = filters.tag?.trim().toLowerCase();
+  if (tag && !tags.split(',').some((value) => value.trim().toLowerCase() === tag)) return;
   const matchedNote = !!term && item.note.toLowerCase().includes(term);
   if (
     !term ||
     matchedNote ||
     [
       title,
+      originalTitle ?? '',
       site,
       tags,
       item.url,
@@ -109,37 +170,98 @@ export function matchingEntry(item: SavedClip, term: string): Entry | undefined 
       item.author,
       subjectHint ?? '',
       item.subjectId,
+      captured.slice(0, 10),
+      ...item.identifiers.map(({ source, value }) => source + ' ' + value),
     ].some((value) => value.toLowerCase().includes(term))
-  )
+  ) {
+    const host = new URL(item.url).host;
+    const excerpt = item.quote?.exact ?? '';
+    const at = term ? excerpt.toLowerCase().indexOf(term) : -1;
+    const start = Math.max(0, at - 38);
     return {
       id,
       title,
-      site: site.trim() || new URL(item.url).host,
+      host,
+      site: site.trim() || host,
       captured,
       mode,
       subjectHint,
       matchedNote,
       tags,
-      passage: item.quote ? item.quote.exact.slice(0, 126) + (item.quote.exact.length > 126 ? '…' : '') : '',
+      originalTitle: originalTitle && originalTitle !== title ? originalTitle : undefined,
+      passage: (start ? '…' : '') + excerpt.slice(start, start + 126) + (excerpt.length > start + 126 ? '…' : ''),
     };
+  }
 }
 
-export function listClips(query: string, start: number) {
+export function clipPage(entries: Entry[]) {
+  const last = entries[clipPageSize - 1];
+  const next: ClipCursor | undefined = last && entries.length > clipPageSize ? [last.captured, last.id] : undefined;
+  return { entries: entries.slice(0, clipPageSize), next };
+}
+
+// A sparse search yields between bounded reads. The next page resumes after the last displayed key.
+export async function listClips(query: string, after?: ClipCursor, filters?: ClipFilters, signal?: AbortSignal) {
   const term = query.trim().toLowerCase();
-  return transaction<{ entries: Entry[]; more: boolean }>('readonly', (store, done) => {
-    const entries: Entry[] = [];
-    const cursor = store.index('captured').openCursor(null, 'prev');
-    let offset = 0;
-    cursor.onsuccess = () => {
-      const row = cursor.result;
-      if (!row) return done({ entries, more: false });
-      const item = row.value as SavedClip;
-      const entry = matchingEntry(item, term);
-      if (entry && offset++ >= start) {
-        if (entries.length === clipPageSize) return done({ entries, more: true });
-        entries.push(entry);
-      }
-      row.continue();
+  const entries: Entry[] = [];
+  do {
+    signal?.throwIfAborted();
+    const range = after && IDBKeyRange.upperBound(after, true);
+    after = await transaction<ClipCursor | undefined>('clips', 'readonly', (store, done) => {
+      const cursor = store.index('timeline').openCursor(range, 'prev');
+      let examined = 0;
+      cursor.onsuccess = () => {
+        const row = cursor.result;
+        if (!row || signal?.aborted) return done(undefined);
+        const item: SavedClip = row.value;
+        const entry = matchingEntry(item, term, filters);
+        if (entry) entries.push(entry);
+        if (entries.length > clipPageSize) return done(undefined);
+        if (++examined === 64) return done([item.captured, item.id]);
+        row.continue();
+      };
+    });
+  } while (after);
+  return clipPage(entries);
+}
+
+export function listSets(after?: string) {
+  return transaction<{ sets: ResearchSet[]; more: boolean }>('sets', 'readonly', (store, done) => {
+    const request = store.getAll(after ? IDBKeyRange.lowerBound(after, true) : undefined, setPageSize + 1);
+    request.onsuccess = () =>
+      done({ sets: request.result.slice(0, setPageSize), more: request.result.length > setPageSize });
+  });
+}
+
+function validSelection(ids: string[]) {
+  return ids.length > 0 && ids.length <= setLimit && new Set(ids).size === ids.length;
+}
+
+export function researchSet(name: string, ids: string[]): ResearchSet {
+  const label = name.trim();
+  if (!label || label.length > 80) throw Error('Use a set name up to 80 characters long.');
+  if (!validSelection(ids)) throw Error('Choose 1 to ' + setLimit + ' different clips.');
+  return { key: label.normalize().toLowerCase(), name: label, revision: crypto.randomUUID(), ids };
+}
+
+export function setConflict(previous: ResearchSet | undefined, current: ResearchSet | undefined) {
+  if (!previous && current) return 'This name is already in use. Choose another name.';
+  if (previous?.revision !== current?.revision) return 'This set changed. Save a new set or reopen the latest one.';
+}
+
+type SetChange = { save: ResearchSet; previous?: ResearchSet } | { remove: ResearchSet };
+
+export function writeSet(change: SetChange) {
+  const previous = 'remove' in change ? change.remove : change.previous;
+  const key = 'remove' in change ? change.remove.key : change.save.key;
+  return transaction<void>('sets', 'readwrite', (store, done, fail) => {
+    const request = store.get(key);
+    request.onsuccess = () => {
+      const error = setConflict(previous, request.result);
+      if (error) return fail(error);
+      if ('remove' in change) store.delete(key);
+      else store.put(change.save);
+      done();
     };
   });
 }

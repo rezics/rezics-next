@@ -125,6 +125,7 @@ export const LinkAndReopen: Story = {
     await userEvent.click(canvas.getByRole('button', { name: 'Look up' }));
     await userEvent.click(await canvas.findByRole('button', { name: /Link Tides · Game/ }));
     await userEvent.click(canvas.getByRole('button', { name: 'Save on device' }));
+    await userEvent.click(await canvas.findByRole('button', { name: 'Save another copy' }));
     await userEvent.click(await canvas.findByRole('button', { name: 'Saved clips' }));
     const search = await canvas.findByRole('searchbox', { name: 'Search saved clips' });
     await userEvent.type(search, 'Breakwater Studio');
