@@ -192,3 +192,28 @@ export const LowerGauge: Story = { render: () => stationVisit('record-lower') };
 export const MissingPassage: Story = { render: () => stationVisit('record-east') };
 // A fragment carried over from the original publication must not target the corrected paper.
 export const ChangedSelection: Story = { render: () => stationVisit('record-lower', true) };
+
+// The selected analysis is still readable. The next publication is missing or fails on the second check.
+function assignedReading(prepare: typeof reader.prepare) {
+  const locale = getLocale();
+  const position = readingHash(
+    0,
+    {
+      locale,
+      documentId: analysis.documentId,
+      revisionId: analysis.revisionId,
+      citation: { publicationId: analysis.publicationId, sha256: analysis.sha256 },
+    },
+    'printing-credit',
+  );
+  return (
+    <PageStory
+      visitor="Signed Out"
+      path={shared([analysis, researchReports[1]!, researchReports[0]!]) + '#' + position}
+      prepareFixture={prepare}
+    />
+  );
+}
+
+export const MissingNextNote: Story = { render: () => assignedReading(withdrawn.prepare) };
+export const InterruptedOrder: Story = { render: () => assignedReading(interrupted.prepare) };

@@ -2,13 +2,17 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Link2, Search } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { CopyLink } from '../../media/copy-link';
+import { reviewNotebookPassage } from './publications';
+import type { Source } from '../research/evidence';
 import { m } from '../../paraglide/messages.js';
 import { CataloguePageNavigation } from '../../search/catalogue-page-navigation';
 import type { blockCitationOptions } from '../block-citation-options';
 import { KnowledgeCitation } from '../page';
 import { PassagePreview } from '../passage-preview';
-import { knowledgeCitationHref, type KnowledgePublicDocument } from '../public-read';
+import { knowledgeCitationHref, type KnowledgePublicDocument, type KnowledgeReadRequest } from '../public-read';
 import { knowledgeControl } from '../workspace';
 
 type Passages = ReturnType<typeof blockCitationOptions>;
@@ -114,7 +118,9 @@ export function PassageNavigation({
   locale,
   selected,
   block,
-  preview,
+  order,
+  index,
+  onRetire,
   collect,
   jump,
 }: {
@@ -122,22 +128,30 @@ export function PassageNavigation({
   locale: string;
   selected: number;
   block: string | undefined;
-  preview: boolean;
+  order: readonly { request: KnowledgeReadRequest }[] | null;
+  index: number;
+  onRetire: (source: Source) => void;
   collect: () => Passages;
   jump: (id: string) => void;
 }) {
   const opener = useRef<HTMLElement | null>(null);
   const pending = useRef<string | null>(null);
+  const [withOrder, setWithOrder] = useState(false);
   const [open, setOpen] = useState(false);
   const [dialog, setDialog] = useState<{ choices: Passages; citation: boolean } | null>(null);
   function show(trigger: HTMLElement, citation: boolean) {
     // Read visible blocks before the dialog makes the document inert.
     opener.current = trigger;
     pending.current = null;
+    setWithOrder(false);
     setDialog({ choices: collect(), citation });
     setOpen(true);
   }
   const item = dialog?.citation ? dialog.choices.find((item) => item.id === block) : undefined;
+  const neighbor =
+    item && dialog && dialog.choices.some((other) => other.id !== item.id && other.label === item.label)
+      ? dialog.choices[item.heading || !selected ? selected + 1 : selected - 1]
+      : null;
   return (
     <>
       <Button
@@ -172,14 +186,42 @@ export function PassageNavigation({
           if (id) jump(id);
         }}
         title={item ? m.knowledge_series_passage({ position: selected + 1 }) : m.knowledge_block_citation_choose()}
-        description={item && !preview ? m.knowledge_series_bookmark() : <bdi>{note.title}</bdi>}
+        description={<bdi>{note.title}</bdi>}
         closeLabel={m.editor_workbench_close()}
         finalFocus={() => opener.current ?? false}
       >
         {item ? (
           <div className="min-w-0 space-y-4 [&_a]:min-h-11">
-            <PassagePreview text={item.text} />
-            <KnowledgeCitation block href={knowledgeCitationHref(locale, note, item.id)} />
+            <div className="space-y-1">
+              {neighbor && (
+                <p className="text-sm text-muted-foreground">
+                  <bdi>{neighbor.label}</bdi>
+                </p>
+              )}
+              <PassagePreview text={item.text} />
+            </div>
+            {!withOrder && (
+              <>
+                <p className="text-sm text-muted-foreground">{m.knowledge_series_note_only()}</p>
+                <KnowledgeCitation block href={knowledgeCitationHref(locale, note, item.id)} />
+              </>
+            )}
+            {order && (
+              <div className="space-y-3 border-t border-border pt-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className={knowledgeControl}
+                  aria-expanded={withOrder}
+                  onClick={() => setWithOrder(!withOrder)}
+                >
+                  {withOrder ? m.knowledge_series_single() : m.knowledge_series_include()}
+                </Button>
+                {open && withOrder && (
+                  <ReviewOrder order={order} index={index} note={note} block={item.id} onRetire={onRetire} />
+                )}
+              </div>
+            )}
           </div>
         ) : dialog ? (
           <PassageList
@@ -192,6 +234,89 @@ export function PassageNavigation({
           />
         ) : null}
       </ResponsiveDialog>
+    </>
+  );
+}
+
+function ReviewOrder({
+  order,
+  index,
+  note,
+  block,
+  onRetire,
+}: {
+  order: readonly { request: KnowledgeReadRequest }[];
+  index: number;
+  note: KnowledgePublicDocument;
+  block: string;
+  onRetire: (source: Source) => void;
+}) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState<Awaited<ReturnType<typeof reviewNotebookPassage>> | null>(null);
+  useLayoutEffect(() => {
+    let active = true;
+    queueMicrotask(async () => {
+      if (!active) return;
+      const next = await reviewNotebookPassage(
+        order.map((entry) => entry.request),
+        index,
+        note,
+        block,
+        () => active,
+      );
+      if (!active) return;
+      if (next?.state === 'retired') onRetire(next.source);
+      else setResult(next);
+    });
+    return () => {
+      active = false;
+    };
+  }, [attempt, order, index, note, block, onRetire]);
+
+  if (result === null) return <p role="status">{m.knowledge_publication_preview_loading()}</p>;
+  if (result?.state !== 'review') return <p role="alert">{m.research_broken()}</p>;
+  const peers = result.rows.map((row) => row.request.revisionId!);
+  return (
+    <>
+      <p className="text-sm leading-relaxed" role="status">
+        {m.knowledge_series_scope({ current: index + 1, count: order.length })}
+      </p>
+      <ol className="space-y-1 text-sm">
+        {result.rows.map(({ summary, request, failure }, position) => (
+          <li
+            key={request.documentId}
+            aria-current={position === index ? 'location' : undefined}
+            className="flex items-baseline gap-2 rounded-md px-2 py-1.5 aria-current:bg-accent aria-current:font-semibold"
+          >
+            <span className="shrink-0 tabular-nums">{position + 1}.</span>
+            {summary ? (
+              <span className="min-w-0 [overflow-wrap:anywhere]">
+                <bdi>{summary.title}</bdi>{' '}
+                <bdi dir="ltr" className="font-mono text-xs text-muted-foreground">
+                  {shortenIdentifier(request.revisionId!, peers)}
+                </bdi>
+              </span>
+            ) : (
+              <span>{failure === 'missing' ? m.knowledge_series_missing() : m.knowledge_unavailable()}</span>
+            )}
+          </li>
+        ))}
+      </ol>
+      {result.href ? (
+        <CopyLink key={result.href} href={result.href} label={m.knowledge_series_copy_position()} />
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          className={knowledgeControl}
+          onClick={() => {
+            setResult(null);
+            setAttempt(attempt + 1);
+          }}
+        >
+          {m.content_edition_retry()}
+        </Button>
+      )}
     </>
   );
 }

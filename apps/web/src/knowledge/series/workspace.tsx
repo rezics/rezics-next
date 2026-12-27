@@ -85,8 +85,15 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
   const selected = mode === 'read' ? readingPosition(hash, notes) : preview;
   const reading = mounted ? (selected?.index ?? null) : null;
   const returning = useRef<number | null>(null);
+  // Adjacent navigation can revisit a passage within this reading. Contents starts a fresh visit.
+  const stops = useRef(new Map<number, string>());
 
   function navigate(index: number | null, block?: string) {
+    if (mode === 'read' && index !== null && reading !== null && index !== reading) {
+      if (selected?.block) stops.current.set(reading, selected.block);
+      else stops.current.delete(reading);
+      block = stops.current.get(index);
+    }
     // A review belongs to the working order. Its address may still describe the original selection.
     if (mode === 'review') setPreview(index === null ? null : { index, ...(block ? { block } : {}) });
     else
@@ -138,6 +145,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
       setNotes((rows) => rows.map(address));
       return;
     }
+    stops.current.clear();
     const position = returning.current;
     returning.current = null;
     document.addEventListener('visibilitychange', onVisibility);
@@ -242,7 +250,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
         request={notes[reading]!.request}
         index={reading}
         block={selected?.block}
-        preview={mode === 'review'}
+        order={mode === 'read' ? initial : null}
         count={notes.length}
         navigate={navigate}
       />
@@ -259,6 +267,7 @@ function SeriesVisit({ search }: { search: SeriesSearch }) {
           {editing ? m.knowledge_series_intro() : m.knowledge_series_reader()}
         </p>
       </header>
+      {mounted && mode === 'read' && hash && !selected && <p role="status">{m.knowledge_series_position_changed()}</p>}
       {notice && <p role="alert">{notice}</p>}
       {busy && <p role="status">{m.knowledge_publication_preview_loading()}</p>}
       <ol className="divide-y divide-border border-y border-border empty:hidden" aria-busy={busy}>

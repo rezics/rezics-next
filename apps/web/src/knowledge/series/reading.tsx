@@ -53,14 +53,14 @@ export function SeriesReading({
   index,
   count,
   block,
-  preview,
+  order,
   navigate,
 }: {
   request: KnowledgeReadRequest;
   index: number;
   count: number;
   block: string | undefined;
-  preview: boolean;
+  order: readonly { request: KnowledgeReadRequest }[] | null;
   navigate: (index: number | null, block?: string) => void;
 }) {
   const [read, setRead] = useState<Source | null>(null);
@@ -189,7 +189,12 @@ export function SeriesReading({
             key={block}
             note={note}
             locale={request.locale}
-            preview={preview}
+            order={order}
+            index={index}
+            onRetire={(source) => {
+              if (source.document) retry();
+              else setRead(source);
+            }}
             selected={selected ?? -1}
             block={block}
             collect={() => (panel.current ? blockCitationOptions(panel.current, note) : [])}

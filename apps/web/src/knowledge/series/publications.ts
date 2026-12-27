@@ -1,7 +1,13 @@
 import { documentTextOutsideSpoilers } from '@rezics/document';
 import { passageLabel } from '../../passage-label';
 import { comparePublicText } from '../public-comparison';
-import { knowledgePublicDisclosure, sameKnowledgeRequest, type KnowledgeReadRequest } from '../public-read';
+import { readingHash, readingPosition, seriesHref } from './address';
+import {
+  knowledgePublicDisclosure,
+  sameKnowledgeRequest,
+  type KnowledgePublicDocument,
+  type KnowledgeReadRequest,
+} from '../public-read';
 import { checkSource, exactSource, type Source } from '../research/evidence';
 
 type Selection = { request: KnowledgeReadRequest; expected?: string };
@@ -74,3 +80,45 @@ export async function inspectPair(entry: Entry, proposal: KnowledgeReadRequest, 
 }
 
 export type PublicationPair = NonNullable<Awaited<ReturnType<typeof inspectPair>>>;
+
+// The reader must already have selected a visible block. Check other notes one at a time,
+// then recheck the displayed publication in case its disclosure changed during review.
+export async function reviewNotebookPassage(
+  requests: readonly KnowledgeReadRequest[],
+  index: number,
+  displayed: KnowledgePublicDocument,
+  block: string,
+  active: () => boolean,
+) {
+  const request = requests[index];
+  if (!request || !block || block.length > 256) return;
+  const path = seriesHref(request.locale, requests);
+  if (!path) return;
+  const hash = readingHash(index, request, block);
+  if (
+    readingPosition(
+      hash,
+      requests.map((request) => ({ request })),
+    )?.block !== block
+  )
+    return;
+  const rows: Note[] = [];
+  for (const [position, other] of requests.entries()) {
+    if (!active()) return;
+    if (position !== index) rows[position] = await readNote({ request: other });
+  }
+  if (!active()) return;
+  const source = await inspect({ request });
+  if (!active()) return;
+  if (
+    !source.document ||
+    JSON.stringify(disclosure(source)) !== JSON.stringify(disclosure({ request, document: displayed, comment: '' }))
+  )
+    return { state: 'retired', source } as const;
+  rows[index] = summarize({ request }, source);
+  return {
+    state: 'review',
+    rows,
+    href: rows.every((row) => row.summary) ? path + '#' + hash : null,
+  } as const;
+}
