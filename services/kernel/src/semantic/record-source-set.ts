@@ -1,4 +1,5 @@
 import { IndirectSubjectBirth, subjectBirthInstall } from '../command/subject-birth.ts';
+import { isPostgresServerError } from '../database/bounded-read-lifetime.ts';
 import { nativeSourceQuery } from '../database/native-source-query.ts';
 import { jsonParameter } from '../database/json.ts';
 import type { Pool } from 'pg';
@@ -243,7 +244,8 @@ export async function writeInitialSubjectLabelBody(
   if (input.route !== routeOf(input.subject) || partitionOf(input.route) !== state.locator.partition)
     throw new TypeError('Semantic term source is outside the native command home');
   const time = { effectiveAt: authoritativeTimeValue(commandTime(tx)!), evidence: 'known' as const };
-  const row = await initializeLabelBody.run(tx, {
+  const install = subjectBirthInstall(tx);
+  const parameters = {
     route: input.route,
     subject_id: input.subject,
     transaction_id: state.locator.transactionId,
@@ -254,16 +256,35 @@ export async function writeInitialSubjectLabelBody(
     body: jsonParameter(input.body),
     digest: input.digest,
     effective_at: time.effectiveAt,
+    ordered: install !== undefined,
     members: jsonParameter([
       termMember({ kind: 'terms', subjectId: input.subject, revision: 1, field: 'labels', language: input.language }),
     ]),
-  });
-  const outcome = row?.outcome as InitialLabelOutcome | undefined;
-  if (outcome?.stage === 'done') {
-    state.seal = 'scoped-history';
-    state.documents.clear();
-  }
-  return { outcome, time };
+  };
+  const write = async () => {
+    const row = install
+      ? await nativeSourceQuery(tx, initializeLabelBody, parameters, { name: 'semantic_initial_label_v1' })
+      : await initializeLabelBody.run(tx, parameters);
+    const outcome = row?.outcome as InitialLabelOutcome | undefined;
+    if (outcome?.stage === 'done') {
+      state.seal = 'scoped-history';
+      state.documents.clear();
+    }
+    return { outcome, time };
+  };
+  if (!install) return write();
+  state.seal = 'closing';
+  install.operations.factsAndComponents = async () => {
+    try {
+      const { outcome } = await write();
+      if (outcome?.stage !== 'done') throw new TypeError('Incomplete ordered label publication');
+    } catch (cause) {
+      if (isPostgresServerError(cause) && cause.code === 'PBR02')
+        throw new IndirectSubjectBirth('Initial label requires the Page owner', { cause });
+      throw cause;
+    }
+  };
+  return null;
 }
 
 export type InitialBookBody = Readonly<{

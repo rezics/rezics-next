@@ -67,6 +67,27 @@ backoff of up to 100 ms with no attempt-count cap. Fence waits and extra constan
 partition polls remain charged. The default deadline and executor behavior do not
 change.
 
+For a fresh mounted Book on an idle home, count driver submissions and sequential waits separately.
+Assume a warm base release, unmetered native pipeline, current actor with complete empty inverse,
+Global authority, no terminal mapping, mounted Rating and the [ordered writer](../../command/docs/execution.md).
+Rate and release cost two submissions in two waits. Add [time and actor preparation](../../access/subject-birth-admission.ts)
+and [Global authorization](../../access/resource-authorization.ts) in two waits,
+then three submissions together for the home probe, BEGIN and lock transfer.
+Receipt lookup with guarded allocation and enrollment take two submissions together.
+
+* A single English label takes eight more submissions in one wait. They refresh the timeout,
+  install grants and identity, write the Fact and Page together, guard History accounts, fence the
+  event and receipt, record positioned History and force deferred constraints.
+* An English label with a same-home keyword and word count takes ten in that wait. It separates
+  Facts from Page and includes native canonical coverage. A qualifying foreign name can add one holder.
+
+Each pays a separate COMMIT. Inside the writer slot this totals 16 or 18 submissions plus Access,
+eight waits and three pool checkouts with the retained native account session. Before the slot,
+bearer authentication adds one submission, wait and checkout. The release and clock batches include
+three additional SQL instructions. Triggers and server execution still count. A retained Page can
+consume the entire label submission budget with ROLLBACK in place of COMMIT before a fresh ordinary
+attempt. Charge waits inside the slot, retries, cleanup and handoff to occupancy. These counts imply no latency bound.
+
 A fresh Book writes one [erasure index entry](cost-erasure.md#distinct-origins-in-the-erasure-source-directory)
 each for Subject and revision. Combining the former two entries per table adds one four-byte integer
 to each retained key and removes a two-field key per table. A label also avoids one statement retention

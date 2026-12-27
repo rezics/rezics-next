@@ -23,6 +23,21 @@ import { matchesTarget } from './targets.ts';
 import insertSubject from './create-subject.sql';
 import readTypes from './read-item-types.sql';
 
+export function initialSubjectLabel(facts: readonly Fact[]) {
+  const label = facts[0];
+  if (
+    facts.length === 1 &&
+    label?.kind === 'label' &&
+    label.operation === 'assert' &&
+    label.property === null &&
+    label.statement_id === null &&
+    label.language &&
+    typeof label.body === 'string'
+  )
+    return { language: label.language, slot: label.slot_id, sequence: label.log_seq, body: label.body };
+  return undefined;
+}
+
 export function simpleBookFacts(facts: readonly Fact[], selection: DefinitionReleaseSelection) {
   return (
     facts.length <= 256 &&
@@ -139,7 +154,9 @@ export function planBookBirth(
     releaseDigest: selection.digest,
   });
   const facts = plan?.facts ?? itemFacts(target.id, item, type, selection.release);
-  if (!simpleBookFacts(facts, selection) || facts.some((fact) => fact.property === 'wdt:P155')) return;
+  if (facts.length === 1 && facts[0]?.kind === 'label') {
+    if (ids.length || initialSubjectLabel(facts)?.language !== 'en') return;
+  } else if (!simpleBookFacts(facts, selection) || facts.some((fact) => fact.property === 'wdt:P155')) return;
   const choices = Object.keys(selection.release.types);
   const valid = Object.fromEntries(
     ids.map((id) => {
