@@ -281,7 +281,11 @@ export const CreditsAndReviewActions: Story = {
     const formatCount = new Intl.NumberFormat(getLocale());
     await waitFor(() => expect(marks).toHaveTextContent(`${formatCount.format(7)} / ${formatCount.format(10)}`));
     const profile = rows[0]!.querySelector<HTMLElement>('[data-slot="community-native-author"]')!;
-    await expect(within(profile).getByRole('link', { name: atlasShowcaseReviewer.displayName })).toBeVisible();
+    const reviewer = within(profile).getByRole('link');
+    await expect(reviewer).toHaveAccessibleName(expect.stringContaining(atlasShowcaseReviewer.displayName));
+    await expect(reviewer).toHaveAccessibleName(
+      expect.stringContaining(m.subject_review_profile_reviews({ count: '494' })),
+    );
     profile.scrollIntoView({ block: 'center' });
     await expect(
       await within(profile).findByRole('button', {
