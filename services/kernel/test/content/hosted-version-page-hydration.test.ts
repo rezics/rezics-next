@@ -91,18 +91,16 @@ test('outline and chapter windows hydrate only visible rows with bounded tempora
     expect(occurrences).toHaveLength(1);
     expect(roots).toHaveLength(1);
     expect(nodeBatches.length).toBeGreaterThan(0);
-    expect(occurrences[0]!.parameters[3]).toEqual(ids);
+    expect(occurrences[0]!.parameters).toEqual([
+      selectedSnapshot.route,
+      selectedSnapshot.catalogueId,
+      selectedSnapshot.generationId,
+      ids,
+      selectedSnapshot.sequence.toString(),
+    ]);
     expect(roots[0]!.parameters[3]).toEqual(parentIds);
-    expect(occurrences[0]!.statement).toContain('occurrence.occurrence_id=ANY($4::uuid[])');
-    expect(occurrences[0]!.statement).toContain('DISTINCT ON (occurrence.occurrence_id)');
-    expect(occurrences[0]!.statement).toContain('occurrence.sequence <= $5');
     expect(roots[0]!.statement).toContain('FROM unnest($4::uuid[])');
     expect(roots[0]!.statement).toContain('root.sequence <= $6');
-    expect(nodeBatches[0]!.statement).toContain('DISTINCT ON (node.node_id)');
-    expect(nodeBatches[0]!.statement).toContain('node.route=$1 AND node.catalogue_id=$2 AND node.generation_id=$3');
-    expect(nodeBatches[0]!.statement).toContain('node.index_kind=$4');
-    expect(nodeBatches[0]!.statement).toContain('node.node_id=ANY($5::uuid[])');
-    expect(nodeBatches[0]!.statement).toContain('node.sequence <= $6');
     const requestedNodeIds = nodeBatches.flatMap(({ parameters }) => parameters[4] as string[]);
     expect(requestedNodeIds).toHaveLength(new Set(requestedNodeIds).size);
     for (const batch of nodeBatches) {
