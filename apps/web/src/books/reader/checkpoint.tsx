@@ -404,7 +404,20 @@ export function HostedBookCheckpoint({
         destination = { kind: 'relative', cue };
       }
     }
-    const identity = [destination?.kind === 'relative' && destination.cue, version, languageLabel]
+    const entry =
+      catalogue !== page.address.publication.id &&
+      value?.state === 'saved' &&
+      value.resume.availability === 'available' &&
+      value.resume.position !== undefined &&
+      m.literary_edition_chapters_entry({ number: value.resume.position + 1 }, options);
+    const replacingCatalogue =
+      value?.state === 'saved' && value.address.catalogueId !== catalogue && catalogue === page.address.publication.id;
+    const identity = [
+      entry,
+      destination?.kind === 'relative' && destination.cue,
+      replacingCatalogue ? page.publicationTitle : version,
+      languageLabel,
+    ]
       .filter(Boolean)
       .join(' · ');
     return {

@@ -126,7 +126,7 @@ export function mapHostedBookOccurrence(
   selected: BookSelection | null,
   languagePreference?: BookLanguagePreference,
 ): BookOccurrence {
-  const base = { occurrenceId: row.occurrenceId, parentOccurrenceId: row.parentId };
+  const base = { occurrenceId: row.occurrenceId, parentOccurrenceId: row.parentId, position: row.position };
   if (row.availability === 'unavailable') return { ...base, kind: 'unavailable', title: '' };
   if (row.kind === 'part')
     return {
