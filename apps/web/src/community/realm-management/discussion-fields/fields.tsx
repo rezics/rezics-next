@@ -3,15 +3,13 @@ import { Trash2Icon, TriangleAlertIcon } from 'lucide-react';
 import { ChoiceField } from '@rezics/ui/choice-field';
 import { ListRow } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
-import { Input } from '@rezics/ui/shadcn/input';
-import { Label } from '@rezics/ui/shadcn/label';
 import { m } from '../../../paraglide/messages.js';
 import type { CommunityVisitApplication } from '../../contract/visit';
-import { OptionEditor, OptionSummary, Toggle, optionNames, optionProblem, ruleOptions } from './options';
+import { OptionEditor, OptionSummary, PolicyInput, Toggle, optionNames, optionProblem, ruleOptions } from './options';
 import {
   fieldIssue,
-  nameForSave,
   optionIssue,
+  policyText,
   put,
   reliesOnSubjects,
   removedOptions,
@@ -183,8 +181,8 @@ export function FieldEditor({
   const others = ruleOptions(field, all, names);
   const total = count(all);
   const approval = field.source === 'approval';
-  const name = nameForSave(field.name);
-  const duplicate = fields.some((other) => other.id !== field.id && other.name === name);
+  const name = policyText(field.name, 'name');
+  const duplicate = fields.some((other) => other.id !== field.id && other.name === name.value);
   const change = (next: Partial<Field>) => update({ ...editing, field: { ...field, ...next } });
 
   if (option) {
@@ -213,19 +211,12 @@ export function FieldEditor({
       className="grid min-w-0 gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        if (name && !duplicate && field.options.length) finish({ ...field, name });
+        if (name.valid && !duplicate && field.options.length) finish({ ...field, name: name.value });
       }}
     >
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="grid content-start gap-1.5">
-          <Label htmlFor={input}>{m.rfm_name()}</Label>
-          <Input
-            required
-            id={input}
-            value={field.name}
-            maxLength={80}
-            onChange={(event) => change({ name: event.target.value })}
-          />
+          <PolicyInput label={m.rfm_name()} text={name} onChange={(name) => change({ name })} />
           {duplicate && (
             <p role="alert" className="text-sm text-destructive">
               {m.rfm_duplicate()}
@@ -325,7 +316,7 @@ export function FieldEditor({
         ))}
       </ul>
       <div className="flex flex-wrap gap-2">
-        <Button type="submit" className="ui-control" disabled={!name || duplicate || !field.options.length}>
+        <Button type="submit" className="ui-control" disabled={!name.valid || duplicate || !field.options.length}>
           {m.rfm_done()}
         </Button>
         <Button type="button" variant="outline" className="ui-control" onClick={() => finish()}>
@@ -374,7 +365,13 @@ export function PolicyReview({ before, fields, subjects }: { before: Field[]; fi
             <ul className="grid gap-x-4 gap-y-2 pt-1 sm:grid-cols-2">
               {field.options.map((value) => (
                 <li key={value.id}>
-                  <OptionSummary field={field} value={value} names={names} other={others} />
+                  <OptionSummary
+                    field={field}
+                    value={value}
+                    names={names}
+                    other={others}
+                    reviewFrom={previous ?? null}
+                  />
                 </li>
               ))}
             </ul>

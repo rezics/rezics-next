@@ -1,5 +1,6 @@
 import type { EntityPickerSubject } from '@rezics/ui/entity-picker';
 import { m } from '../../../paraglide/messages.js';
+import { validPolicyText } from '../../realm-community/discussion-policy-schema';
 import type { Command, Policy } from './transport';
 
 export type Field = Command['fields'][number];
@@ -47,9 +48,12 @@ export function availableSubjects(policy: Policy): Subject[] {
   }));
 }
 
-export function nameForSave(name: string) {
-  const clean = name.trim().normalize('NFC');
-  return clean.length <= 80 && !/[\p{Cc}\p{Zl}\p{Zp}]/u.test(clean) ? clean : '';
+export function policyText(raw: string, kind: 'name' | 'description') {
+  const required = kind === 'name';
+  const maximum = required ? 80 : 64;
+  const value = raw.trim().normalize('NFC');
+  const valid = value ? validPolicyText(value, maximum) : !required;
+  return { raw, required, value, maximum, valid };
 }
 
 // Policy is bounded to 64 options. Follow only this field, even on an incomplete draft.

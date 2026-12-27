@@ -17,8 +17,19 @@ const base: DiscussionFieldsInput['fields'] = [
     required: true,
     maximum: 1,
     options: [
-      { id: id(4), label: 'Reading notes', managerOnly: false },
-      { id: id(5), label: 'Translation notes', managerOnly: false, parentId: id(4) },
+      {
+        id: id(4),
+        label: 'Reading notes',
+        description: 'Share a passage or question about this book.',
+        managerOnly: false,
+      },
+      {
+        id: id(5),
+        label: 'Translation notes',
+        description: 'Compare wording in two translations.',
+        managerOnly: false,
+        parentId: id(4),
+      },
       { id: id(6), label: 'Announcements', managerOnly: true },
     ],
   },
@@ -39,7 +50,12 @@ const base: DiscussionFieldsInput['fields'] = [
     source: 'approval',
     required: false,
     maximum: 1,
-    options: editions.map((item, index) => ({ id: id(11 + index), managerOnly: true, subjectId: item.id })),
+    options: editions.map((item, index) => ({
+      id: id(11 + index),
+      managerOnly: true,
+      subjectId: item.id,
+      description: index === 0 ? 'French and English on facing pages.' : 'Full English text first.',
+    })),
   },
 ];
 
@@ -54,7 +70,10 @@ export function prepareDiscussionFields(scenario: Scenario) {
     section.options[0] = { id: id(4), subjectId: editions[0]!.id, managerOnly: false };
     section.options.push({ id: id(13), label: 'Editorial updates', parentId: id(6), managerOnly: false });
   }
-  if (scenario === 'missing') fields[2]!.options.push({ id: id(13), managerOnly: true });
+  if (scenario === 'missing') {
+    fields[2]!.options.push({ id: id(13), managerOnly: true });
+    fields[2]!.options[0]!.parentId = id(13);
+  }
   if (scenario === 'full')
     fields.push({
       id: id(14),

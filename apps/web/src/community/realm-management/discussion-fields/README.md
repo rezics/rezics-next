@@ -20,12 +20,21 @@ Returning to public restores the policy and any decisions that still apply.
 3. For **Manager approval**, add only exact Subjects. A manager can approve a reference on a
    published discussion whose opening post links that Subject. Editing the opening ends approval.
    Setting up the field leaves existing discussions unchanged.
-4. Choose **Done** after each option and field. Check **Review changes**, then **Confirm and save**.
+4. Add a **Public description** when writers need help choosing. For example, “Book club” can say
+   “Plan the next meeting” while “Comparing editions” says “Discuss differences between translations.”
+   The description belongs to this Realm’s option. You can edit or clear it on a local label or
+   exact Subject without replacing the option or losing its assignments and approvals.
+5. Choose **Done** after each option and field. Check **Review changes**, then **Confirm and save**.
+   Review shows the new public text and marks descriptions that will be removed.
    Removing a saved field or option retires its existing decisions. Adding it again starts fresh.
    To replace a saved Subject or change a saved field’s source, remove the old entry and add a new one.
 
 A Realm can have up to eight fields and 64 options in total. Each field needs at least one option.
-Names and local labels can be up to 80 characters. One discussion can use up to 32 choices.
+One discussion can use up to 32 choices.
+
+Use one line of plain text for each name, local label or description. Names and labels can have
+up to 80 characters. Descriptions can have up to 64. The editor trims surrounding whitespace and
+counts Unicode code points after NFC normalization. Leaving the description blank removes it.
 
 ## Control who can change a choice
 
@@ -41,6 +50,8 @@ edit the named option to remove a condition or raise the limit before reviewing 
 
 If removing an option leaves a broken parent or condition, edit each affected choice before saving.
 An unavailable Subject keeps a removable slot. Reload to check access or explicitly remove it.
+Descriptions stay hidden along an unavailable path. If a child still has its own valid label or
+Subject, remove or change its parent to review its description again.
 Review distinguishes editions with the same name and shows the choices being removed.
 
 If a writer has no available choice in a required field, restore access to the Subject, provide
