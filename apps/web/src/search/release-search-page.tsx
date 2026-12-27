@@ -165,7 +165,7 @@ export function ReleaseSearchPage({
                     group={group}
                     locale={locale}
                     {...(parsed ? { parsed } : {})}
-                    restartHref={restartHref}
+                    firstResultsHref={restartHref}
                   />
                 </Fragment>
               );

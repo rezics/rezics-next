@@ -1043,7 +1043,8 @@ test.each([false, true])('mixed-role work windows keep independent progress (rev
     expect(work(firstWork).textContent).not.toContain('First edition');
     expect(work(secondWork).textContent).not.toContain('Second edition');
     expect(continueButton(firstWork)).toBeNull();
-    expect(work(firstWork).textContent).toContain(m.release_search_terminal({}, { locale: 'en' }));
+    expect(work(firstWork).textContent).toContain(m.release_search_child_terminal({}, { locale: 'en' }));
+    expect(work(firstWork).textContent).not.toContain(m.release_search_terminal({}, { locale: 'en' }));
     expect(window.document.activeElement).toBe(work(firstWork).querySelector('details'));
     expect(work(firstWork).querySelector('a')?.getAttribute('href')).toContain(firstLater);
   } finally {
@@ -1080,7 +1081,7 @@ test('current release visits retire pending windows and bound cursor progress wi
   };
   let reader = makeReader();
   const parsed = parseReleaseSearch(
-    { subtype: releaseType, language: 'ja, en', gte: '2024-02', threshold: '1' },
+    { subtype: releaseType, language: 'ja, en', gte: '2024-02', threshold: '1', cursor: 'later-group' },
     bundledRelease,
     'en',
   );
@@ -1234,8 +1235,10 @@ test('current release visits retire pending windows and bound cursor progress wi
     expect(button()).toBeNull();
     expect(group().textContent).toContain(m.release_search_child_window({ count: 0 }, { locale: 'ja' }));
     expect(group().textContent).toContain(m.release_search_child_restart_needed({}, { locale: 'ja' }));
-    expect(group().textContent).not.toContain(m.release_search_terminal({}, { locale: 'ja' }));
-    expect(group().querySelector('a')!.getAttribute('href')).not.toContain('cursor=');
+    expect(group().textContent).not.toContain(m.release_search_child_terminal({}, { locale: 'ja' }));
+    const firstResults = group().querySelector('a')!;
+    expect(firstResults.textContent).toBe(m.release_search_child_first({}, { locale: 'ja' }));
+    expect(firstResults.getAttribute('href')).toBe(releaseSearchHref('ja', parsed.form));
 
     currentPage = { ...currentPage, as_of: '2026-11-06T00:00:00Z' };
     await render();

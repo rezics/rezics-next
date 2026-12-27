@@ -359837,6 +359837,12 @@
                   {
                     "additionalProperties": false,
                     "properties": {
+                      "bookPreviewDay": {
+                        "description": "Books preview for a UTC day since 1970-01-01. Use only the Book type, one language, descriptions and up to 20 slots. Omit sort and repeat the same day with the cursor.",
+                        "maximum": 100000000,
+                        "minimum": 0,
+                        "type": "integer"
+                      },
                       "cursor": {
                         "maxLength": 4864,
                         "type": "string"

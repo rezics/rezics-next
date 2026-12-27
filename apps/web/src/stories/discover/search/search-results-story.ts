@@ -16,7 +16,11 @@ export function searchStoryResults(canvasElement: HTMLElement) {
 export async function openStoryFilters(canvasElement: HTMLElement) {
   const page = await searchStoryResults(canvasElement);
   const desktop = window.matchMedia('(min-width: 1024px)').matches;
-  const trigger = await within(page).findByRole('button', { name: new RegExp(`^${m.search_filters()}`) });
+  const trigger = await waitFor(() => {
+    const control = page.querySelector<HTMLButtonElement>('#search-filter-entry');
+    expect(control).toBeVisible();
+    return control!;
+  });
   if (trigger.getAttribute('aria-expanded') !== 'true') await userEvent.click(trigger);
   const form = await waitFor(() => {
     const editor = desktop

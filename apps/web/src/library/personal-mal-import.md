@@ -55,10 +55,13 @@ reservations, expiry, authorization and cancellation remain authoritative; see t
 
 Confirmation follows the reviewed target and the saved field selection for each row. A pending or unreadable catalogue
 title leaves the exact target link and an inspectable identifier. Original privacy, creation and update values remain
-visible before the source checks, including absent, unknown and unsupported fields. The source disclosure keeps the
-record, review version, label reasons and unchanged score details. Returning to review preserves an unchecked status
-and lets the owner select it again. Results also separate
-the overall row outcome, whether status was applied, the score receipt and any later current-vote reading. A state result
+visible before the source checks, including absent, unknown and unsupported fields. For a row with a selected
+status and target, an unsupported source field means the entire
+[private observation](../../../../docs/library/entry-provenance.md) will be skipped. The selected status can
+still apply. Source privacy never sets Library visibility.
+The source disclosure keeps the record, review version, label reasons and unchanged score details.
+Returning to review preserves an unchecked status and lets the owner select it again. Results also separate the
+overall row outcome, whether status was applied, the score receipt and any later current-vote reading. A state result
 does not imply a score result. Exact supplied native reasons (including `atomic_guard_unavailable`) remain visible.
 Unavailable or stale score review can return to the existing deliberate fresh-review path by choosing the score again
 and saving a new review. Changing target clears the score choice and exact vote readback; native units and replacement

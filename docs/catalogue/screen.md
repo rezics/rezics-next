@@ -15,10 +15,13 @@ subject uses that grain's released fields and Library pin; Bangumi episode famil
 series page. A Screen work reader can still browse already-admitted TVSeason and Episode members from the released
 work-parts relation; this does not create an episode family or imply personal completion.
 
-TVSeries and TVSeason episode browsing uses only the released inverse `schema:isPartOf` link window. It preserves the
-native response order and displays `schema:position` only when that exact membership assertion discloses the admitted
-string qualifier. It never derives a number or episode kind from a title, position or array offset; extra episode facts
-open the exact Episode or Season page. If the assertion projection is withheld, its title, link and evidence stay hidden.
+TVSeries and TVSeason episode browsing uses only the released inverse `schema:isPartOf` link window.
+Overview and Season Contents preserve the native order and show a position beside the title only when that exact
+membership discloses one admitted, nonblank `schema:position` string. Keep special labels such as `SP 1` literal.
+Leave missing or ambiguous positions unnumbered on every page. Never infer a season position from the title,
+row, page offset or series number, or infer the episode kind from any of these clues or the position itself.
+Extra episode facts open the exact Episode or Season page.
+If the assertion projection is withheld, its title, link and evidence stay hidden.
 
 Anime Movies, TVSeries, TVSeason, Episode and `rezics:AnimeRelease` publications remain separate Subject
 identities; only TVSeries and TVSeason browse episodes through the released inverse `schema:isPartOf` window.

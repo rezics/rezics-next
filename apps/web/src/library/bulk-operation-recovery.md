@@ -79,15 +79,18 @@ expired evidence retains its expired meaning. Applied outcomes and counts alone 
 
 An authorized removal report links to its Undo reader. That link sends no restore. The last admitted window
 stays visible during movement and transient read failure, with new restore preparation disabled until a successful
-read. Denial and expiry clear native evidence. Independently captured attempts retain their own authority and
-retry lifetime. A visible receipt loses its Undo action at its original deadline, even on an idle page.
+read. A denied or expired read clears native evidence. Independently captured attempts retain their own
+authority and retry lifetime.
 
 Lead each row with its authorized title when available, its native position and the latest restore result.
 Count only confirmed restores on this page during the mounted visit. Show how many new requests the reader can
-make only after a successful read with restore access and a credential. Keep the operation's results deadline
-separate from each available item's Undo deadline. Original counts, removal evidence and past deadlines remain
-in history. A missing receipt cannot authorize a restore. A failed preparation asks for a fresh read.
-Retrying an uncertain command never extends its deadline.
+make only after a successful read with restore access and a credential. Starting an Undo here requires both
+readable results (`resultsExpireAt`) and a live item receipt (`restoreUntil`). Show the earlier cutoff beside
+the action. At that instant remove the action and update the count on the retained page, even when idle.
+Check both dates before preparation and again before the first send. The operation's execution deadline
+does not affect Undo. Keep the exact item deadline on the command and in the original removal history.
+A missing receipt cannot authorize a restore. A failed preparation asks for a fresh read when still in time.
+An uncertain command remains retryable after results expire. Retrying never extends its deadline.
 
 The single-entry document can lack a title and deadline. After an expired or stale reply, offer the current
 Library and preserve a distinct validated return address. A removal conflict can supply the current entry

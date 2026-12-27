@@ -7,6 +7,7 @@ import { projectSubjectGallery } from '../src/features/catalogue/subject-gallery
 import {
   fileStream,
   fileWindow,
+  pairedRelease,
   releaseFileScope,
   technicalFacts,
 } from '../src/features/catalogue/software-releases/file-model';
@@ -14,6 +15,7 @@ import {
   projectSoftwareFacts,
   projectSoftwareReleaseHistory,
   readSoftwareCurrentRelease,
+  releaseOfSoftware,
 } from '../src/features/catalogue/software-releases/model';
 import { defaultReader } from '../src/subject/reader';
 import { subjectBody } from '../src/features/pages/subject-read';
@@ -151,6 +153,22 @@ test('a store keeps its market slots and each release association keeps its own 
   } finally {
     restore();
   }
+});
+
+test('a release in the comparison must still belong to the exact application through the chosen statement', () => {
+  const app = softwareShowcasePage(fieldnotes);
+  const application = releaseFileScope(app, subjectBody(app), defaultReader, 'application')!;
+  const page = softwareShowcasePage(fieldnotesCurrent);
+  const membership = subjectBody(page)!.subject.statements[releaseOfSoftware]![0]!.id;
+  const choice = { id: fieldnotesCurrent.id, membership };
+  const input = { application, choice, locale: 'en' };
+  expect(pairedRelease(page, input)?.scope.id).toBe(choice.id);
+  expect(pairedRelease(page, { ...input, choice: { ...choice, membership: fieldnotesFile.id } })).toBeUndefined();
+  expect(pairedRelease(page, { ...input, application: { ...application, id: paperClock.id } })).toBeUndefined();
+  expect(pairedRelease(page, { ...input, realm: fieldnotes.id })).toBeUndefined();
+  expect(
+    pairedRelease(page, { ...input, application: { ...application, requestedReader: fieldnotes.id } }),
+  ).toBeUndefined();
 });
 
 test('plain Global file comparison binds each native read without a top-level Context selection', () => {
