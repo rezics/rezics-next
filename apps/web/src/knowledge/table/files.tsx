@@ -1,9 +1,11 @@
 import { useRef, useState } from 'react';
-import { Download, FolderOpen } from 'lucide-react';
+import { Download, FolderOpen, FileSpreadsheet } from 'lucide-react';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { downloadLocalBlob } from '../../shell/local-download';
+import { getLocale } from '../../paraglide/runtime.js';
+import { csvCopy } from './csv-copy';
 import { m } from '../../paraglide/messages.js';
 import { knowledgeControl } from '../workspace';
 import { fileLimit, readTable, writeTable, type ResearchTable } from './records';
@@ -15,12 +17,14 @@ type Review =
   | { kind: 'download'; json: string; partial: boolean };
 
 export function TableFiles({
+  csv,
   copy,
   table,
   dirty,
   replace,
   confirm,
 }: {
+  csv: (() => void) | undefined;
   copy: TableCopy;
   table: ResearchTable;
   dirty: boolean;
@@ -85,6 +89,12 @@ export function TableFiles({
         <FolderOpen aria-hidden />
         {copy.open}
       </Button>
+      {csv && (
+        <Button className={knowledgeControl} variant="outline" disabled={reading} data-action="csv" onClick={csv}>
+          <FileSpreadsheet aria-hidden />
+          {csvCopy[getLocale()].action}
+        </Button>
+      )}
       {(populated || dirty) && (
         <Button
           className={knowledgeControl}
