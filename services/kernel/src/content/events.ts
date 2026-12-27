@@ -140,6 +140,18 @@ export function CONTENT_EVENTS() {
           },
           { additionalProperties: false },
         ),
+        'com.rezics.content.discussion.link.changed.v1': Type.Object(
+          {
+            realmId: UUID,
+            actorId: UUID,
+            sourceId: UUID,
+            targetId: UUID,
+            linkId: UUID,
+            duplicate: Type.Boolean(),
+            linked: Type.Boolean(),
+          },
+          { additionalProperties: false },
+        ),
         'com.rezics.content.discussion.fields.changed.v1': Type.Object(
           { realmId: UUID, actorId: UUID, revision: Type.Integer({ minimum: 1 }) },
           { additionalProperties: false },

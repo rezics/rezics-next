@@ -323,7 +323,7 @@ test('private Realm controls require the exact operation, its full scope set and
   await grant(account, `gate:${discussion}`);
   const oneGrant = await markers(
     ['realm:read', readDiscussion, readBooks],
-    ['realm.discussion_subjects', 'realm.discussion_classifications', 'realm.discussion_search'],
+    ['realm.discussion_subjects', 'realm.discussion_classifications', 'realm.discussion_links', 'realm.discussion_search'],
   );
   expect(oneGrant).toContain(discussion);
   expect(oneGrant).not.toContain(books);
@@ -335,7 +335,10 @@ test('private Realm controls require the exact operation, its full scope set and
   await markers(['realm:read']);
   await markers(['realm:read', readBooks], ['realm.book_labels']);
   await markers(['realm:read', 'thread:classify'], ['realm.discussion_classifications_set']);
-  await markers(['realm:read', 'realm:manage'], ['realm.discussion_fields_set', 'realm.decide_book_label']);
+  await markers(
+    ['realm:read', 'realm:manage'],
+    ['realm.discussion_fields_set', 'realm.discussion_links_set', 'realm.decide_book_label'],
+  );
 });
 
 test('An open Library advertises only the exact control operations covered by each credential', async () => {

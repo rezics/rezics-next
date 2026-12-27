@@ -138,9 +138,9 @@ requires `realm:read` and the listed scope.
 
 | Operation marker | Additional scope |
 | --- | --- |
-| `realm.discussion_subjects`, `realm.discussion_classifications`, `realm.discussion_search` | `realm:read_discussion_classifications` |
+| `realm.discussion_subjects`, `realm.discussion_classifications`, `realm.discussion_links`, `realm.discussion_search` | `realm:read_discussion_classifications` |
 | `realm.discussion_classifications_set` | `thread:classify` |
-| `realm.discussion_fields_set`, `realm.decide_book_label` | `realm:manage` |
+| `realm.discussion_fields_set`, `realm.discussion_links_set`, `realm.decide_book_label` | `realm:manage` |
 | `realm.book_labels` | `realm:read_book_labels` |
 
 Use each marker independently. A management scope alone cannot supply a private directory read.
