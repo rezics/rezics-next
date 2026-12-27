@@ -1,5 +1,8 @@
 import { afterAll, afterEach, beforeEach, expect, spyOn, test } from 'bun:test';
 import { act, StrictMode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { viewerExposureLifetime, viewerExposureQuery } from '../src/kernel/viewer-exposure';
+import { sessionQueryKey } from '../src/reader/lifetime';
 import { createRoot, type Root } from 'react-dom/client';
 import { m } from '../src/paraglide/messages.js';
 import { setLocale } from '../src/paraglide/runtime.js';
@@ -57,9 +60,24 @@ const baseline: Omit<BoardWatchControlProps, 'native'> = {
 
 let host: HTMLDivElement;
 let root: Root;
+let client: QueryClient;
+let release: () => void;
+
+function admission(allowed: boolean) {
+  const reader = viewerExposureLifetime(client).getSnapshot();
+  if (reader.state !== 'signed-in') throw new Error('Missing signed-in reader');
+  client.setQueryData(viewerExposureQuery(reader.observation).queryKey, {
+    subject: reader.observation.subject,
+    admitted: allowed ? ['realm.discussion_classifications'] : [],
+  });
+}
 
 function render(props: BoardWatchControlProps, strict = false) {
-  const control = <BoardWatchControl {...props} />;
+  const control = (
+    <QueryClientProvider client={client}>
+      <BoardWatchControl {...props} />
+    </QueryClientProvider>
+  );
   act(() => root.render(strict ? <StrictMode>{control}</StrictMode> : control));
 }
 
@@ -87,6 +105,10 @@ async function click(label: string) {
 
 beforeEach(() => {
   setLocale('en', { reload: false });
+  client = new QueryClient();
+  client.setQueryData(sessionQueryKey, baseline.session);
+  release = viewerExposureLifetime(client).subscribe(() => {});
+  admission(true);
   host = document.createElement('div');
   document.body.append(host);
   root = createRoot(host);
@@ -94,6 +116,8 @@ beforeEach(() => {
 
 afterEach(async () => {
   await act(async () => root.unmount());
+  release();
+  client.clear();
   host.remove();
 });
 
@@ -197,6 +221,47 @@ test('add and remove one option independently, retaining exact retry operands an
   expect(button(m.board_watch_add_choice())).toBeUndefined();
   expect(button(m.board_watch_replace_choice())).toBeDefined();
   expect(button(m.board_watch_stop())).toBeDefined();
+});
+
+test('losing choice access while saving hides names and fences exact retry without dropping the original change', async () => {
+  const bugs = { choiceId: crypto.randomUUID(), fieldName: 'Topic', name: 'Bugs' };
+  const releases = { choiceId: crypto.randomUUID(), fieldName: 'Topic', name: 'Releases' };
+  const commands: BoardWatchCommand[] = [];
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => (finish = resolve));
+  const current = page(realm, true, 7);
+  const scope = { choices: [bugs, releases], policyRevision: 4, incomplete: false };
+  const native: BoardWatchNative = {
+    async read() {
+      return { kind: 'current', page: { ...current, viewer: { ...current.viewer, scope } } };
+    },
+    async set(command) {
+      commands.push(command);
+      await pending;
+      return commands.length === 2 ? { kind: 'refused', reason: 'access-lost' } : { kind: 'unknown' };
+    },
+  };
+  render({ ...baseline, native });
+  await settle();
+  await click(m.board_watch_remove_choice({ field: bugs.fieldName, name: bugs.name }));
+  act(() => admission(false));
+  expect(host.innerHTML).not.toContain(bugs.name);
+  expect(host.innerHTML).not.toContain(releases.name);
+  expect(host.innerHTML).not.toContain(releases.choiceId);
+  await act(async () => finish());
+  expect(button(m.board_watch_retry_exact())?.disabled).toBe(true);
+  await click(m.board_watch_check_again());
+  expect(host.textContent).toContain(m.board_watch_choice_unavailable());
+  expect(button(m.board_watch_start())).toBeUndefined();
+  act(() => admission(true));
+  await settle();
+  await click(m.board_watch_retry_exact());
+  expect(button(m.board_watch_retry_exact())?.disabled).toBe(true);
+  await click(m.board_watch_check_again());
+  await click(m.board_watch_retry_exact());
+  expect(commands).toHaveLength(3);
+  expect(commands[1]).toBe(commands[0]);
+  expect(commands[2]).toBe(commands[0]);
 });
 
 test('realm discussion watch uses the admitted revision and separates the original acknowledgement from current state', async () => {
