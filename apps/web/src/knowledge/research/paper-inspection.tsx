@@ -5,7 +5,7 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { m } from '../../paraglide/messages.js';
 import { PassagePreview } from '../passage-preview';
-import { type KnowledgePublicDocument, type KnowledgeReadRequest } from '../public-read';
+import type { KnowledgePublicDocument, KnowledgeReadRequest } from '../public-read';
 import { knowledgeActionLink, knowledgeControl } from '../workspace';
 import { checkSource, duplicate, exactSource, passages, sourceHref, type Source } from './evidence';
 import { researchTarget } from './draft';
@@ -28,8 +28,10 @@ function Candidate({
 }) {
   const choices = useMemo(() => passages(document), [document]);
   const requested = initial.citation?.blockId;
-  const matched = !requested || choices.some((p) => p.id === requested);
-  const [block, setBlock] = useState(matched || !current ? requested : undefined);
+  // A verified link can target non-text material. Only carry the block across
+  // to another revision when that revision has a visible text choice for it.
+  const unmatched = requested && initial.revisionId !== document.revisionId && !choices.some((p) => p.id === requested);
+  const [block, setBlock] = useState(unmatched ? undefined : requested);
   const request = exactSource(document, initial.locale, block);
   const preview = block
     ? choices.find((p) => p.id === block)?.text
@@ -39,7 +41,7 @@ function Candidate({
         .join(' … ');
   const included = duplicate(comparison, request);
   return (
-    <section className="min-w-0 space-y-3 border-t border-border pt-3 text-sm [overflow-wrap:anywhere]">
+    <section className="min-w-0 space-y-2 border-t border-border pt-3 text-sm [overflow-wrap:anywhere]">
       <header className="space-y-1">
         <p className="font-semibold">{current ? m.knowledge_live_kind() : m.knowledge_reference_exact()}</p>
         <h3 className="text-base font-medium">
@@ -58,18 +60,26 @@ function Candidate({
           <bdi>{document.licence}</bdi>
         </p>
       </header>
-      {!matched && current && <p>{m.research_version_missing()}</p>}
-      {choices.length > 0 && (!block || choices.some((p) => p.id === block)) ? (
+      {unmatched && <p>{m.knowledge_public_compare_no_text()}</p>}
+      {choices.length > 0 && (!requested || unmatched) ? (
         <SourcePassage choices={choices} blockId={block} onSelect={(id) => setBlock(id || undefined)} />
       ) : (
-        <p>{block ? <bdi>{block}</bdi> : m.knowledge_reference_whole()}</p>
+        <p className="text-muted-foreground">
+          {block ? (
+            <>
+              {m.knowledge_public_compare_passage()} · <bdi>{block}</bdi>
+            </>
+          ) : (
+            m.knowledge_reference_whole()
+          )}
+        </p>
       )}
       {preview ? <PassagePreview text={preview} /> : <p>{m.knowledge_backlinks_empty_preview()}</p>}
       {included ? (
         <p role="status">{m.research_duplicate()}</p>
       ) : (
         <Button type="button" className={knowledgeControl} onClick={() => add(sourceHref(request))}>
-          {m.research_add()}
+          {unmatched && !block ? m.research_version_add_whole() : m.research_add()}
           <span className="sr-only"> · {current ? m.knowledge_live_kind() : m.knowledge_reference_exact()}</span>
         </Button>
       )}
@@ -126,7 +136,7 @@ function Candidates({ request, ...selection }: Selection & { request: KnowledgeR
       </div>
     );
   const current = !live || !!(live.document && researchTarget(chosen.request, live.document));
-  const other = live?.document?.revisionId !== chosen.document.revisionId ? live?.document : undefined;
+  const other = live?.document && live.document.revisionId !== chosen.document.revisionId ? live.document : undefined;
   const peers = [...selection.comparison.map((s) => s.request.revisionId ?? ''), chosen.document.revisionId];
   if (other) peers.push(other.revisionId);
   return (
