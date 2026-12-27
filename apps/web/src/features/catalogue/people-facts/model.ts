@@ -43,7 +43,10 @@ export function admitFacts(reading: ProfileReading, ids: readonly string[]): Fac
 
 export function factAddress(reading: ProfileReading, statement: PersonStatement) {
   try {
+    const { selection } = reading;
+    if (selection && selection.id !== reading.public.subject.context) return;
     const address = valueRequest({
+      ...(selection?.population.kind === 'realm' ? { realm: selection.population.id } : {}),
       id: reading.public.subject.id,
       property: statement.property.id,
       statement: statement.id,
@@ -63,7 +66,14 @@ export const factFieldAnchor = (id: string) => `profile-fact-${encodeURIComponen
 
 /** A fresh selected assertion cannot leave the previous row's withdrawn target or document behind. */
 export function sameFactReading(reading: ProfileReading, statement: PersonStatement, page: ValuePage): boolean {
-  if (JSON.stringify(statement) !== JSON.stringify(page.statement)) return false;
+  const realm = reading.selection?.population.kind === 'realm' ? reading.selection.population.id : undefined;
+  if (
+    page.id !== reading.public.subject.id ||
+    page.context !== reading.public.subject.context ||
+    page.realm !== realm ||
+    JSON.stringify(statement) !== JSON.stringify(page.statement)
+  )
+    return false;
   for (const part of [
     statement,
     ...statement.qualifiers,
@@ -71,13 +81,17 @@ export function sameFactReading(reading: ProfileReading, statement: PersonStatem
   ]) {
     if (part.value.type !== 'value') continue;
     if (part.property.data_type === 'wikibase-item' && typeof part.value.content === 'string') {
-      if (
-        JSON.stringify(reading.public.related[part.value.content]) !== JSON.stringify(page.related[part.value.content])
-      )
+      const expected = reading.public.related[part.value.content];
+      const actual = page.related[part.value.content];
+      // Realm evidence projects only the selected target's labels.
+      if (JSON.stringify(realm ? expected?.labels : expected) !== JSON.stringify(realm ? actual?.labels : actual))
         return false;
     }
-    if (part.property.data_type === 'document' && JSON.stringify(reading.documents) !== JSON.stringify(page.documents))
-      return false;
+    if (part.property.data_type === 'document') {
+      const selected = (documents: unknown) =>
+        documents && typeof documents === 'object' ? Reflect.get(documents, statement.id) : undefined;
+      if (JSON.stringify(selected(reading.documents)) !== JSON.stringify(selected(page.documents))) return false;
+    }
   }
   return true;
 }

@@ -1127,6 +1127,23 @@ export function subjectVisitReturn(value: unknown, locale?: string): string | un
   return subjectVisitReturnAt(value, locale, false);
 }
 
+/** A correction can return through one public appearance. A Work return never selects a credit for editing. */
+export function characterAppearanceOrigin(value: unknown, character: string, locale: string, realm?: string) {
+  const accepted = subjectVisitReturn(value, locale);
+  if (!accepted) return;
+  const url = new URL(accepted, 'https://rezics.invalid');
+  const position = characterReturn(url.hash);
+  if (
+    position?.character !== character ||
+    position.voice ||
+    subjectDestination.exec(url.pathname)?.[2] !== 'characters' ||
+    url.pathname.split('/')[3] === character ||
+    (url.searchParams.get('realm') ?? undefined) !== realm
+  )
+    return;
+  return accepted;
+}
+
 /** The graph sender's returnTo operand is admitted only as its closed bounded public address. */
 export function subjectGraphVisitReturn(value: unknown, locale?: string): string | undefined {
   const accepted = subjectVisitReturn(value, locale);

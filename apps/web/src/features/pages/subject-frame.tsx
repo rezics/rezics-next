@@ -331,7 +331,13 @@ export function SubjectFrame({
               )}
               {frame.type === 'wd:Q95074' && (
                 <>
-                  <CharacterProfileEntry id={frame.id} label={title} locale={locale} />
+                  <CharacterProfileEntry
+                    id={frame.id}
+                    label={title}
+                    context={observedContext}
+                    via={returnTo}
+                    locale={locale}
+                  />
                   <CharacterRelationshipsEntry id={frame.id} label={title} locale={locale} />
                 </>
               )}

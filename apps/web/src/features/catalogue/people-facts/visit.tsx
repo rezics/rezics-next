@@ -83,7 +83,12 @@ function FactsReading({ reading, fields, children, inspectable }: FactsProps & {
     reader: null,
     spoiler: reading.reader?.spoilerLevel,
     suitability: reading.reader?.suitability,
-    descriptor: JSON.stringify([reading.public.subject.id, reading.public.subject.context, reading.locale]),
+    descriptor: JSON.stringify([
+      reading.public.subject.id,
+      reading.public.subject.context,
+      reading.selection,
+      reading.locale,
+    ]),
   });
   return (
     <FactVisit
@@ -191,7 +196,7 @@ function FactVisit({
           tabIndex={-1}
           aria-label={m.value_why({}, o)}
           data-slot="people-fact-visit"
-          className="min-w-0 space-y-4 border-t border-border pt-3 focus-visible:outline-2 focus-visible:outline-ring"
+          className="min-w-0 scroll-mt-24 space-y-4 border-t border-border pt-3 focus-visible:outline-2 focus-visible:outline-ring"
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               event.preventDefault();
@@ -211,7 +216,11 @@ function FactVisit({
             link={reading.link}
             onRead={(result) => {
               if (!current() || activeVisit.current !== visit) return;
-              if (result.kind === 'ready' && !sameFactReading(reading, visit.statement, result.page))
+              // A denied inspection alone does not withdraw the already disclosed profile fact.
+              if (
+                result.kind === 'missing' ||
+                (result.kind === 'ready' && !sameFactReading(reading, visit.statement, result.page))
+              )
                 setStale((old) => new Set([...old, visit.statement.id]));
             }}
           />

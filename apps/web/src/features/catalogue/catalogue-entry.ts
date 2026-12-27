@@ -1,7 +1,7 @@
 import { mangaPublicCorrectionHref, type MangaPublicOrigin } from './manga-public-visit';
 import { m } from '../../paraglide/messages.js';
 import { subjectHref } from '../../subject/subject-href';
-import { subjectVisitReturn } from '../pages/subject-visit-navigation';
+import { characterAppearanceOrigin, subjectVisitReturn } from '../pages/subject-visit-navigation';
 import { candidateContext } from './candidate-context';
 import { gameTypes } from './game-profile';
 import type { Release } from '@rezics/definitions';
@@ -235,6 +235,7 @@ export const catalogueEntries = {
     href: publicationEditorHref(address),
   }),
   character: ({
+    via,
     id,
     label,
     work,
@@ -247,12 +248,18 @@ export const catalogueEntries = {
     work?: string | undefined;
     context?: string | undefined;
     realm?: string | undefined;
+    via?: string | undefined;
   }): CatalogueEntry => {
     const search = new URLSearchParams({
       ...(work ? { work } : {}),
       ...(context ? { context } : {}),
       ...(realm ? { realm } : {}),
     });
+    const previous = id && characterAppearanceOrigin(via, id, locale, realm);
+    if (previous) {
+      search.set('via', previous);
+      if (!addressFits('?' + search)) search.delete('via');
+    }
     return {
       group: id ? 'edit' : 'create',
       label: m.character_title({}, options(locale)),
