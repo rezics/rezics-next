@@ -4,6 +4,7 @@ import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Input } from '@rezics/ui/shadcn/input';
+import { Textarea } from '@rezics/ui/shadcn/textarea';
 import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { audienceLabel, type RecordAudience } from '../../library/record-audience';
 import { m } from '../../paraglide/messages.js';
@@ -82,6 +83,8 @@ function Picker({
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
   const [failed, setFailed] = useState(false);
+  const [manual, setManual] = useState<{ text: string }>();
+  const output = useRef<HTMLTextAreaElement>(null);
   const pending = useRef<AbortController | null>(null);
   const list = useRef<HTMLDivElement>(null);
   const { source, previous } = visit;
@@ -93,6 +96,7 @@ function Picker({
   function begin() {
     pending.current?.abort();
     pending.current = new AbortController();
+    setManual(undefined);
     setBusy(true);
     setNotice('');
     setFailed(false);
@@ -160,7 +164,16 @@ function Picker({
     } else if (choices.length < copyLimit) setChoices([...choices, { source, item }]);
   }
 
-  async function download() {
+  useLayoutEffect(() => {
+    const field = output.current;
+    if (!manual || !field) return;
+    field.focus({ preventScroll: true });
+    field.select();
+    field.scrollTop = 0;
+    field.scrollIntoView({ block: 'nearest' });
+  }, [manual]);
+
+  async function transfer(action: 'select' | 'download') {
     if (busy || !choices.length || !current()) return;
     const signal = begin();
     try {
@@ -175,10 +188,19 @@ function Picker({
         return;
       }
       const text = choices.map(copyText).join('\n\n') + '\n';
-      downloadLocalBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), 'ratings-and-reviews.txt');
-      setNotice(m.library_export_check_downloads());
+      if (action === 'select') return setManual({ text });
+      try {
+        downloadLocalBlob(new Blob([text], { type: 'text/plain;charset=utf-8' }), 'ratings-and-reviews.txt');
+        setNotice(m.library_export_downloaded());
+      } catch {
+        setNotice(m.library_export_save_failed());
+      }
     } catch {
-      if (!signal.aborted && current()) setNotice(labels.failed);
+      if (!signal.aborted && current()) {
+        setPage(undefined);
+        setFailed(true);
+        setNotice(labels.failed);
+      }
     } finally {
       if (!signal.aborted && current()) setBusy(false);
     }
@@ -221,25 +243,39 @@ function Picker({
         </>
       )}
       <div ref={list} tabIndex={-1} className="max-h-[40dvh] min-h-12 overflow-y-auto overscroll-contain outline-none">
-        {preview ? (
-          <ol className="divide-y">
-            {choices.map((choice) => (
-              <li key={choice.item.key} className="space-y-1 py-3">
-                <p id={choice.item.key} dir="auto" className="whitespace-pre-wrap">
-                  {copyText(choice)}
-                </p>
-                <Button
-                  variant="outline"
-                  className={control}
-                  aria-describedby={choice.item.key}
-                  disabled={busy}
-                  onClick={() => toggle(choice.item)}
-                >
-                  {m.library_remove()}
-                </Button>
-              </li>
-            ))}
-          </ol>
+        {manual ? (
+          <Textarea
+            ref={output}
+            aria-label={labels.preview}
+            readOnly
+            autoComplete="off"
+            spellCheck={false}
+            dir="auto"
+            className="h-[32dvh] select-text field-sizing-fixed"
+            value={manual.text}
+          />
+        ) : preview ? (
+          !busy &&
+          !failed && (
+            <ol className="divide-y">
+              {choices.map((choice) => (
+                <li key={choice.item.key} className="space-y-1 py-3">
+                  <p id={choice.item.key} dir="auto" className="whitespace-pre-wrap">
+                    {copyText(choice)}
+                  </p>
+                  <Button
+                    variant="outline"
+                    className={control}
+                    aria-describedby={choice.item.key}
+                    disabled={busy}
+                    onClick={() => toggle(choice.item)}
+                  >
+                    {m.library_remove()}
+                  </Button>
+                </li>
+              ))}
+            </ol>
+          )
         ) : (
           <>
             {failed && (
@@ -302,6 +338,7 @@ function Picker({
           </>
         )}
       </div>
+      {manual && <p role="status">{m.library_report_manual()}</p>}
       {busy && <p role="status">{m.library_bangumi_label_loading()}</p>}
       {notice && <p role="status">{notice}</p>}
       {!preview && (
@@ -357,6 +394,11 @@ function Picker({
             variant="outline"
             disabled={busy}
             onClick={() => {
+              if (manual) {
+                setManual(undefined);
+                list.current?.focus();
+                return;
+              }
               changeStep('choose');
               setNotice('');
               if (!page) void move(visit);
@@ -366,19 +408,31 @@ function Picker({
           </Button>
         )}
         <span role="status">{m.library_collection_selection_count({ count: String(choices.length) })}</span>
-        <Button
-          className={control}
-          disabled={!choices.length || busy}
-          onClick={() => {
-            if (preview) void download();
-            else {
-              setNotice('');
-              changeStep('review');
-            }
-          }}
-        >
-          {preview ? m.cite_text() : labels.preview}
-        </Button>
+        <div className={preview ? 'flex flex-wrap items-center justify-end gap-2 max-sm:w-full' : 'contents'}>
+          {preview && (
+            <Button
+              variant="outline"
+              className={control}
+              disabled={!choices.length || busy}
+              onClick={() => void transfer('select')}
+            >
+              {m.notes_visitor_select()}
+            </Button>
+          )}
+          <Button
+            className={control}
+            disabled={!choices.length || busy}
+            onClick={() => {
+              if (preview) void transfer('download');
+              else {
+                setNotice('');
+                changeStep('review');
+              }
+            }}
+          >
+            {preview ? m.cite_text() : labels.preview}
+          </Button>
+        </div>
       </div>
     </div>
   );
