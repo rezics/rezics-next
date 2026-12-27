@@ -18,7 +18,9 @@ Look up a person or organization by exact handle. For an organization choose its
 This includes anyone who takes on that role later. Confirm the assignment, copy the link and
 send it to the editor. Each person signs in with their own account. The link grants no access.
 
-The editor chooses a marked pair, compares the proposed order and saves it to the draft. Use the
+The author and editor can compare the full Book ID shown under the heading with the ID in
+the handoff link. The order page does not disclose the Book title. Before saving a marked
+pair, check the Book ID and both proposed positions. The same ID appears on readback. Use the
 location numbers and placement identifiers to tell identical labels apart. Studio reads the two
 positions again before confirming the new order. If the author has reorganized that section,
 read the current outline and review the choice again. A lost response can be retried using the
