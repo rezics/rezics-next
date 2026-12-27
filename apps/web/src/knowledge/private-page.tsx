@@ -3,7 +3,7 @@ import { PasteConnectClips } from './connect-insert';
 import { ImportNotebookPage } from './notebook-page-import';
 import { InsertSavedMemo } from './memo-insert';
 import { useNotebookMemoReader, type NotebookMemoReader } from './memo-source';
-import { knowledgeEditorLabels } from './editor-labels';
+import { knowledgeEditorLabels, knowledgeSectionLabels } from './editor-labels';
 import { privateDocumentHref } from './private-knowledge';
 import { placementLabels } from './placement-labels';
 import { ResourceIdentifier } from '../resource-identifier';
@@ -2218,6 +2218,7 @@ function PrivateKnowledgeEditor({
           </>
         )}
         <DocumentDraftFields
+          personal={!access.collaborationRole}
           key={editorGeneration}
           ids={ids}
           locale={locale}
@@ -3114,6 +3115,7 @@ function PrivateKnowledgeEditor({
           {!readOnly && (
             <div hidden={preview}>
               <DocumentDraftFields
+                personal={!access.collaborationRole}
                 preview={preview}
                 previewArticle={previewArticle}
                 key={editorGeneration}
@@ -3304,6 +3306,7 @@ function PrivateKnowledgeEditor({
 }
 
 function DocumentDraftFields({
+  personal,
   referenceReturn,
   previewArticle,
   preview,
@@ -3322,6 +3325,7 @@ function DocumentDraftFields({
   uploadBinding = null,
   mediaSelection = null,
 }: {
+  personal: boolean;
   referenceReturn?: React.ReactNode;
   previewArticle?: React.RefObject<HTMLElement | null>;
   citation?: string | undefined;
@@ -3423,6 +3427,7 @@ function DocumentDraftFields({
       <div className="min-w-0 space-y-2">
         <RichTextEditor
           preset="knowledge"
+          {...(personal ? { outlineSections: knowledgeSectionLabels() } : {})}
           key={editorVersion}
           value={draft.body}
           {...(preview === undefined

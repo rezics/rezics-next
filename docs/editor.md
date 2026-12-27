@@ -177,6 +177,27 @@ Each finding jumps to the current heading by its stable block ID, including insi
 shows up to 256 findings in document order and reports the total when it exceeds that display bound. These
 advisories are available independently of saving and publication review.
 
+### Arrange sections in a personal note
+
+In the Web notebook editor, open **Outline and statistics → Arrange sections**.
+Choose a title to edit its heading, or use the adjacent move button. The parent, level,
+current block numbers and opening text distinguish repeated titles. A section starts at
+a document-level heading and ends before the next heading of equal or lesser depth.
+Nested lists, quotations and deeper sections travel intact. Choose an earlier peer to
+move before it or a later peer to move after it. Only peers with the same parent and
+level qualify. [Why a whole section?](research/product-visits/pagecraft.md)
+
+The quick outline stops at 256 headings. On demand the [section list](../packages/editor/src/components/editor-section-range.ts)
+walks the mounted draft once, tracking open levels. Search by heading or starting
+block number covers that full list and renders twenty results at a time. The scan and
+temporary text are bounded by the current document. No other page is read.
+
+Cancel returns to the selection. A move reuses the [block transaction](#move-a-passage-within-the-draft)
+and keeps the selection inside the moved section or maps it through the intervening
+changes. Narrow a selection that would be split. Reopen after a draft or selection
+change. One Undo restores the order. The note still needs saving. Collaborator visits
+and host-supplied inspection keep their existing tools.
+
 ### Move a passage within the draft
 
 In a private Knowledge document or a Studio chapter, put the caret in a paragraph or select across

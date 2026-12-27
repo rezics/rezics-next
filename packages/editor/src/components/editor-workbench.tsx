@@ -34,6 +34,7 @@ import {
   useEditorEmojiPicker,
   type EditorEmojiPickerOptions,
 } from './editor-emoji-picker.tsx';
+import { SectionTools, type SectionLabels } from './editor-sections.tsx';
 import { EditorOutline, type EditorOutlineWordTarget } from './editor-outline.tsx';
 import { BlockActions, blockActionNames } from './editor-block-actions.tsx';
 import { DomainTextControls } from './editor-domain-controls.tsx';
@@ -89,6 +90,7 @@ type Props = {
   onImage: () => void;
   onTable: () => void;
   inspection?: ReactNode;
+  outlineSections?: SectionLabels | undefined;
   outlineWordTarget?: EditorOutlineWordTarget | undefined;
   preset?: EditorPreset;
   onInvalidContent?: () => void;
@@ -129,6 +131,7 @@ export function EditorWorkbench({
   onImage,
   onTable,
   inspection,
+  outlineSections,
   outlineWordTarget,
   preset = 'writing',
   onInvalidContent,
@@ -591,6 +594,16 @@ export function EditorWorkbench({
             isCurrent={isCurrent}
             onClose={() => setOutlineOverride(false)}
             wordTarget={outlineWordTarget}
+            actions={
+              outlineSections && !readOnly ? (
+                <SectionTools
+                  editor={editor}
+                  isCurrent={isCurrent}
+                  labels={outlineSections}
+                  onFinish={() => setOutlineOverride(false)}
+                />
+              ) : null
+            }
           >
             {inspection}
           </EditorOutline>
