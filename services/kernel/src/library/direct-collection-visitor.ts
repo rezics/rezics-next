@@ -1,5 +1,6 @@
 import { preparePublicSubjectObservation, privateSubjectReader } from '../access/adapters/collection-reader.ts';
-import type { AuthoritativeTime } from '../command/command.ts';
+import { collectionBatchProfile } from '../access/collection-reader-cut.ts';
+import { authoritativeTimeValue, type AuthoritativeTime } from '../command/command.ts';
 import { nativeQueryValues } from '../database/native-source-query.ts';
 import { statementBytes } from '../database/statement-bytes.ts';
 import { routeOf } from '../route/route.ts';
@@ -8,11 +9,15 @@ import points from '../semantic/public-filter-identity-points.sql';
 import { accessRoot } from './access-port.ts';
 import { type CollectionSourceLedger, NativeCollectionWork } from './collection-native-work.ts';
 import { withCollectionReadConnection } from './collection-read-connection.ts';
-import { LIBRARY_SUBJECT_PAGE_LIMIT } from './contract/index.ts';
+import {
+  LIBRARY_SUBJECT_PAGE_LIMIT,
+  type OrderedCollectionReader,
+  type OrderedCollectionSource,
+} from './contract/index.ts';
 import { digest, readableSupport, unavailable, type Anchor, type Observation } from './direct-collection-proof.ts';
 import type { CollectionInput } from './direct-collection-read.ts';
 
-type Supports = Observation['supports'];
+type Pair = Readonly<{ original: string; terminal: string }>;
 type PublicReader = NonNullable<ReturnType<typeof preparePublicSubjectObservation>>;
 type PublicPoint = {
   route: number;
@@ -38,7 +43,7 @@ async function publicPacket(
   input: CollectionInput,
   ledger: CollectionSourceLedger,
   reader: PublicReader,
-  supports: Supports,
+  supports: readonly Pair[],
 ) {
   const ids = [...new Set(supports.flatMap(({ original, terminal }) => [original, terminal]))];
   const values = nativeQueryValues(points, {
@@ -73,7 +78,7 @@ async function publicPacket(
         for (const row of rows) {
           const { id, epoch, securityRevision, visibility, current_revision, currentRelease, redirect } = row;
           if (
-            !decisions.has(id) ||
+            typeof decisions.get(id) !== 'boolean' ||
             anchors.has(id) ||
             routeOf(id) !== row.route ||
             epoch == null ||
@@ -97,6 +102,66 @@ async function publicPacket(
   );
 }
 
+async function signedPacket(
+  input: CollectionInput,
+  ledger: CollectionSourceLedger,
+  at: AuthoritativeTime,
+  pairs: readonly Pair[],
+  ordered?: { reader: OrderedCollectionReader; source: OrderedCollectionSource },
+) {
+  const { actor, pool, deadline } = input;
+  if (actor.kind !== 'account') unavailable();
+  const access = accessRoot(input.access);
+  const work = new NativeCollectionWork(ledger.allowance(), deadline);
+  try {
+    const result = await observePrivateSubjectDisclosure(
+      { pool, actor, ownerId: actor.accountId, access, deadline, work, ...(ordered && { ordered }) },
+      pairs,
+      at,
+    );
+    if (result.status !== 'complete' || result.decisions.length !== pairs.length) unavailable();
+    return { basis: result.basis, allowed: result.decisions.map((decision) => decision.state === 'disclosed') };
+  } finally {
+    ledger.take(work.receipt());
+  }
+}
+
+/** Preserve the raw order, including duplicates and denials. Coverage checks
+ * the whole source independently, even when no grant survives this packet. */
+export async function observeVisitorPairs(
+  input: CollectionInput,
+  ledger: CollectionSourceLedger,
+  at: AuthoritativeTime,
+  pairs: readonly Pair[],
+  source: OrderedCollectionSource,
+  reader: OrderedCollectionReader,
+): Promise<readonly boolean[]> {
+  if (!Array.isArray(pairs) || pairs.length > LIBRARY_SUBJECT_PAGE_LIMIT) unavailable();
+  const { actor, pool, deadline } = input;
+  if (!Number.isFinite(deadline) || Date.now() >= deadline) unavailable();
+  if (actor.kind === 'account') {
+    // Even an empty signed vector must return the current viewer row.
+    return (await signedPacket(input, ledger, at, pairs, { source, reader })).allowed;
+  }
+  const access = accessRoot(input.access);
+  const check = () => {
+    const time = Date.parse(authoritativeTimeValue(at));
+    if (collectionBatchProfile(reader, source, access, actor, pool, time) !== null) unavailable();
+  };
+  check();
+  if (!pairs.length) return [];
+  const guest = preparePublicSubjectObservation(access, actor, deadline);
+  if (!guest) unavailable();
+  const snapshot: Pair[] = [];
+  for (const pair of pairs) {
+    if (!pair) unavailable();
+    snapshot.push({ original: pair.original, terminal: pair.terminal });
+  }
+  const packet = await publicPacket(input, ledger, guest, snapshot);
+  check();
+  return packet.allowed;
+}
+
 /** Only select a profile before enumeration. Once selected, incomplete proof never falls back.
  * The private Subject reader verifies the visiting account itself, independently of Collection custody. */
 export function visitorDisclosure(input: CollectionInput, emptyInverse: boolean) {
@@ -112,18 +177,7 @@ export function visitorDisclosure(input: CollectionInput, emptyInverse: boolean)
       const batch = supports.slice(offset, offset + LIBRARY_SUBJECT_PAGE_LIMIT);
       let packet;
       if (actor.kind === 'account') {
-        const work = new NativeCollectionWork(ledger.allowance(), deadline);
-        try {
-          const result = await observePrivateSubjectDisclosure(
-            { pool, actor, ownerId: actor.accountId, access, deadline, work },
-            batch,
-            at,
-          );
-          if (result.status !== 'complete' || result.decisions.length !== batch.length) unavailable();
-          packet = { basis: result.basis, allowed: result.decisions.map((d) => d.state === 'disclosed') };
-        } finally {
-          ledger.take(work.receipt());
-        }
+        packet = await signedPacket(input, ledger, at, batch);
       } else {
         const reader = offset === 0 ? guest : preparePublicSubjectObservation(access, actor, deadline);
         if (!reader) unavailable();

@@ -6,7 +6,8 @@ import {
   preparePublicSubjectObservation,
   type AnonymousSubjectReadObservation,
 } from '../../src/access/anonymous-subject-read.ts';
-import { readCollectionReaderCut } from '../../src/access/collection-reader-cut.ts';
+import { collectionBatchProfile, readCollectionReaderCut } from '../../src/access/collection-reader-cut.ts';
+import { withCompiledPermissionChecks } from '../../src/access/permission.ts';
 import { mintReadTime, releaseOperationalTime } from '../../src/command/command.ts';
 import { createPool } from '../../src/database/pool.ts';
 import { bindCommandHistoryEvidence } from '../../src/history/command-evidence.ts';
@@ -27,6 +28,36 @@ import { configureTestReceiptKeys, testReceiptKeys } from '../support/receipt-ke
 const pool = createPool(process.env.DATABASE_URL!);
 const action = 'subject:read';
 afterAll(() => pool.end());
+
+test('an empty Collection slice still needs the original guest, source and ordinary policy', async () => {
+  let now = -1;
+  const clock = () => new Date(now);
+  const access = admittedAccess({ actions: productionActions(), clock });
+  const guest = { kind: 'anonymous' } as const;
+  const source = {};
+  const context = {
+    pool,
+    source,
+    deadline: Date.now() + 10_000,
+    charge() {
+      throw new Error('Guest policy must not read account state');
+    },
+  };
+  const cut = await readCollectionReaderCut(access, guest, context, clock);
+  if (!cut) throw new Error('Guest policy unavailable');
+  const profile = () => collectionBatchProfile(cut, source, access, guest, pool, now);
+  expect(profile()).toBeNull();
+  expect(collectionBatchProfile(cut, {}, access, guest, pool, now)).toBeUndefined();
+  expect(collectionBatchProfile(cut, source, access, { ...guest }, pool, now)).toBeUndefined();
+  expect(collectionBatchProfile({ ...cut }, source, access, guest, pool, now)).toBeUndefined();
+  expect(await readCollectionReaderCut({ ...access }, guest, context, clock)).toBeNull();
+  withCompiledPermissionChecks(() => {
+    expect(cut.current()).toBe(false);
+    expect(profile()).toBeUndefined();
+  });
+  now = cut.validUntil;
+  expect(profile()).toBeUndefined();
+});
 
 test('a prepared Collection detects both denial transitions even without a write between turns', async () => {
   const route = 0x1250;
