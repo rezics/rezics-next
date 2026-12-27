@@ -92,9 +92,15 @@ kind. Keep exact MIME codes in [specifications](asset-result.tsx) and filters.
 
 Only a ready public Global search can offer **Inspect specs**. Expanding a model or sprite
 [reads one anonymous Subject](asset-result-inspection.ts) for that result. Keep the read
-separate from ranking, analysis and the Search cache. Retire it on close, selection or visit
-change. Keep the exact record link on failure or mismatch. Show only that record's current
-revision and unambiguous public quantities with their units and bounds. See the
+separate from ranking, analysis and the Search cache. Keep the record link on failure or
+mismatch. Use that read's revision and unambiguous public quantities with their units and
+bounds. Compare an exact triangle count, including zero, with the applied integer range in
+unit `1`. A later reading may fall outside those limits. Never calculate from stated bounds.
+
+Switching normally replaces the reading. **Keep for comparison** retains one inspected
+model while the reader opens another visible model on the same page. Show [both readings](asset-triangles.tsx)
+with their own links and revisions. Only explicit activation or retry issues a request.
+Clear the comparison when the panel closes or the page, query, reader or release changes. See the
 [model and sprite choices](../../../../docs/products/creation/assets.md#find-a-model-or-sprite-sheet)
 and [mounted examples](../stories/discover/search/creative-assets.stories.tsx).
 

@@ -1,3 +1,4 @@
+import type { FilterRange } from '@rezics/filter';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Box, ChevronDown, Grid2X2, Shapes } from 'lucide-react';
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from 'react';
@@ -7,6 +8,8 @@ import { readWithin } from '../kernel/read-deadline';
 import { m } from '../paraglide/messages.js';
 import { locales, type Locale } from '../paraglide/runtime.js';
 import type { AssetInspection, AssetInspectionAddress } from './asset-result-inspection';
+import { ModelTriangles, type ModelReading } from './asset-triangles';
+import type { DiscoveryPage } from './discovery';
 import type { ResultHit } from './results';
 
 export function assetIdentity(hit: ResultHit) {
@@ -44,21 +47,10 @@ export function AssetVisual({ kind, children }: { kind: AssetIdentity['kind']; c
   );
 }
 
-type Measurements = Exclude<AssetInspection, null | { status: 'changed' }>;
-function Specifications({ result, locale }: { result: Measurements; locale: Locale }) {
+type Sheet = Extract<AssetInspection, { status: 'sprite' }>;
+function SheetSpecifications({ result, locale }: { result: Sheet; locale: Locale }) {
   const options = { locale };
   const missing = <p>{m.asset_inspect_missing({}, options)}</p>;
-  if (result.status === 'model') {
-    if (!result.triangles) return missing;
-    return (
-      <>
-        <p className="text-foreground">
-          {m.asset_search_triangles({}, options)} · <strong className="tabular-nums">{result.triangles.text}</strong>
-        </p>
-        <p>{m.asset_search_triangle_basis({}, options)}</p>
-      </>
-    );
-  }
   const { width, height, columns, rows } = result;
   if (!width && !height && !columns && !rows) return missing;
   const cells = dividedSheet(
@@ -100,10 +92,16 @@ function Specifications({ result, locale }: { result: Measurements; locale: Loca
   );
 }
 
-type Selection = { key: string; result?: AssetInspection };
-export function useAssetInspection(release: string | undefined, checkpoint: string | undefined, language: string) {
+type Selection = { key: string; result?: AssetInspection; kept?: ModelReading | undefined };
+export function useAssetInspection(
+  release: string | undefined,
+  page: DiscoveryPage | undefined,
+  language: string,
+  range: FilterRange | undefined,
+) {
   const locale = locales.find((value) => value === language) ?? 'en';
   const panel = useId();
+  const rangeKey = JSON.stringify(range);
   const [selected, select] = useState<Selection>();
   const pending = useRef<AbortController | null>(null);
   const disclosure = useRef<HTMLDivElement>(null);
@@ -115,13 +113,13 @@ export function useAssetInspection(release: string | undefined, checkpoint: stri
   useLayoutEffect(() => {
     select(undefined);
     return () => pending.current?.abort();
-  }, [release, checkpoint, locale]);
+  }, [release, page, locale, rangeKey]);
 
-  async function open(key: string, data: AssetInspectionAddress) {
+  async function open(key: string, data: AssetInspectionAddress, kept?: ModelReading) {
     pending.current?.abort();
     const controller = new AbortController();
     pending.current = controller;
-    select({ key });
+    select({ key, kept });
     const result = await readWithin(
       async (signal) => {
         const { inspectAssetResult } = await import('./asset-result-inspection');
@@ -131,21 +129,44 @@ export function useAssetInspection(release: string | undefined, checkpoint: stri
       controller.signal,
       8000,
     ).catch(() => null);
-    if (!controller.signal.aborted) select({ key, result });
+    if (controller.signal.aborted) return;
+    // A failed request can be retried explicitly. A changed or missing measurement ends the comparison.
+    select({
+      key,
+      result,
+      kept: result === null || (result.status === 'model' && result.triangles) ? kept : undefined,
+    });
   }
 
-  if (!release) return;
-  return (row: string, asset: AssetIdentity, title: string, href: string) => {
+  if (!release || !page) return;
+  return (row: string, asset: AssetIdentity, title: string, href: string, subjects: readonly ResultHit[]) => {
     const { kind } = asset;
     if (kind !== 'model' && kind !== 'sprite') return null;
-    const key = JSON.stringify([row, asset, release, checkpoint, locale]);
+    const key = JSON.stringify([row, asset, release, page.as_of, locale, rangeKey]);
     const active = selected?.key === key;
     const result = active ? selected?.result : undefined;
+    const current =
+      result?.status === 'model' && result.triangles
+        ? {
+            key,
+            id: asset.id,
+            title,
+            href,
+            format: asset.format,
+            revision: result.revision,
+            triangles: result.triangles,
+          }
+        : undefined;
+    const kept = selected?.kept;
+    const previous = current && kept && kept.id !== asset.id ? kept : undefined;
+    const compare = current && subjects.some((hit) => hit.id !== asset.id && assetIdentity(hit)?.kind === 'model');
     const options = { locale };
     const label = m.asset_inspect_action({}, options);
     const load = () => {
       if (active) disclosure.current?.querySelector('button')?.focus({ preventScroll: true });
-      void open(key, { ...asset, kind, release, locale });
+      // Carry the chosen model to one other row, or through a retry of that row.
+      const carry = kept && kind === 'model' && kept.id !== asset.id && (active || kept.key === selected?.key);
+      void open(key, { ...asset, kind, release, locale }, carry ? kept : undefined);
     };
     const close = () => {
       pending.current?.abort();
@@ -178,17 +199,26 @@ export function useAssetInspection(release: string | undefined, checkpoint: stri
                 m.asset_inspect_unavailable({}, options)
               ) : result.status === 'changed' ? (
                 m.asset_inspect_changed({}, options)
+              ) : current ? (
+                <ModelTriangles current={current} previous={previous} range={range} locale={locale} />
+              ) : result.status === 'sprite' ? (
+                <SheetSpecifications result={result} locale={locale} />
               ) : (
-                <Specifications result={result} locale={locale} />
+                m.asset_inspect_missing({}, options)
               )}
+              {current && kept && !previous && <p>{m.asset_inspect_choose({}, options)}</p>}
             </div>
-            {result && result.status !== 'changed' && asset.format && assetFormatName(asset.format) && (
-              <p>
-                {m.asset_search_format({}, options)} · <bdi>{asset.format}</bdi>
-              </p>
-            )}
+            {result &&
+              result.status !== 'changed' &&
+              asset.format &&
+              (!previous || previous.format === asset.format) &&
+              assetFormatName(asset.format) && (
+                <p>
+                  {m.asset_search_format({}, options)} · <bdi>{asset.format}</bdi>
+                </p>
+              )}
             <div className="flex flex-wrap items-center gap-x-3">
-              {result && result.status !== 'changed' && (
+              {!previous && result && result.status !== 'changed' && (
                 <span>{m.asset_inspect_revision({ revision: result.revision }, options)}</span>
               )}
               {result === null && (
@@ -196,14 +226,27 @@ export function useAssetInspection(release: string | undefined, checkpoint: stri
                   {m.search_facet_retry({}, options)}
                 </Button>
               )}
-              <a
-                data-result-subject={asset.id}
-                href={href}
-                className="ui-touch-target inline-flex items-center font-medium text-destination underline underline-offset-4"
-              >
-                {m.asset_inspect_open({}, options)}
-                <span className="sr-only"> · {title}</span>
-              </a>
+              {!previous && (
+                <a
+                  data-result-subject={asset.id}
+                  href={href}
+                  className="ui-touch-target inline-flex items-center font-medium text-destination underline underline-offset-4"
+                >
+                  {m.asset_inspect_open({}, options)}
+                  <span className="sr-only"> · {title}</span>
+                </a>
+              )}
+              {result && compare && (
+                <Button
+                  type="button"
+                  variant="link"
+                  size="sm"
+                  className="ui-touch-target h-auto max-w-full px-0 whitespace-normal"
+                  onClick={() => select({ key, result, kept: kept ? undefined : current })}
+                >
+                  {kept ? m.asset_inspect_end({}, options) : m.asset_inspect_keep({}, options)}
+                </Button>
+              )}
             </div>
           </div>
         )}

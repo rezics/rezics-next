@@ -181,6 +181,73 @@ export const InspectModel: Story = {
   },
 };
 
+const modelLimits = (lte: string, gte?: string) =>
+  assetSearch +
+  'model&f.schema%3AencodingFormat=model%2Fgltf-binary&f.rezics%3AlicenseName=CC-BY-4.0&r.rezics%3AtriangleCount=' +
+  encodeURIComponent(JSON.stringify({ type: 'quantity', unit: '1', gte, lte }));
+
+export const AppliedModelLimit: Story = {
+  name: 'Check a GLB against the applied triangle limit',
+  render: () => browse(prepareInspection, modelLimits('35000')),
+};
+
+const earlier = 'Quayside lantern · 1.1';
+const later = 'Quayside lantern · 1.2';
+
+export const CompareModels: Story = {
+  name: 'Compare two records and remove the limit without changing the rows',
+  tags: ['!dev', 'interaction'],
+  render: () => browse(prepareInspection, modelLimits('46080')),
+  play: async ({ canvas, userEvent }) => {
+    const format = new Intl.NumberFormat(getLocale()).format;
+    const first = await canvas.findByRole('button', specs(earlier));
+    await expect(inspectionReads).toEqual([]);
+    await userEvent.click(first);
+    await canvas.findByText(m.asset_inspect_at_limit({ limit: format(46080) }));
+    await userEvent.click(canvas.getByRole('button', { name: m.asset_inspect_keep() }));
+    await expect(inspectionReads).toEqual([gameId(461)]);
+    await userEvent.click(canvas.getByRole('button', specs(later)));
+    await canvas.findByText(m.asset_inspect_below_max({ limit: format(46080), gap: format(16032) }));
+    await expect(canvas.getByText(format(46080))).toBeVisible();
+    await expect(canvas.getByText(format(30048))).toBeVisible();
+    await expect(canvas.getByRole('link', record(earlier)).getAttribute('href')).toContain(gameId(461));
+    await expect(canvas.getByRole('link', record(later)).getAttribute('href')).toContain(gameId(462));
+    await userEvent.click(canvas.getByRole('link', { name: (name) => name.includes(m.asset_search_triangles()) }));
+    await waitFor(() => expect(canvas.queryByText(format(30048))).toBeNull());
+    await expect(await canvas.findByRole('button', specs(earlier))).toHaveAttribute('aria-expanded', 'false');
+    await expect(canvas.getByRole('button', specs(later))).toHaveAttribute('aria-expanded', 'false');
+    await expect(canvas.queryByText(format(46080))).toBeNull();
+    await expect(inspectionReads).toEqual([gameId(461), gameId(462)]);
+  },
+};
+
+const prepareRevisions = () => prepareAssetSearch({ inspect: true, revisedModels: true });
+export const RevisedModelCounts: Story = {
+  name: 'Compare a bounded count with a corrected zero after retry',
+  tags: ['!dev', 'interaction'],
+  render: () => browse(prepareRevisions, modelLimits('46080', '30048')),
+  play: async ({ canvas, userEvent }) => {
+    const format = new Intl.NumberFormat(getLocale()).format;
+    const first = await canvas.findByRole('button', specs(earlier));
+    await userEvent.click(first);
+    await canvas.findByText(m.asset_inspect_missing());
+    await expect(canvas.queryByRole('button', { name: m.asset_inspect_keep() })).toBeNull();
+    await userEvent.click(first);
+    await userEvent.click(first);
+    await canvas.findByText('46080 (≥ +46080; ≤ +46080)');
+    await userEvent.click(canvas.getByRole('button', { name: m.asset_inspect_keep() }));
+    await expect(canvas.queryByText(m.asset_inspect_at_limit({ limit: format(46080) }), { exact: false })).toBeNull();
+    await userEvent.click(canvas.getByRole('button', specs(later)));
+    await canvas.findByText(m.asset_inspect_unavailable());
+    await expect(inspectionReads).toEqual([461, 461, 462].map(gameId));
+    await userEvent.click(canvas.getByRole('button', { name: m.search_facet_retry() }));
+    await canvas.findByText(m.asset_inspect_below_min({ gap: format(30048), limit: format(30048) }));
+    await expect(canvas.getByText(format(0), { selector: 'strong' })).toBeVisible();
+    for (const revision of [3, 4]) await expect(canvas.getByText(m.asset_inspect_revision({ revision }))).toBeVisible();
+    await expect(inspectionReads).toEqual([461, 461, 462, 462].map(gameId));
+  },
+};
+
 export const InspectSheet: Story = {
   name: 'Choose the 32 px grid from two moth sheets',
   render: () => browse(prepareInspection),

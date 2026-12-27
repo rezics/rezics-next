@@ -98,6 +98,7 @@ export function prepareAssetSearch({
   inspect = false,
   interrupted = false,
   partialSheet = false,
+  revisedModels = false,
 } = {}) {
   const ids = [400, 401, 414, 411, 424, 425];
   if (includeBeacon) ids.push(435, 437);
@@ -124,6 +125,24 @@ export function prepareAssetSearch({
             ? id
             : 'unexpected request',
         );
+        if (revisedModels) {
+          const firstRead = inspectionReads.filter((item) => item === id).length === 1;
+          if (id === gameId(462) && firstRead) return Response.json({}, { status: 503 });
+          const read = gameSubjectRead(id);
+          const property = 'rezics:triangleCount';
+          const point = { amount: '+46080', unit: '1' };
+          read.subject.revision = id === gameId(462) ? 4 : firstRead ? 2 : 3;
+          read.subject.statements = {
+            ...read.subject.statements,
+            [property]:
+              id === gameId(462)
+                ? [gameStatement(property, { amount: '+0', unit: '1' })]
+                : firstRead
+                  ? [gameStatement(property, point), gameStatement(property, point)]
+                  : [gameStatement(property, { ...point, lowerBound: point.amount, upperBound: point.amount })],
+          };
+          return Response.json(read);
+        }
         if (partialSheet) {
           const read = gameSubjectRead(id);
           read.subject.statements = {

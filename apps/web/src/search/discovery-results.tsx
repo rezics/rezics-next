@@ -1,3 +1,4 @@
+import type { FilterRange } from '@rezics/filter';
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { revealFocusedShelf } from './search-window/result-return';
 import { EmptyState } from '@rezics/ui/empty-state';
@@ -175,6 +176,7 @@ export function discoverySubjects(page: DiscoveryPage) {
 export function DiscoveryResults({
   analysis,
   assetRelease,
+  triangleRange,
   headingLevel = 3,
   state,
   locale,
@@ -190,6 +192,7 @@ export function DiscoveryResults({
 }: {
   analysis?: boolean;
   assetRelease?: string | undefined;
+  triangleRange?: FilterRange | undefined;
   headingLevel?: 2 | 3;
   librarySignedIn?: boolean | undefined;
   scopeType?: string | undefined;
@@ -205,7 +208,12 @@ export function DiscoveryResults({
   creditRoleLabels?: Readonly<Record<string, { label: string }>> | undefined;
 }) {
   const list = useRef<HTMLUListElement>(null);
-  const inspect = useAssetInspection(assetRelease, state.status === 'ready' ? state.page.as_of : undefined, locale);
+  const inspect = useAssetInspection(
+    assetRelease,
+    state.status === 'ready' ? state.page : undefined,
+    locale,
+    triangleRange,
+  );
   const viewer = state.status === 'ready' ? state.page.viewerFacts : undefined;
   useLayoutEffect(() => {
     if (viewer && list.current) revealFocusedShelf(list.current);
@@ -349,7 +357,9 @@ export function DiscoveryResults({
                 scopeType={scopeType}
                 entry={facts?.subjectId === hit.key.id ? facts.entry.state : undefined}
                 hit={subjectRow(hit)}
-                inspectAsset={inspect && ((asset, title, href) => inspect(discoveryKey(hit), asset, title, href))}
+                inspectAsset={
+                  inspect && ((asset, title, href) => inspect(discoveryKey(hit), asset, title, href, subjects))
+                }
                 locale={locale}
                 hitTypes={kinds}
                 yearProperties={yearProperties}

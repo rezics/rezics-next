@@ -442,6 +442,7 @@ export function SearchResultsRegion({
                   headingLevel={standalone ? 2 : 3}
                   analysis={analysis && !analyzeInOptions}
                   state={data.discovery}
+                  triangleRange={data.queryState?.ranges?.['rezics:triangleCount']}
                   assetRelease={
                     analysis &&
                     !fixedSearch &&

@@ -25,9 +25,16 @@ Entries recorded as `glTF` or `GLB` have their own choices.
   margins, turn it on and enter 32, 4 and 2. Check the 128 × 64 px sheet size before
   applying. Removing the grid filter also brings back other layouts such as 8 × 4.
 
-In public Global results, choose **Inspect specs** on one model or sheet at a time.
-For a 35,000 triangle limit, a version with 30,048 recorded triangles fits the recorded
-limit. One with 46,080 exceeds it. For a 4 × 2 grid, both sheets have eight cells.
+In public Global results, choose **Inspect specs** on a model or sheet. A model with
+30,048 recorded triangles is 4,952 below a 35,000 limit. A newer reading may fall outside
+your filters. A count with stated bounds shows those bounds without a calculated difference.
+
+Remove the limit to see a version with 46,080 triangles. When both models are visible,
+inspect one, choose **Keep for comparison**, then **Inspect specs** on the other.
+Each reading links to its own record and shows the revision you inspected.
+Closing the panel or changing the search clears the comparison.
+
+A sprite sheet with a 4 × 2 grid has eight cells.
 If evenly packed without gaps or margins, a 128 × 64 px sheet gives 32 × 32 px cells
 and a 192 × 96 px sheet gives 48 × 48 px cells. Animation frame counts are separate.
 
