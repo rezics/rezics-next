@@ -78,7 +78,8 @@ ordinary subject search. Never substitute a same-name match or infer manager app
 
 A confirmed link joins the ordinary ordered list of up to 128 unique opening Subjects.
 It remains removable when the author changes the filing or saves a private draft. It never
-fixes the primary Subject. Publication checks the original again.
+fixes the primary Subject. Publication retains the optional link's original ID. Readers check
+current disclosure before showing it.
 
 The signed-in writer reads [discussionForm](discussion-form-transport.ts) for that public Realm.
 It supplies the current policy and permitted labels under posting authority, independently of access

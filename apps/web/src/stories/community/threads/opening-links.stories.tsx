@@ -160,7 +160,7 @@ async function readback(ui: ReturnType<typeof within>, expected: string[]) {
   await expect(submissions[0]?.match).toBe(JSON.stringify(owned.thread.firstPost.revisionId));
   await expect(submissions[0]?.payload.subjectIds).toEqual(expected);
   await expect(submissions[0]?.payload).not.toHaveProperty('title');
-  await expect(await ui.findByText(prose)).toBeVisible();
+  await waitFor(() => expect(ui.getByText(prose)).toBeVisible());
 }
 
 export const EditOpening: Story = {
