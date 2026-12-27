@@ -1,3 +1,4 @@
+import { DecisionSheet } from './decision-sheet';
 import type { BenchmarkCommand, BenchmarkQuery } from '@rezics/document/benchmarks';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -29,6 +30,7 @@ type Address = Omit<BenchmarkQuery, 'cursor'> & {
   scoreFor?: string;
   releaseA?: string;
   releaseB?: string;
+  sheet?: '1';
 };
 type Intent = Readonly<{
   command: BenchmarkCommand;
@@ -101,6 +103,8 @@ export function Benchmarks({ session, search }: { session: BrowserSession; searc
             {m.knowledge_retry()}
           </a>
         </div>
+      ) : search.sheet ? (
+        <DecisionSheet accountId={accountId} />
       ) : search.publish && !viewer ? (
         <p role="alert">{failure('denied')}</p>
       ) : (

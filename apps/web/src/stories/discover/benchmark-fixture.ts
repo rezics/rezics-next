@@ -337,6 +337,7 @@ export function prepareBenchmarks(
     | 'submission'
     | 'limits'
     | 'reports'
+    | 'decision'
     | 'translation'
     | 'sameReleaseNames'
     | 'samePublisher'
@@ -351,7 +352,7 @@ export function prepareBenchmarks(
 ) {
   // The two names coincide, but only one of these releases appears in both reports.
   const names = new Map(labels);
-  if (scenario === 'translation') names.set(id(4), 'Station name translation');
+  if (scenario === 'translation' || scenario === 'decision') names.set(id(4), 'Station name translation');
   if (scenario === 'sameReleaseNames') names.set(id(14), names.get(kestrel)!);
   let retry = scenario === 'retry';
   let expire = scenario === 'expiredReports';
@@ -369,6 +370,19 @@ export function prepareBenchmarks(
           ? [linkedStudy]
           : [];
   const availableReports = reports.map((report) => overrides.find((row) => row.id === report.id) ?? report);
+  if (scenario === 'decision') {
+    // A second requirement and an incomplete table lie beyond the first directory window.
+    availableReports.push(...translationReports.map((report, index) => ({ ...report, id: id(79 - index) })), {
+      ...original,
+      id: id(77),
+      metric: 'Latency',
+      unit: 'ms',
+      lowerIsBetter: true,
+      conditions: 'CPU · single request · median',
+      citation: 'Reading railway timetables · Table 6',
+      results: [{ releaseId: kestrel, score: 175, samples: 100 }],
+    });
+  }
   let saved: BenchmarkReport | undefined;
   let receipt: string | undefined;
   let added: BenchmarkRun | undefined;
