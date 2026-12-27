@@ -8,6 +8,7 @@ import { holdZoneDirectoryStoryRead, prepareZoneDirectoryStory } from '../../../
 import { editions } from '../../../kernel/fake/zone-static-editions';
 import { m } from '../../../paraglide/messages.js';
 import { getLocale, localizeHref } from '../../../paraglide/runtime.js';
+import { directoryCopy } from '../../../products/copy';
 import { productName, productsPath } from '../../../shell/product-navigation';
 import { PageStory, type PageStoryContext } from '../../page';
 
@@ -106,6 +107,12 @@ export const WithdrawnWebsite: Story = {
     const directory = within(await canvas.findByRole('main'));
     const origin = 'https://notes.example';
     await expect(await directory.findByRole('link', { name: 'notes.example' })).toHaveAttribute('href', origin + notes);
+    const start = (product: 'studio' | 'notes' | 'dialogue') =>
+      within(directory.getByRole('link', { name: (name) => name.startsWith(productName(product, locale)) }));
+    const { signIn } = directoryCopy[locale];
+    await start('studio').findByText(signIn);
+    await expect(start('notes').queryByText(signIn)).toBeNull();
+    await expect(start('dialogue').queryByText(signIn)).toBeNull();
     const mainLink = directory.getByRole('link', { name: (name) => name.startsWith(lists) });
     await expect(mainLink).toHaveAttribute('href', localizeHref('/collections', { locale }));
     mainLink.focus();
