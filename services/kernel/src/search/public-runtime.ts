@@ -61,6 +61,7 @@ import type {
   PublicFilterConsumerContext,
   PublicFilterConsumerJob,
   PublicFilterConsumerOperations,
+  PublicFilterConsumerRefill,
   PublicDiscoveryConsumerOperations,
   PublicFilterConsumerUnavailable,
   PublicFilterQueriedObservation,
@@ -1542,7 +1543,18 @@ export async function readPublicSearchPage<T>(options: {
     // A partial prepared refill would consume the last usable execution without enough
     // slots to fill this page or prove EOF. Reserve the signed successor before dispatch.
     const remaining = candidateLimit - previous.work.candidates;
-    if (previous.work.rounds === roundLimit || !remaining || (prepared && remaining < limit)) {
+    if (previous.scoredLiteral) {
+      // The locator can request a new page. Only the native owner can admit it below.
+      if (
+        !prepared ||
+        !previous.work.rounds ||
+        previous.window.consumed < 1 ||
+        previous.window.consumed > previous.work.candidates ||
+        !isDeepStrictEqual(plan.after, previous.frontier.after) ||
+        plan.ratingPhase !== undefined
+      )
+        throw new ProblemError('search_restart_required');
+    } else if (previous.work.rounds === roundLimit || !remaining || (prepared && remaining < limit)) {
       // No current root or dispatch exists yet. A spent prior continuation can
       // select only an actual prepared replacement, with its own native enrollment;
       // it cannot reset a live root or rewrite the previous observation's cut.
@@ -1603,6 +1615,29 @@ export async function readPublicSearchPage<T>(options: {
   try {
     let firstPitWindow = queried.snapshot.kind === 'pit';
     const posting = captured && rankedOpenings.get(captured);
+    let scoredLiteral = previous?.scoredLiteral;
+    const readWindow = async (refill?: PublicFilterConsumerRefill) => {
+      const result = await coverage.query(queried, refill);
+      if (result.status === 'queried') {
+        if (!sameObservation(queried, result.queried)) throw readiness();
+        if (firstPitWindow && posting !== undefined && !withinBookRelevance(result, posting, limit))
+          throw readiness();
+        if (refill && result.window.scoredLiteral !== scoredLiteral) throw new ProblemError('search_restart_required');
+        scoredLiteral = result.window.scoredLiteral;
+        queried = result.queried;
+        return { execution: result.execution, hits: result.result.hits, window: result.window };
+      }
+      if (result.status === 'preparing') {
+        await recover(repair);
+        throw readiness();
+      }
+      return unavailable(result, options.continuation !== undefined);
+    };
+    // Admit the exact finished tail and reserve the next execution before starting a
+    // fresh accounting period. Count that execution once, including its unused suffix.
+    let admitted = previous?.scoredLiteral
+      ? await readWindow({ ...previous.window, size: Math.min(200, 2 * limit + 1), literalParent: previous.work })
+      : undefined;
     const page = await collectRetainedUsefulPage({
       limit,
       prepared: queried.snapshot.kind === 'prepared',
@@ -1610,24 +1645,15 @@ export async function readPublicSearchPage<T>(options: {
       ...(previous
         ? {
             continuation: previous.window,
-            spent: previous.work,
+            ...(admitted ? {} : { spent: previous.work }),
             frontier: previous.frontier,
           }
         : {}),
       read: async (_size, refill) => {
-        const result = await coverage.query(queried, refill);
-        if (result.status === 'queried') {
-          if (!sameObservation(queried, result.queried)) throw readiness();
-          if (firstPitWindow && posting !== undefined && !withinBookRelevance(result, posting, limit))
-            throw readiness();
-          queried = result.queried;
-          return { execution: result.execution, hits: result.result.hits, window: result.window };
-        }
-        if (result.status === 'preparing') {
-          await recover(repair);
-          throw readiness();
-        }
-        return unavailable(result, options.continuation !== undefined);
+        if (!admitted) return readWindow(refill);
+        const first = admitted;
+        admitted = undefined;
+        return first;
       },
       check: (hits) => {
         const first = firstPitWindow;
@@ -1649,6 +1675,7 @@ export async function readPublicSearchPage<T>(options: {
       window: page.continuation,
       frontier: page.frontier,
       work: { candidates: page.candidates, rounds: page.rounds },
+      ...(scoredLiteral && { scoredLiteral }),
       ...(plan.rating
         ? {
             rating: {

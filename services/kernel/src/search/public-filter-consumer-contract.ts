@@ -95,13 +95,20 @@ export type PublicFilterConsumerCapture =
   | (PublicFilterConsumerUnavailable & Readonly<{ sourceReason?: string }>);
 
 /** Consume a raw prefix of a retained execution; only the producer resolves native keys. */
-export type PublicFilterConsumerRefill = Readonly<{ execution: string; consumed: number; size: number }>;
+export type PublicFilterConsumerRefill = Readonly<{
+  execution: string;
+  consumed: number;
+  size: number;
+  /** Signed previous-page spend. Only a finished literal page can admit a new root. */
+  literalParent?: Readonly<{ candidates: number; rounds: number }>;
+}>;
 
 /** Ordinals in THIS execution, including rejected/duplicate/lookahead raw candidates. */
 export type PublicFilterConsumerWindow = Readonly<{
   positions: readonly number[];
   examined: number;
   exhausted: boolean;
+  scoredLiteral?: true;
 }>;
 
 export type PublicFilterConsumerQuery =

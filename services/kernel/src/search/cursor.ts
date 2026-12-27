@@ -123,6 +123,7 @@ export type RetainedSearchContinuation = Readonly<{
   repair: PublicFilterConsumerJob;
   window: SearchConsumedWindow;
   work: SearchWindowWork;
+  scoredLiteral?: true;
   frontier: SearchFrontier;
   rating?: RatingCursorContext;
 }>;
@@ -149,6 +150,7 @@ export function encodeRetainedSearchCursor(
       ...window,
       ...frontier,
       work,
+      ...(continuation.scoredLiteral && { scoredLiteral: true }),
       ...(continuation.rating ? { rating: continuation.rating } : {}),
     }),
   ];
@@ -275,6 +277,8 @@ export function retainedSearchContinuation(after: readonly SearchSortValue[]): R
     !Number.isInteger(value.consumed) ||
     value.consumed < 0 ||
     value.consumed > value.work.candidates ||
+    (value.scoredLiteral !== undefined &&
+      (value.scoredLiteral !== true || s.kind !== 'prepared' || value.consumed < 1 || value.rating !== undefined)) ||
     (value.ratingPhase !== undefined && value.ratingPhase !== 'scored' && value.ratingPhase !== 'unscored')
   )
     return null;
@@ -335,6 +339,7 @@ export function retainedSearchContinuation(after: readonly SearchSortValue[]): R
     repair: { consumer, job: value.job },
     window: { execution: value.execution, consumed: value.consumed },
     work: { candidates: value.work.candidates, rounds: value.work.rounds },
+    ...(value.scoredLiteral === true && { scoredLiteral: true as const }),
     frontier: {
       ...(tuple === undefined ? {} : { after: tuple }),
       ...(value.ratingPhase === undefined ? {} : { ratingPhase: value.ratingPhase }),

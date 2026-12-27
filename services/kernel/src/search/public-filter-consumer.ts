@@ -1,4 +1,6 @@
 import { appendSql } from '../database/pg-parameters.ts';
+import { nativeQueryValues } from '../database/native-source-query.ts';
+import literalResume from './subject-literal-resume.sql';
 import { transactionQueries } from '../database/transaction-queries.ts';
 import { encodePageWork, encodeRetainedWindow, treeByteLength } from './public-filter-codec.ts';
 import { settleObservationCloses } from './observation-retirement.ts';
@@ -1904,16 +1906,34 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     const lockAndPlan = async () => {
       // A competing page can finish between enrollment and plan. Compare the exact
       // work under lock, then let plan see committed active pages in a new snapshot.
-      const locked = await pageSql(
-        page,
-        { points: 1, keys: 2, writes: 0 },
-        {
-          name: 'search_lock_mixed_continuation_v1',
-          text: `SELECT 1 FROM search.public_filter_observation
-                 WHERE (partition_no,observation)=($1,$2) AND state='open' AND consumer_work=$3 FOR UPDATE`,
-        },
-        () => [locatorHome(use.observation), use.observation, continuationWork],
-      );
+      const parent = prefix?.literalParent;
+      const locked = prefix && parent
+        ? await pageSql(
+            page,
+            { points: 4, keys: 8, writes: 0 },
+            { name: 'search_lock_literal_continuation_v1', text: literalResume.sql },
+            () =>
+              nativeQueryValues(literalResume, {
+                home: locatorHome(use.observation),
+                observation: use.observation,
+                work: continuationWork,
+                execution: prefix.execution,
+                consumed: prefix.consumed,
+                candidates: parent.candidates,
+                rounds: parent.rounds,
+                ceiling,
+              }),
+          )
+        : await pageSql(
+            page,
+            { points: 1, keys: 2, writes: 0 },
+            {
+              name: 'search_lock_mixed_continuation_v1',
+              text: `SELECT 1 FROM search.public_filter_observation
+                     WHERE (partition_no,observation)=($1,$2) AND state='open' AND consumer_work=$3 FOR UPDATE`,
+            },
+            () => [locatorHome(use.observation), use.observation, continuationWork],
+          );
       if (locked.rowCount !== 1) throw new ConsumerFailure('observation_lost');
       return plan(page.roleClient);
     };
@@ -2742,7 +2762,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
     hits: readonly SearchResult['hits'][number][],
     m: Meter,
     context: PublicFilterConsumerContext,
-    identitiesOnly = false,
+    identitiesOnly: boolean | 'visible-originals' = false,
     population?: { work: ConsumerWork; rawCount: number; priorTerminals: readonly string[] },
   ) {
     const rows: { original: string; terminal: string }[] = [];
@@ -2789,8 +2809,16 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
     }
     if (readIdentities && subjects.length) {
-      const request = { subjects, meaning, inputLimit: remaining, context };
-      const grouped = composedBookIdentities(config.source, request, (cost) => m.take({ cost }));
+      const request = {
+        subjects,
+        meaning,
+        inputLimit: remaining,
+        context,
+        ...(identitiesOnly === 'visible-originals' && { requireVisibleOriginals: true as const }),
+      };
+      const grouped =
+        identitiesOnly !== 'visible-originals' &&
+        composedBookIdentities(config.source, request, (cost) => m.take({ cost }));
       const direct = grouped ? undefined : m.take(await readIdentities(request));
       const identities = grouped ? await grouped : direct?.status === 'observed' ? direct.rows : undefined;
       if (!identities || identities.length !== subjects.length) throw new ConsumerFailure('source_pending');
@@ -5390,7 +5418,25 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       let previousEncoded: string | null = null;
       const pageSize = 'purpose' in plan ? plan.size : (plan.pageSize ?? plan.size);
       const preparedMixed = mixed && q.snapshot.kind === 'prepared';
-      const allowance = preparedMixed ? 600 : Math.min(600, 6 * pageSize + 3);
+      const literal = work.scoredLiteral === true;
+      const resumeLiteral = literal && restoring && prefix !== undefined;
+      if (
+        (prefix?.literalParent !== undefined) !== resumeLiteral ||
+        (literal &&
+          (!page ||
+            q.snapshot.kind !== 'prepared' ||
+            q.snapshot.build !== work.bootstrap.id ||
+            !work.bootstrap.coveragePublication ||
+            !isDeepStrictEqual(work.queried, q) ||
+            !rankedBookCapture(plan) ||
+            'purpose' in plan ||
+            plan.after !== undefined ||
+            work.prepared !== undefined ||
+            !config.source.readPublicFilterSubjectIdentities ||
+            (!prefix && work.execution !== null)))
+      )
+        return m.unavailable('observation_lost');
+      const allowance = literal ? 2 * pageSize + 2 : preparedMixed ? 600 : Math.min(600, 6 * pageSize + 3);
       const maxWindow = preparedMixed ? Math.min(200, allowance) : Math.min(200, 2 * pageSize + 1);
       const requestedSize = prefix?.size ?? (preparedMixed ? Math.min(200, allowance) : plan.size);
       if (!Number.isInteger(requestedSize) || requestedSize < 1 || requestedSize > maxWindow)
@@ -5408,7 +5454,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       if (prefix) {
         // An older signed cursor can outlive its retained window. It has no right to
         // retire the latest page even if the old window has already been reclaimed.
-        if (restoringMixed && page && work.execution !== prefix.execution) {
+        if ((restoringMixed || resumeLiteral) && page && work.execution !== prefix.execution) {
           page.continuationNotClaimed = true;
           return m.unavailable('observation_lost');
         }
@@ -5437,6 +5483,17 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
         if (!previousEncoded) return m.unavailable('observation_lost');
         previous = decodeState<RetainedWindow>(previousEncoded);
         if (previous.continuation === false) return m.unavailable('observation_lost');
+        if (
+          prefix.literalParent &&
+          (prefix.literalParent.candidates !== previous.charged ||
+            prefix.literalParent.rounds !== previous.rounds ||
+            work.charged !== previous.charged ||
+            work.rounds !== previous.rounds ||
+            prefix.consumed < 1 ||
+            prefix.consumed > previous.raw.length ||
+            (previous.exhausted && prefix.consumed === previous.raw.length))
+        )
+          return m.unavailable('observation_lost');
         if (prefix.consumed > previous.raw.length) throw new TypeError('Consumed prefix exceeds retained execution');
         // Only the actual latest execution may branch; a consumed prefix never admits caller keysets.
         if (work.execution !== prefix.execution) return m.unavailable('observation_lost');
@@ -5445,7 +5502,7 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
       }
       if (
         !firstBookReservation &&
-        ((page?.rounds ?? work.rounds) >= 3 || size > allowance - (page?.charged ?? work.charged))
+        ((page?.rounds ?? work.rounds) >= (literal ? 2 : 3) || size > allowance - (page?.charged ?? work.charged))
       )
         return preparing();
       const engine = q.snapshot.kind === 'pit' && reused.length < size && !previous?.exhausted;
@@ -5660,12 +5717,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           previousEncoded,
           allowance,
           restoring,
-          restoringMixed ? loaded.encoded : undefined,
+          restoringMixed || prefix?.literalParent ? loaded.encoded : undefined,
         );
       }
       const observed = page ? undefined : await observe(q, null, undefined, m, context);
       if (observed && !observationIsDisclosableFromUnknown(observed)) return preparing();
-      if ((await finishPreparationBuild(work, q, m, context)) !== 'complete') return preparing();
+      // A literal continuation already proved a complete seal at admission.
+      // Each seek checks it again with the reference, including same-page refills.
+      if (!(work.scoredLiteral && prefix) && (await finishPreparationBuild(work, q, m, context)) !== 'complete')
+        return preparing();
       if (!rankedBook) await physical(q, m, context, 'current', !!page);
       // Reserve this attempt before external dispatch. An uncertain engine result cannot regain allowance.
       const execution = resumed?.execution ?? firstBookReservation?.execution ?? randomUUID();
@@ -5745,12 +5805,28 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           exhausted = offset + raw.length >= work.prepared.length;
           if (!mixed) total = { value: work.prepared.length, relation: 'exact' };
         } else {
+          // Seek from the consumed raw tuple on the retained execution. The
+          // remainder is unconsumed and must pass current disclosure again.
           const window = m.take(
-            await custody.readPreparedWindow({ queried: q, use: activeUse, afterOutputOrdinal: offset, size }, context),
+            await custody.readPreparedWindow(
+              {
+                queried: q,
+                use: activeUse,
+                afterOutputOrdinal: offset,
+                size,
+                ...(work.scoredLiteral && { literalAfter: after ?? null }),
+              },
+              context,
+            ),
           );
           if (window.status === 'preparing') return preparing();
           if (window.status !== 'ready') return m.unavailable('observation_lost');
           raw = window.hits as RetainedWindow['raw'];
+          if (
+            window.literalRank !== work.scoredLiteral ||
+            (work.scoredLiteral && raw.length !== Math.min(size, window.outputCount - offset))
+          )
+            return m.unavailable('observation_lost');
           exhausted = offset + raw.length >= window.outputCount;
           if (!mixed) total = { value: window.outputCount, relation: 'exact' };
         }
@@ -5844,9 +5920,15 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           raw as SearchResult['hits'],
           m,
           context,
-          attachedCatalogue ||
-            (q.snapshot.kind === 'pit' && (directPage || ('bookTypeList' in plan && plan.bookTypeList === true))),
+          work.scoredLiteral
+            ? 'visible-originals'
+            : attachedCatalogue ||
+                (q.snapshot.kind === 'pit' && (directPage || ('bookTypeList' in plan && plan.bookTypeList === true))),
         );
+        // Every ranked winner was sealed as a visible original. A redirect or
+        // changed winner invalidates that order, even outside the displayed prefix.
+        if (work.scoredLiteral && checked.rows.some((row) => row.original !== row.terminal))
+          return m.unavailable('observation_lost');
         rows = checked.rows;
         positions = checked.accepted;
       }
@@ -6056,7 +6138,12 @@ export const createPublicFilterConsumerOperations: PublicFilterConsumerOperation
           return accepted;
         };
       }
-      const retainedWindow = { positions, examined: raw.length, exhausted };
+      const retainedWindow = {
+        positions,
+        examined: raw.length,
+        exhausted,
+        ...(work.scoredLiteral && { scoredLiteral: true as const }),
+      };
       if (page && publishedBookWindow && !exhausted) {
         // The next reserve still compares these exact work bytes with the live
         // observation before dispatch. FINAL reopens every durable child.
