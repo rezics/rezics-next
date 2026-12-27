@@ -9,7 +9,7 @@ import { useOperationAdmission } from '../kernel/exposure';
 import { m } from '../paraglide/messages.js';
 import { DiscussionReturn } from './realm-discussion-return';
 import { RealmMembership, useRealmMembershipCheck, type RealmMembershipCheck } from './realm-membership';
-import { RealmHomeActions, type RealmFollowSession } from './realm-home-actions';
+import { realmDiscussionAccess, RealmHomeActions, type RealmFollowSession } from './realm-home-actions';
 import { RealmCategories } from './realm-community/categories';
 import { RealmDiscussionFeed } from './realm-community/feed';
 import { RealmDiscussionWatch } from './realm-community/publication-controls';
@@ -797,6 +797,16 @@ function RealmHome({
         }}
       />
     ) : null;
+  const discussion =
+    showViews &&
+    currentReader &&
+    !waitingForReader &&
+    !frozen &&
+    !orphaned &&
+    nativeObservation &&
+    (nativeReader || (followSession === 'signed-out' && page.realm.credentialMode === 'anonymous'))
+      ? realmDiscussionAccess(nativeObservation, discussionControls.isCurrent, followSession)
+      : null;
   const participation = showCommunity ? (
     <RealmHomeActions
       targetId={page.realm.id}
@@ -807,17 +817,7 @@ function RealmHome({
       session={followSession}
       atlasHome={nativeReader && !orphaned && (!visit || currentView === 'home') ? nativeObservation : null}
       moreActions={homeActions}
-      discussion={
-        showViews &&
-        currentReader &&
-        !waitingForReader &&
-        !frozen &&
-        !orphaned &&
-        nativeObservation &&
-        (nativeReader || (followSession === 'signed-out' && page.realm.credentialMode === 'anonymous'))
-          ? { observation: nativeObservation, current: discussionControls.isCurrent }
-          : null
-      }
+      discussion={discussion}
       discussionWatch={
         showCommunity && page.realm && nativeObservation ? (
           <RealmDiscussionWatch
@@ -1035,7 +1035,12 @@ function RealmHome({
           </section>
         ) : null}
         {classification && showViews && currentView === 'classification' ? (
-          <RealmClassification realm={page.realm} coverSrc={coverSrc} onPrivateRead={setPrivateRead} />
+          <RealmClassification
+            realm={page.realm}
+            discussion={discussion}
+            coverSrc={coverSrc}
+            onPrivateRead={setPrivateRead}
+          />
         ) : null}
         {page.realm && showViews && currentView === 'polls' ? (
           <RealmCommunityPolls

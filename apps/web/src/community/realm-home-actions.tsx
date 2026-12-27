@@ -21,6 +21,28 @@ import type { CommunityVisitApplication } from './contract/visit';
 
 export type RealmFollowSession = 'unknown' | 'unavailable' | 'signed-out' | 'signed-in';
 
+export type RealmDiscussionAccess = {
+  observation: NativeRealmHomeObservation;
+  current: () => boolean;
+  start: 'sign-in' | 'admitted' | null;
+};
+
+// Native participation is independent of Join and the account's membership episode.
+export function realmDiscussionAccess(
+  observation: NativeRealmHomeObservation,
+  current: () => boolean,
+  session: RealmFollowSession,
+): RealmDiscussionAccess {
+  const { viewer, actions } = observation;
+  const start =
+    session === 'signed-out' && viewer.state === 'anonymous' && actions.participate === 'sign-in'
+      ? 'sign-in'
+      : session === 'signed-in' && viewer.state === 'member' && actions.participate === 'admitted'
+        ? 'admitted'
+        : null;
+  return { observation, current, start };
+}
+
 const emptyFollow = { following: false, entry: null };
 
 export function discussionStartReturn(returnTo: string, realmId: string, locale: string, privateVisit: boolean) {
@@ -51,7 +73,7 @@ export function RealmHomeActions({
   membership?: ReactNode;
   atlasHome: NativeRealmHomeObservation | null;
   moreActions: (follow: MenuEntry[]) => ReactNode;
-  discussion?: { observation: NativeRealmHomeObservation; current: () => boolean } | null;
+  discussion?: RealmDiscussionAccess | null;
   discussionWatch?: ReactNode;
 }) {
   const templateMode = useTemplateMode();
@@ -71,7 +93,6 @@ export function RealmHomeActions({
 
   function startDiscussion() {
     if (!discussion?.current()) return null;
-    const { viewer, actions } = discussion.observation;
     const home = discussionStartReturn(returnTo, targetId, locale, session === 'signed-in');
     const label = (
       <>
@@ -80,7 +101,7 @@ export function RealmHomeActions({
       </>
     );
     const className = 'ui-control';
-    if (session === 'signed-out' && viewer.state === 'anonymous' && actions.participate === 'sign-in') {
+    if (discussion.start === 'sign-in') {
       return (
         <AccountActionDialog
           action={{
@@ -99,8 +120,7 @@ export function RealmHomeActions({
         />
       );
     }
-    // Native participation is independent of Join and the account's membership episode.
-    if (session !== 'signed-in' || viewer.state !== 'member' || actions.participate !== 'admitted') return null;
+    if (discussion.start !== 'admitted') return null;
     return (
       <Link
         to="/discussions/new/$placeId"

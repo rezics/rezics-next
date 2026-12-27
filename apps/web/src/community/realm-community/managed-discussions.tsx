@@ -54,11 +54,17 @@ import {
   type ManagedFilters,
 } from './managed-address';
 import { DiscussionViews } from './discussion-views';
+import type { RealmDiscussionAccess } from '../realm-home-actions';
+import { ManagedEmpty } from './managed-empty';
 import { ManagedSearch } from './managed-search';
 import { readPublicDiscussionClassifications } from './public-discussion-transport';
 import { readManagedClassifications } from './managed-transport';
 
-type Props = PrivateSelection & { realm: RealmHome; coverSrc: CommunityVisitApplication['coverSrc'] };
+type Props = PrivateSelection & {
+  realm: RealmHome;
+  discussion: RealmDiscussionAccess | null;
+  coverSrc: CommunityVisitApplication['coverSrc'];
+};
 
 export function RealmClassification(props: Props) {
   const params = new URL(useLocation().publicHref, 'https://rezics.invalid').searchParams;
@@ -266,6 +272,8 @@ function Directory({
 }
 
 function Results({
+  realm,
+  discussion,
   accountId,
   canConfigure,
   listing,
@@ -281,6 +289,8 @@ function Results({
   reload,
   coverSrc,
 }: {
+  realm: RealmHome;
+  discussion: RealmDiscussionAccess | null;
   coverSrc: CommunityVisitApplication['coverSrc'];
   accountId: string | undefined;
   canConfigure: boolean;
@@ -499,21 +509,19 @@ function Results({
             );
           })}
         </FeedRows>
-      ) : query.query && (page.nextCursor || page.coverage === 'current') ? (
-        replies.empty(page.nextCursor ? m.board_discussion_search_sparse() : m.rcm_search_window_empty())
-      ) : page.nextCursor || page.coverage === 'current' ? (
-        <p role="status" className="max-w-prose py-4 text-sm text-muted-foreground">
-          {page.nextCursor
-            ? m.board_threads_page_empty()
-            : cursor
-              ? m.board_discussion_search_end()
-              : !page.fields.length
-                ? 'canManage' in page
-                  ? m.rcm_no_fields()
-                  : m.rcfd_empty()
-                : m.realm_linked_no_discussions()}
-        </p>
-      ) : null}
+      ) : (
+        <ManagedEmpty
+          realm={realm}
+          discussion={discussion}
+          page={page}
+          query={query}
+          labels={labels}
+          locale={locale}
+          origin={origin}
+          current={current}
+          replies={replies}
+        />
+      )}
       {cursor || page.nextCursor ? (
         <nav className="flex flex-wrap gap-2" aria-label={m.board_threads_heading()}>
           {cursor ? (
@@ -561,7 +569,7 @@ function Results({
   );
 }
 
-function ManagedDiscussions({ realm, params, coverSrc, onPrivateRead }: Props & { params: URLSearchParams }) {
+function ManagedDiscussions({ realm, discussion, params, coverSrc, onPrivateRead }: Props & { params: URLSearchParams }) {
   const { id: realmId } = realm;
   const fields = params.get('source') === 'fields';
   const address = fields ? fieldsAddress(params) : undefined;
@@ -688,6 +696,8 @@ function ManagedDiscussions({ realm, params, coverSrc, onPrivateRead }: Props & 
           )}
         >
           <Results
+            realm={realm}
+            discussion={updating ? null : discussion}
             accountId={publicRead || updating ? undefined : viewer?.subject}
             canConfigure={!publicRead && !!session.csrfToken && writeFields === 'available'}
             path={path}
