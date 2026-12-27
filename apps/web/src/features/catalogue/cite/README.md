@@ -76,3 +76,31 @@ string for reopening in Cite. An in-memory selection can detect a change in
 public details at the same revision. A saved project retains revisions and
 review flags but carries no previous catalogue details for that comparison.
 Prepare each export afresh. Save or share only the output the user authorized.
+
+### Print book notes
+
+For the [Chicago note workflow](../../../../../../docs/products/knowledge/cite.md#paste-a-chicago-book-note),
+pass the entire fresh `ready` bibliography to [chicagoNote](chicago.ts).
+The second argument is a zero-based occurrence, including repetitions.
+Out-of-range positions throw `RangeError`. The returned `first` position is
+one-based for display. Never infer it from the order of unique sources.
+
+```ts
+import { chicagoNote } from './apps/web/src/features/catalogue/cite/chicago';
+
+if (result.state === 'ready') {
+  const note = chicagoNote(result.bibliography, 0);
+  if (note.issue) showProblem(note.issue);
+  else showPreview(note.text);
+}
+```
+
+Render `parts.before`, italic `parts.title` and `parts.after` as text nodes
+when rich text is available. Ask the writer to verify the printing, title,
+credits and earlier use. Set `full: true` for a fresh first mention.
+A short form with `needsShortAuthor` requires the writer's `shortAuthor`.
+An empty required field gives `incomplete`. Discard local title and name
+options on passage, form or selection changes. An issue with an edition,
+role combination, publication, author, page or size withholds this note only.
+Never project a location into the book's page count or save preview edits
+as catalogue data.

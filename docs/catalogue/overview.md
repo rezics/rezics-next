@@ -347,8 +347,31 @@ current Sources link. A link lets readers check evidence as it stands when opene
 a passage changes neither the references nor their numbering. This costs one marker per row
 and one additional formatted reference per distinct ID, with no new requests. Retire the
 selection with the checked preview. Reordering can change the numbers, so writers need to
-replace pasted text. Cite has no document connection or style processor. For publisher
-styles, take the items to a citation manager.
+replace pasted text. Cite has no document connection or general style processor. For
+publisher styles, take the items to a citation manager.
+
+#### Chicago print book notes
+
+The [Quick Copy and citeproc comparison](../research/product-visits/citestyle.md)
+explains the [single note](../products/knowledge/cite.md#paste-a-chicago-book-note)
+choice. [Format](../../apps/web/src/features/catalogue/cite/chicago.ts) an
+English Chicago 18 note body for a reader-selected print book edition. The
+writer verifies the medium, title and name order. Require a checked book
+instance, one or two authors, one publisher, a four-digit year and at most
+one translator or editor. Keep the role explicit. Accept a whole book, a
+positive page or two increasing page numbers up to six digits each.
+
+Use a full note at the first eligible occurrence of each ID. Suggest a
+short note only after that position. Keep a full note when another credited
+book has the same main title and matching or uncertain family names. Never
+split a display name to infer a surname. Keep title edits, short names and
+form choices local to one passage preview. Author and location corrections
+use the existing fresh check. Reordering or expiry retires all choices.
+
+Scan at most twelve checked entries per preview. Bound the plain equivalent
+to 8 KiB and offer both text and HTML with only the title italicized. Never
+send markup from source fields. Numbering, finding earlier uses and updating
+the document remain with the writer.
 
 #### Review saved projects
 
