@@ -1,22 +1,23 @@
 import type { RichTextEditorProps } from '@rezics/editor';
 import { isVariant, variantDefinition, variantLimits } from '@rezics/narrata';
 import { createDraftSource, type DraftSource } from './narrata-draft';
+import type { BookStructure } from './contract';
 import { TranslateChapter } from './narrata-translation-view';
 import { VariantInChapter, VariantInsert } from './narrata-variant';
 import { atlasEditor } from './atlas-editor';
-import { chapterDestinations } from './narrata-destination';
-import { editorChoice, type ChoiceOutline } from './narrata-choice';
+import { chapterDestinations, editorChoice, type ChoiceOutline } from './narrata-choice';
 import { ChoiceInChapter, ChoiceInsert, type ChoiceHost } from './narrata-choice-view';
 
 /** Original and reused chapters share native Blocks, editor history and draft persistence. */
 export function chapterEditor({
   outline,
+  structure,
   ...visit
-}: Omit<ChoiceHost, 'source' | 'draft'> & { outline: ChoiceOutline }): Pick<
-  RichTextEditorProps,
-  'extensionShortcuts' | 'renderExtensionTools' | 'renderExtension'
-> {
-  const source = chapterDestinations(outline);
+}: Omit<ChoiceHost, 'source' | 'draft'> & {
+  outline: ChoiceOutline;
+  structure?: BookStructure | null | undefined;
+}): Pick<RichTextEditorProps, 'extensionShortcuts' | 'renderExtensionTools' | 'renderExtension'> {
+  const source = chapterDestinations(outline, structure);
   const { viewer, locale, current } = visit;
   let lookup: { revision: string; source: DraftSource } | undefined;
   const host: ChoiceHost = {
@@ -27,7 +28,10 @@ export function chapterEditor({
           draft: () => {
             const { outline } = source;
             if (lookup?.revision !== outline.revision)
-              lookup = { revision: outline.revision, source: createDraftSource({ outline, viewer, locale, current }) };
+              lookup = {
+                revision: outline.revision,
+                source: createDraftSource({ outline, viewer, locale, current }, source.rememberPage),
+              };
             return lookup.source;
           },
         }
