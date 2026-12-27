@@ -241,6 +241,15 @@ truncated. It joins one exact support revision for each current label and at mos
 original-language candidate; these keyed joins do not read revision history. The final provenance result is capped
 at 1 MiB. There is no per-Subject HTTP. Content and Library transactions begin only after the adapter has returned.
 
+The [title batch](../title-inputs-read.sql) checks the union of original and terminal IDs. The
+[provenance batch](../title-inputs-provenance-read.sql) checks each distinct terminal again.
+Each visible Subject with a [committed editorial head](subject-reading.md#current-editorial-revision)
+saves one latest-history point per observation. Keep that point in the budget for null heads and
+readers with an assigned transaction ID. With full coverage, 100 originals save 200 points when all
+map to themselves, 102 with one shared external terminal or 300 with distinct external terminals.
+Revision values remain text. The exact label and language support reads, basis checks, statement
+counts and byte limits stay unchanged.
+
 Import boundary: the adapter and native reader use title contracts through `contract/index.ts` and partition reads
 through `database/pool.ts`; Content's integrated receiver remains the acceptance owner for source-fence composition.
 
