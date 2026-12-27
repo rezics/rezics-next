@@ -1,4 +1,4 @@
-import { shortenIdentifier } from '@rezics/ui/short-identifier';
+import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { selectionGroups } from '../selection-identity';
 import { ResourceIdentifier } from '../../resource-identifier';
 import { OperationReference } from '../bulk-operation-presentation';
@@ -30,7 +30,7 @@ import {
   AlertDialogTitle,
 } from '@rezics/ui/shadcn/alert-dialog';
 import { SelectionBar as SharedSelectionBar } from '@rezics/ui/selection-bar';
-import { useLocation, useNavigate } from '@tanstack/react-router';
+import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import {
   CheckIcon,
   ChevronDownIcon,
@@ -138,6 +138,7 @@ type Controls = ReturnType<typeof useShelfRows> & {
   readEntry: ReturnType<typeof useReceivedEntryReading>['trigger'];
   readEntryMenu: ReturnType<typeof useReceivedEntryReading>['menu'];
   destination: ReturnType<typeof useShelfDestination>;
+  filmPeers: Map<string, readonly string[]>;
   editionPeers: ReturnType<typeof useReceivedEntryReading>['editionPeers'];
 };
 
@@ -296,7 +297,8 @@ function EntryMenu({
     if (progressAdmitted)
       entries.push({
         type: 'item',
-        label: m.library_progress_index_list_heading(),
+        label:
+          entry.subject?.type === 'schema:Movie' ? m.library_film_viewings() : m.library_progress_index_list_heading(),
         onSelect: () => {
           if (controls.isCurrent() && controls.progressAdmitted())
             void navigate({ to: '/library/progress', search: { subjectId } });
@@ -740,6 +742,28 @@ function ShelfEntryIdentity({
         </bdi>
       )}
       {edition?.peers && <ResourceIdentifier value={edition.id} peers={edition.peers} label={edition.title} />}
+      {entry.subject?.type === 'schema:Movie' && entry.subject.id === entry.subjectId && !controls.selecting && (
+        <Exposure operation="progress_session.list">
+          <ListRowControl className="w-fit">
+            <Link
+              to="/library/progress"
+              search={{ subjectId: entry.subjectId }}
+              preload={false}
+              className="ui-control inline-flex flex-wrap items-center gap-x-2 text-sm font-medium text-primary underline-offset-4 hover:underline"
+              onClick={(event) => {
+                if (!controls.isCurrent() || !controls.progressAdmitted()) event.preventDefault();
+                else controls.remember(entry.subjectId);
+              }}
+            >
+              <span className="underline underline-offset-4">{m.library_film_viewings()}</span>
+              <span className="sr-only">{titleOf(entry, controls.locale).text}</span>
+              <bdi className="text-xs font-normal text-muted-foreground">
+                {shortenIdentifier(entry.subjectId, controls.filmPeers.get(entry.subjectId))}
+              </bdi>
+            </Link>
+          </ListRowControl>
+        </Exposure>
+      )}
       <ShelfWorkContextView entry={entry} locale={controls.locale} isCurrent={controls.isCurrent} />
       <LibraryOwnScore
         subjectId={entry.subjectId}
@@ -1172,6 +1196,13 @@ function ShelfEntriesPage({
   const destination = useShelfDestination();
   const controls: Controls = {
     ...shelfRows,
+    filmPeers: identityPeers(
+      shelfRows.rows.filter(
+        ({ entry }) => entry.subject?.type === 'schema:Movie' && entry.subject.id === entry.subjectId,
+      ),
+      (row) => row.entry.subjectId,
+      (row) => [titleOf(row.entry, locale).text],
+    ),
     editionPeers: reading.editionPeers,
     reviewPeers: shelfRows.selected.length
       ? shelfRows.rows

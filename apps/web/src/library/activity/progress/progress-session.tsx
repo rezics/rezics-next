@@ -1031,7 +1031,7 @@ function ProgressSessionReturnControls({
               : {})}
             className={returnLink}
           >
-            {m.library_progress_new_session()}
+            {session.subject?.type === 'schema:Movie' ? m.library_film_new() : m.library_progress_new_session()}
           </Link>
         </Exposure>
         <Link to="/my/footprints" search={{ progressSessionId: session.id }} className={returnLink}>
@@ -1975,16 +1975,25 @@ function SessionEditor({
           <MetaLine
             items={[
               session.subject?.typeLabel,
+              session.subject?.type === 'schema:Movie' ? (
+                <ResourceIdentifier value={session.subjectId} label={m.library_progress_subject()} />
+              ) : null,
               <span>
-                {m.library_progress_started()}:{' '}
-                <time dateTime={session.startedAt}>{fullDateTime(session.startedAt, getLocale())}</time>
+                {session.subject?.type === 'schema:Movie'
+                  ? m.library_diary_recorded_start()
+                  : m.library_progress_started()}
+                : <time dateTime={session.startedAt}>{fullDateTime(session.startedAt, getLocale())}</time>
               </span>,
             ]}
           />
           {session.versionSubjectId ? (
             <div className="flex min-w-0 flex-wrap gap-x-2 text-sm">
               {!sessionHasIndependentMeasures(session) ? (
-                <p className="text-muted-foreground">{m.library_progress_version()}</p>
+                <p className="text-muted-foreground">
+                  {session.subject?.type === 'schema:Movie'
+                    ? m.library_diary_film_edition()
+                    : m.library_progress_version()}
+                </p>
               ) : null}
               {session.versionSubject ? (
                 <Link
