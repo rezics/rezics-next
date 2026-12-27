@@ -1,0 +1,294 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Folders,
+  RefreshCw,
+  Search as SearchIcon,
+} from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { findCopies, openMatch, type Match, type Search } from './find';
+import { MatchReader } from './match-reader';
+import type { ClipCursor, ResearchSet } from './saved';
+import { useCapture } from './services';
+import { SetList } from './sets';
+
+const scopes = [
+  ['all', 'All'],
+  ['text', 'Saved text'],
+  ['notes', 'My notes'],
+] as const;
+
+export function FindCopies({ initial, back }: { initial: string; back: () => void }) {
+  const port = useCapture();
+  const [query, change] = useState<Search>({ phrase: initial, scope: 'all' });
+  const [history, page] = useState<ClipCursor[]>([]);
+  const [result, show] = useState<Awaited<ReturnType<typeof findCopies>>>();
+  const [error, fail] = useState('');
+  const [choosing, choose] = useState(false);
+  const [opening, open] = useState<Match>();
+  const [copy, read] = useState<Awaited<ReturnType<typeof openMatch>>>();
+  const [last, remember] = useState<{ id: string; index: number; revision: number }>();
+  const [version, refresh] = useState(0);
+  const search = useRef<HTMLInputElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const target = useRef<HTMLButtonElement>(null);
+  const focus = useRef(false);
+  const { phrase, scope, set } = query;
+  const term = phrase.trim();
+
+  useEffect(() => {
+    if (!query.phrase.trim()) return;
+    const controller = new AbortController();
+    const { signal } = controller;
+    const timer = setTimeout(() => {
+      void findCopies(port, query, history.at(-1), signal).then(
+        (value) => {
+          if (!signal.aborted) show(value);
+        },
+        (error) => {
+          if (!signal.aborted) fail(error.message);
+        },
+      );
+    }, 150);
+    return () => {
+      controller.abort();
+      clearTimeout(timer);
+    };
+  }, [port, query, history, version]);
+
+  useEffect(() => {
+    if (!opening) return;
+    let current = true;
+    void openMatch(port, query, opening).then(
+      (value) => {
+        if (!current) return;
+        open(undefined);
+        read(value);
+      },
+      (error) => {
+        if (!current) return;
+        open(undefined);
+        fail(error.message);
+        window.scrollTo(0, 0);
+      },
+    );
+    return () => {
+      current = false;
+    };
+  }, [port, query, opening]);
+
+  useLayoutEffect(() => {
+    if (!focus.current || copy || !result) return;
+    const row = target.current ?? search.current;
+    row?.focus();
+    row?.scrollIntoView({ block: 'nearest' });
+    focus.current = false;
+  }, [result, copy]);
+
+  function reset(next: Search) {
+    open(undefined);
+    remember(undefined);
+    focus.current = false;
+    show(undefined);
+    fail('');
+    page([]);
+    change(next);
+  }
+
+  function turn(next: ClipCursor[]) {
+    reset(query);
+    focus.current = true;
+    page(next);
+  }
+
+  function applySet(set?: ResearchSet) {
+    choose(false);
+    reset({ ...query, set });
+    search.current?.focus();
+  }
+
+  if (copy)
+    return (
+      <MatchReader
+        copy={copy}
+        initial={last?.id === copy.item.id && last.revision === copy.item.revision ? last.index : 0}
+        back={(index) => {
+          remember({ id: copy.item.id, index, revision: copy.item.revision });
+          focus.current = true;
+          read(undefined);
+        }}
+      />
+    );
+
+  return (
+    <section className="stack clip-find-copies">
+      <header className="row justify-between">
+        <Button size="sm" variant="ghost" className="ui-control-sm" onClick={back}>
+          <ArrowLeft aria-hidden /> Clip library
+        </Button>
+        <Button
+          size="icon-sm"
+          variant="ghost"
+          className="ui-touch-target"
+          aria-label="Refresh results"
+          title="Refresh results"
+          onClick={() => {
+            reset(query);
+            refresh(version + 1);
+          }}
+        >
+          <RefreshCw />
+        </Button>
+      </header>
+      <h1>Find in saved copies</h1>
+      <div className="search">
+        <SearchIcon size={16} aria-hidden />
+        <Input
+          autoFocus
+          ref={search}
+          type="search"
+          aria-label="Find a phrase"
+          placeholder="Find a phrase"
+          maxLength={4096}
+          value={phrase}
+          onChange={(event) => reset({ ...query, phrase: event.currentTarget.value })}
+        />
+      </div>
+      <div className="row justify-between">
+        <div className="row" role="group" aria-label="Search in">
+          {scopes.map(([value, label]) => (
+            <Button
+              key={value}
+              size="sm"
+              variant="ghost"
+              className="ui-control-sm"
+              aria-pressed={scope === value}
+              onClick={() => reset({ ...query, scope: value })}
+            >
+              {label}
+            </Button>
+          ))}
+        </div>
+        <Button
+          ref={trigger}
+          size="sm"
+          variant="outline"
+          className="ui-control-sm"
+          aria-expanded={choosing}
+          onClick={() => {
+            open(undefined);
+            choose(!choosing);
+          }}
+        >
+          <Folders aria-hidden /> {set ? 'Change set' : 'Choose set'}
+        </Button>
+      </div>
+      {set && (
+        <div className="row justify-between">
+          <strong dir="auto">{set.name}</strong>
+          <Button size="sm" variant="ghost" className="ui-control-sm" onClick={() => applySet()}>
+            All copies
+          </Button>
+        </div>
+      )}
+      {choosing && (
+        <div
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') {
+              choose(false);
+              trigger.current?.focus();
+            }
+          }}
+        >
+          <SetList picking replace={false} select={applySet} />
+        </div>
+      )}
+      {!term && (
+        <p>
+          Search the words on this device, including clip annotations and highlight notes. Unfinished drafts stay out.
+        </p>
+      )}
+      {error && <div role="alert">{error}</div>}
+      {!!term && !result && !error && <p role="status">Searching saved copies…</p>}
+      {result && (
+        <>
+          {!!result.missing.length && (
+            <p className="notice">
+              Missing from this set at positions {result.missing.join(', ')}. Only available copies were searched.
+            </p>
+          )}
+          {!result.matches.length ? (
+            <p role="status">
+              {history.length ? 'No more matches.' : 'No matches. Try fewer words or change where you search.'}
+            </p>
+          ) : (
+            <div>
+              <small role="status">
+                {set ? 'In set order' : 'Newest copies first'} · {result.matches.length}{' '}
+                {result.matches.length === 1 ? 'copy' : 'copies'} on this page
+              </small>
+              {result.matches.map((item, i) => (
+                <div className="listing" key={item.id}>
+                  <Button
+                    className="entry"
+                    variant="ghost"
+                    disabled={!!opening || !!error}
+                    ref={(last ? last.id === item.id : i === 0) ? target : undefined}
+                    onClick={() => open(item)}
+                  >
+                    <span className="min-w-0 flex-1">
+                      <strong dir="auto">
+                        {item.position && item.position + '. '}
+                        {item.title}
+                      </strong>
+                      <small className="clip-address" dir="ltr">
+                        {item.url}
+                      </small>
+                      <small>
+                        {new Date(item.captured).toLocaleString()} · {item.label} · {item.count}{' '}
+                        {item.count === 1 ? 'match' : 'matches'}
+                      </small>
+                      <span dir="auto" className="clip-excerpt">
+                        {item.before}
+                        <mark>{item.words}</mark>
+                        {item.after}
+                      </span>
+                    </span>
+                    <ArrowRight aria-hidden />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+          {(!!history.length || !!result.next) && (
+            <div className="row justify-between">
+              <Button
+                size="sm"
+                variant="outline"
+                className="ui-control-sm"
+                disabled={!history.length}
+                onClick={() => turn(history.slice(0, -1))}
+              >
+                <ChevronLeft aria-hidden /> Previous
+              </Button>
+              <small>Page {history.length + 1}</small>
+              <Button
+                size="sm"
+                variant="outline"
+                className="ui-control-sm"
+                disabled={!result.next}
+                onClick={() => turn([...history, result.next!])}
+              >
+                Next <ChevronRight aria-hidden />
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+    </section>
+  );
+}

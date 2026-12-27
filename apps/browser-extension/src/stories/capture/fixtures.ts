@@ -249,3 +249,42 @@ export const interruptedReading: SavedClip[] = [
   },
   ...readLater.slice(1),
 ];
+
+const observation = 'The bell reached the jetty.';
+const journalText = [
+  'We heard the first ferry approach in the fog. ' + observation,
+  ...soundWalk,
+  'The nets came in. ' + observation + ' After dusk. ' + observation + ' The last ferry had gone.',
+].join('\n\n');
+const finalSignal = journalText.lastIndexOf(observation);
+const log: SavedClip = {
+  ...readLater[0]!,
+  title: 'Channel log',
+  url: 'https://survey.example/estuary',
+  markdown: journalText,
+  reading: { added: '2026-07-02T10:00:00Z', part: 0, start: 3 },
+  note: 'Speak to the keeper before dawn.',
+  highlightDraft: { start: 0, end: 8, note: 'Check the date against the ledger' },
+  highlights: [
+    { start: finalSignal, end: finalSignal + observation.length, note: 'Keeper recorded the final signal.' },
+  ],
+};
+export const searchCopies: SavedClip[] = [
+  ...fieldJournal.slice(0, 21),
+  log,
+  {
+    ...log,
+    id: 'second-log',
+    markdown: 'We stayed ashore. ' + observation,
+    reading: undefined,
+    highlights: undefined,
+    highlightDraft: undefined,
+    note: 'Another route.',
+    captured: '2026-04-28T10:30:00Z',
+  },
+  { ...saved[2]!, title: 'Ship register', note: 'Keeper signed twice.' },
+];
+export const searchSets = [
+  { name: 'Jetty survey', key: 'jetty survey', revision: '4', ids: [log.id, saved[2]!.id] },
+  ...interrupted,
+];

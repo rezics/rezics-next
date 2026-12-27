@@ -3,7 +3,7 @@ import type { ClipTemplate } from '@rezics/web-clipper';
 import { transferLibrary } from './backup-store';
 import { locate, pickField, readPage } from './browser';
 import { choices, listDiscussions, search } from './lookup';
-import { getClip, listClips, updateClip, readSelection, listSets, writeSet } from './saved';
+import { getClip, listClips, scanClips, updateClip, readSelection, listSets, writeSet } from './saved';
 
 const browser = {
   readPage,
@@ -13,6 +13,7 @@ const browser = {
   pickField,
   getClip,
   listClips,
+  scanClips,
   readSelection,
   listSets,
   writeSet,

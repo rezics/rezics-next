@@ -325,26 +325,37 @@ export function clipPage(entries: Entry[], later = false) {
 export async function listClips(query: string, after?: ClipCursor, filters?: ClipFilters, signal?: AbortSignal) {
   const term = query.trim().toLowerCase();
   const entries: Entry[] = [];
+  await scanClips(after, !!filters?.later, signal, (item) => {
+    const matches = matchingEntries(item, term, filters, after);
+    entries.push(...matches.slice(0, clipPageSize + 1 - entries.length));
+    return entries.length > clipPageSize;
+  });
+  return clipPage(entries, filters?.later);
+}
+
+// Visit one record at a time. A consumer returns true once it has enough results.
+export async function scanClips(
+  after: ClipCursor | undefined,
+  later: boolean,
+  signal: AbortSignal | undefined,
+  visit: (clip: SavedClip) => boolean,
+) {
   do {
     signal?.throwIfAborted();
     // The next highlight may belong to the same clip. Resume inside it once.
     const range = after && IDBKeyRange.upperBound([after[0], after[1]], after[2] === undefined);
     after = await transaction<ClipCursor | undefined>('clips', 'readonly', (store, done) => {
-      const cursor = store.index(filters?.later ? 'later' : 'timeline').openCursor(range, 'prev');
+      const cursor = store.index(later ? 'later' : 'timeline').openCursor(range, 'prev');
       let examined = 0;
       cursor.onsuccess = () => {
         const row = cursor.result;
         if (!row || signal?.aborted) return done(undefined);
-        const item: SavedClip = row.value;
-        const matches = matchingEntries(item, term, filters, after);
-        entries.push(...matches.slice(0, clipPageSize + 1 - entries.length));
-        if (entries.length > clipPageSize) return done(undefined);
+        if (visit(row.value)) return done(undefined);
         if (++examined === 64) return done(row.key as ClipCursor);
         row.continue();
       };
     });
   } while (after);
-  return clipPage(entries, filters?.later);
 }
 
 export function listSets(after?: string) {

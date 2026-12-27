@@ -11,13 +11,15 @@ import { defaultInclusion, type ClipExportSource, type Inclusion } from './clip-
 import { ClipOptions, ExportPreview } from './export';
 
 export function SetList({
+  picking,
   replace,
   select,
   removed,
 }: {
+  picking?: boolean;
   replace: boolean;
   select: (set: ResearchSet) => void;
-  removed: (set: ResearchSet) => void;
+  removed?: (set: ResearchSet) => void;
 }) {
   const { listSets, writeSet } = useCapture();
   const [history, page] = useState<string[]>([]);
@@ -52,7 +54,7 @@ export function SetList({
     fail('');
     try {
       await writeSet({ remove: set });
-      removed(set);
+      removed?.(set);
       page([]);
       heading.current?.focus();
     } catch (error) {
@@ -111,19 +113,21 @@ export function SetList({
               </span>
               <FolderOpen aria-hidden />
             </Button>
-            <Button
-              className="ui-touch-target"
-              variant="ghost"
-              size="icon-sm"
-              disabled={busy}
-              aria-label={'Delete set ' + set.name}
-              onClick={(event) => {
-                trigger.current = event.currentTarget;
-                ask({ set, action: 'remove' });
-              }}
-            >
-              <Trash2 />
-            </Button>
+            {!picking && (
+              <Button
+                className="ui-touch-target"
+                variant="ghost"
+                size="icon-sm"
+                disabled={busy}
+                aria-label={'Delete set ' + set.name}
+                onClick={(event) => {
+                  trigger.current = event.currentTarget;
+                  ask({ set, action: 'remove' });
+                }}
+              >
+                <Trash2 />
+              </Button>
+            )}
           </div>
           {confirm?.set === set && (
             <div
