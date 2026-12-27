@@ -74,13 +74,16 @@ list only pins links.
    If the first two already form a split, the option starts checked.
    **Change tabs** keeps the name. **Cancel** saves nothing.
 4. Choose **Save layout**. Your tabs stay open. After a restart, select the
-   layout or find it by name in workspace search. Check the destinations
-   before opening fresh tabs. The first becomes active. Sites use your
-   current sign-ins and notes show their latest saved text.
+   layout or find it by name in workspace search. [Review what to open](../../../browser/docs/layouts.md#review-what-to-open).
+   Switch to a matching tab to continue a draft. **Missing** selects one
+   new tab per destination absent from this workspace and window. Change the
+   selection before opening. The first new tab becomes active. Sites use your
+   current sign-ins and new note tabs show their latest saved text.
 
-Only the first copy of each eligible address appears. Private windows,
-sleeping or loading tabs, internal pages other than this workspace’s saved
-notes, and links with credentials, queries or fragments stay out. Use HTTPS
+When saving from open tabs, only the first copy of each eligible address
+appears. Private windows, sleeping or loading tabs, internal pages other
+than this workspace’s saved notes, and links with credentials, queries or
+fragments stay out. Use HTTPS
 addresses up to 2,048 characters on the standard port. REZICS sign-in,
 Account and Vault hosts are excluded. Saving
 `/survey?edition=east` as `/survey` could point to a different edition,
@@ -88,7 +91,7 @@ so the whole tab is skipped. A public-looking path can still contain a secret.
 
 If a selected tab moves to another workspace, changes address or closes,
 cancel and start again. Switching workspaces closes the review. If a saved
-item is missing later, replace it or skip the gap in **Edit layout**.
+item is unavailable later, open the others or repair it in **Edit layout**.
 Check the tab strip after a partial open before trying again. An opened tab
 can still show a network error or a missing page. Removing a layout leaves
 its pins and notes in place.

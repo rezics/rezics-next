@@ -10,15 +10,33 @@ and be outside other split views. Choose **Separate tabs** on either side to kee
 
 ## Open the same set again
 
-1. Choose **New layout** and enter a unique name for this workspace.
+1. Choose **New layout → From saved items** and enter a unique name for this workspace.
 2. Select 2–16 links or research notes in opening order. Clear and reselect an item to move it to the end.
    On supported desktops, choose whether the first two tabs open side by side.
 3. Choose **Save layout**. Saving and switching workspaces leave open tabs alone.
-4. Select the layout to review the current destinations. Confirm the number of new tabs to open.
-   When split view is unavailable, the review offers separate tabs.
 
-A research note opens in its editor. Its references stay closed. Choose the open tab to keep working on a
-draft, or select the saved note to open its last saved version. Each note can appear only once in a layout or split.
+Each note can appear only once in a layout or split.
+You can also [save open tabs](../../docs/products/applications/browser.md#save-open-tabs-for-later).
+
+## Review what to open
+
+Select a layout on Home or find it by name in **Find in workspace**. The review
+compares the saved destinations with tabs in this workspace and window, including
+tabs beyond the five shown on Home. Everything already open stays in place.
+
+- **Switch to tab** returns to that tab without opening any checked items. When
+  several copies match, pick the tab number first. **Wake tab** can reload a
+  sleeping page. Wait for pending navigation to finish and reopen the review.
+- **Missing** selects the first occurrence of each available destination with
+  no match. Compare the complete addresses. Two labels can share one address.
+  A different path or a query can point to another edition.
+- **Clear** starts an individual selection. **Select all** includes fresh copies
+  of open tabs and repeated addresses. A new note tab shows the saved text.
+  Switch to the existing editor to continue a draft. References stay closed.
+- Confirm the count to open the checked items in saved order. The first new tab
+  becomes active. A saved split needs both items 1 and 2 checked and desktop
+  support. Skipping 2 leaves 1 and 3 separate. **Cancel** leaves the layout
+  and today's tabs alone.
 
 Sites open with the current browser profile and its sign-ins. Each file or folder waits for **Open file** or
 **Open folder** before checking read access, even if you previously granted it. A [server](remote.md)
@@ -26,14 +44,15 @@ opens its connection form. Confirm the connection or system client handoff there
 
 The profile stores the layout name, ordered link and note identifiers and split preference. It does not copy
 note text, references, live tab addresses or titles, file handles, server details, credentials or browser sessions into the layout.
-Save an open site as a workspace link first. Layouts use the [eligible HTTPS addresses](../../apps/browser/src/agent/page.ts)
+Layouts use the [eligible HTTPS addresses](../../apps/browser/src/agent/page.ts)
 without queries, fragments or sign-in details. Followed lists are outside the layout.
 
 ## Replace a missing tab
 
-Open the marked layout. **Opening order** shows the tabs that would open after saving. An unavailable
-tab keeps its original number in the message below the list. The remaining tabs move up. For example,
-if tab 2 is missing, tabs 1 and 3 become the split pair on a supported desktop.
+An unavailable item keeps its number in the review. You can open the remaining items without
+changing the layout. To change future visits, choose **Edit layout**. The editor shows the proposed
+**Opening order** and lists the original missing positions below. Saving without replacing tab 2
+moves tab 3 up. It can then open beside tab 1 on supported desktops.
 
 - **Add to end** puts a new selection after the remaining tabs. **Skip gaps and save** keeps the order shown.
 - Under **Next selection**, choose **Replace saved tab 2**. Check a link or note to put it between the original tabs 1 and 3.
@@ -41,5 +60,6 @@ if tab 2 is missing, tabs 1 and 3 become the split pair on a supported desktop.
 - **Cancel** keeps the original layout. Saving leaves open tabs alone. Select the saved layout to review it
   before opening new tabs.
 
-A change during review can interrupt opening. Already opened tabs stay in place. Check them before opening
-the layout again. Removing a layout leaves notes, links and tabs intact.
+If the tabs or saved items change during review, close it and select the layout again. After a partial
+open, check the tab strip first. A tab can have opened even if its workspace assignment failed.
+Removing a layout leaves notes, links and tabs intact.

@@ -97,3 +97,24 @@ operation. No cross-device transfer is added. Restoring follows the current save
 can change the destination. Review it every time. Only the first pair can split. Groups, browser pins,
 other windows, scroll positions and unsaved edits are outside the layout. Check the reported creation
 count after a partial open. It says nothing about successful page loads.
+
+### Reviewing an existing layout
+
+Both Home and Find pass the entire scoped tab list to the [review](src/workspace/Layouts.tsx).
+Use [reviewLayout](src/workspace/pairing.ts) with that list, then choose one operation.
+
+- `missing` contains one saved ID per absent destination. `all` includes repeated pins.
+  `selectedLayout` orders a set of IDs by original position and resolves split support.
+  `openLayout` creates the chosen items through the existing workspace tab action.
+- `focusLayoutTab` accepts one matched tab ID. A pending destination counts as opening.
+  It cannot receive focus from the review until navigation settles and the user reviews again.
+  Sleeping pages can reload on an explicit wake.
+
+Compare the exact URL used by creation, including the note ID or the gated local file review route.
+During a batch recheck the saved layout, items, window, membership and matching tabs before each
+creation. Ignore only tabs created by this batch when comparing matches. An interrupted operation
+reports how many tabs were created. A new review can see their current destinations. Redirects,
+failed assignments and later navigation can change those matches. No tab list is stored with the layout.
+
+See [the user guide](../../browser/docs/layouts.md#review-what-to-open) and the
+[research comparison](../../docs/research/product-visits/savedtabs.md).
