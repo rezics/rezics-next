@@ -1,7 +1,7 @@
 # A private research table in Notes
 
 Choose **Research table** from [Notes](../products/personal/knowledge.md) at
-`/knowledge?view=table`. Start with **Add record**, **Add property** or **Open table file**.
+`/knowledge?view=table`. Start with **Add record**, **Add property**, **Import CSV** or **Open table file**.
 Visitors and signed-in writers have the same file controls. The working table lives
 on this page. Anyone who can read a downloaded file can read its contents.
 Keep it somewhere private. There is no account save, publication, team access or transfer to a notebook.
@@ -21,6 +21,33 @@ select an existing one. Renaming a question preserves answers. Changing the orde
 choices also changes their sort and board order. Keep choices that records or filters
 still use. Remove references from saved views before deleting a property. Review the
 number of affected records before removing its answers across the file.
+
+## Bring in a spreadsheet
+
+1. Choose **Import CSV**. For a Notion full-page database, extract its CSV from
+   the Markdown & CSV export first. Choose only that file. Page bodies, relations
+   and attachments stay outside the table. To update Library history, use the
+   [Goodreads importer](../library/import-goodreads.md) or
+   [Letterboxd diary transfer](../library/consumption-diary.md#transfer-a-letterboxd-diary-row).
+2. Check the numbered headers and examples. Give one column to Title.
+   Matching names suggest destinations only when unambiguous. Choose other
+   fixed fields, existing properties or a new text or count property.
+   To fill a single choice, define it in the table before importing.
+   Skip columns you do not want. A URL or formula is ordinary text.
+   Nothing in a CSV creates a notebook reference.
+3. Choose **Preview**. Check the skipped columns. A full date in Year needs
+   correction. For example, keep 03/04/1954 as text or enter 1954. Only Finding
+   accepts line breaks. Status takes a file code or a current display label.
+   Empty status starts at **To read**. Counts take one to nine digits and
+   choices match exactly. Fix a row, skip it or return to **Map columns**.
+   Edits follow the numbered source column through remapping. **Undo** beside
+   a changed cell restores the original file value. Discarding the
+   import leaves the original table and view intact.
+4. **Add records** puts the included rows first in file order with fresh numbers.
+   Repeated imports create separate records. The table shows all records again.
+   Undo restores the previous data and view while retiring issued numbers.
+   Keep a JSON copy to save the result. See the
+   [spreadsheet comparison](../research/product-visits/tablemove.md).
 
 ## Check the source of a finding
 
@@ -129,6 +156,18 @@ unit, record text takes at most 2,966,400 bytes. Compact JSON reserves under
 definitions and views. The export reopens the entire
 serialized copy through the same reader before delivery.
 A 201st record or exhausted ID sequence needs another file.
+
+The [CSV reader](../../apps/web/src/knowledge/table/csv.ts) checks 3 MiB before
+decoding strict UTF-8. Use comma delimiters, one header record with at least one
+name, and 1–200 data records of equal width. It skips empty physical lines,
+accepts doubled quotes inside quoted fields and normalizes line breaks to LF.
+It rejects NUL, a 33rd column, headers over 160 units and cells over 4,096.
+The scan is linear in input bytes and retains at most 6,432 fields including
+headers. A changed preview checks up to 200 × 9 mapped cells, even when the
+first error is record five and only four records are mounted. Each draft cell
+also has a 4,096 unit ceiling. Adding requires enough row and ID space for
+the whole selection. The candidate must pass the JSON backup reader before
+one local change. No upload, automatic save or notebook lookup occurs.
 
 Opening, filtering and editing a row never resolve file references. The
 [private inspection](../../apps/web/src/knowledge/table/note-access.ts) sends
