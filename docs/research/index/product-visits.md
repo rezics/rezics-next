@@ -24,18 +24,28 @@ publication or other actual task. A guest opening a direct link must see which a
 need an account. The link itself cannot carry the sender's private selection.
 
 In **Products → Imports**, type CSV and [choose the source](../product-visits/openfile.md).
-A Goodreads import adds shelf statuses and leaves history and copies behind.
-A Letterboxd diary needs a viewing date.
+A [Goodreads import](../product-visits/shelftransfer.md), where enabled, adds
+shelf statuses and leaves history and copies behind. A Letterboxd diary needs
+a viewing date. Both require a signed-in account.
 For a [Notion spreadsheet](../product-visits/tablemove.md), open **Research table**
 and choose **Import CSV**. In Notes you can start there directly. Repeating the
 import adds rows. **Open table file** replaces the table from a JSON backup.
 
 Try finding the same field observation in three places. A [memo tag](../product-visits/tagdesk.md)
-can identify the survey even if the label never appears in the text. In your
+can identify the survey even if the label never appears in the text. Use
+[Templates](../product-visits/memoform.md) to take tomorrow’s questions from
+that report. Which fields should start blank? In your
 [own notebook](../product-visits/pagebody.md), find the saved instruction and
 [move the checked task](../product-visits/blockwrite.md) with its steps.
 In a [public notebook](../product-visits/sitenav.md), bookmark the passage to keep
 the reading order. Send the passage link to share the whole note without that order.
+
+Now send the field observations to a colleague. Two rows have the same title
+and the thirteenth lies on another page. [Export the matching rows](../product-visits/tableout.md)
+with their source codes. Import them as text to keep the zeros in `00017`.
+The CSV omits private notebook references. Check for personal details typed
+into the chosen columns. Keep the [editable table](../../knowledge/research-table.md#keep-the-whole-table)
+in a separate JSON file.
 
 | Existing product | Evidence to inspect | What could go wrong on the next visit? |
 | --- | --- | --- |
@@ -47,6 +57,10 @@ the reading order. Send the passage link to share the whole note without that or
 
 ## Tell participation from authority
 
+- A [club ranking](../product-visits/rankcircle.md) can show a lead without
+  identifying a winner. Try three orders, ABC, BCA and CAB. A leads B,
+  B leads C and C leads A, each by two votes to one. Uncheck the second
+  file. Which pairs are now level?
 - [Questions](../communities/accepted-answers.md) and [Forums](../communities/forum-replacement.md)
   have implementation comparisons with Apache Answer and Discourse. Keep an accepted
   revision distinguishable from the current answer and a topic label separate from the
@@ -89,15 +103,22 @@ stay with the browser. An [episode checklist](../product-visits/episodeplan.md)
 belongs to a particular viewing session. A count of three can mean 1, 3 and a special.
 Neither opening a chapter nor visiting an episode records completion.
 
-Before sending a file, check what the recipient can keep. An [EPUB proof](../product-visits/proofbook.md)
-can contain unpublished prose. A [profile draft](../product-visits/showdraft.md) includes
-both saved and proposed links. Withdrawing a publication or changing the profile
-cannot recall either file.
+Before sending a file, ask what the recipient can reopen.
+
+- A [folder transfer record](../product-visits/vaultreturn.md) can help find a page
+  saved just before an interruption. It exposes even unselected paths. Keep the
+  Markdown too. Try continuing with a link to that page after moving its parent.
+- A [Studio selection](../product-visits/outlineproof.md) can help the author rebuild
+  an excerpt after a chapter moves. Send the [EPUB proof](../product-visits/proofbook.md)
+  to the editor for reading. If the author changes the export order, what happens
+  to part headings?
+- A [profile draft](../product-visits/showdraft.md) includes both saved and proposed
+  links. Changing the profile cannot recall the downloaded file.
 
 | Client | Reference operation | Boundary to exercise |
 | --- | --- | --- |
-| [Local Editor](../../products/applications/local-editor.md#replace-a-name-across-chapters) | [VS Code and Zettlr](../product-visits/replacepass.md) offer different ways to replace a match. [Disk comparison](../product-visits/markupmove.md) covers changes by another program. | Change Mira in the narration on two pages. Keep the quotation and the star. Can the writer undo the group and review an outside edit before saving? |
-| [Connect](../../products/applications/connect.md#move-saved-clips) | [Raindrop and wallabag](../product-visits/clipmove.md) use addresses to recognize duplicates during import. | Restore two annotated copies of one article. Can the reader find the second highlight and share just the passage without sending the private library? |
+| [Local Editor](../../products/applications/local-editor.md#move-a-section) | Compare [moving a section](../product-visits/chaptermove.md) with [replacing a name](../product-visits/replacepass.md) and [checking edits on disk](../product-visits/markupmove.md). | Both scenes are called *The crossing*. Move dusk ahead of noon. Can the writer keep the selected line inside the signed letter, undo the move and review an outside edit before saving? |
+| [Connect](../../products/applications/connect.md#move-saved-clips) | [Raindrop and wallabag](../product-visits/clipmove.md) use addresses to recognize duplicates during import. [Reader and wallabag](../product-visits/readlater.md) offer different ways to resume. | Stop at the second identical sentence. Change type size and open a wider tab. Can the reader return there after visiting a highlight on the first sentence? |
 | [Mobile](../../products/applications/mobile.md) and [Reader](../../products/applications/reader.md) | [calibre's viewer](https://manual.calibre-ebook.com/en/viewer.html) distinguishes bookmarks, highlights and navigation | Open a cited passage offline, return online with a changed release and check whether the reader's previous position remains intact. |
 | [Vault](../../products/applications/vault.md) | [KeePassXC's database guide](https://keepassxc.org/docs/KeePassXC_UserGuide) and [Bitwarden's export guide](https://bitwarden.com/help/export-your-data/) describe a working vault and a portable copy | Before leaving a device, can someone identify the selected profile and the scope and recovery requirements of a copy? Use dummy records. |
 | [Scripts](../../products/applications/scripts.md) | [Chrome user scripts](https://developer.chrome.com/docs/extensions/reference/api/userScripts) describes browser enablement. [Violentmonkey matching](https://violentmonkey.github.io/api/matching/) distinguishes inclusion and exclusion | Inspect an update that adds another site. Show what will change before the user decides, and keep declining separate from removal. |
@@ -117,6 +138,11 @@ with the same question, should the student’s private note follow it? Neither t
 printing nor the prompt identifies the earlier record.
 
 ## Revisit a comparison
+
+Move a hardback ahead of the paperback in a bibliography. Try the old
+page 10 citation with [first-use numbers](../product-visits/citehistory.md)
+and a [Pandoc key](../product-visits/citekeys.md). Then correct the cited page
+to 45. Which part of the citation still needs a manual edit in both drafts?
 
 Compare two releases again after a change. [Track lists](../product-visits/trackorder.md)
 can show another occurrence of one recording beyond the first page. A
