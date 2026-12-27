@@ -1,6 +1,6 @@
 import type { BoardItem, SubjectBoard } from '@rezics/document';
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { groupedItems } from './layout-model';
+import { groupedItems, sameTierScale } from './layout-model';
 
 const label = (value?: string) => (value ?? '').trim().normalize('NFC');
 
@@ -63,10 +63,7 @@ export function comparisonRows(source: SubjectBoard, other: SubjectBoard) {
     return match;
   });
   const remaining = new Map([...pending].map(([key, group]) => [key, group.values()] as const));
-  const orderedTiers =
-    source.kind === 'tier' &&
-    source.rows.length === other.rows.length &&
-    source.rows.every((name, i) => label(name) === label(other.rows[i]));
+  const orderedTiers = sameTierScale(source, other);
   return ordered.map((first, i) => {
     const second = matches[i] ?? remaining.get(first.candidate)!.next().value!;
     const changed = positionKey(source, first) !== positionKey(other, second);
