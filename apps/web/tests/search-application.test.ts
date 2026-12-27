@@ -273,6 +273,94 @@ test.each([
   expect(options).toEqual([]);
 });
 
+test('only the standalone released asset pair skips Type options while keeping every predicate and retry', async () => {
+  const searches: { filter: unknown; facetPreview: { keepType: boolean; query: Omit<FacetRequest, 'facets'> } }[] = [];
+  const options: FacetRequest[] = [];
+  const preparing = { status: 503, error: { code: 'index_not_ready' } };
+  const types = { ...bundledRelease.types };
+  let embedded = false;
+  let statement = 'all';
+  const app = createSearchApplication({
+    readRelease: async () => ({ ...bundledRelease, types }),
+    requestLanguages: () => ['en'],
+    createClient: () =>
+      ({
+        subjects: {
+          $search: {
+            async post(body: (typeof searches)[number]) {
+              searches.push(body);
+              return {
+                status: 200,
+                data: {
+                  ...discoveryExample,
+                  hits: [],
+                  applicability: { type: 'all', statement },
+                  ...(embedded && { facetPreview: preparing }),
+                },
+              };
+            },
+          },
+          $facets: {
+            async post(body: FacetRequest) {
+              options.push(body);
+              return preparing;
+            },
+          },
+        },
+      }) as unknown as KernelClient,
+  });
+  const input = {
+    query: '',
+    locale: 'en',
+    deferBookFacets: true,
+    facetValues: { type: ['rezics:CreativeAsset', 'rezics:AssetVersion'], 'rezics:assetKind': ['model'] },
+    ranges: { 'rezics:triangleCount': { type: 'quantity', unit: '1', lte: '46080' } },
+  };
+  const read = (presentation: Partial<SearchRequestParams>) =>
+    app.read(validateSearchInput({ ...input, ...presentation }), { signal: new AbortController().signal });
+  const catalogue = await read({});
+  const page = await read({ standalone: true });
+  expect(page.queryState).toEqual(catalogue.queryState);
+  const first = searches[0]!;
+  expect(first.facetPreview.keepType).toBe(true);
+  expect(searches[1]).toEqual({ ...first, facetPreview: { ...first.facetPreview, keepType: false } });
+  expect(first.filter).toEqual({
+    and: expect.arrayContaining([
+      { type: { in: input.facetValues.type } },
+      { statement: { property: 'rezics:assetKind', in: ['model'] } },
+      { statement: { property: 'rezics:triangleCount', range: input.ranges['rezics:triangleCount'] } },
+    ]),
+  });
+  expect(first.facetPreview.query.filter).toEqual(first.filter);
+  const native = options[0]!;
+  expect(native.facets).toContainEqual({ property: 'type', size: 10 });
+  const remaining = native.facets.filter(({ property }) => property !== 'type');
+  expect(options[1]).toEqual({ ...first.facetPreview.query, facets: remaining });
+  expect(page.refinement?.failedRequest).toEqual(remaining);
+
+  embedded = true;
+  const preview = await read({ standalone: true });
+  expect(preview.refinement?.initial?.status).toBe('preparing');
+  expect(preview.refinement?.failedRequest).toEqual(remaining);
+  expect(options).toHaveLength(2);
+  statement = 'none';
+  expect((await read({ standalone: true })).refinement?.failedRequest).toEqual([{ property: 'type', size: 10 }]);
+
+  statement = 'all';
+  for (const overrides of [
+    { panel: 'editor' as const },
+    { kinds: ['rezics:CreativeAsset'] },
+    { facetValues: { type: ['rezics:CreativeAsset'] } },
+    { facetValues: { type: ['rezics:CreativeAsset', 'schema:Book'] } },
+  ]) {
+    await read({ standalone: true, ...overrides });
+    expect(searches.at(-1)?.facetPreview.keepType).toBe(true);
+  }
+  delete types['rezics:AssetVersion'];
+  await read({ standalone: true });
+  expect(searches.at(-1)?.facetPreview.keepType).toBe(true);
+});
+
 test('filtered Book windows use applicable facet previews and retain native refusal', async () => {
   const keyword = '01a1a000-0000-7000-8000-000000000821';
   const request: SearchRequestParams = {

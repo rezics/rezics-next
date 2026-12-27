@@ -32,6 +32,10 @@ import { reviewId, reviewMedia } from '../../../kernel/fixtures/collection-showc
 import { vndbReviewHref } from '../../../library/personal-list-import/address';
 import { PageStory, PatternStory } from '../../page';
 import { prepareRetainedVndb, retainedVndbBatches, retainedVndbId } from '../../../kernel/fake/vndb-import';
+import { chooseSelectValue, expectSelectValue } from '../../support/select-option';
+import { vndbStateLabel } from '../../../library/personal-list-import/review-status';
+import { prepareVndbReview, reviewUpload, vndbReviewRequests } from '../../../kernel/fake/vndb-review';
+import definitions from '../../../kernel/recorded/definitions-release.json';
 import { Button } from '@rezics/ui/shadcn/button';
 
 const viewerId = '00000000-0000-4000-8000-000000000011';
@@ -445,7 +449,102 @@ export const JumpToUnrecordedChoice: Story = {
   },
 };
 export const ScoreReview: Story = { args: { scenario: 'score' } };
-export const UnchangedReopen: Story = { args: { scenario: 'review' } };
+const gameStates = definitions.release.libraryProfiles['game.playing'].entryStateSet.states.map(({ id, labels }) => ({
+  id,
+  labels,
+}));
+const tideboundGames = [
+  reviewMedia[0]!,
+  {
+    ...reviewMedia[0]!,
+    id: reviewId(2742),
+    labels: { en: 'Tidebound: The Cartographer’s Return' },
+    color: '#345548',
+    art: 112,
+  },
+];
+
+function prepareSavedChoices() {
+  const rows = tideboundGames.map((game, ordinal) => {
+    const row = vndbLifecyclePreviewRow({
+      ordinal,
+      title: game.labels.en!,
+      identifier: { provider: 'vndb', kind: 'vn', value: ordinal ? 'v124' : 'v123' },
+      match: { status: 'matched', candidates: [game.id] },
+      target: { targetId: game.id, states: gameStates, baseline: null },
+    });
+    if (ordinal)
+      row.nativeScore = {
+        ...row.nativeScore,
+        currentVote: { state: 'set', units: 0, revision: 4, at: '2026-11-04T00:01:00Z' },
+      };
+    return row;
+  });
+  const release = prepareVndbReview(viewerId, { ...vndbLifecyclePage(rows), uploadId: reviewUpload });
+  const releaseGames = cataloguePreviews(Object.fromEntries(tideboundGames.map((game) => [game.id, game])));
+  return () => {
+    releaseGames();
+    release();
+  };
+}
+
+export const UnchangedReopen: Story = {
+  name: 'Return to saved Library choices and votes before applying',
+  render: () => (
+    <PageStory
+      visitor="Signed In"
+      accountId={viewerId}
+      prepareSessionOnEntry
+      prepareFixture={prepareSavedChoices}
+      path={vndbReviewHref({ uploadId: reviewUpload, offset: 0 })}
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const view = within(canvasElement);
+    const page = within(canvasElement.ownerDocument.body);
+    const item = (ordinal: number) =>
+      within(canvasElement.querySelector<HTMLElement>(`article[data-vndb-row="${ordinal}"]`)!);
+    const stateField = (ordinal: number) => item(ordinal).getByRole('combobox', { name: m.library_vndb_state_label() });
+    const savedState = (state: string) =>
+      `${m.library_import_state()} · ${vndbStateLabel(gameStates.find((option) => option.id === state)!)}`;
+    const status = async (ordinal: number, state: string) => {
+      const row = item(ordinal);
+      await userEvent.click(row.getByRole('button', { name: m.library_vndb_use_match() }));
+      await chooseSelectValue(stateField(ordinal), state);
+      await userEvent.click(row.getByRole('button', { name: m.library_bangumi_save_review() }));
+      await row.findByText(savedState(state));
+    };
+    const vote = async (ordinal: number, units: number) => {
+      const row = item(ordinal);
+      await userEvent.click(row.getByRole('button', { name: m.library_vndb_score_use_candidate() }));
+      await chooseSelectValue(row.getByRole('combobox', { name: m.library_vndb_score_units() }), String(units));
+      if (ordinal === 1)
+        await userEvent.click(row.getByRole('checkbox', { name: m.library_vndb_score_replace_vote() }));
+      await userEvent.click(row.getByRole('checkbox', { name: m.library_vndb_score_consent_apply_vote() }));
+      await userEvent.click(row.getByRole('button', { name: m.library_vndb_score_save_review() }));
+      await row.findByText(m.library_vndb_score_selected_vote({ units }));
+    };
+
+    await view.findByRole('heading', { name: tideboundGames[0]!.labels.en! });
+    await status(0, 'in_progress');
+    await vote(0, 13);
+    await vote(1, 16);
+    await status(1, 'completed');
+    await chooseSelectValue(stateField(0), 'paused');
+    await expectSelectValue(stateField(0), 'paused');
+    await userEvent.click(view.getByRole('link', { name: m.library_anilist_return_library() }));
+    const dialog = within(await page.findByRole('alertdialog'));
+    await userEvent.click(dialog.getByRole('button', { name: m.library_bangumi_leave() }));
+    await view.findByText(m.library_vndb_browse_lost_visit());
+    canvasElement.ownerDocument.defaultView!.history.back();
+    await view.findByRole('button', { name: m.library_vndb_confirm_selection({ count: 4 }) });
+    await expect(item(0).getByText(savedState('in_progress'))).toBeVisible();
+    await expect(item(0).getByText(m.library_vndb_score_selected_vote({ units: 13 }))).toBeVisible();
+    await expect(item(1).getByText(savedState('completed'))).toBeVisible();
+    await expect(item(1).getByText(m.library_vndb_score_selected_vote({ units: 16 }))).toBeVisible();
+    await expect(vndbReviewRequests()).toEqual(['read:0', 'state:0', 'score:0', 'score:1', 'state:1', 'read:0']);
+  },
+};
 export const ChangedReimport: Story = { args: { scenario: 'changed' } };
 export const Results: Story = {
   name: 'Partial result journey',

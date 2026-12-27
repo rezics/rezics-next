@@ -92,6 +92,9 @@ export function installOpeningFixture(observation: OpeningObservation, mode: Ope
     if (url.origin !== origin) return new Response(null, { status: 403 });
     if (url.pathname === '/session' && method === 'GET') {
       observation.sessionReads++;
+      // A later session read can differ from the requested opening profile.
+      if (observation.issuanceRequests && mode === 'lost')
+        return Response.json({ ...opened, scope: ['subject:read', 'account:manage:extension', 'archive:review'] });
       return Response.json(observation.issuanceRequests ? opened : session);
     }
     if (url.pathname === reviewPath && method === 'POST') {
