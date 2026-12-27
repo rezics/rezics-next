@@ -36,9 +36,10 @@ return to the chosen archive page and search its skipped windows again.
 
 ## Journal in Notes
 
-The [Journal](memo-journal.tsx) is a view of the active personal timeline at
-`/knowledge`. It requires both list and search. Only the main timeline offers
-it. Selecting a day leaves the single editor intact. A new memo always uses
+The [Journal](memo-journal.tsx) requires list and search. Open it from the
+active personal timeline or start on the local day at `/knowledge?view=journal`.
+Keep the short return tied to the current history entry so a fresh link opens
+today. Selecting a day leaves the single editor intact. A new memo always uses
 the server's creation time. Copying an open, clean memo uses the reviewed Text
 snapshot in a fresh draft and requires create access. Only an explicit save
 creates a new identity. A revision keeps the original capture date.
@@ -81,8 +82,11 @@ See [the calendar comparison](../../../../docs/research/product-visits/datemap.m
 
 ### Start a report with blank fields
 
-[Templates](memo-templates.tsx) belongs to the signed-in Notes workspace
-with create access. Keep the visitor and direct capture entry unchanged.
+[Templates](memo-templates.tsx) requires create access. At
+`/knowledge?view=templates` mount the source picker inline until the user
+opens the reviewed fields in the editor. The workspace button uses the same
+picker in a dialog. Both fixed views return through sign-in with only the
+view name. Keep the visitor and direct capture entry unchanged.
 A local file needs no account read. A saved source requires read, the picker
 also needs list and filters require search. Keep private IDs out of addresses.
 Only explicit copy places an ID on the clipboard. A later exact lookup reads

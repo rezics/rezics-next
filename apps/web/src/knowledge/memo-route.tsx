@@ -109,13 +109,10 @@ export function KnowledgeHome({
   }, [viewer, csrfToken, value, store, source, revision, locale, owner]);
 
   // A fresh Journal link starts today. Back to the same entry can still restore its short-lived position.
-  const returning = useMemo(
-    () => {
-      const entry = view ? router.history.location.state.__TSR_key : undefined;
-      return access && memoReturn(client, JSON.stringify([value.observation?.id, locale, view, entry]), access.current);
-    },
-    [access, client, value.observation, locale, view, router],
-  );
+  const returning = useMemo(() => {
+    const entry = view ? router.history.location.state.__TSR_key : undefined;
+    return access && memoReturn(client, JSON.stringify([value.observation?.id, locale, view, entry]), access.current);
+  }, [access, client, value.observation, locale, view, router]);
   const retry = () => {
     void client.invalidateQueries({ queryKey: ['session'], exact: true });
     void exposure.refetch();
@@ -165,7 +162,9 @@ export function KnowledgeHome({
         <header className="flex flex-wrap items-center justify-between gap-2">
           <ProductHeading product="notes" />
           {view && (
-            <h2 className="text-lg font-semibold">{view === 'journal' ? m.notes_daily_journal() : m.notes_form_title()}</h2>
+            <h2 className="text-lg font-semibold">
+              {view === 'journal' ? m.notes_daily_journal() : m.notes_form_title()}
+            </h2>
           )}
           {session.state === 'signed-in' && notebookAction}
           {visitor && tableAction}
