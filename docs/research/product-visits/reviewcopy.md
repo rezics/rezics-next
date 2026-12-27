@@ -5,9 +5,9 @@
 **Choose answers and reviews separately for a reading copy.** A reader gave the
 paperback three points for the translation of the captain’s letters, quoted the
 score in a review, then changed the answer to one. A single row with today’s
-score next to last month’s text
-makes the writer appear to contradict the review. The paperback and serial also
-share a title. Neither title nor current score is a safe way to join them.
+score next to last month’s text makes the writer appear to contradict the
+review. The paperback and serial also share a title. Neither title nor current
+score is a safe way to join them.
 
 ## What a transfer takes along
 
@@ -62,8 +62,21 @@ in file order. A standard quoted rating has a known display scale.
 Custom quotations retain recorded units and vote revision because today’s
 question cannot establish its historical scale. A fresh author edit changes the
 opening revision even if the title stays the same. A removed opening disappears.
-Either event stops the download and leaves unaffected choices for another preview.
+Either event stops the transfer and leaves unaffected choices for another preview.
 Editing the downloaded text leaves the original intact.
+
+## When the file never arrives
+
+The [download helper](../../../apps/web/src/shell/local-download.ts) can request
+a file without knowing whether the device saved it. In the Web fixture, cancelling
+that request left two reviews separated by **Remove** controls. Retrying the same
+delivery gave the writer no way to take just the text in one step.
+
+Follow the [reading report](../../../apps/web/src/library/passage-notebook/report-view.tsx).
+Offer **Select all text** from the preview even before a download attempt. Let the
+writer decide whether to put private answers on the clipboard. Recheck every
+entry first. If the paperback score just changed from two to one, remove
+the old selection and let the writer review the new score before taking a copy.
 
 ## Where the recommendation changes
 

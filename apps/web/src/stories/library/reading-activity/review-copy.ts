@@ -7,13 +7,23 @@ import type { OwnVotesPage } from '../../../ratings/own-votes/types';
 
 export function copyFixture(page: OwnVotesPage, windows: OwnVotesPage[], locale: string, changed: boolean): CopyReader {
   let reads = 0;
+  let ratingReads = 0;
   let interrupted = false;
   return async ({ kind, target, cursor }) => {
     const [serial, paperback, dialogue] = page.votes;
     if (kind === 'ratings') {
       const { votes, next } = windows[cursor ? 1 : 0]!;
+      // Simulate a saved edit elsewhere after the first successful transfer.
+      const edited = changed && !cursor && ++ratingReads > 2;
       return {
-        rows: votes.map((row) => ratingItem(row, locale)),
+        rows: votes.map((row) =>
+          ratingItem(
+            edited && row.targetId === paperback!.targetId
+              ? { ...row, own: { ...row.own, units: 1, revision: row.own.revision + 1 } }
+              : row,
+            locale,
+          ),
+        ),
         next,
         skipped: false,
       };

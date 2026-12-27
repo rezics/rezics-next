@@ -10,7 +10,7 @@ const labels = {
     none: 'No matches here.',
     here: 'Reviews of this item',
     failed: 'Couldn’t check these entries. Try again.',
-    changed: 'No file created. Changed or missing entries were removed. Choose again.',
+    changed: 'Changed or missing entries were removed. Choose again.',
     skipped: 'Reviews over 65,536 characters are skipped.',
   },
   de: {
@@ -24,7 +24,7 @@ const labels = {
     none: 'Hier keine Treffer.',
     here: 'Rezensionen zu diesem Eintrag',
     failed: 'Einträge konnten nicht geprüft werden. Versuche es erneut.',
-    changed: 'Keine Datei erstellt. Geänderte oder fehlende Einträge wurden entfernt. Wähle erneut.',
+    changed: 'Geänderte oder fehlende Einträge wurden entfernt. Wähle erneut.',
     skipped: 'Rezensionen mit mehr als 65.536 Zeichen werden übersprungen.',
   },
   es: {
@@ -38,7 +38,7 @@ const labels = {
     none: 'Sin coincidencias aquí.',
     here: 'Reseñas de este elemento',
     failed: 'No se pudieron comprobar las entradas. Inténtalo de nuevo.',
-    changed: 'No se creó el archivo. Se quitaron las entradas modificadas o ausentes. Vuelve a elegir.',
+    changed: 'Se quitaron las entradas modificadas o ausentes. Vuelve a elegir.',
     skipped: 'Se omiten las reseñas de más de 65.536 caracteres.',
   },
   fr: {
@@ -52,7 +52,7 @@ const labels = {
     none: 'Aucun résultat ici.',
     here: 'Critiques de cet élément',
     failed: 'Vérification impossible. Réessayez.',
-    changed: 'Aucun fichier créé. Les éléments modifiés ou absents ont été retirés. Refaites votre choix.',
+    changed: 'Les éléments modifiés ou absents ont été retirés. Refaites votre choix.',
     skipped: 'Les critiques de plus de 65 536 caractères sont ignorées.',
   },
   ja: {
@@ -66,7 +66,7 @@ const labels = {
     none: 'ここには一致する項目がありません。',
     here: 'この項目のレビュー',
     failed: '項目を確認できません。もう一度お試しください。',
-    changed: 'ファイルは作成されませんでした。変更または削除された項目を除きました。選択し直してください。',
+    changed: '変更または削除された項目を除きました。選択し直してください。',
     skipped: '65,536文字を超えるレビューは除きます。',
   },
   ko: {
@@ -80,7 +80,7 @@ const labels = {
     none: '여기에 일치하는 항목이 없습니다.',
     here: '이 항목의 리뷰',
     failed: '항목을 확인하지 못했습니다. 다시 시도하세요.',
-    changed: '파일이 생성되지 않았습니다. 변경되거나 사라진 항목을 제외했습니다. 다시 선택하세요.',
+    changed: '변경되거나 사라진 항목을 제외했습니다. 다시 선택하세요.',
     skipped: '65,536자를 초과하는 리뷰는 건너뜁니다.',
   },
   'zh-Hans': {
@@ -93,7 +93,7 @@ const labels = {
     none: '此处没有匹配项。',
     here: '此条目的评论',
     failed: '无法核对这些条目。请重试。',
-    changed: '未生成文件。已移除发生变化或找不到的条目。请重新选择。',
+    changed: '已移除发生变化或找不到的条目。请重新选择。',
     skipped: '超过 65,536 个字符的评论将跳过。',
   },
   'zh-Hant': {
@@ -106,7 +106,7 @@ const labels = {
     none: '此處沒有符合項目。',
     here: '此項目的評論',
     failed: '無法核對這些項目。請重試。',
-    changed: '未建立檔案。已移除變更或找不到的項目。請重新選取。',
+    changed: '已移除變更或找不到的項目。請重新選取。',
     skipped: '超過 65,536 個字元的評論將略過。',
   },
 };
