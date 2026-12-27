@@ -162,7 +162,7 @@ type Scope = {
   subjectId: string;
   locale: Locale;
   workReturn?: string | undefined;
-  otherThan?: string | undefined;
+  otherThan?: { catalogueId: string; title: string } | undefined;
   discovery?: Pick<ChapterSearchEntry, 'book' | 'viewer' | 'generation' | 'visit'> | undefined;
 };
 type HostedLevel = Scope & {
@@ -321,8 +321,17 @@ function ContentsSession({ source, subjectId, locale, workReturn, discovery, oth
   const publicationCursor = chosen?.cursor ?? from;
   const selected = chosen?.item;
   return (
-    <section aria-label={m.book_reader_contents({}, options)} className="min-w-0" data-slot="hosted-subject-contents">
-      <div id={id} tabIndex={-1} aria-busy={publications.pending}>
+    <section
+      aria-label={m.book_reader_contents({}, options)}
+      className={otherThan ? 'min-w-0 [&_a]:scroll-mt-[32dvh] [&_button]:scroll-mt-[32dvh]' : 'min-w-0'}
+      data-slot="hosted-subject-contents"
+    >
+      <div
+        id={id}
+        tabIndex={-1}
+        aria-busy={publications.pending}
+        className={otherThan && selected ? 'sticky top-0 z-10 max-h-[30dvh] overflow-y-auto bg-popover' : undefined}
+      >
         {resume && (from || (!chosen && !publications.pending)) && (
           <Button
             type="button"
@@ -335,13 +344,22 @@ function ContentsSession({ source, subjectId, locale, workReturn, discovery, oth
           </Button>
         )}
         {otherThan ? (
-          <PublicationChoices
-            items={publications.rows.map(({ item }) => item).filter((item) => item.catalogueId !== otherThan)}
-            locale={locale}
-            selected={selected}
-            choose={setSelection}
-            more={publications.phase !== 'ready' || !!publications.onMore}
-          />
+          <>
+            {!selected && (
+              <p className="mb-3 text-sm text-muted-foreground wrap-anywhere">
+                {m.book_reader_current_publication({}, options)} · <bdi>{otherThan.title}</bdi>
+              </p>
+            )}
+            <PublicationChoices
+              items={publications.rows
+                .map(({ item }) => item)
+                .filter((item) => item.catalogueId !== otherThan.catalogueId)}
+              locale={locale}
+              selected={selected}
+              choose={setSelection}
+              more={publications.phase !== 'ready' || !!publications.onMore}
+            />
+          </>
         ) : (
           !publications.sole &&
           publications.rows.length > 0 && (
@@ -476,7 +494,7 @@ export function HostedSubjectContents({
   locale: string;
   source?: HostedSubjectContentsSource;
   workReturn?: string | undefined;
-  otherThan?: string | undefined;
+  otherThan?: { catalogueId: string; title: string } | undefined;
   discovery?: Pick<ChapterSearchEntry, 'book' | 'viewer' | 'generation' | 'visit'> | undefined;
 }) {
   const scope = {

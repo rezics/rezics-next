@@ -404,8 +404,14 @@ export function HostedBookCheckpoint({
         destination = { kind: 'relative', cue };
       }
     }
+    // A title can identify several rows in one part or recur in another publication.
+    const differentRelease =
+      catalogue !== page.address.publication.id || release !== page.address.publication.releaseRevisionId;
+    const ambiguousRow =
+      page.kind === 'contents' &&
+      page.rows.some((row) => row.title === title && (row.occurrenceId !== occurrenceId || differentRelease));
     const entry =
-      catalogue !== page.address.publication.id &&
+      (catalogue !== page.address.publication.id || ambiguousRow) &&
       value?.state === 'saved' &&
       value.resume.availability === 'available' &&
       value.resume.position !== undefined &&
@@ -422,6 +428,7 @@ export function HostedBookCheckpoint({
       .join(' · ');
     return {
       destination,
+      ...(ambiguousRow && entry && { contentsCue: differentRelease && version ? entry + ' · ' + version : entry }),
       description: identity ? title + ' · ' + identity : title,
       details: (
         <div className="grid min-w-0 gap-1 text-sm wrap-anywhere">
