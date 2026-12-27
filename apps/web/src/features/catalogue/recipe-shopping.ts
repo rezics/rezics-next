@@ -19,8 +19,8 @@ const quantity = v.pipe(
   v.strictObject({
     unit: v.string(),
     amount: v.string(),
-    lowerBound: v.optional(v.string()),
-    upperBound: v.optional(v.string()),
+    lowerBound: v.exactOptional(v.string()),
+    upperBound: v.exactOptional(v.string()),
   }),
   v.check(
     (value) =>
