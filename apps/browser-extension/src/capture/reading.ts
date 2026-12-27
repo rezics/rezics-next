@@ -5,17 +5,21 @@ export function queuePlace(part = 0) {
   return { added: new Date().toISOString(), part };
 }
 
-const format = 'rezics-passage-1';
+export const passageFormat = 'rezics-passage-1';
 
 export function passageFile(item: SavedClip) {
   const { title, url, author, site, published, captured } = item;
   const passage = item.quote!.exact;
   const part = item.reading!.part + 1;
-  return JSON.stringify({ format, title, url, author, site, published, captured, passage, part }, null, 2);
+  return JSON.stringify(
+    { format: passageFormat, title, url, author, site, published, captured, passage, part },
+    null,
+    2,
+  );
 }
 
 export async function readPassage(file: File) {
-  const invalid = Error('Choose a valid Connect passage file (.json).');
+  const invalid = Error('Choose a valid Connect passage file (.json). For a private library, use Backups.');
   if (file.size > 300_000) throw invalid;
   let data;
   try {
@@ -23,7 +27,7 @@ export async function readPassage(file: File) {
   } catch {
     throw invalid;
   }
-  if (data?.format !== format) throw invalid;
+  if (data?.format !== passageFormat) throw invalid;
   const { title, url, author, site, published, captured, passage, part } = data;
   if (
     ![title, author, site, published].every((value) => typeof value === 'string' && value.length <= 512) ||

@@ -49,6 +49,31 @@ If a clip is missing, retry the read or remove that entry before exporting.
 Update the set to keep your change. If another window changed the set first,
 save your selection under a new name or reopen the latest set.
 
+## Move saved clips
+
+Before leaving a browser, open **Web clipper → Saved → Backups → Review
+library**. Inspect the clips and ordered sets. The backup includes every
+saved clip, even outside your search. Resolve missing set members first.
+Confirm inclusion of private notes and choose **Download backup**.
+
+**Keep this file private.** Anyone with the JSON can read full addresses,
+surrounding words, saved text, annotations, highlights, tags and linked
+Subjects. Conversations and site templates stay in the original profile.
+To pass along just a selection and its reading position, use **Read on
+another device** in its reader instead. Open that file in **Read later**.
+
+In the new browser, choose **Backups → Choose backup**. Use only your own
+file. Check **Conflicts** for different copies from the same address and
+new names for incoming sets. Confirm **Restore on device**, then return to
+**Clip library**. Use **Read later** to resume or **Highlights** to find
+a particular note. No site visit or upload is needed.
+
+The file and resulting library must each fit within 5,000 clips, 1,000
+sets and 16 MiB. If access or space runs out, restore browser storage
+access or free space and review again. After an interruption, choose the
+file again. Matching copies are reused. Changes on either device can leave
+two versions. Delete downloaded copies separately.
+
 ## Use clips in Notes
 
 For a single clip, choose **Copy for Notes, share or download**. For a set,

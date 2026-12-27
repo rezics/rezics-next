@@ -312,9 +312,6 @@
   outline-offset: 4px;
 }
 @container connect (width < 440px) {
-  .clipper .clip-file-kind {
-    display: none;
-  }
   .clipper .clip-views button {
     padding-inline: 8px;
   }
@@ -407,22 +404,30 @@
   .clipper .clip-reader .clip-status .clip-marker-icon {
     display: none;
   }
-  .clipper .clip-import span {
+  .clipper .clip-files {
+    gap: 2px;
+  }
+}
+@container connect (width < 600px) {
+  .clipper .clip-files :is(.clip-import, .clip-expand) span {
     display: none;
   }
-  .clipper .clip-import {
+  .clipper .clip-files :is(.clip-import, .clip-expand) {
+    width: 44px;
+    padding: 0;
+    justify-content: center;
+  }
+}
+@container connect (width < 380px) {
+  .clipper .clip-files:has(.clip-expand):not(:has(.clip-import)) .clip-backups svg {
+    display: none;
+  }
+  .clipper .clip-files:has(.clip-expand):has(.clip-import) .clip-backups {
     width: 44px;
     padding: 0;
   }
-}
-
-@container connect (width < 360px) {
-  .clipper .clip-library:has(.clip-import) .clip-expand span {
+  .clipper .clip-files:has(.clip-expand):has(.clip-import) .clip-backups span {
     display: none;
-  }
-  .clipper .clip-library:has(.clip-import) .clip-expand {
-    width: 44px;
-    justify-content: center;
   }
   .clipper .clip-reader .clip-status .row {
     gap: 2px;
