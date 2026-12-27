@@ -70,6 +70,12 @@ still open the new page? While revising the survey, inspect
 [two uses of one citation](../product-visits/notepath.md). Check the pinned
 passage as a reader and return to the unfinished draft.
 
+Suppose Save stops responding. While the note is still open, [download the
+changed writing](../product-visits/noterescue.md). On another device the flag
+turns blue and a tide instruction changes. Compare the file with the current
+note. Keep the new flag and recover the missing lantern reminder. Which
+words still need editing before you save?
+
 Now [export selected pages](../product-visits/notebookout.md) as Markdown.
 Choose *North / Quay* and both its children called *Index*. Leave the crew
 ledger unchecked. Open the link to the second *Index* in the downloaded
@@ -92,12 +98,16 @@ As a guest, add a third passage and copy just two sources. **Stay** keeps the
 omitted passage available. As a member, copy all three and try leaving with
 a private comment. What still needs saving?
 
-Send the observations to a colleague. In **Research table** choose one record,
-switch to **Board** and choose another on page two. [Mark both Cited](../product-visits/boardbatch.md).
-Which filter will still find both? [Export the matching rows](../product-visits/tableout.md)
-with their source codes. Import the codes as text to keep the zeros in `00017`.
-CSV omits notebook references. Check the exported columns for private details.
-Keep the [editable table](../../knowledge/research-table.md#keep-the-whole-table) as JSON.
+In **Research table**, choose a log on page one and another on page two
+of **Board**. [Mark both Cited](../product-visits/boardbatch.md). Which filter
+will still find both? [Export the matching rows](../product-visits/tableout.md)
+and import source codes as text to keep the zeros in `00017`. Check for
+private details. CSV omits notebook references. Keep the [editable table](../../knowledge/research-table.md#keep-the-whole-table)
+as JSON.
+
+For the 1954 ferry survey, open **Totals** and [inspect the highest passenger count](../product-visits/tabletotals.md).
+Check the folio and change 999,999,999 to zero. The sum drops to 553.
+Why are there still fourteen known counts for fifteen crossings?
 
 ## Check the destination and the reader
 
@@ -105,9 +115,13 @@ On a Work, [choose a translation](../product-visits/editionfind.md) by filtering
 the current page of Editions to Japanese. **Apply filters to next page** keeps it
 selected. Check the translator on each candidate. If the assigned translation
 has no confirmed chapter but another opens immediately, which one meets the
-assignment? A catalogue record can still help the reader find a print copy.
-Try the ISBN too. If the printing has two chapters called *Departure*, which
-one does the assignment mean?
+assignment? Check the ISBN too. Which of two chapters called *Departure*
+does the assignment mean?
+
+Follow an author’s byline to a [verified profile](../product-visits/profilevisit.md).
+Open **Books by** and find two neighbouring volumes on a later page.
+Open one and go back. If its credit has been withdrawn, a book with the
+same title cannot take its place. Does the profile still recommend it?
 
 In an open chapter, [find the second occurrence](../product-visits/readingfind.md)
 of *recorded* in one paragraph. The first match describes observations.
@@ -157,9 +171,9 @@ time? A saved position in another occurrence of the chapter should stay put.
   Check the exact content reported, who can still see it and whether a personal mute
   survives the moderator's decision.
 - In **My ratings**, choose a saved answer and [a review quoting an earlier score](../product-visits/reviewcopy.md).
-  Remove a protected review from the preview. Which score accompanies the
-  remaining review? Try **Your reviews** to find a piece written without a
-  rating. What would sharing the text file disclose about private answers?
+  Remove a protected review. Use **Select all text** and copy the preview.
+  Which score did you quote? Does **Your reviews** also find unrated writing?
+  Check for private answers before sharing.
 - [GitHub organization transfer](https://docs.github.com/en/organizations/managing-organization-settings/transferring-organization-ownership)
   and [app authorization review](https://docs.github.com/en/apps/using-github-apps/reviewing-and-revoking-authorization-of-github-apps)
   separate administrative continuity from personal access. After a publisher changes
@@ -179,10 +193,11 @@ Start with the [task comparisons](../product-visits/replacement.md) to decide
 what needs to survive. In **Library → Continue → Account bookmarks**, try
 three ways of returning to one passage.
 
-- In **Study cards**, [choose two translations](../product-visits/studyscope.md)
-  with the same chapter title. Only one is due. Grade it, then practice both.
-  Which date travels with each question in a [Study file](../product-visits/deckmove.md)
-  opened in a second browser on the same account?
+- Turn on [Review log](../product-visits/studymemory.md) in **Study cards**.
+  [Choose two translations](../product-visits/studyscope.md) with the same chapter
+  title. Miss the due question and recall it on retry. Two grades, one card,
+  one miss. Practice both. What changed in **Last 7 days**? Open a [Study file](../product-visits/deckmove.md)
+  in a second browser on the same account. Which dates went with it?
 - [Move one translation ahead](../product-visits/dictionary.md) while the other
   stays put. Save both positions with a [translation note](../product-visits/readingnotes.md).
   The pair stays in this browser even though the bookmarks belong to the account.
@@ -213,7 +228,10 @@ Before sending a file, ask what the recipient can reopen.
   Find the thirteenth occurrence of “bell”. If a newer save appears, which
   version are you reading? Use a [saved selection](../product-visits/outlineproof.md) to rebuild
   the excerpt after a chapter moves. Send the [EPUB proof](../product-visits/proofbook.md)
-  for reading. Which order does the editor see?
+  for reading. Which order does the editor see? For a serial, [compare both
+  outlines](../product-visits/releaseaudit.md) to the end. Three chapters say
+  *The quay*. Which one changed the signal, which moved, and which still
+  uses the earlier text? Check the French translation separately.
 - A [profile draft](../product-visits/showdraft.md) includes saved and proposed
   links. Replace just the middle report in a [recommended notebook](../product-visits/seriesprofile.md)
   and publish the revised link on the profile. Which report does an old bookmark
@@ -227,7 +245,7 @@ keeper. Follow the highlight back to the sentence. When you return to
 
 | Client | Reference operation | Boundary to exercise |
 | --- | --- | --- |
-| [Local Editor](../../products/applications/local-editor.md#when-another-program-changed-the-file) | Compare [moving a section](../product-visits/chaptermove.md), [replacing a name](../product-visits/replacepass.md) and [checking edits on disk](../product-visits/markupmove.md) against [the last save](../product-visits/localcompare.md). | Two consecutive lines say the bells rang. Change the first on disk and the second in the draft. Does the saved copy still have two lines? What if both writers changed the second? |
+| [Local Editor](../../products/applications/local-editor.md#when-another-program-changed-the-file) | [Move a scene](../product-visits/chaptermove.md) to [the second *Return*](../product-visits/outlinejump.md). Compare [renaming](../product-visits/replacepass.md) and [disk edits](../product-visits/markupmove.md) against [the last save](../product-visits/localcompare.md). | Does the letter still follow the bridge scene? Now change one of two identical lines on disk and the other in the draft. Does the saved copy have two lines? |
 | [Browser](../../products/applications/browser.md) | [Review a saved layout](../product-visits/savedtabs.md) with two labels for the same bird guide and an open note. | **Missing** offers the absent guide once. Which tab holds the unsaved count? Switch to it before opening a fresh copy of the note. |
 | [Connect](../../products/applications/connect.md#move-saved-clips) | Compare [duplicates in Raindrop and wallabag](../product-visits/clipmove.md), [resuming in Reader](../product-visits/readlater.md) and [moving one set](../product-visits/clipset.md). | Highlight the first of three identical lines and stop at the second. Reorder the set. Does a fresh browser recover the order, annotation and exact place while leaving an unrelated clip behind? |
 | [Mobile](../../products/applications/mobile.md#if-a-chapter-fails-to-load) and [Reader](../../products/applications/reader.md) | Compare [choosing another download](../product-visits/mobilebooks.md) with [calibre’s bookmarks and navigation](https://manual.calibre-ebook.com/en/viewer.html). | Only an older release with the same chapter title is on the device. Dismiss the list and retry the citation online. If you choose the older copy instead, where should Back take you? |
@@ -244,11 +262,22 @@ can identify the deadline to move. Neither can tell the reader what a
 second calendar did with Monday’s files.
 
 Check [the book’s ISBN](../product-visits/shelfscan.md) again. Which copy came back?
-If the curator [recreates the assignment](../product-visits/guideupdate.md) on Friday
-with the same question, should the student’s private note follow it? Neither the
-printing nor the prompt identifies the earlier record.
+[Check the north shelf](../product-visits/inventorywalk.md). Mark the blue copy
+**Seen here** and skip the pencilled one. If it moves while you pause, check its
+location before continuing. Which marks survive turning the page?
+
+[Save a question](../product-visits/clubdesk.md) for one of two readings of chapter 2.
+From **Lists → Saved readings**, check the entry after its date moves. If the
+curator [recreates the assignment](../product-visits/guideupdate.md) instead, does
+the question still belong there? Keep your own words even if the guide disappears.
 
 ## Revisit a comparison
+
+In **Worlds**, [compare two reader views](../product-visits/worldcompare.md)
+of Old Town. Keep the date and branch fixed. Give only one reader chapter
+five. Both the city and the station have an event called *The spare key*.
+Clear **Only visibility changes**. Which note reveals the hiding place to
+both readers? Edit that event and check the station marker again.
 
 In [Dialogue](../product-visits/coursearchive.md), import both exports together.
 Compare two replies numbered 3. One says east, the other west. Change the search, return
@@ -262,6 +291,11 @@ the hardback ahead of the paperback in the bibliography. Try the old page 10
 citation with [first-use numbers](../product-visits/citehistory.md) and a
 [Pandoc key](../product-visits/citekeys.md). Then correct the page to 45.
 Which part still needs a manual edit in both drafts?
+
+Now [paste a Chicago note](../product-visits/citestyle.md) for the paperback.
+Move the later passage to the front. Does it still have a short title?
+When two editions share the author and title, check that readers can tell
+the 2018 hardback from the 2019 paperback in the finished paper.
 
 Reopen a [shopping list](../product-visits/pantry.md) with soup, salad and
 two versions of a tart. Combine the weighed carrots for four uses and check

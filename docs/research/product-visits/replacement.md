@@ -20,8 +20,9 @@ After [importing a folder](vaultimport.md), check the [links](../reading-and-wri
 again [on return](vaultreturn.md). Compare [titles](findpage.md) with [saved text](pagebody.md)
 and follow the [backlinks](linkdesk.md) to [each use](notepath.md). The second
 *Crossing* is the ferry. A writer can [move its tasks](blockwrite.md),
-[arrange sections](pagecraft.md) or [recover one paragraph](revisiondesk.md)
-within the survey. To update the timetable separately, first give it its own page.
+[arrange sections](pagecraft.md) or [recover a saved paragraph](revisiondesk.md).
+If Save never answered, [keep the unsaved writing](noterescue.md) before closing.
+History cannot supply the lantern reminder if it never reached the server.
 
 | Decision | Smallest change that can reverse it |
 | --- | --- |
@@ -33,7 +34,7 @@ within the survey. To update the timetable separately, first give it its own pag
 | [Reader and Hypothesis](clipdesk.md) distinguish a marked copy from a live page. Compare a [saved place](readlater.md), [passage file](clipmove.md) and [notebook excerpt](webinbox.md). | A line repeats at characters 375 and 446 in the same part. Draft a note at 375 and stop at 446. The part number in a passage file cannot recover either choice. |
 | [Research and Zotero](claimbook.md) support different parts of reasoning from sources. [Version inspection](paperlookup.md) precedes adding a passage. | Keep the block ID and change a result from 12% to 2%. The old conclusion may need revision even if both links still open. |
 | [Archive search](archivepick.md) can find a turn off the last branch. [Compare the prompts](coursearchive.md) before [reviewing an excerpt](excerpts.md). | Both exports label the answer #3. One says east, the other west. Only the questions give the years, 1910 and 1911. Omitting them to hide a name can make a move look like a contradiction. |
-| [Anki and Readwise Mastery](relearn.md) distinguish practice from grading. Compare [choosing a subset](studyscope.md) with [moving a deck](deckmove.md). | Three questions mention the key. Only two belong to this course, and one is due tomorrow. Practicing both today should leave tomorrow’s review and the unrelated overdue card in place. |
+| [Anki and Readwise Mastery](relearn.md) distinguish practice from grading. Compare [selecting questions](studyscope.md), [a review log](studymemory.md) and [a deck transfer](deckmove.md). | An imported question has six grades and two misses. Both misses might be from last spring. Finding misses in the last seven days requires dates the counters cannot supply. |
 | [Shared manuals](../reading-and-writing/windows-teams.md) need [title lookup](findpage.md) and [editor handover](handover.md). An [owner’s departure](successor.md) may require a separate copy. | Suppose the owner’s account is already gone. A direct editor’s old link cannot recover the manual or authorize a lasting copy. |
 
 ## Find, read and discuss a work
@@ -42,12 +43,12 @@ within the survey. To update the timetable separately, first give it its own pag
 | --- | --- |
 | [Open Library](booktrail.md) separates the work from its printings. [Goodreads, Douban and Hardcover](editionfind.md) show why the reader needs more than a title. | Two editions credit Richard Howard on the same date. The class needs the 96-page printing. A link to the 100-page edition starts the wrong reading. Check the ISBN. |
 | [Edition comparison](toccompare.md) and [trying a second publication](switchtext.md) preserve the evidence used to choose a text. | Omit the translator from one edition. Give both texts a chapter named Return. Neither detail identifies the corresponding passage. |
-| [Books from Zotero](citeintake.md) and [library RIS records](risintake.md) need a printing choice. Check [credits](bibliography.md), [saved projects](citehistory.md), [pasted numbers](../reading-and-writing/windows-citation.md) and [Pandoc keys](citekeys.md). | A guest wrote chapter 3. Even after checking the ISBN and printing, crediting the volume editor would give the chapter the wrong byline. |
-| [Goodreads transfers](shelftransfer.md) need a fresh printing check [on return](goodreadsresume.md). [ISBN lookup](shelfscan.md), [copies in LibraryThing and Koha](loanbook.md) and [loan reminders](loanreturn.md) address different records. | Two translations differ only in an ignored note. All five retained cells agree. A saved choice cannot identify the translation. A shared ISBN cannot tell which copy came back. |
+| [Zotero](citeintake.md) and [RIS](risintake.md) supply book records. Check [credits](bibliography.md), [saved projects](citehistory.md), [pasted numbers](../reading-and-writing/windows-citation.md), [Pandoc keys](citekeys.md) and [Chicago notes](citestyle.md). | A coauthor deletes the first full note. The next citation now needs full details. A chapter by a guest also needs its own byline. |
+| [Resume Goodreads review](goodreadsresume.md) with the [original evidence](shelftransfer.md). [An ISBN](shelfscan.md), [a LibraryThing or Koha copy](loanbook.md), [a shelf check](inventorywalk.md) and [a loan reminder](loanreturn.md) answer different questions. | Find the signed copy on the shelf while its loan is open. A matching ISBN also fits the blue copy. Even after checking the signature, the loan needs a separate decision. |
 | [WeRead, Qidian and Legado](../reading-and-writing/windows-reading.md) help separate [release updates](serials.md), [edition changes](switchtext.md) and [skipped chapters](chapterqueue.md). Compare [returning from Find](readingfind.md) with resuming a book. | Read chapter 7 before 5. The same paragraph appears in both. Jumping to a saved place in 7 cannot return you to the line you just left in 5. |
 | [Following a guide](../../library/collections.md), [adapting questions](guidecopy.md) and [reviewing a later revision](guideupdate.md) all depend on the exact reading. | Use the book twice. Moving the second reading preserves the student’s question. Deleting and recreating it with identical wording breaks the match. |
 | [Pairwise placement](../../../apps/web/src/threads/subject-boards/README.md) helps one reader decide. Compare a [challenge](rankchallenge.md) with a [club’s answers](rankcircle.md). | One file favors Cove, another Rowan and a third ties them. Now choose two names nobody placed together. Calling both results a draw hides the need for another answer. |
-| [Bookclubs and chapter prompts](clubagenda.md) distinguish meetings from readings. A [saved calendar plan](clubcalendar.md) follows individual readings. | Move one reading before today and withdraw another. The next date misses both changes. Importing a revised file can leave the withdrawn event behind. |
+| [Bookclubs and chapter prompts](clubagenda.md) distinguish meetings from readings. Compare a [calendar plan](clubcalendar.md) with [one reader’s progress](clubdesk.md). | Assign chapter 2 twice on January 12. Finish one and pause the other. Moving the first date leaves its question intact. Replacing the second chapter calls for a fresh decision. |
 | [Stack Overflow](answer-and-edition.md#what-a-check-mark-can-settle) explains the choice. [Discourse and BookWyrm](editionanswer.md) help distinguish the chosen wording from the printing a reader came from. | The accepted reply describes a 356-page hardback with a map. Its edit describes a 368-page paperback. A librarian opening the shared reply may be checking either printing. |
 | [Wikidata references](answer-and-edition.md#two-identical-labels-on-a-live-page) need an exact claim. [Two records for *Emma*](correctionchoice.md) test which printing to inspect first. | A reply cites page 421. The 416-page Penguin has an ISBN. The 432-page Oxford record lacks one. Requiring an ISBN would exclude the stronger lead. Neither record proves what the page says. |
 
@@ -61,14 +62,14 @@ selection of the writer’s work.
 
 | Decision | Smallest change that can reverse it |
 | --- | --- |
-| [Check a second chapter](studioindex.md) before choosing [saved drafts](draftdesk.md) for a [custom order](outlineproof.md) in [paper](pageproof.md) or [EPUB](proofbook.md) proofs. [Returned edits](returnproof.md) need one saved [manuscript](../reading-and-writing/windows-manuscripts.md) revision. | An interlude moves chapter 12 to 13. The draft now says the bell was copper. A sequel that promises continuity with the published chapter still needs the brass bell. |
+| [Check a chapter](studioindex.md), [select drafts](draftdesk.md) in [proof order](outlineproof.md) for [paper](pageproof.md) or [EPUB](proofbook.md), then compare [returned edits](returnproof.md) with the [saved manuscript](../reading-and-writing/windows-manuscripts.md). [Check the release](releaseaudit.md) separately. | Chapters 42 and 60 use the same document. Only 42 needs the signal changed to west. A correction by document alone risks changing both. A new chapter order requires a full release. |
 | [Route inspection](routeaudit.md) finds possible dead ends. [Twine, Inky and Inform](storyreport.md) distinguish starting at a scene from replaying the choices that reached it. | Change only the line after the second whistle. Every choice and the ending still match. A prose review can catch what replay misses. |
-| [World Anvil and Kanka](worlddesk.md) inform a reader’s visit. [Timeline comparisons](timeline.md) let the author inspect competing accounts. | Two events place Mira at different stations on the same date. Make one a report about her absence. The apparent conflict disappears on reading. |
+| [World Anvil and Kanka](worlddesk.md) inform a reader’s visit. Compare [two accounts](timeline.md) and [two reader views](worldcompare.md). | At chapter five the station reveals the spare key. The city note already gave it away. A list of visibility changes alone misses the early clue. |
 | [Craft, Obsidian Publish and Quartz](../reading-and-writing/windows-publishing.md) distinguish a maintained site from an [ordered selection](anthology.md). Compare [passage links](sitenav.md) with [revised selections](republish.md). | Two headings repeat a gauge reading. A passage link identifies the lower gauge but omits the class order. A printed link cannot follow a later correction. |
 | [GitBook and Notion Sites](guidebook.md) help readers find a heading. Compare [draft link review](guideimpact.md) with [the guest’s route](zoneanchors.md). | The bus page opens. Guests cannot see the grid linking to its heading. Restoring the grid still leaves 500 printed maps pointing to a retired address. |
 | [Ghost and author updates](issueflow.md) give readers a place in a series. [Individual marks](issuequeue.md) allow exceptions. | Skip the second issue to read the third. Advancing a single saved place would hide the earlier gap. |
-| [Linktree, ORCID and Mastodon](showcase.md) distinguish public links from activity. [Draft files](showdraft.md) can hold a [new notebook link](seriesprofile.md) before a profile update. | Change only the middle of three notes. Replace the profile link. A visitor who follows it gets the correction. A printed notebook link still asks for the earlier publication. |
-| [Notion and Baserow views](tableviews.md) organize records. [CSV import](tablemove.md) adds rows. [Changing several statuses](boardbatch.md) can change which rows a filtered [export](tableout.md) includes. CSV omits [notebook references](rowlinks.md) and [record numbers](../reading-and-writing/windows-tables.md). | Mark logs #13 and #14 Cited across two pages of an unread board. Exporting the remaining matches omits both logs. The unread diary with the same title is still there. |
+| [Linktree, ORCID and Mastodon](showcase.md) distinguish links from activity. Compare a [profile draft](showdraft.md), a [recommended notebook](seriesprofile.md) and [Books by](profilevisit.md). | The account recommends a series. The catalogue credits a translator only on the French edition. A directory of books crediting an author cannot supply that translator’s bibliography. |
+| [Notion and Baserow views](tableviews.md) organize [imported rows](tablemove.md). [Changing status](boardbatch.md) can affect [totals](tabletotals.md) and [filtered exports](tableout.md). CSV omits [notebook links](rowlinks.md) and [record numbers](../reading-and-writing/windows-tables.md). | The ferry’s first twelve logs sum to 462. Three more change the total. Even a correct sum counts boardings. One person might have made the trip twice. |
 | [Discourse placement and classification](../communities/forum-replacement.md) affect what a reader can find and [what a new question can inherit](realmquestion.md). | A thread can lie beyond page one of both a section and a topic. Check their intersection and any **Next page** first. A field named *Japanese paperback* alone cannot establish the opening’s Subject. |
 | [Feed readers](../../feeds.md) and [author inboxes](issueflow.md) organize subscriptions. Compare [Miniflux read marks](issuequeue.md) with [stars and page selection](authorqueue.md). | Star one of two letters with identical titles. **Select page** leaves it unchecked. Mark it read separately. It stays in Starred while accessible, even after 200 newer posts. |
 
@@ -87,13 +88,15 @@ selection of the writer’s work.
 | [arXiv and Crossref](paperlookup.md) help check a version before following its [citation trail](paperpath.md). | For arXiv 1706.03762, the title and DOI stay the same. Version 1 reports 41.0 BLEU and version 7 reports 41.8. The latest text would misstate the first result. |
 | [Paprika and Mealie](kitchen.md) separate scaling from source edits. A [shopping list](shopping.md) can [total selected amounts](pantry.md) across dishes. | Buying whole carrots for soup and salad makes one weight useful. If the supplier sells only grated carrots, even an extra kilogram cannot provide the shaved garnish. |
 
-For a manuscript on disk, compare [selective replacement](replacepass.md),
-[moving a scene](chaptermove.md) and [recovering edits from disk](markupmove.md).
-Rename a character in narration and keep the quotation intact. Now let two
-writers change different occurrences of an identical line. A direct comparison
-can turn the pair into three lines. [Checking both against the last save](localcompare.md)
-helps separate the edits. A quotation moved to another chapter still needs a
-reader to check both ends.
+In a manuscript, compare [a one-step move](chaptermove.md) with [choosing a distant
+scene](outlinejump.md). Place *A lantern* after the *Return* where the bridge fell.
+Another *Return* has the same heading level under a different parent. Choosing
+it would move the letter into another part.
+
+[Rename a character](replacepass.md) in narration and keep the quotation.
+Now let two writers change different occurrences of the same line. [Comparing
+the drafts](markupmove.md) can turn the pair into three lines. [Checking both
+against the last save](localcompare.md) helps separate the edits.
 
 A [saved browser layout](savedtabs.md) can reopen two map tabs at the same
 address. Give them different unsaved tide layers. Opening both addresses again
