@@ -8,7 +8,7 @@ import { discardConnection, withConnection } from '../database/pool.ts';
 import { withBoundedReadLifetime } from '../database/bounded-read-lifetime.ts';
 import type { KernelClock } from '../clock.ts';
 import type { PrivacyReductionStart, PublicFilterSource, PublicFilterProjectionFrontier } from '../semantic/index.ts';
-import type { PublicFilterSourceBinding } from '../semantic/index.ts';
+import type { PublicFilterSourceBinding, PublicFilterSourceDefinition } from '../semantic/index.ts';
 import type { FacetPopulationSource } from '../semantic/facet-population-contract.ts';
 import type { OpenSearch } from './opensearch.ts';
 import { assertCompleteSearch } from './complete-search.ts';
@@ -226,27 +226,34 @@ export function createFacetDiscoveryStorage(
   ) {
     const joined = await binding.join({ queried }, context);
     add(meter, joined.cost);
-    if (joined.status !== 'joined') return null;
+    return joined.status === 'joined' ? eligibleDefinition(plan, queried, joined.definition) : null;
+  }
+  function eligibleDefinition(
+    plan: FacetNativePlan,
+    queried: PublicFilterQueriedObservation,
+    definition: PublicFilterSourceDefinition,
+  ) {
     // The actual Source definition must cover value membership AND target labels, including excluded contributors.
-    const keys = joined.definition.dependencyKeys;
-    const capture = joined.definition.capture;
+    const keys = definition.dependencyKeys;
+    const capture = definition.capture;
     const property =
       !plan.scope && plan.valueKind !== 'type' && queried.snapshot.kind === 'prepared' ? plan.property : undefined;
     if (('facetPopulation' in capture ? capture.facetPopulation : undefined) !== property) return null;
+    if (property && definition.readDefinition !== queried.consumer.readDefinition) return null;
     const capturedText = plan.textField === 'credited_creator' ? undefined : plan.text;
     if (
       hash({
-        filter: joined.definition.capture.filterDocument ?? null,
-        text: joined.definition.capture.text ?? null,
+        filter: definition.capture.filterDocument ?? null,
+        text: definition.capture.text ?? null,
       }) !== hash({ filter: plan.filterDocument ?? null, text: capturedText ?? null }) ||
-      joined.definition.meaning.digest !== plan.meaning.digest ||
+      definition.meaning.digest !== plan.meaning.digest ||
       !keys.some((key) =>
         plan.valueKind === 'type' ? key.kind === 'type' : key.kind === 'property' && key.property === plan.property,
       ) ||
       (plan.valueKind === 'item' && !keys.some((key) => key.kind === 'field' && key.field === 'labels'))
     )
       return null;
-    return joined;
+    return { definition };
   }
   async function creditedMembership(
     plan: FacetNativePlan,
@@ -324,13 +331,15 @@ export function createFacetDiscoveryStorage(
   // retracting a published one. Reopen the exact terminal frontier at seal
   // and on every disclosure, including an empty ready generation.
   async function confirmStatement(
+    terminal: 'settle' | 'current',
     definition: string,
     frontier: string,
     queried: PublicFilterQueriedObservation,
     execution: Readonly<{ start: PrivacyReductionStart; execution: string }>,
     context: PublicFilterConsumerContext,
   ) {
-    const terminal = await population.readFacetPopulationPage({
+    const proof = await population.readFacetPopulationPage({
+      terminal,
       population: definition,
       frontier,
       inputLimit: 512,
@@ -338,15 +347,15 @@ export function createFacetDiscoveryStorage(
       capture: { kind: 'population', queried, ...execution, context },
     });
     const status =
-      terminal.status === 'changed'
+      proof.status === 'changed'
         ? ('changed' as const)
-        : terminal.status === 'complete' &&
-            terminal.observation === queried.snapshot.observation &&
-            terminal.subjects.length === 0 &&
-            terminal.frontier === frontier
+        : proof.status === 'complete' &&
+            proof.observation === queried.snapshot.observation &&
+            proof.subjects.length === 0 &&
+            proof.frontier === frontier
           ? ('current' as const)
           : ('unready' as const);
-    return { status, cost: terminal.cost };
+    return { status, cost: proof.cost };
   }
 
   type Execution = Readonly<{ start: PrivacyReductionStart; execution: string }>;
@@ -379,9 +388,13 @@ export function createFacetDiscoveryStorage(
     readTextObservation?: () => Promise<PublicFilterQueriedObservation | undefined>,
     execution?: Readonly<{ start: PrivacyReductionStart; execution: string }>,
     preparation?: (step: PublicFilterCost) => void,
+    preparedDefinition?: PublicFilterSourceDefinition,
   ) {
     check(context);
-    const joined = await join(plan, queried, context, meter);
+    const joined =
+      preparation && preparedDefinition && execution
+        ? eligibleDefinition(plan, queried, preparedDefinition)
+        : await join(plan, queried, context, meter);
     if (!joined || queried.snapshot.kind !== 'prepared') return false;
     const key = coordinates(plan, queried, joined.definition.source.partition);
     const now = clock().getTime();
@@ -708,6 +721,7 @@ export function createFacetDiscoveryStorage(
         if (preparation) {
           if (!frontier || !execution) return false;
           const terminal = await confirmStatement(
+            'settle',
             joined.definition.readDefinition,
             frontier,
             queried,
@@ -872,7 +886,7 @@ export function createFacetDiscoveryStorage(
       ...(statement &&
         frontier && {
           confirm: (execution: Readonly<{ start: PrivacyReductionStart; execution: string }>) =>
-            confirmStatement(definition, frontier, read.queried, execution, context),
+            confirmStatement('current', definition, frontier, read.queried, execution, context),
         }),
     };
   }

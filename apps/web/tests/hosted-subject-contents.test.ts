@@ -54,7 +54,9 @@ test('an admitted saved chapter survives removal from discovery and a withheld o
           subjectId: ids.author,
           address,
           revision: '2',
-          metadata: admitted ? chapter : { availability: 'unavailable', kind: 'unknown', occurrenceId: ids.first },
+          metadata: admitted
+            ? { ...chapter, bodyLanguage: 'fr' }
+            : { availability: 'unavailable', kind: 'unknown', occurrenceId: ids.first },
         });
       }
       return Response.json({
@@ -68,6 +70,7 @@ test('an admitted saved chapter survives removal from discovery and a withheld o
     resolveSubjectBookAction(client, 'Bearer reader', ids.author, 'en', new AbortController().signal, true);
   const resume = await action();
   expect(resume?.resume).toBe(true);
+  expect(resume?.resume && resume.saved).toEqual({ title: chapter.title, language: 'fr' });
   expect(resume?.estimates).toBeUndefined();
   const url = new URL(resume!.chapter!, 'https://web.test');
   expect(url.pathname).toBe(`/en/books/${ids.catalogue}/read`);
@@ -266,6 +269,9 @@ test('a valid work return is independent of the exact chapter and bounded branch
   expect(bookWorkReturn(plain, 'en')).toBe(plain);
   expect(bookWorkReturn(plain, 'de')).toBeUndefined();
   expect(bookWorkReturn(`${plain}?view=catalogues`, 'en')).toBeUndefined();
+  const record = `${plain}/the-observatory`;
+  expect(bookWorkReturn(`${record}#chapter-record`, 'en')).toBe(`${record}#chapter-record`);
+  expect(bookWorkReturn(`${record}/contents#chapter-record`, 'en')).toBeUndefined();
   expect(search).toMatchObject({
     subject: ids.post,
     release: ids.release,

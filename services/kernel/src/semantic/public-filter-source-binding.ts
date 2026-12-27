@@ -3840,7 +3840,7 @@ export function createNativePublicFilterSourceBinding(
           if (finished || Date.now() >= deadline) return false;
           finished = true;
           if (!isDeepStrictEqual(terminals, await ownRows())) return false;
-          return population.validate([...new Set([...ids, ...terminals])]);
+          return population.validate([...new Set([...ids, ...terminals])], ids);
         };
       },
     };

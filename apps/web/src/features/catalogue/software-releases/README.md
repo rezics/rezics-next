@@ -48,6 +48,20 @@ without a URL. Keep URL qualifiers with their location and flag inconsistent cla
 page owns complete statement inspection, media rights and local comparison. This view never
 requests artifact bodies or examines the device.
 
+## Correcting a file description
+
+Signed-in readers in the Global context without a Realm or Board can open the exact file’s Terms
+editor in a new tab from a comparison row. The file’s description applies to every release that
+lists it. Keep the original file link and leave the comparison open. The `fileDescription` query
+hint selects this presentation only. Use `same-name` to show the file identifier when names collide
+and `file` otherwise. The Terms reader still owns permission, revision and conflict checks.
+
+Pass an existing language fragment for the disclosed description, including `und`. Select that
+language only if the editor still reads a description in it. Otherwise ask the contributor to
+choose a language. After saving, return to the release tab and explicitly refresh the current
+comparison page. Recognize the file by ID only. Retain the failed cursor for retry when available
+and offer a fresh start if the reading has expired.
+
 Ordinary same-tab links preserve the localized origin and Realm. Notes and files return to the release
 heading. The history return retains the Releases node and opaque cursor. Restore keyboard focus by
 release and membership IDs. If the row has disappeared, identify the change at the list and keep

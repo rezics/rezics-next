@@ -136,6 +136,25 @@ export function classificationChangesHref(subjectId: string, title: string, loca
   return catalogueEntries.changes({ id: subjectId, title, locale }).href;
 }
 
+function conceptMeaning(
+  reader: ClassificationReader,
+  target: { targetId: string; targetLabel: string },
+  locale: string,
+  spoilerThreshold: number,
+  contextual = false,
+) {
+  if (reader.session !== 'signed-out' && (reader.session !== 'signed-in' || !reader.reader)) return;
+  return (
+    <ConceptMeaningDialog
+      key={reader.reader}
+      label={target.targetLabel}
+      request={{ id: target.targetId, locale, expectedReader: reader.reader, spoilerThreshold }}
+      read={reader.meaning}
+      contextual={contextual}
+    />
+  );
+}
+
 type DetailProps = {
   association: DisclosedClassificationAssociation;
   spoilerThreshold?: number;
@@ -336,18 +355,7 @@ export function ClassificationAssessmentView(props: DetailProps & Result) {
         <p role="status">{m.subject_classification_assessment_denied({}, o)}</p>
       ) : (
         <>
-          {(reader.session === 'signed-out' || (reader.session === 'signed-in' && reader.reader)) && (
-            <ConceptMeaningDialog
-              label={association.targetLabel}
-              request={{
-                id: association.targetId,
-                locale,
-                expectedReader: reader.reader,
-                spoilerThreshold: props.spoilerThreshold ?? 0,
-              }}
-              read={reader.meaning}
-            />
-          )}
+          {conceptMeaning(reader, association, locale, props.spoilerThreshold ?? 0)}
           {reader.session === 'signed-out' ? (
             <a
               className={`inline-flex items-center text-primary underline ${actionClass}`}
@@ -499,7 +507,16 @@ export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): Wo
       if ('kind' in bound) return;
       const expanded = sameClassificationAssociation(active?.identity, bound);
       const name = m.subject_classification_assessment_action({}, options);
+      const inspectHref = classificationInspectHref(bound, title, locale);
       return {
+        meaning: conceptMeaning(
+          reader,
+          { targetId: bound.targetId, targetLabel: label },
+          locale,
+          spoilerThreshold,
+          true,
+        ),
+        inspectHref,
         trigger: (
           <Button
             type="button"
@@ -538,7 +555,7 @@ export function useWorkTagAssessment(props: WorkTagReadingProps | undefined): Wo
                 ...bound,
                 propertyLabel: fieldLabel(pageText(definitions.properties[property]?.labels, locale), locale).text,
                 targetLabel: label,
-                inspectHref: classificationInspectHref(bound, title, locale),
+                inspectHref,
                 changesHref: classificationChangesHref(subject.id, title, locale),
               }}
               movement={movement}

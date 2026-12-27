@@ -13,6 +13,8 @@ export type FacetPopulationRequest = Readonly<{
   inputLimit: number;
   /** Smaller caller output width does not reduce the independent proof reservation. */
   subjectLimit?: number;
+  /** Only a completed statement frontier can seal a property or verify its current seal. */
+  terminal?: 'settle' | 'current';
   capture: Extract<PrivacyReductionObservationRequest, { kind: 'population' }>;
 }>;
 
