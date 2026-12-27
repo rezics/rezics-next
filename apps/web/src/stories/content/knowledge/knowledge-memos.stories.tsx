@@ -28,6 +28,18 @@ const meta = {
 } satisfies Meta;
 export default meta;
 type Story = StoryObj<typeof meta>;
+export const Visitor: Story = {
+  parameters: {
+    admitted: [],
+    docs: {
+      description: {
+        story: 'Write a note before signing in. Keep a plain text copy, revise it and check the warning when leaving.',
+      },
+    },
+  },
+  render: () => <PageStory visitor="Signed Out" path="/knowledge" />,
+};
+
 function screen(scenario: Parameters<typeof prepareMemos>[0], path = '/knowledge') {
   const prepare = () => {
     const requests = prepareStoryServerRequests();
