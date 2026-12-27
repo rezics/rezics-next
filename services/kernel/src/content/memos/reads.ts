@@ -18,7 +18,8 @@ import {
 } from '../knowledge-model.ts';
 import { snapshot } from '../reads.ts';
 import { currentPersonalAccount, memoOwner, prepareMemoLinks } from './authority.ts';
-import { memoRevision } from './store.ts';
+import { memoRevision, type MemoSummaryRow } from './store.ts';
+import { memoFilters, searchMemoWindow, type MemoSearch } from './search.ts';
 import active from './active.sql';
 import current from './current.sql';
 import history from './history.sql';
@@ -75,6 +76,8 @@ export async function readMemo(
     versionId: row.version_id,
     createdAt: row.created_at.toISOString(),
     savedAt: row.saved_at.toISOString(),
+    pinned: row.pinned,
+    tags: row.tags,
     body,
     sha256,
   };
@@ -87,19 +90,21 @@ export async function readMemo(
 }
 
 type HistoryRow = { revision_id: string; saved_at: Date; excerpt: string; time_key: string };
-type ListRow = HistoryRow & { memo_id: string; version_id: string; created_at: Date; deleted_at: Date | null };
+type ListRow = MemoSummaryRow & { time_key: string };
+type SearchScope = ReturnType<typeof memoFilters>;
 
 function pageWindow(
   deps: KnowledgeDependencies,
   viewer: ReturnType<typeof memoOwner>,
-  scope: { memoId: string } | { state: 'active' | 'trashed' },
+  scope: { memoId: string } | { state: 'active' | 'trashed' } | SearchScope,
   input: KnowledgePageInput,
 ) {
   const { route, owner, actor } = viewer;
   const limit = input.limit ?? 20;
   if (!Number.isInteger(limit) || limit < 1 || limit > KNOWLEDGE_PAGE_LIMIT) throw new KnowledgeInvalidInputError();
   const binding: CursorBinding = {
-    operation: 'memoId' in scope ? 'knowledge_memo.history' : 'knowledge_memo.list',
+    operation:
+      'memoId' in scope ? 'knowledge_memo.history' : 'order' in scope ? 'knowledge_memo.search' : 'knowledge_memo.list',
     parameters: {
       owner,
       clientId: actor.clientId,
@@ -114,8 +119,9 @@ function pageWindow(
   };
   const now = deps.clock().getTime();
   const token = input.cursor === undefined ? null : decodeCursor(deps.tokens, binding, input.cursor, now);
-  let before_at = 'infinity';
-  let before_id = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
+  const ascending = 'order' in scope && scope.order === 'oldest';
+  let before_at = ascending ? '-infinity' : 'infinity';
+  let before_id = ascending ? '00000000-0000-0000-0000-000000000000' : 'ffffffff-ffff-ffff-ffff-ffffffffffff';
   if (token) {
     if (!token.ok) {
       if (token.reason === 'expired') throw new KnowledgeStaleCursorError();
@@ -134,21 +140,60 @@ function pageWindow(
     before_at = at;
     before_id = id;
   }
+  function resume(epoch: number, last?: { time_key: string; memo_id: string } | HistoryRow) {
+    if (token?.ok && token.epoch !== epoch) throw new KnowledgeStaleCursorError();
+    if (!last) return null;
+    const id = 'memo_id' in last ? last.memo_id : last.revision_id;
+    return encodeCursor(deps.tokens, binding, { epoch, after: [last.time_key, id] }, now);
+  }
   return {
     limit,
+    resume,
     params: { route, before_at, before_id, size: limit + 1 },
     next(epoch: number, rows: readonly (HistoryRow | ListRow)[]) {
-      if (token?.ok && token.epoch !== epoch) throw new KnowledgeStaleCursorError();
-      if (rows.length <= limit) return null;
-      const last = rows[limit - 1]!;
-      const id = 'memo_id' in last ? last.memo_id : last.revision_id;
-      return encodeCursor(deps.tokens, binding, { epoch, after: [last.time_key, id] }, now);
+      return resume(epoch, rows.length > limit ? rows[limit - 1] : undefined);
     },
   };
 }
 
-function saved(row: HistoryRow) {
+function saved(row: Pick<HistoryRow, 'revision_id' | 'saved_at' | 'excerpt'>) {
   return { revisionId: row.revision_id, savedAt: row.saved_at.toISOString(), excerpt: row.excerpt };
+}
+
+function summary(row: MemoSummaryRow) {
+  return {
+    memoId: row.memo_id,
+    versionId: row.version_id,
+    createdAt: row.created_at.toISOString(),
+    pinned: row.pinned,
+    tags: row.tags,
+    ...saved(row),
+    deletedAt: row.deleted_at?.toISOString() ?? null,
+    restoreUntil: row.deleted_at
+      ? new Date(row.deleted_at.getTime() + KNOWLEDGE_RESTORE_WINDOW_MS).toISOString()
+      : null,
+  };
+}
+
+export async function searchMemos(
+  deps: KnowledgeDependencies,
+  owner: string,
+  input: MemoSearch,
+  context: KnowledgeReadContext,
+) {
+  const viewer = await reader(deps, owner, context);
+  const filters = memoFilters(input);
+  // Bind the original query spelling too. Only the timestamp and opaque ID enter the cursor payload.
+  const page = pageWindow(deps, viewer, { ...filters, term: input.q ?? null, tag: input.tag ?? null }, input);
+  const { anchor, value } = await viewer.read((client) => searchMemoWindow(client, owner, filters, page.params));
+  return {
+    anchor,
+    value: {
+      items: value.rows.map(summary),
+      examined: value.examined,
+      next: page.resume(anchor.epoch, value.last),
+    },
+  };
 }
 
 export async function listMemos(
@@ -170,16 +215,7 @@ export async function listMemos(
     return result.rows;
   });
   const next = page.next(anchor.epoch, value);
-  const items = value.slice(0, page.limit).map((row) => ({
-    memoId: row.memo_id,
-    versionId: row.version_id,
-    createdAt: row.created_at.toISOString(),
-    ...saved(row),
-    deletedAt: row.deleted_at?.toISOString() ?? null,
-    restoreUntil: row.deleted_at
-      ? new Date(row.deleted_at.getTime() + KNOWLEDGE_RESTORE_WINDOW_MS).toISOString()
-      : null,
-  }));
+  const items = value.slice(0, page.limit).map(summary);
   return { anchor, value: { items, next } };
 }
 

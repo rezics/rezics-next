@@ -5,6 +5,12 @@ import { AgentError, closed, command, id, result, tool, type AgentContext } from
 
 const markdown = t.String({ pattern: '\\S', minLength: 1, maxLength: 2 * 1024 * 1024 });
 const cursor = t.Optional(t.String({ minLength: 1, maxLength: 4096 }));
+const topic = t.String({ minLength: 1, maxLength: 48 });
+const organization = {
+  pinned: t.Optional(t.Boolean()),
+  tags: t.Optional(t.Array(topic, { maxItems: 12, uniqueItems: true })),
+};
+const instant = t.String({ pattern: '^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$' });
 const basis = { key: id, memoId: id, expectedVersionId: id };
 const link = t.Union([
   t.Object({ add: id }, closed),
@@ -22,8 +28,27 @@ export function memoTools(context: AgentContext) {
       'private',
     ),
     tool(
+      'knowledge_memo_search',
+      'Search only current private memos. Match q literally across the plain text, ignoring case and repeated whitespace. Combine one exact tag, pinned status and capture dates. Use UTC instants with milliseconds, from inclusive and until exclusive. Continue with next and unchanged filters even after an empty page. Only a null next ends coverage.',
+      t.Object(
+        {
+          q: t.Optional(t.String({ minLength: 1, maxLength: 128 })),
+          tag: t.Optional(topic),
+          pinned: t.Optional(t.Boolean()),
+          from: t.Optional(instant),
+          until: t.Optional(instant),
+          order: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
+          limit: t.Optional(t.Integer({ minimum: 1, maximum: 50 })),
+          cursor,
+        },
+        closed,
+      ),
+      async (input) => result(await memos().$search.post(input)),
+      'private',
+    ),
+    tool(
       'knowledge_memo_read',
-      'Read a private memo. Omit revisionId to review the current version before changes. Historical revisions are for inspection only. Null Subject slots are unavailable.',
+      'Read a private memo. Omit revisionId to review the current version before changes. Historical revisions are for inspection only. Null Subject slots are unavailable. Pins and tags always describe the current memo.',
       t.Object({ memoId: id, revisionId: t.Optional(id) }, closed),
       async ({ memoId, revisionId }) => {
         const detail = result(await memos()({ memoId }).get({ query: revisionId ? { revisionId } : {} }));
@@ -51,17 +76,19 @@ export function memoTools(context: AgentContext) {
     ),
     tool(
       'knowledge_memo_create',
-      'Save one untitled owner-only memo from Markdown. No notebook or Subject is needed. Retry an uncertain write with its original key and input. After receipt, read the memo by ID.',
-      t.Object({ key: id, markdown }, closed),
-      async ({ key, markdown }) => result(await memos().post({ body: memoText(markdown) }, command(key))),
+      'Save one untitled owner-only memo from Markdown. Optionally pin it and add up to 12 distinct personal tags. No notebook or Subject is needed. Retry an uncertain write with its original key and input. After receipt, read the memo by ID.',
+      t.Object({ key: id, markdown, ...organization }, closed),
+      async ({ key, markdown, ...labels }) =>
+        result(await memos().post({ body: memoText(markdown), ...labels }, command(key))),
       'draft',
     ),
     tool(
       'knowledge_memo_revise',
-      'Use the reviewed current versionId. Replace the entire text only with confirmation. Link one original Subject ID or remove one zero-based slot including unavailable slots. Omitted text and links are retained. Retry uncertain changes with identical input.',
+      'Use the reviewed current versionId. Replace the entire text only with confirmation. Link one original Subject ID or remove one zero-based slot including unavailable slots. Set pinned independently or replace all tags. Send [] to clear tags. Omitted fields are retained. Organization alone keeps the writing revision. Retry uncertain changes with identical input.',
       t.Object(
         {
           ...basis,
+          ...organization,
           markdown: t.Optional(markdown),
           replaceConfirmed: t.Optional(t.Literal(true)),
           link: t.Optional(link),
@@ -71,13 +98,16 @@ export function memoTools(context: AgentContext) {
       async (input) => {
         if (input.markdown !== undefined && !input.replaceConfirmed)
           throw new AgentError('Confirm replacing the entire memo text.');
-        if (!input.markdown && !input.link) throw new AgentError('Specify text or a Subject link change.');
+        if (!input.markdown && !input.link && input.pinned === undefined && input.tags === undefined)
+          throw new AgentError('Specify text, a Subject link change, pin status or tags.');
         return result(
           await memos()({ memoId: input.memoId }).put(
             {
               expectedVersionId: input.expectedVersionId,
               ...(input.markdown ? { body: memoText(input.markdown) } : {}),
               ...(input.link ? { link: input.link } : {}),
+              ...(input.pinned === undefined ? {} : { pinned: input.pinned }),
+              ...(input.tags === undefined ? {} : { tags: input.tags }),
             },
             command(input.key),
           ),

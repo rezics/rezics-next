@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, setDefaultTimeout, test } from 'bun:test';
 import { fromPlainText } from '@rezics/document';
-import { partitionOf, routeOf } from '../../src/route/route.ts';
+import { newId, partitionOf, routeOf } from '../../src/route/route.ts';
 import { postPublicationFixture } from './support/post-publication-fixture.ts';
 
 setDefaultTimeout(180_000);
@@ -52,7 +52,17 @@ test('an account-only client can create and reopen a memo without Search or Subj
   const open = await system.kernel.handle(new Request(`${url}/${memoId}`, { headers: { authorization } }));
   expect(open.status).toBe(200);
   expect(open.headers.get('cache-control')).toBe('private, no-store');
-  expect(await open.json()).toMatchObject({ ...input, memoId, subjectIds: [] });
+  expect(await open.json()).toMatchObject({ ...input, memoId, subjectIds: [], pinned: false, tags: [] });
+  const search = await system.kernel.handle(
+    new Request(`${url}:search`, {
+      method: 'POST',
+      headers: { authorization, 'content-type': 'application/json' },
+      body: JSON.stringify({ q: 'WAY home' }),
+    }),
+  );
+  expect(search.status).toBe(200);
+  expect(search.headers.get('cache-control')).toBe('private, no-store');
+  expect(await search.json()).toMatchObject({ items: [{ memoId, pinned: false, tags: [] }], examined: 1, next: null });
 });
 
 test('one untitled line survives a lost acknowledgement and a tied capture time without a public anchor', async () => {
@@ -132,7 +142,15 @@ test('a withdrawn book hides one link in current and exact reads without blockin
   });
   expect((await call('PUT', path, link)).status).toBe(412);
   expect((await call('PUT', path, { ...link, expectedVersionId: first.versionId })).status).toBe(400);
-  const both = await command(path, { expectedVersionId: first.versionId, link: { add: b } }, 200, 'PUT');
+  const both = await command(
+    path,
+    { expectedVersionId: first.versionId, link: { add: b }, tags: ['Close reading'] },
+    200,
+    'PUT',
+  );
+  const lookup = await command(`${base}:search`, { tag: 'close reading', q: 'endings' }, 200);
+  expect(lookup.items[0]).toMatchObject({ ...both, tags: ['Close reading'] });
+  expect(lookup.items[0]).not.toHaveProperty('subjectIds');
   const visibility = (state: string) =>
     pool.query(
       'UPDATE semantic.subject SET visibility=$3,security_revision=security_revision+1 WHERE route=$1 AND subject_id=$2',
@@ -143,9 +161,11 @@ test('a withdrawn book hides one link in current and exact reads without blockin
   const exact = `${path}?revisionId=${first.revisionId}`;
   expect(await get(exact)).toMatchObject({ ...input, subjectIds: [null] });
   expect(await get(path)).toMatchObject({ ...both, subjectIds: [null, b] });
+  const pinned = await command(path, { expectedVersionId: both.versionId, pinned: true }, 200, 'PUT');
+  expect(pinned.revisionId).toBe(both.revisionId);
   const edited = await command(
     path,
-    { expectedVersionId: both.versionId, body: fromPlainText('Reconsider chapter one') },
+    { expectedVersionId: pinned.versionId, body: fromPlainText('Reconsider chapter one') },
     200,
     'PUT',
   );
@@ -154,7 +174,8 @@ test('a withdrawn book hides one link in current and exact reads without blockin
   expect((await call('PUT', path, { expectedVersionId: removed.versionId, link: { add: a } })).status).toBe(404);
   await visibility('visible');
   expect((await get(exact)).subjectIds).toEqual([a]);
-  expect((await get(path)).subjectIds).toEqual([b]);
+  expect(await get(path)).toMatchObject({ subjectIds: [b], pinned: true, tags: ['Close reading'] });
+  expect((await command(`${base}:search`, { q: 'endings', tag: 'close reading' }, 200)).items).toEqual([]);
   const page = await get(`${path}/history?limit=3`);
   const next = await get(`${path}/history?limit=3&cursor=${encodeURIComponent(page.next)}`);
   expect([...page.items, ...next.items].map((row) => row.revisionId).sort()).toEqual(
@@ -200,4 +221,136 @@ test('restore revives the same revision without accepting an edit based on its p
   );
   expect((await call('POST', `${path}:trash`, latest, { key })).status).toBe(404);
   expect((await call('POST', `${path}:restore`, { expectedVersionId: again.value.versionId })).status).toBe(404);
+});
+
+test('personal labels, pins and literal text are current through retries, trash and restore', async () => {
+  const { call, command } = fixture;
+  const input = {
+    body: fromPlainText('a'.repeat(240) + '  10%_OFF\nOvernight'),
+    tags: ['  Travel   plans ', '旅行'],
+    pinned: true,
+  };
+  const original = await command(base, input, 200);
+  const path = `${base}/${original.memoId}`;
+  const find = (filters: unknown) => command(`${base}:search`, filters, 200);
+  const filters = { q: '10%_off overnight', tag: 'ＴＲＡＶＥＬ plans', pinned: true };
+  const first = await find(filters);
+  expect(first.items).toHaveLength(1);
+  expect(first.items[0]).toMatchObject({
+    ...original,
+    tags: ['Travel plans', '旅行'],
+    pinned: true,
+    excerpt: 'a'.repeat(160),
+  });
+  expect(first.items[0]).not.toHaveProperty('body');
+  expect((await find({ pinned: true })).items).toContainEqual(expect.objectContaining(original));
+  expect((await find({ ...filters, tag: 'travel' })).items).toEqual([]);
+  expect((await find({ ...filters, pinned: false })).items).toEqual([]);
+  expect((await call('POST', `${base}:search`, filters, { other: true })).status).toBe(404);
+  expect((await call('POST', `${base}:search`, filters, { anonymous: true })).status).toBe(401);
+
+  const expectedVersionId = original.versionId;
+  for (const tags of [['one', ' ＯＮＥ '], ['  '], ['x'.repeat(49)], Array.from({ length: 13 }, (_, i) => String(i))])
+    expect((await call('PUT', path, { expectedVersionId, tags })).status).toBe(400);
+  const key = crypto.randomUUID();
+  const edit = { expectedVersionId, pinned: false, tags: ['Later'] };
+  const revised = await call('PUT', path, edit, { key });
+  expect(revised.status).toBe(200);
+  expect(revised.value.revisionId).toBe(original.revisionId);
+  expect(revised.value.versionId).not.toBe(expectedVersionId);
+  expect(await call('PUT', path, edit, { key })).toEqual(revised);
+  expect((await call('PUT', path, { ...edit, tags: [] }, { key })).status).toBe(422);
+  expect((await call('PUT', path, { expectedVersionId, body: fromPlainText('Outdated') })).status).toBe(412);
+  expect((await get(`${path}/history`)).items).toHaveLength(1);
+  expect((await find({ tag: filters.tag })).examined).toBe(0);
+  const replacement = { tag: 'later', pinned: false };
+  expect((await find(replacement)).items[0]).toMatchObject({ ...revised.value, savedAt: first.items[0].savedAt });
+
+  const trash = await command(`${path}:trash`, { expectedVersionId: revised.value.versionId }, 200);
+  expect(await find(replacement)).toEqual({ items: [], next: null, examined: 0 });
+  expect((await get(`${base}?state=trashed`)).items).toContainEqual(
+    expect.objectContaining({ ...trash, tags: ['Later'] }),
+  );
+  const restored = await command(`${path}:restore`, { expectedVersionId: trash.versionId }, 200);
+  expect((await find(replacement)).items[0]).toMatchObject({ ...restored, tags: ['Later'] });
+  await command(path, { expectedVersionId: restored.versionId, tags: [] }, 200, 'PUT');
+  expect((await find(replacement)).examined).toBe(0);
+});
+
+test('a sparse search continues past a full window, preserves time ties and binds every filter', async () => {
+  const { call, command, pool } = fixture;
+  const route = routeOf(owner)!;
+  const search = `${base}:search`;
+  const from = '2001-01-01T00:00:00.000Z';
+  const until = '2001-01-03T00:00:00.000Z';
+  const target = await command(base, { body: fromPlainText('Older train ticket') }, 200);
+  const template = await command(base, { body: fromPlainText('Other receipts') }, 200);
+  await pool.query('UPDATE content.knowledge_memo SET created_at=$3 WHERE route=$1 AND memo_id=$2', [
+    route,
+    target.memoId,
+    from,
+  ]);
+  // Keep the real owner and a real immutable source. Only the tied intervening population is synthetic.
+  const ids = () => Array.from({ length: 128 }, () => newId(route));
+  const tied = ids().sort();
+  await pool.query(
+    `WITH added AS (
+       INSERT INTO content.knowledge_memo(route,memo_id,owner_account_id,version_id,head_revision_id,created_at,folded_text)
+       SELECT m.route,s.id,m.owner_account_id,s.version,s.revision,'2001-01-02T00:00:00.123456Z',m.folded_text
+       FROM content.knowledge_memo m CROSS JOIN unnest($3::uuid[],$4::uuid[],$5::uuid[]) s(id,version,revision)
+       WHERE m.route=$1 AND m.memo_id=$2 RETURNING route,memo_id,head_revision_id,created_at
+     )
+     INSERT INTO content.knowledge_memo_revision(route,memo_id,revision_id,created_at,canonical_bytes,body_sha256,excerpt)
+     SELECT a.route,a.memo_id,a.head_revision_id,a.created_at,r.canonical_bytes,r.body_sha256,r.excerpt
+     FROM added a JOIN content.knowledge_memo_revision r ON r.route=a.route AND r.memo_id=$2 AND r.revision_id=$6`,
+    [route, template.memoId, tied, ids(), ids(), template.revisionId],
+  );
+  const filters = { q: 'train', from, until, limit: 1 };
+  const first = await command(search, filters, 200);
+  expect(first).toEqual({ items: [], examined: 128, next: expect.any(String) });
+  const cursor = first.next;
+  for (const changed of [
+    { order: 'oldest' },
+    { from: '2000-01-01T00:00:00.000Z' },
+    { pinned: false },
+    { tag: 'A' },
+    { q: 'bus' },
+    { limit: 2 },
+  ])
+    expect((await call('POST', search, { ...filters, ...changed, cursor })).status).toBe(400);
+  expect((await call('GET', `${base}?limit=1&cursor=${encodeURIComponent(cursor)}`)).status).toBe(400);
+  const last = await command(search, { ...filters, cursor }, 200);
+  expect(last).toMatchObject({ items: [target], examined: 1, next: null });
+  const oldest = { from, until, order: 'oldest', limit: 2 };
+  const start = await command(search, oldest, 200);
+  expect(start.items.map((row: { memoId: string }) => row.memoId)).toEqual([target.memoId, tied[0]]);
+  const more = await command(search, { ...oldest, cursor: start.next }, 200);
+  expect(more.items.map((row: { memoId: string }) => row.memoId)).toEqual(tied.slice(1, 3));
+  const filled = { ...oldest, q: 'receipts', limit: 1 };
+  const full = await command(search, filled, 200);
+  expect(full).toMatchObject({ examined: 2, items: [{ memoId: tied[0] }] });
+  expect((await command(search, { ...filled, cursor: full.next }, 200)).items[0].memoId).toBe(tied[1]);
+  const endOfDay = await command(search, { from, until: '2001-01-02T00:00:00.000Z' }, 200);
+  expect(endOfDay).toMatchObject({ items: [target], next: null });
+  expect((await call('POST', search, { from, until: from })).status).toBe(400);
+  expect((await call('POST', search, { from: '2001-02-29T00:00:00.000Z' })).status).toBe(400);
+});
+
+test('large private text resumes at the byte boundary and rechecks a later trash before disclosing the next match', async () => {
+  const { command } = fixture;
+  const search = `${base}:search`;
+  const input = { body: fromPlainText('x'.repeat(1_500_000) + ' End of manuscript'), tags: ['Volumes'], pinned: true };
+  for (let i = 0; i < 3; i++) await command(base, input, 200);
+  const filters = { tag: 'Volumes', q: 'end of manuscript' };
+  const first = await command(search, filters, 200);
+  expect(first.examined).toBe(2);
+  expect(first.items).toHaveLength(2);
+  expect(typeof first.next).toBe('string');
+  const continuation = { ...filters, cursor: first.next };
+  const end = await command(search, continuation, 200);
+  expect(end).toMatchObject({ examined: 1, next: null });
+  const last = end.items[0];
+  expect(new Set([...first.items, last].map((row) => row.memoId)).size).toBe(3);
+  await command(`${base}/${last.memoId}:trash`, { expectedVersionId: last.versionId }, 200);
+  expect(await command(search, continuation, 200)).toEqual({ items: [], examined: 0, next: null });
 });

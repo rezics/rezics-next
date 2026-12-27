@@ -4,6 +4,8 @@ import read from './read.sql';
 
 type Revision = {
   version_id: string;
+  pinned: boolean;
+  tags: string[];
   revision_id: string;
   created_at: Date;
   saved_at: Date;
@@ -22,3 +24,15 @@ export async function memoRevision(
 ) {
   return (await client.query<Revision>(read.sql, nativeQueryValues(read, { route, owner, memo, revision }))).rows[0];
 }
+
+export type MemoSummaryRow = {
+  memo_id: string;
+  revision_id: string;
+  version_id: string;
+  created_at: Date;
+  saved_at: Date;
+  deleted_at: Date | null;
+  pinned: boolean;
+  tags: string[];
+  excerpt: string;
+};

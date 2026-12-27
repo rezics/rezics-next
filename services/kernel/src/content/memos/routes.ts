@@ -2,7 +2,7 @@ import { withHeaders } from '@elysia/openapi';
 import { TextSnapshotSchema, type DocumentSnapshot } from '@rezics/document';
 import { t } from 'elysia';
 import type { TSchema } from 'typebox';
-import { customMethod, type createApp } from '../../http/route-metadata.ts';
+import { customMethod, defineRateLimit, type createApp } from '../../http/route-metadata.ts';
 import { MAX_DOCUMENT_BYTES } from '../document-limits.ts';
 import { KNOWLEDGE_PAGE_LIMIT, type KnowledgeDependencies } from '../knowledge-model.ts';
 import {
@@ -25,7 +25,8 @@ import {
 import { strictContentSchema } from '../schema-validation.ts';
 import { MEMO_SUBJECT_LIMIT } from './authority.ts';
 import { changeMemo } from './commands.ts';
-import { listMemos, memoHistory, readMemo } from './reads.ts';
+import { MEMO_QUERY_LENGTH, MEMO_SEARCH_WINDOW, MEMO_TAG_LENGTH, MEMO_TAG_LIMIT } from './organization.ts';
+import { listMemos, memoHistory, readMemo, searchMemos } from './reads.ts';
 
 const base = '/v1/accounts/:accountId/knowledge/memos';
 const entry = `${base}/:memoId` as const;
@@ -40,11 +41,15 @@ const link = t.Union([
   t.Object({ add: uuid }, closed),
   t.Object({ remove: t.Integer({ minimum: 0, maximum: MEMO_SUBJECT_LIMIT - 1 }) }, closed),
 ]);
+const tag = t.String({ minLength: 1, maxLength: MEMO_TAG_LENGTH });
+const organization = { pinned: t.Boolean(), tags: t.Array(tag, { maxItems: MEMO_TAG_LIMIT, uniqueItems: true }) };
+const changes = { pinned: t.Optional(organization.pinned), tags: t.Optional(organization.tags) };
 const edit = t.Object(
   {
     expectedVersionId: uuid,
     body: t.Optional(snapshot),
     link: t.Optional(link),
+    ...changes,
   },
   { ...closed, minProperties: 2 },
 );
@@ -55,11 +60,26 @@ const listQuery = t.Object(
   },
   closed,
 );
+const instant = t.String({ format: 'date-time', minLength: 24, maxLength: 24 });
+const searchQuery = t.Object(
+  {
+    q: t.Optional(t.String({ minLength: 1, maxLength: MEMO_QUERY_LENGTH })),
+    tag: t.Optional(tag),
+    pinned: t.Optional(t.Boolean()),
+    from: t.Optional(instant),
+    until: t.Optional(instant),
+    order: t.Optional(t.Union([t.Literal('newest'), t.Literal('oldest')])),
+    limit: t.Optional(t.Integer({ minimum: 1, maximum: KNOWLEDGE_PAGE_LIMIT })),
+    cursor: KnowledgePageQuerySchema.properties.cursor,
+  },
+  closed,
+);
 const saved = t.Object({ revisionId: uuid, savedAt: t.String(), excerpt: t.String() }, closed);
 const summary = t.Object(
   {
     ...saved.properties,
     ...receipt.properties,
+    ...organization,
     createdAt: t.String(),
     deletedAt: nullableText,
     restoreUntil: nullableText,
@@ -69,6 +89,7 @@ const summary = t.Object(
 const detail = t.Object(
   {
     ...receipt.properties,
+    ...organization,
     createdAt: t.String(),
     savedAt: t.String(),
     body: snapshot,
@@ -130,6 +151,36 @@ export function memoRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDep
         return result.value;
       },
     )
+    .post(
+      customMethod(base, 'search'),
+      {
+        params: owner,
+        body: strictContentSchema(searchQuery),
+        response: response(
+          t.Object(
+            { ...page(summary).properties, examined: t.Integer({ minimum: 0, maximum: MEMO_SEARCH_WINDOW }) },
+            closed,
+          ),
+        ),
+        detail: {
+          ...metadata('search'),
+          'x-read-only': true,
+          'x-rate-limit': defineRateLimit({ family: 'search', units: 1 }),
+          'x-body-limit': 8192,
+        },
+      },
+      async ({ params, actor, body, admission, job, session, set }) => {
+        requireAccount(actor);
+        const result = await operation(() =>
+          admission.run('normal', job, () =>
+            searchMemos(deps, params.accountId, body, { actor, deadline: job.deadline }),
+          ),
+        );
+        session.record(sessionComponent(result.anchor));
+        set.headers['cache-control'] = 'private, no-store';
+        return result.value;
+      },
+    )
     .get(
       entry,
       {
@@ -178,7 +229,7 @@ export function memoRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDep
       {
         params: owner,
         headers,
-        body: strictContentSchema(t.Object({ body: snapshot }, closed)),
+        body: strictContentSchema(t.Object({ body: snapshot, ...changes }, closed)),
         response: response(receipt),
         detail: metadata('create', true),
       },
@@ -190,7 +241,7 @@ export function memoRoutes(app: ReturnType<typeof createApp>, deps: KnowledgeDep
               deps,
               actor,
               params.accountId,
-              { kind: 'create', body: body.body },
+              { ...body, kind: 'create' },
               commandContext(request, job.deadline),
             ),
           ),

@@ -13,7 +13,7 @@ import type { Actor } from '../../request/access.ts';
 import { newId, partitionOf, routeOf } from '../../route/route.ts';
 import { lockKnowledgeRevisionAccounts, resourceAuthorization } from '../access-port.ts';
 import { RevisionPreconditionError } from '../commands.ts';
-import { validateContentBody } from '../document.ts';
+import { DocumentTooLargeError, validateContentBody } from '../document.ts';
 import { KNOWLEDGE_RESTORE_WINDOW_MS } from '../knowledge-lifecycle.ts';
 import { declareKnowledgeMemoHistory } from '../knowledge-memo-history.ts';
 import {
@@ -29,6 +29,9 @@ import {
   MEMO_EXCERPT_LIMIT,
   MEMO_SUBJECT_LIMIT,
 } from './authority.ts';
+import { foldMemoText, memoTagKey, memoTags, MEMO_TEXT_BYTES, type MemoOrganization } from './organization.ts';
+import addTags from './add-tags.sql';
+import removeTags from './remove-tags.sql';
 import { memoRevision } from './store.ts';
 import advance from './advance.sql';
 import append from './append.sql';
@@ -38,11 +41,17 @@ import lock from './lock.sql';
 type Link = { add: string } | { remove: number };
 type Existing = { memoId: string; expectedVersionId: string };
 type Change =
-  | { kind: 'create'; body: unknown }
-  | (Existing & { kind: 'revise'; body?: unknown; link?: Link })
+  | (MemoOrganization & { kind: 'create'; body: unknown })
+  | (Existing & MemoOrganization & { kind: 'revise'; body?: unknown; link?: Link })
   | (Existing & { kind: 'trash' | 'restore' });
 type Receipt = { memoId: string; revisionId: string; versionId: string };
-type Locked = { version_id: string; head_revision_id: string; deleted_at: Date | null };
+type Locked = {
+  version_id: string;
+  head_revision_id: string;
+  deleted_at: Date | null;
+  pinned: boolean;
+  tags: string[];
+};
 
 function memoBody(input: unknown) {
   const { snapshot, canonicalBytes, sha256, searchText } = validateContentBody(input);
@@ -52,7 +61,9 @@ function memoBody(input: unknown) {
   const excerpt = Array.from(text.slice(0, MEMO_EXCERPT_LIMIT * 2))
     .slice(0, MEMO_EXCERPT_LIMIT)
     .join('');
-  return { body: Buffer.from(canonicalBytes), digest: Buffer.from(sha256, 'hex'), excerpt };
+  const folded = foldMemoText(text);
+  if (Buffer.byteLength(folded) > MEMO_TEXT_BYTES) throw new DocumentTooLargeError();
+  return { folded, revision: { body: Buffer.from(canonicalBytes), digest: Buffer.from(sha256, 'hex'), excerpt } };
 }
 
 async function nextRevision(
@@ -60,7 +71,7 @@ async function nextRevision(
   route: number,
   owner: string,
   memo: string,
-  body: ReturnType<typeof memoBody> | undefined,
+  body: ReturnType<typeof memoBody>['revision'] | undefined,
   link: Link | undefined,
   disclose: Awaited<ReturnType<typeof prepareMemoLinks>> | undefined,
 ) {
@@ -99,7 +110,10 @@ export async function changeMemo(
     change.kind === 'create' || (change.kind === 'revise' && change.body !== undefined)
       ? memoBody(change.body)
       : undefined;
-  if (change.kind === 'revise' && !body && !link) throw new KnowledgeInvalidInputError();
+  const organization = change.kind === 'create' || change.kind === 'revise' ? change : undefined;
+  const newTags = organization?.tags === undefined ? undefined : memoTags(organization.tags);
+  if (change.kind === 'revise' && !body && !link && newTags === undefined && change.pinned === undefined)
+    throw new KnowledgeInvalidInputError();
 
   const { deadline, idempotencyKey } = context;
   const partition = partitionOf(route);
@@ -176,14 +190,19 @@ export async function changeMemo(
     }
     const updated =
       change.kind === 'create'
-        ? { ...body!, subjects: [] }
-        : change.kind === 'revise'
-          ? await nextRevision(tx, route, owner, memo, body, link, disclose)
+        ? { ...body!.revision, subjects: [] }
+        : change.kind === 'revise' && (body || link)
+          ? await nextRevision(tx, route, owner, memo, body?.revision, link, disclose)
           : null;
     const revision = updated ? newId(route) : locked!.head_revision_id;
+    const pinned = organization?.pinned ?? locked?.pinned ?? false;
+    const tags = newTags ?? locked?.tags ?? [];
     await declareKnowledgeMemoHistory(tx, kind, owner, route);
     if (change.kind === 'create') {
-      await tx.query(create.sql, nativeQueryValues(create, { route, memo, owner, version, revision, at }));
+      await tx.query(
+        create.sql,
+        nativeQueryValues(create, { route, memo, owner, version, revision, at, pinned, tags, folded: body!.folded }),
+      );
     } else {
       const moved = await tx.query(
         advance.sql,
@@ -192,11 +211,23 @@ export async function changeMemo(
           memo,
           version,
           revision,
+          pinned,
+          tags,
+          folded: body?.folded ?? null,
           expected: change.expectedVersionId,
           deleted: change.kind === 'trash' ? at : null,
         }),
       );
       if (moved.rowCount !== 1) throw new RevisionPreconditionError();
+    }
+    // Active membership is replaced under the same head lock. A restore uses the retained display labels.
+    if (locked?.tags.length && (newTags !== undefined || change.kind === 'trash')) {
+      await tx.query(removeTags.sql, nativeQueryValues(removeTags, { route, memo }));
+    }
+    if (tags.length && (newTags !== undefined || change.kind === 'restore')) {
+      const keys = tags.map(memoTagKey);
+      const added = await tx.query(addTags.sql, nativeQueryValues(addTags, { route, memo, keys }));
+      if (added.rowCount !== keys.length) throw new Error('Incomplete private memo tag membership');
     }
     if (updated) await tx.query(append.sql, nativeQueryValues(append, { route, memo, revision, at, ...updated }));
     return {
