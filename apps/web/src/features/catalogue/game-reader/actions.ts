@@ -1,3 +1,5 @@
+import { gameUuid } from '../game-profile';
+import { readPackageChoice, type PackageAddress } from './package-choice';
 import { readGameContent, validContentAddress, type ContentAddress, type GameContentWindow } from './contents';
 import { createServerFn } from '@tanstack/react-start';
 import { setResponseHeader } from '@tanstack/react-start/server';
@@ -36,4 +38,22 @@ export const loadGameContent = createServerFn({ method: 'GET', strict: false })
     setResponseHeader('cache-control', 'private, no-store');
     const locale = requestLocale() ?? 'en';
     return readGameContent(kernelClient(locale), data, locale);
+  });
+
+export const loadPackageChoice = createServerFn({ method: 'GET', strict: false })
+  .validator((input: PackageAddress) => {
+    if (
+      !input ||
+      !validContentAddress({ ...input, group: 'packages' }) ||
+      !gameUuid.test(input.holder) ||
+      !gameUuid.test(input.statement)
+    )
+      throw new Error('Invalid package choice');
+    const { id, context, holder, statement, cursor } = input;
+    return { id, context, holder, statement, ...(cursor ? { cursor } : {}) };
+  })
+  .handler(async ({ data }) => {
+    setResponseHeader('cache-control', 'private, no-store');
+    const locale = requestLocale() ?? 'en';
+    return readPackageChoice(kernelClient(locale), data, locale);
   });
