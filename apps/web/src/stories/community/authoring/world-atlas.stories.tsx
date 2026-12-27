@@ -203,6 +203,25 @@ const crossings = {
   id: '0193f000-0000-7000-8000-000000000199',
   title: 'Lantern Bay at midnight',
   description: 'Find the platform at Old Town before the market gates close.',
+  definition: {
+    ...atlas.definition,
+    events: [
+      ...atlas.definition.events,
+      {
+        key: 'signal',
+        at: -8,
+        title: 'The signal turns red',
+        note: 'Mira sees the platform lights from the bridge.',
+        sheet: 'bay',
+        marker: 'central',
+      },
+      { key: 'curfew', at: 0, title: 'The gates close', sheet: 'bay', marker: 'central' },
+      { key: 'ticket', at: null, title: 'A ticket under the clock', sheet: 'old-town', marker: 'hall' },
+      { key: 'call', at: -5, title: 'A call from the driver', sheet: 'old-town', marker: 'hall', spoiler: true },
+      { key: 'train', at: 5, title: 'A delayed departure', sheet: 'bay', marker: 'central', branch: 'Night train' },
+      { key: 'tram', at: -6, title: 'The market tram arrives', sheet: 'bay', marker: 'stop-15' },
+    ],
+  },
 };
 const routes = [{ ...drawings[0]!, map: district }, drawings[1]!];
 

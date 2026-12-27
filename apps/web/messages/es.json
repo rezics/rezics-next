@@ -747,6 +747,7 @@
   "atlas_reader_hidden_sheet": "Hoja oculta {number}",
   "atlas_reader_hide": "Ocultar spoilers del atlas",
   "atlas_reader_inside": "Explorar el interior",
+  "atlas_reader_limit": "Ocultar eventos posteriores y sin fecha",
   "atlas_reader_link": "Abrir esta vista",
   "atlas_reader_missing_marker": "Este marcador no está disponible en esta vista.",
   "atlas_reader_next": "Evento siguiente",

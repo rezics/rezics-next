@@ -374,7 +374,10 @@ function BookList(props: Record<string, unknown>) {
       <ZoneListWindow
         list={props}
         inSection
-        editionRows={props.paged === true && props.types.length === 1 && props.types[0] === 'bf:Instance'}
+        editionRows={
+          props.types.includes('bf:Instance') &&
+          props.types.every((type) => type === 'bf:Instance' || type === 'schema:Book')
+        }
       />
       {admitted && !visit.selection?.filters?.length && <ZoneBookInterests context={context} node={node} />}
     </div>

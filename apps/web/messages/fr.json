@@ -747,6 +747,7 @@
   "atlas_reader_hidden_sheet": "Planche masquée {number}",
   "atlas_reader_hide": "Masquer les révélations de l’atlas",
   "atlas_reader_inside": "Explorer l’intérieur",
+  "atlas_reader_limit": "Masquer les événements ultérieurs et sans date",
   "atlas_reader_link": "Ouvrir cette vue",
   "atlas_reader_missing_marker": "Ce repère est indisponible dans cette vue.",
   "atlas_reader_next": "Événement suivant",

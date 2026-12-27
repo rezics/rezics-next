@@ -747,6 +747,7 @@
   "atlas_reader_hidden_sheet": "隱藏的圖頁 {number}",
   "atlas_reader_hide": "隱藏地圖集劇透",
   "atlas_reader_inside": "查看內部地圖",
+  "atlas_reader_limit": "隱藏之後和日期不明的事件",
   "atlas_reader_link": "開啟目前的檢視",
   "atlas_reader_missing_marker": "目前的檢視無法顯示這個標記。",
   "atlas_reader_next": "下一個事件",

@@ -747,6 +747,7 @@
   "atlas_reader_hidden_sheet": "Hidden sheet {number}",
   "atlas_reader_hide": "Hide atlas spoilers",
   "atlas_reader_inside": "Explore inside",
+  "atlas_reader_limit": "Hide later and undated events",
   "atlas_reader_link": "Open this view",
   "atlas_reader_missing_marker": "This marker isn’t available in this view.",
   "atlas_reader_next": "Next event",
