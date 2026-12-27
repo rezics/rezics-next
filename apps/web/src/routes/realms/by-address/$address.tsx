@@ -1,9 +1,13 @@
 import { CommunityRouteNotFound, readCommunityRoute } from '../../../community/protected-route';
 import { realmReadingSearch } from '../../../community/realm-reading-return';
 import { realmCataloguePageSearch } from '../../../community/realm-catalogue-entry';
-import { createFileRoute, useRouter } from '@tanstack/react-router';
+import { createFileRoute, Link, useRouter } from '@tanstack/react-router';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
+import { Compass } from 'lucide-react';
+import { buttonVariants } from '@rezics/ui/shadcn/button';
+import { m } from '../../../paraglide/messages.js';
+import { RouteState, routeStateControl } from '../../../shell/route-state';
 import { CommunityReaderStatus, useCurrentCommunityRoutePage } from '../../../community/current-route-page';
 import { personalRead } from '../../../session/reading-policy';
 import { useSession } from '../../../session/index';
@@ -30,9 +34,31 @@ export const Route = createFileRoute('/realms/by-address/$address')({
       `/realms/by-address/${encodeURIComponent(loaderData?.page.realm.address ?? params.address.toLowerCase())}`,
     ),
   errorComponent: ClosedErrorPage,
-  notFoundComponent: CommunityRouteNotFound,
+  notFoundComponent: MissingRealmAddress,
   component: AddressedRealmRoute,
 });
+
+function MissingRealmAddress({ data }: { data?: unknown }) {
+  return (
+    <CommunityRouteNotFound data={data}>
+      <RouteState
+        kind="missing"
+        message={m.realm_address_missing()}
+        recovery={
+          <Link
+            to="/realms/directory"
+            search={{ view: 'all' }}
+            preload={false}
+            className={buttonVariants({ variant: 'link', className: routeStateControl })}
+          >
+            <Compass aria-hidden="true" />
+            {m.realm_picker_browse()}
+          </Link>
+        }
+      />
+    </CommunityRouteNotFound>
+  );
+}
 
 function AddressedRealmRoute() {
   const { address } = Route.useParams();

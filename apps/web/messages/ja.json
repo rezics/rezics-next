@@ -12486,6 +12486,7 @@
   "reader_find_position": "{count} 件中 {position} 件目",
   "reader_find_previous": "前の一致箇所",
   "reader_find_query": "この章の本文を検索",
+  "realm_address_missing": "リンクを共有した人に、今のレルムのアドレスを確認してください。同じ名前のレルムが複数ある場合があります。",
   "realm_appearance_add_on_save": "保存すると追加されます",
   "realm_appearance_banner": "バナー",
   "realm_appearance_choose": "既存の画像を選択",

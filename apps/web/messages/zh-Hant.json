@@ -12486,6 +12486,7 @@
   "reader_find_position": "第 {position} 筆，共 {count} 筆",
   "reader_find_previous": "上一筆結果",
   "reader_find_query": "搜尋本章正文",
+  "realm_address_missing": "不同社群可以同名。請向分享連結的人確認社群的最新地址。",
   "realm_appearance_add_on_save": "儲存後新增",
   "realm_appearance_banner": "橫幅",
   "realm_appearance_choose": "選擇現有圖片",

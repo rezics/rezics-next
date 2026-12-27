@@ -12486,6 +12486,7 @@
   "reader_find_position": "Treffer {position} von {count}",
   "reader_find_previous": "Vorheriger Treffer",
   "reader_find_query": "Kapiteltext durchsuchen",
+  "realm_address_missing": "Bitte die Person, die den Link geteilt hat, um die aktuelle Realm-Adresse. Verschiedene Realms können denselben Namen haben.",
   "realm_appearance_add_on_save": "Wird beim Speichern hinzugefügt",
   "realm_appearance_banner": "Banner",
   "realm_appearance_choose": "Vorhandenes Bild auswählen",

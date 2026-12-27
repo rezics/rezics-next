@@ -12486,6 +12486,7 @@
   "reader_find_position": "第 {position} 条，共 {count} 条",
   "reader_find_previous": "上一条结果",
   "reader_find_query": "搜索本章正文",
+  "realm_address_missing": "不同社区可以同名。请向分享链接的人确认社区的最新地址。",
   "realm_appearance_add_on_save": "保存后添加",
   "realm_appearance_banner": "横幅",
   "realm_appearance_choose": "选择现有图片",
