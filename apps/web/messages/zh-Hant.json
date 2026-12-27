@@ -6704,6 +6704,7 @@
   "revisiondesk_scope": "以 {from} 的第 {source} 個區塊取代基於 {to} 的草稿中的第 {target} 個區塊。其他修改會保留。需另行儲存才能建立私人版本。",
   "revisiondesk_apply": "套用至草稿",
   "revisiondesk_applied": "段落已還原至草稿，請檢查後儲存。",
+  "revisiondesk_retry": "無法核對目前版本或套用此段。請檢查草稿後重試。",
   "revisiondesk_invalid": "此段不適用於目前文件。草稿未變更。",
   "knowledge_history_back": "返回修訂清單",
   "knowledge_history_changed": "已變更的區塊",

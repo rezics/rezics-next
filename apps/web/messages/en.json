@@ -6704,6 +6704,7 @@
   "revisiondesk_scope": "Use block {source} from {from} in place of block {target} in your draft based on {to}. Other edits stay in place. Save separately to create a private revision.",
   "revisiondesk_apply": "Use in draft",
   "revisiondesk_applied": "Paragraph restored in draft. Review before saving.",
+  "revisiondesk_retry": "Couldn’t verify the current version or apply the paragraph. Check the draft and retry.",
   "revisiondesk_invalid": "This paragraph won’t fit the current document. Your draft is unchanged.",
   "knowledge_history_back": "Back to revisions",
   "knowledge_history_changed": "Changed block",

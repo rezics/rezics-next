@@ -6704,6 +6704,7 @@
   "revisiondesk_scope": "Ersetze Block {target} im Entwurf auf Basis von {to} durch Block {source} aus {from}. Andere Änderungen bleiben erhalten. Speichere anschließend eine private Version.",
   "revisiondesk_apply": "In Entwurf übernehmen",
   "revisiondesk_applied": "Absatz im Entwurf wiederhergestellt. Vor dem Speichern prüfen.",
+  "revisiondesk_retry": "Version konnte nicht geprüft oder Absatz nicht übernommen werden. Prüfe den Entwurf und versuche es erneut.",
   "revisiondesk_invalid": "Dieser Absatz passt nicht zum aktuellen Dokument. Dein Entwurf bleibt unverändert.",
   "knowledge_history_back": "Zurück zu den Revisionen",
   "knowledge_history_changed": "Geänderter Block",

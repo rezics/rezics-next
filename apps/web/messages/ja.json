@@ -6704,6 +6704,7 @@
   "revisiondesk_scope": "{to} に基づく下書きのブロック {target} を、{from} のブロック {source} に置き換えます。他の編集内容は残ります。別途保存すると非公開の版が作成されます。",
   "revisiondesk_apply": "下書きに反映",
   "revisiondesk_applied": "下書きに段落を復元しました。保存前に確認してください。",
+  "revisiondesk_retry": "現在の版を確認できないか、段落を反映できません。下書きを確認して再試行してください。",
   "revisiondesk_invalid": "現在の文書にこの段落を追加できません。下書きは変更されていません。",
   "knowledge_history_back": "改訂一覧に戻る",
   "knowledge_history_changed": "変更されたブロック",

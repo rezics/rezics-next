@@ -6704,6 +6704,7 @@
   "revisiondesk_scope": "用 {from} 的第 {source} 块替换基于 {to} 的草稿中的第 {target} 块。其他修改保留。需另行保存才能创建私密版本。",
   "revisiondesk_apply": "应用到草稿",
   "revisiondesk_applied": "段落已恢复到草稿，请检查后保存。",
+  "revisiondesk_retry": "无法核实当前版本或应用此段。请检查草稿后重试。",
   "revisiondesk_invalid": "此段不适用于当前文档。草稿未更改。",
   "knowledge_history_back": "返回修订列表",
   "knowledge_history_changed": "已更改的区块",

@@ -6704,6 +6704,7 @@
   "revisiondesk_scope": "Sustituye el bloque {target} del borrador basado en {to} por el bloque {source} de {from}. Se conservan los demás cambios. Guarda después para crear una revisión privada.",
   "revisiondesk_apply": "Usar en el borrador",
   "revisiondesk_applied": "Párrafo restaurado en el borrador. Revisa antes de guardar.",
+  "revisiondesk_retry": "No se pudo verificar la versión actual o aplicar el párrafo. Revisa el borrador y vuelve a intentarlo.",
   "revisiondesk_invalid": "El párrafo no cabe en el documento actual. El borrador sigue intacto.",
   "knowledge_history_back": "Volver a las revisiones",
   "knowledge_history_changed": "Bloque modificado",
