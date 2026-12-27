@@ -237,6 +237,15 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   if (backup)
     return (
       <Backups
+        openSet={
+          !ids.length || unchanged(selection)
+            ? (set) => {
+                showBackup(false);
+                filter({}, '');
+                start({ set, ids: set.ids });
+              }
+            : undefined
+        }
         back={(restored) => {
           showBackup(false);
           if (restored) filter({}, '');

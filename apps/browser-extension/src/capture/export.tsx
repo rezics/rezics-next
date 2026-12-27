@@ -12,7 +12,7 @@ export function ClipOptions({ clip, include, change }: ClipExportSource & { chan
   return (
     <div className="clip-options">
       {!!clip.highlights?.length && (
-        <small>Highlight notes stay here. Use Copy highlights in the reader to include them.</small>
+        <small>Markdown omits highlight notes. Use Copy highlights in the reader to include them.</small>
       )}
       {clip.markdown && (
         <Check checked={include.body} set={(body) => change({ ...include, body })}>
