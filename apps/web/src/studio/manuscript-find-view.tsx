@@ -120,11 +120,11 @@ export function ManuscriptFind({
           }
           actions={
             busy ? (
-              <Button type="button" variant="outline" onClick={cancel}>
+              <Button key="cancel" type="button" variant="outline" onClick={cancel}>
                 {m.action_cancel({}, options)}
               </Button>
             ) : (
-              <Button type="submit" disabled={!query}>
+              <Button key="search" type="submit" disabled={!query}>
                 {m.search_submit({}, options)}
               </Button>
             )
