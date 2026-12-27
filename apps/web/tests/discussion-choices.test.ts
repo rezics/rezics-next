@@ -79,6 +79,14 @@ test('inherited manager rules and the complete restricted combination protect bo
   expect(validDiscussionChoices(page, pair)).toBe(true);
   expect(validDiscussionChoices(page, complete)).toBe(false);
   expect(validDiscussionChoices(page, [id(5)])).toBe(false);
+  page.canManage = true;
+  const prefill = (ids: string[]) =>
+    initialDiscussionChoices(page, managedHref('/en/realms/' + realmWithForm, { filters: ids.join(',') }), 'en');
+  expect(validDiscussionChoices(page, complete)).toBe(true);
+  expect(prefill(pair)).toEqual(pair);
+  expect(prefill(complete)).toEqual([]);
+  expect(prefill([id(5)])).toEqual([]);
+  page.canManage = false;
   page.thread = thread(complete);
   expect(validDiscussionChoices(page, [optionId, id(6), id(7)])).toBe(true);
   expect(validDiscussionChoices(page, pair)).toBe(false);

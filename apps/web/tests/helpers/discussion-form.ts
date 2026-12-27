@@ -29,5 +29,5 @@ export function discussionForm(realmId: string): DiscussionClassificationsPage {
   };
 }
 export async function readDiscussionForm({ data }: { data: { realmId: string } }) {
-  return { kind: 'ready', page: discussionForm(data.realmId) };
+  return { kind: 'ready', page: discussionForm(data.realmId), typeLabels: {} };
 }

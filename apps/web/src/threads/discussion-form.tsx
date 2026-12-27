@@ -1,8 +1,12 @@
-import type { DiscussionClassificationsPage } from '@rezics/client';
 import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
+import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useEffect, useRef, useState } from 'react';
-import { DiscussionChoicePicker, validDiscussionChoices } from '../community/realm-community/discussion-choice-picker';
+import {
+  DiscussionChoiceLabel,
+  DiscussionChoicePicker,
+  validDiscussionChoices,
+} from '../community/realm-community/discussion-choice-picker';
 import { initialDiscussionChoices, discussionChoices } from '../community/realm-community/discussion-choices';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -58,7 +62,7 @@ export function useDiscussionForm({ realmId, accountId, current, returnTo, promo
   const classification =
     page?.fields.length && ready ? { policyRevision: page.policyRevision, choices: [...choices] } : undefined;
   const change = (next: string[]) => {
-    if (!active.current.disabled && admitted() && view)
+    if (!active.current.disabled && admitted() && view && page && !discussionChoices(page).blocked(next, choices))
       setState((previous) => (previous === view ? { ...view, choices: next, changed: true } : previous));
   };
   const refresh = () => {
@@ -71,7 +75,7 @@ export function useDiscussionForm({ realmId, accountId, current, returnTo, promo
       </p>
     ) : (
       <DiscussionForm
-        page={page}
+        result={view.result}
         choices={choices}
         onChange={change}
         refresh={refresh}
@@ -82,40 +86,95 @@ export function useDiscussionForm({ realmId, accountId, current, returnTo, promo
   return { ready, classification, control, changed: state?.scope === scope && state.changed, observation: view };
 }
 
+type Ready = Extract<FormResult, { kind: 'ready' }>;
+
+function ChoiceSummary({ page, typeLabels, choices }: Pick<Ready, 'page' | 'typeLabels'> & { choices: string[] }) {
+  const fields = page.fields.map((field) => ({
+    field,
+    selected: field.options.filter((option) => choices.includes(option.id)),
+  }));
+  const preview = fields.flatMap(({ field, selected }) => selected.map((option) => ({ field, option }))).slice(0, 2);
+  return (
+    <span className="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-4 gap-y-0.5 py-1">
+      <span>{m.rfm_title()}</span>
+      {fields.map(({ field, selected }) => {
+        const count = selected.length;
+        if (count <= field.maximum && (count || !field.required)) return null;
+        return (
+          <span key={field.id} className="inline-flex min-w-0 max-w-full items-baseline gap-1">
+            <bdi className="truncate">{field.name}</bdi>
+            <span className="shrink-0">
+              · {count ? m.rfc_count({ count, maximum: field.maximum }) : m.rfc_missing()}
+            </span>
+          </span>
+        );
+      })}
+      {preview.map(({ field, option }) => (
+        <span key={option.id} className="line-clamp-2 min-w-0 font-normal">
+          <bdi className="text-muted-foreground">{field.name}</bdi> ·{' '}
+          <DiscussionChoiceLabel page={page} option={option} typeLabels={typeLabels} />
+        </span>
+      ))}
+      {choices.length > preview.length ? (
+        <span className="tabular-nums">+{choices.length - preview.length}</span>
+      ) : null}
+    </span>
+  );
+}
+
 function DiscussionForm({
-  page,
+  result,
   choices,
   onChange,
   refresh,
   disabled,
   promotion,
 }: {
-  page: DiscussionClassificationsPage | undefined;
+  result: FormResult;
   choices: string[];
   onChange: (next: string[]) => void;
   refresh: () => void;
   disabled: boolean;
   promotion: boolean;
 }) {
+  const refreshButton = (
+    <Button className="ui-control-sm" variant="outline" size="sm" type="button" onClick={refresh} disabled={disabled}>
+      {m.rfc_refresh()}
+    </Button>
+  );
+  const picker =
+    result.kind === 'ready' ? (
+      <DiscussionChoicePicker
+        page={result.page}
+        typeLabels={result.typeLabels}
+        choices={choices}
+        onChange={onChange}
+        disabled={disabled}
+      />
+    ) : null;
+  if (!promotion && result.kind === 'ready')
+    return (
+      <NativeDisclosure
+        className="border-t border-border [&_:focus]:scroll-mb-28"
+        label={<ChoiceSummary page={result.page} typeLabels={result.typeLabels} choices={choices} />}
+      >
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <p className="min-w-0 flex-[1_1_18rem] text-muted-foreground">{m.rfc_description()}</p>
+          {refreshButton}
+        </div>
+        {picker}
+      </NativeDisclosure>
+    );
   return (
-    <section className="min-w-0 space-y-3 border-y border-border py-4" aria-label={m.realm_view_classification()}>
+    <section className="min-w-0 space-y-3 border-y border-border py-4" aria-label={m.rfm_title()}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="font-medium">{m.realm_view_classification()}</h3>
-        <Button
-          className="ui-control-sm"
-          variant="outline"
-          size="sm"
-          type="button"
-          onClick={refresh}
-          disabled={disabled}
-        >
-          {m.rfc_refresh()}
-        </Button>
+        <h3 className="font-medium">{m.rfm_title()}</h3>
+        {refreshButton}
       </div>
-      {page ? (
+      {picker ? (
         <>
-          <p className="text-sm text-muted-foreground">{promotion ? m.rfc_promotion() : m.rfc_description()}</p>
-          <DiscussionChoicePicker page={page} choices={choices} onChange={onChange} disabled={disabled} />
+          <p className="text-sm text-muted-foreground">{m.rfc_promotion()}</p>
+          {picker}
         </>
       ) : (
         <p role="status" className="text-sm text-muted-foreground">

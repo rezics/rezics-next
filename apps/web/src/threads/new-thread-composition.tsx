@@ -604,6 +604,7 @@ function NewThreadEditor({
                 </div>
               ) : (
                 <SlowModePortProvider port={slowModePort}>
+                  {bound && !review && !accountDraft ? form.control : null}
                   <PostComposer<StartedThread, ThreadSubmissionContext | undefined>
                     initialKey={origin.idempotencyKey}
                     {...(initialStep ? { initialBody: initialStep } : {})}
@@ -660,7 +661,6 @@ function NewThreadEditor({
                       recovery: publicationWritingScope(origin.publication, discussionSubjectIds),
                       admitted,
                       hasPollDraft: pollDraft !== null,
-                      classification: bound && !review && !accountDraft ? form.control : null,
                       classificationChanged: !accountDraft && form.changed,
                       accountDraft,
                     }}

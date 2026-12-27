@@ -13897,6 +13897,7 @@
   "rfc_description": "选择读者可以在哪里找到此讨论。分类与帖子中引用的条目分开设置。",
   "rfc_loading": "正在加载分类选项…",
   "rfc_manager": "只有 Realm 管理者才能更改此选项。",
+  "rfc_missing": "必选",
   "rfc_no_choices": "此字段暂无可用选项。",
   "rfc_promotion": "这些选项在发布时生效，不会随草稿保存。",
   "rfc_refresh": "刷新选项",

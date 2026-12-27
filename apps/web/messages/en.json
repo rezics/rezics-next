@@ -13897,6 +13897,7 @@
   "rfc_description": "Choose where readers will find this discussion. These choices are separate from the subjects you link.",
   "rfc_loading": "Loading classification choices…",
   "rfc_manager": "Only a Realm manager can change this choice.",
+  "rfc_missing": "Required",
   "rfc_no_choices": "No choices are available in this field.",
   "rfc_promotion": "These choices apply when you publish. They aren’t saved with the draft.",
   "rfc_refresh": "Refresh choices",

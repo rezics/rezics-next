@@ -92,8 +92,9 @@ export function initialDiscussionChoices(page: Page, returnTo: string | undefine
   const query = managedAddress(url.searchParams);
   if (!query?.filters || query.match || query.descendants || query.emptyFieldId) return [];
   const ids = choiceIds(query.filters);
-  const rules = discussionChoices(page);
+  // A URL never exercises manager privileges, even when a manager opens it.
   // Never pick one side of an invalid or protected combination by relying on URL order.
+  const rules = discussionChoices({ ...page, canManage: false });
   if (rules.blocked(ids)) return [];
   return ids;
 }

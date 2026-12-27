@@ -13897,6 +13897,7 @@
   "rfc_description": "Wähle, wo Leser diese Diskussion finden. Die Auswahl ist unabhängig von den verlinkten Themen.",
   "rfc_loading": "Auswahl wird geladen…",
   "rfc_manager": "Nur die Realm-Verwaltung kann diese Auswahl ändern.",
+  "rfc_missing": "Pflichtfeld",
   "rfc_no_choices": "Für dieses Feld gibt es keine verfügbare Auswahl.",
   "rfc_promotion": "Die Auswahl gilt erst bei der Veröffentlichung. Beim Speichern eines Entwurfs wird sie nicht übernommen.",
   "rfc_refresh": "Auswahl aktualisieren",

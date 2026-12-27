@@ -8,13 +8,49 @@ import { discussionChoices } from './discussion-choices';
 
 export { validDiscussionChoices } from './discussion-choices';
 
+type Display = {
+  page: DiscussionClassificationsPage;
+  typeLabels?: Record<string, string> | undefined;
+};
+
+export function DiscussionChoiceLabel({
+  page,
+  option,
+  typeLabels,
+}: Display & {
+  option: DiscussionClassificationsPage['fields'][number]['options'][number];
+}) {
+  if (!option.subjectId) return <bdi>{option.label}</bdi>;
+  const subject = page.subjects.find((value) => value.id === option.subjectId);
+  if (!subject) return null;
+  const typeName = (type: string) => typeLabels?.[type] ?? type;
+  const peers = page.subjects
+    .filter((other) => typeName(other.type) === typeName(subject.type) && other.name === subject.name)
+    .map((other) => other.id);
+  return (
+    <>
+      <bdi>{subject.name}</bdi>
+      <span className="text-muted-foreground">
+        {' '}
+        · <bdi>{typeName(subject.type)}</bdi>
+        {peers.length > 1 ? (
+          <>
+            {' '}
+            · <bdi>{shortenIdentifier(subject.id, peers)}</bdi>
+          </>
+        ) : null}
+      </span>
+    </>
+  );
+}
+
 export function DiscussionChoicePicker({
   page,
+  typeLabels,
   choices,
   onChange,
   disabled = false,
-}: {
-  page: DiscussionClassificationsPage;
+}: Display & {
   choices: string[];
   onChange: (choices: string[]) => void;
   disabled?: boolean;
@@ -63,32 +99,12 @@ export function DiscussionChoicePicker({
                       className="min-h-11 min-w-0 flex-1 cursor-pointer items-center whitespace-normal"
                     >
                       <span className="min-w-0 py-1 text-sm wrap-anywhere">
-                        {path.toReversed().map((item, index) => {
-                          const subject = item.subjectId ? rules.subjects.get(item.subjectId) : undefined;
-                          const peers = subject
-                            ? page.subjects
-                                .filter((other) => other.type === subject.type && other.name === subject.name)
-                                .map((other) => other.id)
-                            : [];
-                          return (
-                            <span key={item.id}>
-                              {index ? ' › ' : null}
-                              <bdi>{subject?.name ?? item.label}</bdi>
-                              {subject ? (
-                                <span className="text-muted-foreground">
-                                  {' '}
-                                  · <bdi>{subject.type}</bdi>
-                                  {peers.length > 1 ? (
-                                    <>
-                                      {' '}
-                                      · <bdi>{shortenIdentifier(subject.id, peers)}</bdi>
-                                    </>
-                                  ) : null}
-                                </span>
-                              ) : null}
-                            </span>
-                          );
-                        })}
+                        {path.toReversed().map((item, index) => (
+                          <span key={item.id}>
+                            {index ? ' › ' : null}
+                            <DiscussionChoiceLabel page={page} option={item} typeLabels={typeLabels} />
+                          </span>
+                        ))}
                         {blocked && blocked !== 'maximum' ? (
                           <span className="block text-xs font-normal text-muted-foreground">
                             {blocked === 'approval'
