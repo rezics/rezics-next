@@ -160,24 +160,31 @@ support and membership checks, both disclosures, the [window lookup](../../servi
 change coverage and the closing proof. The number displayed does not price the whole request.
 
 For a lower bound, put an unlisted list, its curator and the Books on one home. Give each Book
-one direct support, the same English title, a description, author, illustrator, date and keyword,
-with two shared visible targets. Assume an anonymous visitor, a warm release, direct editorial
-facts, a window miss and no changes. Price First and Next separately. Each page already needs
-**at least 50 PostgreSQL statements** including transaction controls.
+one direct support, the same English title, a description, author, date and keyword. Request
+illustrator too, with no matching credit. Share the two visible targets. Assume an anonymous
+visitor, installed ordinary Access, a warm release, direct editorial facts, a window miss
+and no changes. Price First and Next separately. Each page already needs
+**at least 47 PostgreSQL statements** including transaction controls.
 
 | Work on one page | Statements |
 | --- | ---: |
 | [Parent and canonical authority](../../services/kernel/src/access/collection-guest.ts) | 3 |
 | Two heads, ranges and membership proofs, four disclosures, window, barrier and two coverage reads | 14 |
-| [Requested cards](../../services/kernel/src/semantic/search-relations.ts) and their targets at two observations | 20 |
+| [Requested cards](../../services/kernel/src/semantic/search-relations.ts) and their targets at two observations | 14 |
 | Published figures | 2 |
-| Search exposure and release checks | 6 |
+| [Search gates and Global authority](../../services/kernel/src/search/docs/cost-filters.md) | 7 |
+| Release checks outside the card reads | 2 |
 | HTTP response summaries | 5 |
 
-Add six engine inventory requests and two name analyses. Different names can cost more.
-This already misses the 12-statement and single-checkout limits. Count additional policy,
-provenance, media, cold data and fallback work separately. A bounded range or a fast mock
-of the reader cannot establish page admission.
+Add four engine metadata requests and two name analyses. These are separate from the
+catalogue search quota. Different names can cost more. Charge further policy, provenance,
+media, cold data and fallback work separately.
+
+The 12-statement and single-checkout limits both fail. Current labels must reach the
+[installed analyzer](../../services/kernel/src/search/collection-search.ts) before
+the reader can verify membership and withdrawal again. A database snapshot held over that
+call would miss an intervening withdrawal. To remove a visit, identify where the order
+is authoritative, what makes it current, and what invalidates the next page on replacement.
 
 Unfinished work can retain one page and a resume position for the visit. A lost response can
 also leave a ready page. At most 101 locators occupy 18,787 encoded bytes, plus metadata.

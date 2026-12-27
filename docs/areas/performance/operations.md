@@ -53,6 +53,13 @@ the plan branches. Vary each source of amplification separately.
   spends at most four. Charge [relation proof](../../../services/kernel/src/semantic/current-relations-cost.md),
   summaries, authorization and transaction controls separately. Expand every slot by editing it.
   The result can stay identical while the cost of proving it changes.
+- **Ordered membership.** A million Books match a common term. Place the best match last in
+  Collection order. Compare a private sort with reading a shared order and probing membership.
+  Reverse the skew by putting one member at the end of the ranked catalogue. Price misses,
+  the first unconsumed row and changes to both orders, including concurrent withdrawal.
+  In the [name-order example](../../search/filtered-list-cost.md#complete-collection-visits)
+  the seek is bounded. The same page still fails the full read budget. Draw every trip between
+  stores in call order, including the proofs repeated after each return.
 - **Book write.** Compare one label with the same Book plus a word count and one existing
   Concept. Follow [the command](../../../services/kernel/src/semantic/subject-birth-opening.ts)
   through each trigger, receipt, History copy and [both search publications](../../development/performance/product-serving.md#score-one-offer).
