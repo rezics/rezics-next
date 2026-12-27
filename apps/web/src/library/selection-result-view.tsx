@@ -1,5 +1,5 @@
 import { m } from '../paraglide/messages.js';
-import { selectionIdentity } from './selection-identity';
+import { selectionIdentity, type SelectionIdentityItem } from './selection-identity';
 import type { ShelfWorkContext } from './shelf-work-context/context';
 import {
   groupSelectionResults,
@@ -22,13 +22,18 @@ const resultLabel: Record<SelectionResultState, () => string> = {
 export function SelectionResultView({
   results,
   requestedStatus,
+  peers = [],
   contexts,
 }: {
   results: readonly SelectionResultItem[];
   requestedStatus?: string;
+  peers?: readonly SelectionIdentityItem[];
   contexts?: ReadonlyMap<string, ShelfWorkContext | null>;
 }) {
-  const identity = selectionIdentity(results.map((item) => ({ ...item, context: contexts?.get(item.subjectId) })));
+  const identity = selectionIdentity([
+    ...peers,
+    ...results.map((item) => ({ ...item, context: contexts?.get(item.subjectId) })),
+  ]);
   if (!results.length) return null;
   const groups = groupSelectionResults(results);
   return (

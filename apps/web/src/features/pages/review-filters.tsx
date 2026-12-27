@@ -68,6 +68,7 @@ type ReviewSearchProps = {
   listControls: ReactNode;
   sources: ReviewSources;
   retryPage?: (source: ReviewRatingSource) => void;
+  readReviews?: (() => void) | undefined;
 };
 
 export function ReviewFilters(props: ReviewSearchProps) {
@@ -104,6 +105,7 @@ function ReviewSearch({
   listControls,
   sources,
   retryPage,
+  readReviews,
 }: ReviewSearchProps) {
   const { request } = region;
   const result = region.state === 'ready' ? region : undefined;
@@ -172,6 +174,7 @@ function ReviewSearch({
       locale={locale}
       starFilter={starFilter}
       replacesQuestion={chart && custom}
+      readReviews={readReviews}
       subjectId={request.id}
       sources={sources}
       {...(retryPage ? { retryPage } : {})}
@@ -368,8 +371,8 @@ function ReviewSearch({
             href={queryHref(clearStars)}
             onClick={followFilter}
           >
-            <span>{m.thread_provenance_rating({}, options)}</span>
-            {bookReviewBandLabel(active.stars, locale)}
+            {m.work_reviews_citing({ range: bookReviewBandLabel(active.stars, locale) }, options)}
+            <span className="sr-only">{m.work_rating_clear_range({}, options)}</span>
             <X aria-hidden="true" className="size-4 shrink-0" />
           </a>
         )}

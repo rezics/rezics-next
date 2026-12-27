@@ -40,60 +40,57 @@ export function useSelectedEntryCorrectionAccess() {
   return createAllowed && confirmAllowed && readAllowed && cancelAllowed;
 }
 
-export function SelectedEntryCorrection({
+/** Keep the correction visit mounted on the shelf when its selection dialog closes. */
+export function useSelectedEntryCorrection({
   entries,
   selected,
-  selecting,
   isCurrent,
   lease,
   refreshEntries,
+  onClose,
 }: {
   entries: readonly PersonalLibraryEntry[];
   selected: readonly string[];
-  selecting: boolean;
   isCurrent: () => boolean;
   lease: ShelfMutationLease;
-  refreshEntries: () => Promise<void>;
+  refreshEntries: (() => Promise<void>) | undefined;
+  onClose(): void;
 }) {
   const origin = useContext(PersonalShelfOrigin);
   const session = useSession();
   const [visit, setVisit] = useState<{ selection: SelectedEntry[]; current: () => boolean } | null>(null);
-  const launcher = useRef<HTMLButtonElement>(null);
   const latest = useRef({ isCurrent, subject: session.subject });
   latest.current = { isCurrent, subject: session.subject };
-  // Keep covers under the pointer when the first check enables the correction action.
-  if (!selecting && !selected.length && !visit) return null;
-  return (
-    <div className="min-w-0 space-y-3">
-      <Button
-        ref={launcher}
-        variant="outline"
-        className={button}
-        disabled={
-          selected.length === 0 ||
-          selected.length > 16 ||
-          lease.current ||
-          !!visit ||
-          !isCurrent() ||
-          selected.some((id) => !entries.find((entry) => entry.subjectId === id)?.incarnationId)
-        }
-        onClick={() => {
-          const subject = session.subject;
-          const captured = origin?.capture(
-            'library_entry_annotation_correction.create',
-            'library_entry_annotation_correction.confirm_item',
-            'library_entry_annotation_correction.read',
-            'library_entry_annotation_correction.cancel',
-          );
-          setVisit({
-            selection: captureSelection(entries, selected),
-            current: () => latest.current.subject === subject && latest.current.isCurrent() && (captured?.() ?? true),
-          });
-        }}
-      >
-        {m.library_selected_correction_title()}
-      </Button>
-      {visit ? (
+  useEffect(() => {
+    if (!refreshEntries) setVisit(null);
+  }, [refreshEntries]);
+  const disabled =
+    !refreshEntries ||
+    selected.length === 0 ||
+    selected.length > 16 ||
+    !!lease.current ||
+    !!visit ||
+    !isCurrent() ||
+    selected.some((id) => !entries.find((entry) => entry.subjectId === id)?.incarnationId);
+  return {
+    available: !!refreshEntries,
+    disabled,
+    open() {
+      if (disabled || lease.current || !isCurrent()) return;
+      const subject = session.subject;
+      const captured = origin?.capture(
+        'library_entry_annotation_correction.create',
+        'library_entry_annotation_correction.confirm_item',
+        'library_entry_annotation_correction.read',
+        'library_entry_annotation_correction.cancel',
+      );
+      setVisit({
+        selection: captureSelection(entries, selected),
+        current: () => latest.current.subject === subject && latest.current.isCurrent() && (captured?.() ?? true),
+      });
+    },
+    editor:
+      visit && refreshEntries ? (
         <CorrectionVisit
           entries={entries}
           selection={visit.selection}
@@ -103,12 +100,11 @@ export function SelectedEntryCorrection({
           refreshEntries={refreshEntries}
           onClose={() => {
             setVisit(null);
-            launcher.current?.focus();
+            onClose();
           }}
         />
-      ) : null}
-    </div>
-  );
+      ) : null,
+  };
 }
 
 export function CorrectionVisit({

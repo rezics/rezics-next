@@ -270,6 +270,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     );
     const refused = within(qualifierSection(director)).getByRole('button', { name: m.correction_add() });
     expect(refused.matches(':disabled')).toBe(true);
+    expect(qualifierSection(director).textContent).toContain(m.initial_field_choice_withdrawn());
     await act(async () => user.click(refused));
     expect(observed.second![0]!.statement.qualifiers).toEqual([]);
     await render(
@@ -278,6 +279,7 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
         <Fields name="second" />
       </>,
     );
+    expect(selectValue(qualifier)).toBe('');
     await choosePosition(director);
     expect(observed.second![0]!.statement.qualifiers).toEqual([]);
     const addPosition = within(qualifierSection(director)).getByRole('button', { name: m.correction_add() });
@@ -406,8 +408,9 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
         <Fields name="long" initial={initial} release={missing} />
       </div>,
     );
-    const stale = section(fields('long'), 'schema:director');
-    expect(within(stale).getByRole('alert').textContent).toBe(m.correction_stale());
+    const stale = section(fields('long'), longName);
+    expect(stale.textContent).toContain(m.initial_field_unavailable());
+    expect(stale.textContent).toContain(m.initial_field_hidden());
     expect(observed.long![0]).toEqual(initial[0]);
     const remaining = await choices(select(fields('long'), m.character_add_fact()));
     expect(remaining).not.toContain(longName);
@@ -726,8 +729,9 @@ test('Screen initial family keeps independent controls, complete facts/credits, 
     const staleRow = await add(host, 'schema:episodeNumber');
     await replace(textbox(staleRow, m.correction_value()), '0.5');
     await confirm();
-    await until(() => host.textContent!.includes(m.correction_stale()));
-    expect(section(host, 'schema:episodeNumber')).toBe(staleRow);
+    await until(() => host.textContent!.includes(m.initial_field_unavailable()));
+    expect(staleRow.textContent).toContain('0.5');
+    expect(section(host, fieldName('schema:episodeNumber'))).toBe(staleRow);
     expect(nativeWrites(staleRelease)).toHaveLength(1);
     await click(host, m.rw_catalogue_review());
     expect(nativeWrites(staleRelease)).toHaveLength(1);

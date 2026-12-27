@@ -502,13 +502,15 @@ test('whole Person and Organization creation families retain exact facts, indepe
     if (!supplied.ok) throw new Error('Expected supplied creation metadata');
     const next = structuredClone(supplied);
     delete next.release.properties['schema:url'];
-    delete next.release.types['schema:Organization'];
+    const withoutType = structuredClone(next);
+    delete withoutType.release.types['schema:Organization'];
+    withoutType.profiles = peopleProfiles(withoutType.release, 'en');
     next.profiles = peopleProfiles(next.release, 'en');
     let loads = 0;
     const commands: PeopleCommand[] = [];
     const removedTransport: PeopleTransport = {
       ...removed.transport,
-      load: async () => (++loads === 1 ? supplied : next),
+      load: async () => (++loads === 1 ? supplied : loads === 2 ? withoutType : next),
       create: async (command) => {
         commands.push(structuredClone(command));
         return {
@@ -526,8 +528,9 @@ test('whole Person and Organization creation families retain exact facts, indepe
     await value(removed, 'schema:url', url);
     await act(async () => user.type(citationInput(group('schema:url')), citation));
     await submit();
-    await waitFor(() => expect(group('schema:url').textContent).toContain(m.correction_stale()));
-    expect(group('schema:url').querySelector('legend')!.textContent).toBe(m.candidate_value_unavailable());
+    await waitFor(() => expect(group('schema:url').textContent).toContain(m.initial_field_unavailable()));
+    expect(group('schema:url').querySelector('legend')!.textContent).toBe(m.correction_url());
+    expect(group('schema:url').textContent).toContain(url);
     expect(within(group('schema:url')).queryByRole('textbox')).toBeNull();
     expect(group('schema:url').textContent).toContain(citation);
     expect(commands).toHaveLength(1);
@@ -536,6 +539,16 @@ test('whole Person and Organization creation families retain exact facts, indepe
     await submit();
     expect(commands).toHaveLength(1); // Retired metadata cannot authorize a fresh command.
     expect(primaryName().value).toBe('Removed metadata');
+    await act(async () =>
+      user.click(within(group('schema:url')).getByRole('button', { name: m.initial_field_check() })),
+    );
+    await waitFor(() => expect(group('schema:url').textContent).toContain(m.initial_field_still_unavailable()));
+    expect(loads).toBe(3);
+    expect(commands).toHaveLength(1);
+    await act(async () =>
+      user.click(within(group('schema:url')).getByRole('button', { name: m.people_profile_remove_fact() })),
+    );
+    expect(group('schema:url').textContent).toContain(citation);
     await act(async () =>
       user.click(within(group('schema:url')).getByRole('button', { name: m.people_profile_remove_fact() })),
     );

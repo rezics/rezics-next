@@ -21,7 +21,7 @@ export function WorkRatingSummary({
   const options = { locale: locale as never };
   return (
     <div className="@container/score min-w-0 empty:hidden">
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 empty:hidden @xl/score:gap-x-8">
+      <div className="flex flex-wrap items-start gap-x-2 gap-y-1 empty:hidden @xl/score:gap-x-8">
         {(mean !== undefined || count !== undefined) && (
           <div className="flex min-w-0 max-w-full flex-col items-start gap-1 wrap-anywhere @min-[20.5rem]/score:@max-xl/score:max-w-[min(9rem,100%_-_15.5rem)] @xl/score:max-w-60">
             {mean !== undefined && (
