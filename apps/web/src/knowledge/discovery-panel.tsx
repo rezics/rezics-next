@@ -1,5 +1,6 @@
 import { useCallback, useId, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
+import { ExternalLink } from 'lucide-react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
@@ -82,9 +83,11 @@ function DiscoveryRow({
     <li className="min-w-0 border-t border-border pt-2">
       <a
         href={knowledgeDiscoveryExactHref(locale, document, returnTo)}
+        {...(documentAction ? { target: '_blank', rel: 'noreferrer' } : {})}
         className={`${linkClass} min-h-11 font-medium text-foreground`}
       >
         <span className="min-w-0 [overflow-wrap:anywhere]">{document.title}</span>
+        {documentAction && <ExternalLink aria-hidden className="ms-1 size-4 shrink-0" />}
       </a>
       <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted-foreground">
         <time dateTime={document.publishedAt}>
