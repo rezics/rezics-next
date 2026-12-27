@@ -8,6 +8,8 @@ import {
   type KnowledgePublicDocument,
   type KnowledgeReadRequest,
 } from '../public-read';
+import { referenceBlock } from '../reference-model';
+import { inspectedPassage } from '../reference-paste';
 import { checkSource, exactSource, type Source } from '../research/evidence';
 
 type Selection = { request: KnowledgeReadRequest; expected?: string };
@@ -93,7 +95,7 @@ export async function reviewNotebookPassage(
   const request = requests[index];
   if (!request || !block || block.length > 256) return;
   const path = seriesHref(request.locale, requests);
-  if (!path) return;
+  if (!path || !inspectedPassage(displayed.body, referenceBlock(displayed.body, block)).trim()) return;
   const hash = readingHash(index, request, block);
   if (
     readingPosition(

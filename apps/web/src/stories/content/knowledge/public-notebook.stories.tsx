@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import {
+  argumentBlock,
   conflictingSourcesFixture,
   correctedPaper,
   paper,
@@ -204,7 +205,7 @@ function assignedReading(prepare: typeof reader.prepare) {
       revisionId: analysis.revisionId,
       citation: { publicationId: analysis.publicationId, sha256: analysis.sha256 },
     },
-    'printing-credit',
+    argumentBlock,
   );
   return (
     <PageStory
