@@ -9,6 +9,7 @@ import { CataloguePageNavigation } from '../search/catalogue-page-navigation';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
 import { issueText, ReviewedRow } from './memo-import-row';
 import { memoArchiveEntries } from '../studio/hosted-import-archive';
+import { flomoLimit } from './memo-flomo';
 import { MemoFileLinks } from './memo-file-links';
 import { memoDate } from './memo-list';
 import { memoPortableLimit } from './memo-portable-format';
@@ -127,7 +128,7 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
           ref={input}
           multiple
           hidden
-          accept=".zip,.json,.md,.markdown,.txt"
+          accept=".zip,.json,.md,.markdown,.txt,.html"
           disabled={!!working}
           aria-label={m.notes_import_choose()}
           onChange={(event) => {
@@ -161,6 +162,7 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
         ) : null}
         <p className="text-xs leading-relaxed text-muted-foreground">
           {m.notes_import_formats({ count: looseFileLimit })}
+          <span className="mt-1 block">{m.notes_import_flomo_file({ count: flomoLimit })}</span>
         </p>
       </div>
     );
@@ -249,7 +251,11 @@ export function MemoImport({ back, operations, locale, onImported, onBusyChange 
             change={(value) => visit.option('links', value)}
           />
         ))}
-      {metadata && <p className="text-xs leading-relaxed text-muted-foreground">{m.notes_import_metadata()}</p>}
+      {review.flomo ? (
+        <p className="text-xs leading-relaxed text-muted-foreground">{m.notes_import_flomo_review()}</p>
+      ) : (
+        metadata && <p className="text-xs leading-relaxed text-muted-foreground">{m.notes_import_metadata()}</p>
+      )}
       {showOptions && (
         <div className="flex flex-wrap items-center gap-x-4">
           {metadata && (
