@@ -19,7 +19,7 @@ type PanelsProps = { presentation: Presentation; actions: ReactNode; children: R
 
 export function ComparisonPanels(props: PanelsProps) {
   if (!props.presentation.records.every((record) => record.edition)) return props.children;
-  return <EditionPanels {...props} />;
+  return <EditionPanels key={props.presentation.records.map((r) => r.id).join('.')} {...props} />;
 }
 
 function EditionPanels({ presentation, actions, children }: PanelsProps) {
@@ -43,7 +43,7 @@ function EditionPanels({ presentation, actions, children }: PanelsProps) {
     restoreHistoryReturnFocus(router, 'book-directory', root.current, owner, (key) => {
       const previous = JSON.parse(key) as EditionVisit;
       setVisit(previous);
-      setSources(!!previous.source);
+      setSources(!!previous.source || !!previous.sources);
       setView('chapters');
       return undefined;
     });
@@ -134,6 +134,7 @@ function EditionPanels({ presentation, actions, children }: PanelsProps) {
       <TabsContent className="min-w-0 text-base" value="chapters" keepMounted={visited.includes('chapters')}>
         <Suspense fallback={<p role="status">{m.discovery_loading({}, o)}</p>}>
           <Chapters
+            key={owner}
             publicCatalogue
             columns={columns}
             owner={owner}

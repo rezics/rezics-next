@@ -5,25 +5,35 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@rezics/ui/shadcn/table';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { placementOrdinals, type ChapterPlacement } from '../../../books/reader/catalogue-chapters';
-import { chapterAddress, useChapterViewer } from '../../../books/reader/catalogue-contents';
+import type { ChapterPlacement } from '../../../books/reader/catalogue-chapters';
+import { useChapterViewer } from '../../../books/reader/catalogue-contents';
 import { ChapterContentsList, ChapterContentsRow, PlacementLabel } from '../../../books/reader/chapter-contents-list';
 import type { ChapterBook } from '../../../books/reader/chapter-discovery';
 import { useChapterMatches } from '../../../books/reader/chapter-search';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { rememberHistoryReturnFocus, restoreHistoryReturnFocus } from '../../../shell/history-return-focus';
+import { editionEntries } from './edition-entries';
+import { EditionReference, EarlierChoices } from './edition-reference';
+import {
+  changeEntry,
+  emptySelection,
+  sameEntry,
+  selectedEntries,
+  selectionLimit,
+  type EditionPoint,
+  type EditionSelection,
+} from './edition-selection';
 import { literaryStyle } from './style';
 
 /** Browser Back remembers coordinates for a fresh read, never labels or chapter data. */
-export type EditionVisit = {
+export type EditionVisit = EditionPoint & {
   editions: string[];
   ordered: boolean;
   source?: boolean;
-  holder: string;
-  statement: string;
-  chapter: string;
-  cursor: string | null;
+  selection?: EditionSelection;
+  comparing?: boolean;
+  sources?: boolean;
 };
 
 type Column = {
@@ -42,7 +52,7 @@ function useEditionIndex(
   publicCatalogue: boolean,
 ) {
   const [restart, setRestart] = useState(0);
-  const cursor = !restart && book?.id === visit?.holder ? visit?.cursor : undefined;
+  const cursor = !restart && !visit?.selection && book?.id === visit?.holder ? visit?.cursor : undefined;
   const page = useChapterMatches(
     book && {
       book,
@@ -54,43 +64,19 @@ function useEditionIndex(
     undefined,
     cursor,
   );
-  const labels = new Map(page.labels.map(({ id, label }) => [id, label]));
-  const seen = new Set<string>();
-  const entries = (page.failed ? [] : page.rows).flatMap(({ item, cursor }) => {
-    const { chapter, placement, matched } = item;
-    if (!book || placement.holder !== book.id || item.volume || seen.has(placement.statement)) return [];
-    seen.add(placement.statement);
-    const row = {
-      id: chapter.id,
-      label: chapter.label.value,
-      lang: chapter.label.language,
-      statement: placement.statement,
-      position: placement.position,
-    };
-    return [
-      {
-        holder: book.id,
-        edition: book.label,
-        cursor,
-        row,
-        href: chapterAddress(row, book, book),
-        kind: matched.placementKind ? labels.get(matched.placementKind) : undefined,
-      },
-    ];
-  });
-  const ordinals = placementOrdinals(entries.map(({ row }) => row));
+  const entries = page.failed ? [] : editionEntries(book, page);
   return {
-    entries: entries.map((entry) => ({ ...entry, ordinal: ordinals.get(entry.row.statement) })),
+    entries,
     chapters: new Set(entries.map(({ row }) => row.id)).size,
     first: cursor || (page.failed && (page.more || page.rows.length > 0)) ? () => setRestart((n) => n + 1) : undefined,
     page,
   };
 }
 
-type Edition = Column & ReturnType<typeof useEditionIndex>;
-type Entry = Edition['entries'][number];
+export type Edition = Column & ReturnType<typeof useEditionIndex>;
+export type Entry = Edition['entries'][number];
 
-type OpenPlacement = (event: MouseEvent<HTMLAnchorElement>, entry: Entry) => void;
+export type OpenPlacement = (event: MouseEvent<HTMLAnchorElement>, entry: Entry) => void;
 
 function Placement({
   entry,
@@ -100,6 +86,7 @@ function Placement({
   titleNumber,
   source,
   alternate,
+  picking,
 }: {
   entry: Entry;
   open: OpenPlacement;
@@ -108,49 +95,69 @@ function Placement({
   titleNumber?: number | undefined;
   source?: string | undefined;
   alternate?: boolean;
+  picking: { selection: EditionSelection; toggle: (entry: Entry) => void } | undefined;
 }) {
   const { row, kind, href, ordinal } = entry;
   const o = { locale };
+  const caption = (
+    <>
+      <span className="sr-only">{entry.edition} · </span>
+      {ordered ? (
+        <span className="flex min-w-0 items-baseline gap-2">
+          <PlacementLabel row={row} locale={locale} />
+          {titleNumber && <small className="shrink-0 whitespace-nowrap text-muted-foreground">#{titleNumber}</small>}
+        </span>
+      ) : (
+        <>
+          <span className={alternate ? undefined : 'sr-only'}>
+            <bdi lang={row.lang}>{row.label || m.subject_value_unlabelled({}, o)}</bdi>
+            {titleNumber && ` #${titleNumber}`} ·{' '}
+          </span>
+          <bdi className="font-medium tabular-nums underline underline-offset-4">
+            {row.position || m.literary_edition_chapters_unknown({}, o)}
+          </bdi>
+        </>
+      )}
+      {ordered && !row.position && (
+        <span className="text-xs text-muted-foreground">{m.literary_edition_chapters_unknown({}, o)}</span>
+      )}
+      {kind && (
+        <bdi lang={kind.language} className="text-xs text-muted-foreground">
+          {kind.value}
+        </bdi>
+      )}
+      {ordinal && (
+        <span className="text-xs text-muted-foreground">
+          {m.literary_edition_chapters_entry({ number: ordinal }, o)}
+        </span>
+      )}
+    </>
+  );
+  const checked = picking?.selection.points.some((point) => sameEntry(point, entry));
   return (
     <>
-      <a
-        href={href}
-        data-holder={entry.holder}
-        data-placement={row.statement}
-        onClick={(event) => open(event, entry)}
-        className="ui-touch-target flex min-w-0 scroll-mt-[calc(var(--shell-header-height,0px)+25dvh)] flex-wrap items-baseline gap-x-2 gap-y-1 rounded px-1 py-2 text-destination hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-      >
-        <span className="sr-only">{entry.edition} · </span>
-        {ordered ? (
-          <span className="flex min-w-0 items-baseline gap-2">
-            <PlacementLabel row={row} locale={locale} />
-            {titleNumber && <small className="shrink-0 whitespace-nowrap text-muted-foreground">#{titleNumber}</small>}
-          </span>
-        ) : (
-          <>
-            <span className={alternate ? undefined : 'sr-only'}>
-              <bdi lang={row.lang}>{row.label || m.subject_value_unlabelled({}, o)}</bdi>
-              {titleNumber && ` #${titleNumber}`} ·{' '}
-            </span>
-            <bdi className="font-medium tabular-nums underline underline-offset-4">
-              {row.position || m.literary_edition_chapters_unknown({}, o)}
-            </bdi>
-          </>
-        )}
-        {ordered && !row.position && (
-          <span className="text-xs text-muted-foreground">{m.literary_edition_chapters_unknown({}, o)}</span>
-        )}
-        {kind && (
-          <bdi lang={kind.language} className="text-xs text-muted-foreground">
-            {kind.value}
-          </bdi>
-        )}
-        {ordinal && (
-          <span className="text-xs text-muted-foreground">
-            {m.literary_edition_chapters_entry({ number: ordinal }, o)}
-          </span>
-        )}
-      </a>
+      {picking ? (
+        <label className="ui-touch-target flex min-w-0 cursor-pointer items-center gap-2 rounded px-1 py-2 hover:bg-muted has-[[data-checked]]:bg-muted">
+          <Checkbox
+            data-holder={entry.holder}
+            data-pick={row.statement}
+            checked={!!checked}
+            disabled={!checked && selectedEntries(picking.selection, entry.holder).length >= selectionLimit}
+            onCheckedChange={() => picking.toggle(entry)}
+          />
+          <span className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 [&_bdi]:no-underline">{caption}</span>
+        </label>
+      ) : (
+        <a
+          href={href}
+          data-holder={entry.holder}
+          data-placement={row.statement}
+          onClick={(event) => open(event, entry)}
+          className="ui-touch-target flex min-w-0 scroll-mt-[calc(var(--shell-header-height,0px)+25dvh)] flex-wrap items-baseline gap-x-2 gap-y-1 rounded px-1 py-2 text-destination hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          {caption}
+        </a>
+      )}
       {source && (
         <a
           href={source}
@@ -173,9 +180,11 @@ function Placement({
 
 function placementLink(root: HTMLElement, entry: Entry, source = false) {
   return (
-    root.querySelector<HTMLAnchorElement>(
+    root.querySelector<HTMLElement>(
       `a[data-holder="${entry.holder}"][data-placement${source ? '-source' : ''}="${entry.row.statement}"]`,
-    ) ?? undefined
+    ) ??
+    root.querySelector<HTMLElement>(`[data-holder="${entry.holder}"][data-pick="${entry.row.statement}"]`) ??
+    undefined
   );
 }
 
@@ -307,6 +316,8 @@ export function EditionChapters({
   instance: string;
   locale: string;
 }) {
+  const canSelect = publicCatalogue && columns.length === 2;
+  const [selection, select] = useState<EditionSelection | undefined>(canSelect ? visit?.selection : undefined);
   const [ordered, setOrdered] = useState(visit?.ordered ?? false);
   const router = useRouter({ warn: false });
   const o = { locale: locale as Locale };
@@ -320,7 +331,20 @@ export function EditionChapters({
   const third = useEditionIndex(admitted ? columns[2]?.book : undefined, ...scope);
   const indexes = [first, second, third];
   const editions = columns.map((column, i) => ({ ...column, ...indexes[i]! }));
-  const { table, pinned, reveal } = useComparisonTable(admitted, editions);
+  const { table, pinned, reveal } = useComparisonTable(admitted && !selection?.reviewing, editions);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const focusAction = useRef(false);
+  useLayoutEffect(() => {
+    if (!focusAction.current) return;
+    focusAction.current = false;
+    const action = toolbar.current?.querySelector<HTMLElement>('[data-selection-action]');
+    action?.focus({ preventScroll: true });
+    action?.scrollIntoView({ block: 'nearest' });
+  }, [selection]);
+  function changeMode(next: EditionSelection | undefined) {
+    focusAction.current = true;
+    select(next);
+  }
   const active =
     visit &&
     editions
@@ -330,7 +354,7 @@ export function EditionChapters({
       );
   const waiting = editions.some(({ page, book }) => !!book && page.busy);
   useEffect(() => {
-    if (router && table.current && active && !waiting) {
+    if (!selection?.reviewing && router && table.current && active && !waiting) {
       const root = table.current;
       restoreHistoryReturnFocus(
         router,
@@ -340,12 +364,15 @@ export function EditionChapters({
         () => placementLink(root, active, visit?.source) ?? placementLink(root, active),
       );
     }
-  }, [router, owner, active, waiting, visit]);
+  }, [router, owner, active, waiting, visit, selection?.reviewing]);
   function open(event: MouseEvent<HTMLAnchorElement>, entry: Entry) {
     if (!router) return;
     const point: EditionVisit = {
       editions: columns.map(({ id }) => id),
       ordered,
+      ...(selection && { selection }),
+      ...(columns.some((column) => column.source) && { sources: true }),
+      ...(event.currentTarget.hasAttribute('data-compare-chapters') && { comparing: true }),
       ...(event.currentTarget.dataset.placementSource && { source: true }),
       holder: entry.holder,
       statement: entry.row.statement,
@@ -363,6 +390,29 @@ export function EditionChapters({
         {session.unavailable || session.ready ? m.subject_section_failed({}, o) : m.discovery_loading({}, o)}
       </p>
     );
+  if (selection?.reviewing)
+    return (
+      <div ref={toolbar}>
+        <EditionReference
+          editions={editions}
+          selection={selection}
+          generation={generation}
+          locale={o.locale}
+          update={select}
+          edit={() => changeMode({ ...selection, reviewing: false })}
+          clear={() => changeMode(undefined)}
+          visit={visit}
+          owner={owner}
+          open={open}
+        />
+      </div>
+    );
+  const picking = selection && {
+    selection,
+    toggle: ({ holder, row, cursor }: Entry) =>
+      select(changeEntry(selection, { holder, statement: row.statement, chapter: row.id, cursor })),
+  };
+  const counts = editions.map(({ id }) => (selection ? selectedEntries(selection, id).length : 0));
   const groups = alignByKey(first.entries, [...second.entries, ...third.entries], ({ row }) => row.id);
   const names = Map.groupBy(groups, ({ left, right }) => (left[0] ?? right[0])!.row.label);
   const titles = new Map<string, number>();
@@ -379,12 +429,50 @@ export function EditionChapters({
         pinned && '[&>[data-slot=table-container]]:overflow-visible',
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <p className={literaryStyle.muted}>
-          {publicCatalogue && !ordered
-            ? m.subject_compare_chapter_scope({}, o)
-            : m.literary_edition_chapters_scope({}, o)}
-        </p>
+      <div
+        ref={toolbar}
+        className={cn(
+          'flex flex-wrap items-center gap-x-3 gap-y-1',
+          selection && 'sticky top-[var(--shell-header-height,0px)] z-20 bg-background py-1',
+        )}
+      >
+        {canSelect &&
+          (selection ? (
+            <>
+              <Button
+                type="button"
+                className="ui-control-sm"
+                disabled={counts.includes(0)}
+                onClick={() => changeMode({ ...selection, reviewing: true })}
+              >
+                {m.subject_compare_chapter_review({}, o)}
+                <span aria-live="polite" className="tabular-nums">
+                  {counts.join(' · ')}
+                </span>
+              </Button>
+              <Button
+                data-selection-action
+                type="button"
+                variant="ghost"
+                className="ui-control-sm"
+                onClick={() => changeMode(undefined)}
+              >
+                {m.action_cancel({}, o)}
+              </Button>
+            </>
+          ) : (
+            <Button
+              data-selection-action
+              type="button"
+              className="ui-control-sm"
+              variant="outline"
+              disabled={editions.some(({ entries }) => !entries.length)}
+              onClick={() => changeMode(emptySelection)}
+            >
+              {m.subject_compare_chapter_select({}, o)}
+            </Button>
+          ))}
+
         {groups.length > 0 && (
           <label className="ui-touch-target flex cursor-pointer items-center gap-2">
             <Checkbox checked={ordered} onCheckedChange={setOrdered} />
@@ -392,6 +480,22 @@ export function EditionChapters({
           </label>
         )}
       </div>
+      <p className={literaryStyle.muted}>
+        {selection
+          ? m.subject_compare_chapter_choose({ limit: selectionLimit }, o)
+          : publicCatalogue && !ordered
+            ? m.subject_compare_chapter_scope({}, o)
+            : m.literary_edition_chapters_scope({}, o)}
+      </p>
+      {selection && (
+        <EarlierChoices
+          selection={selection}
+          editions={editions}
+          generation={generation}
+          locale={o.locale}
+          update={select}
+        />
+      )}
       <Table
         role="table"
         aria-label={m.book_contents_chapters({}, o)}
@@ -401,7 +505,9 @@ export function EditionChapters({
           role="rowgroup"
           className={cn(
             '@max-lg:block',
-            pinned && 'sticky top-[var(--shell-header-height,0px)] z-10 bg-background shadow-[0_1px_var(--border)]',
+            pinned &&
+              !selection &&
+              'sticky top-[var(--shell-header-height,0px)] z-10 bg-background shadow-[0_1px_var(--border)]',
           )}
         >
           <TableRow role="row" className={responsive}>
@@ -427,6 +533,7 @@ export function EditionChapters({
                         occurrenceId={entry.row.statement}
                         chapter={
                           <Placement
+                            picking={picking}
                             entry={entry}
                             open={open}
                             source={source?.(entry.row)}
@@ -469,6 +576,7 @@ export function EditionChapters({
                         {matches.length ? (
                           matches.map((entry) => (
                             <Placement
+                              picking={picking}
                               key={entry.row.statement}
                               entry={entry}
                               open={open}
