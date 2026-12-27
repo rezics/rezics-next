@@ -1,7 +1,8 @@
 import { expect, test } from 'bun:test';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, resolve, relative } from 'node:path';
+import { readFileSync, readdirSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
+import { localDocumentLinks } from './docs-check.ts';
 import { handbookLinks } from './guide.ts';
 
 const root = resolve(import.meta.dir, '..');
@@ -21,22 +22,20 @@ use [disclosure](reports.ts).
   expect(lookup('new.ts')).toEqual(['docs/product-model.md']);
 });
 
-const workflow = ['README', 'feature-design', 'delivery', 'verification', 'efficiency', 'maintenance'];
-const areas = readdirSync(resolve(root, 'docs/areas')).filter(
-  (file) => file.endsWith('.md') && !file.endsWith('.capabilities.md'),
-);
-const documents = [
-  'AGENTS.md',
-  'docs/architecture.md',
-  ...workflow.map((name) => `docs/development/${name}.md`),
-  ...areas.map((name) => `docs/areas/${name}`),
-];
-
-function links(file: string): string[] {
-  return [...readFileSync(resolve(root, file), 'utf8').matchAll(/\[[^\]]+\]\(([^)]+)\)/g)]
-    .map((match) => match[1]!)
-    .filter((target) => !/^[a-z]+:|^#/i.test(target))
-    .map((target) => relative(root, resolve(root, dirname(file), target.split('#')[0]!)));
+function reachableFrom(start: string, pages: Set<string>) {
+  const seen = new Set<string>();
+  const pending = [start];
+  while (pending.length) {
+    const file = pending.pop()!;
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const text = readFileSync(resolve(root, file), 'utf8');
+    expect(text.trim().length, file).toBeGreaterThan(0);
+    for (const target of localDocumentLinks(root, file, text)) {
+      if (pages.has(target.file)) pending.push(target.file);
+    }
+  }
+  return seen;
 }
 
 test('delegation entry points link to the manager contact procedure', () => {
@@ -52,26 +51,27 @@ test('delegation entry points link to the manager contact procedure', () => {
   }
 });
 
-test('the development workflow and every product area are tracked documents, linked from AGENTS.md', () => {
-  const tracked = new Set(
-    execFileSync('git', ['ls-files', '-z', '--', ...documents], { cwd: root, encoding: 'utf8' }).split('\0'),
-  );
-  const reachable = new Set<string>();
-  const pending = ['AGENTS.md'];
-  while (pending.length > 0) {
-    const file = pending.pop()!;
-    if (reachable.has(file)) continue;
-    reachable.add(file);
-    if (!documents.includes(file)) continue;
-    const targets = links(file);
-    for (const target of targets) {
-      expect(existsSync(resolve(root, target)), `${file} links to missing ${target}`).toBe(true);
-      pending.push(target);
-    }
-  }
-  for (const file of documents) {
-    expect(tracked.has(file), `${file} must be tracked`).toBe(true);
-    expect(reachable.has(file), `${file} must be reachable from AGENTS.md`).toBe(true);
-    expect(readFileSync(resolve(root, file), 'utf8').trim().length).toBeGreaterThan(0);
-  }
+test('agent defaults lead through the handbook to every tracked article without the published site', () => {
+  const files = execFileSync('git', ['ls-files', '-z', '--', 'AGENTS.md', 'docs/*.md'], {
+    cwd: root,
+    encoding: 'utf8',
+  });
+  const pages = new Set(files.split('\0').filter(Boolean));
+  expect(pages.delete('AGENTS.md')).toBe(true);
+  const entry = 'docs/README.md';
+  const defaults = readFileSync(resolve(root, 'AGENTS.md'), 'utf8');
+  expect([...localDocumentLinks(root, 'AGENTS.md', defaults)].map((link) => link.file)).toContain(entry);
+  const required = [
+    entry,
+    'docs/architecture.md',
+    ...['README', 'feature-design', 'delivery', 'verification', 'efficiency', 'maintenance'].map(
+      (name) => `docs/development/${name}.md`,
+    ),
+    ...readdirSync(resolve(root, 'docs/areas'))
+      .filter((file) => file.endsWith('.md') && !file.endsWith('.capabilities.md'))
+      .map((file) => `docs/areas/${file}`),
+  ];
+  for (const file of required) expect(pages.has(file), file).toBe(true);
+  const seen = reachableFrom(entry, pages);
+  expect([...pages].filter((file) => !seen.has(file)), 'Link from the owning guide or task directory').toEqual([]);
 });

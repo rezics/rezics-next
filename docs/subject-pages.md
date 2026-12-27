@@ -98,6 +98,10 @@ separately discussed step before it has a published method.
 
 ## Page ownership
 
+Use the [Subject story matrix](development/detail-page-story-acceptance.md) to distinguish
+installed pages, withheld states and illustrative sections. Check the actual route before
+using a story as evidence of a supported action.
+
 The configured page owns profile selection, slot assembly and visit orchestration through
 [the page contract](../apps/web/src/features/pages/semantic-render-port.ts) and
 [the page application](../apps/web/src/features/pages/subject-page-application.tsx).

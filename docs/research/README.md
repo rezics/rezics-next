@@ -4,14 +4,49 @@ Use these comparisons to see how a design behaves in another product, how to rep
 or which example would show a rule to be incomplete. Each study links to the **current contract** for the
 REZICS decision. [Engineering reference](../reference.md) · [How to contribute evidence](../development/documentation.md#research)
 
-| If you want to understand | Start with |
-| --- | --- |
-| What a product can do with a shared index | [Removing a capability](index/product-boundaries.md) · [A release and a book](index/shared-index.md) · [Several views of an index](index/views.md) |
-| Why chapter order and readable text have distinct owners | [Reusing a chapter](reading-and-writing/shared-chapters.md) · [Language and version](reading-and-writing/language-and-version.md) |
-| How community tools preserve accountability | [Responsibilities](communities/responsibilities.md) · [Review queues](communities/review-queues.md) |
-| How a personal record relates to a public work | [Libraries across media](membership-and-ownership/personal-libraries.md) · [Progress](membership-and-ownership/progress.md) · [Purchase rights](membership-and-ownership/purchases.md) |
-| How a query can miss a concurrent change | [Write order](discovery/concurrent-writes.md) · [Completeness](discovery/completeness.md) |
-| What a second game installation can recover | [Reconstruction](launcher/reconstruction.md) · [Visual novels](launcher/visual-novels.md) |
-| How to interpret a growth measurement | [Noise and sensitivity](engineering/growth-calibration.md) |
+## Find and identify a record
+
+- **What survives a new application?** Compare [removing a capability](index/product-boundaries.md),
+  [a release and a book](index/shared-index.md) and [views of one index](index/views.md).
+- **Which entity does this claim describe?** Trace an [anime release](index/anime-releases.md),
+  [merged identities](index/identity-merges.md) and [resource names](index/resource-addresses.md).
+- **Which facts should readers see first?** Compare an [encyclopedia front page](index/encyclopedia-home.md)
+  with [evidence for a filter](index/metadata-filters.md).
+
+## Search through changing data
+
+- **Can a reader reach the last result?** Compare [numbered pages](discovery/pagination.md),
+  [complete populations](discovery/completeness.md) and [delayed delivery](discovery/delayed-delivery.md).
+- **When is a correction visible?** Follow [a background command](discovery/background-commands.md)
+  through [write order](discovery/concurrent-writes.md) to [search visibility](discovery/visibility.md).
+
+## Read, publish and discuss
+
+- **Can two editions share text?** Compare [reusing a chapter](reading-and-writing/shared-chapters.md)
+  and [language and version](reading-and-writing/language-and-version.md).
+- **Can someone pick up where they stopped?** Check [offline edits](reading-and-writing/offline-editing.md),
+  [reflowed text](reading-and-writing/reflow.md) and [interactive maps](reading-and-writing/maps.md).
+- **Where does the conversation continue?** Follow [a community card](communities/community-cards.md),
+  [a work discussion](communities/discussions.md), [an unavailable answer](communities/accepted-answers.md)
+  and [the return to notifications](communities/notifications.md).
+- **Who can act on a report?** Compare [responsibilities](communities/responsibilities.md),
+  [reported identities](communities/reporting-profiles.md), [event times](communities/event-time.md)
+  and [review queues](communities/review-queues.md).
+
+## Keep or remove personal records
+
+- **What does a shelf represent?** Compare [media types](membership-and-ownership/personal-libraries.md),
+  [progress](membership-and-ownership/progress.md) and [activity order](membership-and-ownership/shelf-activity.md).
+- **What does a confirmation cover?** Trace [bulk actions](membership-and-ownership/bulk-actions.md),
+  [purchase rights](membership-and-ownership/purchases.md) and [account closure](membership-and-ownership/closure.md).
+- **What can a second installation recover?** Compare [local membership](launcher/local-games.md),
+  [reconstruction](launcher/reconstruction.md) and [visual novels](launcher/visual-novels.md).
+
+## Check an implementation
+
+- **What did the measurement establish?** Examine [noise and sensitivity](engineering/growth-calibration.md)
+  and the [cost of staging a long value](engineering/long-values.md).
+- **Which example represents the task?** Follow [application entry points](engineering/storybook-browse.md)
+  to [shared components in Storybook](engineering/storybook-directory.md).
 
 [Browse all studies by topic](https://docs.rezics.com/engineering/research/#reports)
