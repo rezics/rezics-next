@@ -60,6 +60,11 @@ These records are independent of the public visits above.
    opens Contents. Choosing the corrected paper deliberately reveals the 2%
    estimate. The original selection still asks for the report that said 12%.
 
+In the signed-out desktop and phone examples, opening the exact passage link
+from the notebook showed the standalone title. **Go to cited block** focused
+the lower observation. Back restored the same block in note two with the
+curator’s navigation. A recipient with just the copied link lacks that history.
+
 **When the choice reverses.** A field station posts one address at both gauges.
 The lower recorder is replaced, and tomorrow's crew must see the new operating
 procedure at yesterday's address. Even an exact link to the right occurrence

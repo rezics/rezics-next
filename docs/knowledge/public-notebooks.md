@@ -58,7 +58,8 @@ and nearby text when available. Selecting a row closes the list and focuses
 the passage in context. Bookmark the page to keep that place in the notebook.
 The address includes the whole order. **Passage** and its number open a preview
 and **Copy passage link** for this note alone. The recipient can read the whole
-published note. See [the two gauge readings](../research/product-visits/sitenav.md).
+published note. If the standalone reader opens at the title, choose **Go to cited
+block**. See [the two gauge readings](../research/product-visits/sitenav.md).
 
 A passage [fragment](../../apps/web/src/knowledge/series/address.ts) binds a
 position, publication, revision and length-checked block ID. A malformed fragment
