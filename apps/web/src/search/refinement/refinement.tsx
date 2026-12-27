@@ -722,6 +722,12 @@ function RefinementInstance({
                     assetLabel ||
                     picked.text.trim() ||
                     (selectedValues[0] === entry.value ? selectedLabels[property] : undefined) ||
+                    (currentState?.status === 'preparing' &&
+                    definition.datatype === 'wikibase-item' &&
+                    selectedValues.length === 1 &&
+                    selectedValues[0] === entry.value
+                      ? m.search_constraint_identity_value_preparing({}, options)
+                      : undefined) ||
                     (selectedValueFallbacks.includes(property) || selectedValues.includes(entry.value)
                       ? entry.value
                       : undefined) ||
