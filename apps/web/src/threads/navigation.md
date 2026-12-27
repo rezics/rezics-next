@@ -22,8 +22,10 @@ The Realm link keeps the admitted list selection. Follow a Post's own revision h
 for an exact citation. A relation never rewrites a citation to the other Thread.
 
 [Managers](thread-link-editor.tsx) can remove a link from either discussion.
-Retry an uncertain save with the same reviewed change. If either opening changed,
-reload and review it again. The [native contract](../../../../services/kernel/src/content/discussion-links.md)
+Retry an uncertain save with the same reviewed change. If a refresh replaces the
+link or changes the linked opening, the removal dialog closes. Check the updated list
+and open a new review. A change to this discussion's opening also resets the controls.
+The [native contract](../../../../services/kernel/src/content/discussion-links.md)
 checks both ends on each read and change. A continuation may follow an empty page.
 Use **Edit classification** to set a local status and [reply controls](reply-lock.md)
 to close or reopen replies when authorized. Both remain independent of the link.

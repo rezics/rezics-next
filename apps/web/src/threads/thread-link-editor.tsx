@@ -41,6 +41,7 @@ type Props = {
   current(): boolean;
   sameReader(): boolean;
   remove?: Link;
+  onReview(open: boolean, link?: Link): void;
   onFinish(outcome: 'added' | 'removed' | 'reload'): void;
 };
 type Choice = { id: string; title: string | null; peers?: readonly string[] | undefined };
@@ -77,6 +78,7 @@ export function ThreadLinkEditor(props: Props) {
 
   function close() {
     pending.current = null;
+    props.onReview(false);
     setOpen(false);
     report(undefined);
     if (status) onFinish('reload');
@@ -125,6 +127,7 @@ export function ThreadLinkEditor(props: Props) {
     if (!mounted.current || !props.sameReader()) return;
     if (outcome !== 'unknown') pending.current = null;
     if (outcome === 'saved') {
+      props.onReview(false);
       setOpen(false);
       report(undefined);
       onFinish(remove ? 'removed' : 'added');
@@ -135,7 +138,10 @@ export function ThreadLinkEditor(props: Props) {
       open={open}
       onOpenChange={(value) => {
         if (!value) cancel();
-        else if (current()) setOpen(true);
+        else if (current()) {
+          props.onReview(true, remove);
+          setOpen(true);
+        }
       }}
     >
       {remove ? (

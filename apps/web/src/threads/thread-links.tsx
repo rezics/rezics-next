@@ -24,12 +24,17 @@ type Context = {
   isCurrent: () => boolean;
 };
 
+function reviewKey(link: Link) {
+  return JSON.stringify([link.linkId, link.id, link.openingRevisionId]);
+}
+
 const start = { cursor: undefined as string | undefined, trail: startTrail(undefined) };
 
 export function ThreadLinks({ realmId, threadId, title, openingRevisionId, publicRealm, origin, isCurrent }: Context) {
   const [position, move] = useState(start);
   const [expanded, expand] = useState(false);
   const [message, report] = useState<string>();
+  const reviewing = useRef<string | null>(null);
   const section = useId();
   const heading = useRef<HTMLButtonElement>(null);
   const notice = useRef<HTMLParagraphElement>(null);
@@ -53,7 +58,20 @@ export function ThreadLinks({ realmId, threadId, title, openingRevisionId, publi
   const { loaded, result, session, viewer, locale, router, current, resultCurrent } = visit;
   const active = visit.enabled && !loaded.isFetching && resultCurrent();
   useLayoutEffect(() => {
-    if (!active || !focus.current) return;
+    if (!active) return;
+    // A changed row has already unmounted its dialog. Return keyboard users
+    // to the updated list without selecting the new target for them.
+    if (
+      reviewing.current &&
+      result?.kind === 'ready' &&
+      !result.page.links.some((link) => reviewKey(link) === reviewing.current)
+    ) {
+      reviewing.current = null;
+      focus.current = 'notice';
+      report(m.tlink_failed());
+      return;
+    }
+    if (!focus.current) return;
     const node = focus.current === 'heading' ? heading.current : notice.current;
     if (node) {
       node.focus();
@@ -102,6 +120,12 @@ export function ThreadLinks({ realmId, threadId, title, openingRevisionId, publi
           current: resultCurrent,
           sameReader: current,
           active,
+          onReview(open: boolean, link?: Link) {
+            reviewing.current = open && link ? reviewKey(link) : null;
+            // Wait for activation. Clearing a multi-line notice on blur can
+            // move the pressed control out from under the pointer.
+            if (open) report(undefined);
+          },
           onFinish(outcome: 'added' | 'removed' | 'reload') {
             if (!current()) return;
             if (outcome !== 'reload') {
@@ -123,7 +147,7 @@ export function ThreadLinks({ realmId, threadId, title, openingRevisionId, publi
           ? m.tlink_duplicate()
           : m.tlink_related();
     return (
-      <div className="flex min-h-11 min-w-0 items-center gap-2">
+      <div key={reviewKey(link)} className="flex min-h-11 min-w-0 items-center gap-2">
         <div className="min-w-0 grow wrap-anywhere">
           <span className="me-1 text-muted-foreground">{label}</span>{' '}
           <a
@@ -186,7 +210,7 @@ export function ThreadLinks({ realmId, threadId, title, openingRevisionId, publi
         {manager && <ThreadLinkEditor {...manager} />}
       </div>
       {message && (
-        <p ref={notice} role="status" tabIndex={-1} onBlur={() => report(undefined)} className="text-muted-foreground">
+        <p ref={notice} role="status" tabIndex={-1} className="text-muted-foreground">
           {message}
         </p>
       )}
