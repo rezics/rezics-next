@@ -35,37 +35,52 @@ export async function withMarks<T>(use: (db: IDBDatabase) => Promise<T>) {
 }
 
 export async function readMarks(db: IDBDatabase, keys: string[]) {
-  try {
-    const tx = db.transaction(store);
-    const rows = tx.objectStore(store);
-    return await Promise.all(
-      keys.map(
-        (key) =>
-          new Promise<boolean>((resolve, reject) => {
-            const request = rows.get(key);
-            request.onerror = () => reject(request.error);
-            request.onsuccess = () => {
-              if (request.result === undefined || request.result === true) resolve(request.result === true);
-              else reject();
-            };
-          }),
-      ),
-    );
-  } catch {
-    throw new MarksUnavailable();
-  }
+  const flags = await lookupMarks(db, keys, (rows, key) => rows.get(key));
+  return flags.map((flag) => {
+    if (flag !== undefined && flag !== true) throw new MarksUnavailable();
+    return flag === true;
+  });
 }
 
-export function setIssueRead(key: string, read: boolean, current: () => boolean) {
+export function writeMarks(current: () => boolean, edit: (rows: IDBObjectStore) => void) {
   return withMarks(async (db) => {
     if (!current()) return false;
     return new Promise<boolean>((resolve) => {
       const tx = db.transaction(store, 'readwrite');
-      const rows = tx.objectStore(store);
       tx.oncomplete = () => resolve(true);
       tx.onabort = () => resolve(false);
-      if (read) rows.put(true, key);
-      else rows.delete(key);
+      try {
+        edit(tx.objectStore(store));
+      } catch {
+        tx.abort();
+      }
     });
   }).catch(() => false);
+}
+
+export function setIssuesRead(keys: string[], read: boolean, current: () => boolean) {
+  return writeMarks(current, (rows) => {
+    for (const key of keys) {
+      if (read) rows.put(true, key);
+      else rows.delete(key);
+    }
+  });
+}
+
+export function lookupMarks<T>(
+  db: IDBDatabase,
+  inputs: string[],
+  lookup: (rows: IDBObjectStore, input: string) => IDBRequest<T>,
+) {
+  const rows = db.transaction(store).objectStore(store);
+  return Promise.all(
+    inputs.map(
+      (input) =>
+        new Promise<T>((resolve, reject) => {
+          const request = lookup(rows, input);
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(new MarksUnavailable());
+        }),
+    ),
+  );
 }
