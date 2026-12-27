@@ -94,6 +94,14 @@ custody before moving the durable Book pointer. The new copy must be ready or ac
 can renew its proof for that same allocation. On the active copy, scheduled Book maintenance checks the engine
 checkpoint even when the original registration remains open. A mismatch can requeue only that original
 bootstrap. A verified new receipt renews the same pointer and wakes rank publication after commit.
+
+A selection outside the Book predicate can advance a dependency of a completed projection while
+the receiver remains current. The original settlement still refuses that changed head. Only the
+same active repair can request [fresh enrollment](../../semantic/public-filter-mixed-book-renewal.sql)
+after verifying the exact publication, execution, retained home and a later property selection
+in the same epoch. The worker retains the successor before retiring its old delivery. The fresh
+cut must complete its own writer checks and receiver acknowledgments before publication.
+
 The opt-in finalization trace also observes the candidate before the shared alias moves and on recovery of an
 observed alias move.
 

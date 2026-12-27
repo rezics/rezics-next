@@ -141,7 +141,7 @@ import type { RealmDiscoveryState } from '../community/realm-discovery';
 import { conditionAdmission, conditionSearchState } from './condition-editor-model';
 import { presetText, releasedPresetName } from './condition-preset-model';
 import { appliedFilterExpression } from './search-context/predicate';
-import type { DiscoveryFilterDocument } from '@rezics/filter';
+import { FILTER_LIMITS, type DiscoveryFilterDocument } from '@rezics/filter';
 import { conditionConceptSuggestionFilter } from './condition-concept-model';
 import { createFilterDraft, resetFilterDraft } from './filter-draft-reset';
 import { filterApplicationCopy } from './filter-application-copy';
@@ -304,6 +304,36 @@ type MessageOptions = { locale: (typeof locales)[number] };
 
 function messageOptions(locale: string): MessageOptions {
   return { locale: locales.find((value) => value === locale) ?? 'en' };
+}
+
+/** The short loading region and the public filter names can finish on different paints. */
+function revealAfterRemoval(region: HTMLElement) {
+  const page = region.closest('[data-search-page]');
+  const controller = new AbortController();
+  const { signal } = controller;
+  const stop = () => controller.abort();
+  function reveal() {
+    if (signal.aborted || document.activeElement !== region || !region.isConnected) return stop();
+    const style = getComputedStyle(region);
+    const header = Number.parseFloat(style.getPropertyValue('--shell-header-height')) || 0;
+    const footer = Number.parseFloat(style.getPropertyValue('--bottom-nav-height')) || 0;
+    const available = window.innerHeight - header - footer;
+    const bounds = region.getBoundingClientRect();
+    // A long list only needs its beginning in view.
+    const lineHeight = Number.parseFloat(style.lineHeight) || Number.parseFloat(style.fontSize);
+    const height = bounds.height <= available ? bounds.height : lineHeight;
+    if (bounds.top < header || bounds.top + height > window.innerHeight - footer)
+      region.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+  }
+  reveal();
+  if (!page || signal.aborted || typeof ResizeObserver === 'undefined') return;
+  const observer = new ResizeObserver(reveal);
+  observer.observe(page);
+  observer.observe(region);
+  signal.addEventListener('abort', () => observer.disconnect());
+  region.addEventListener('blur', stop, { signal });
+  for (const event of ['keydown', 'pointerdown', 'wheel', 'touchstart', 'popstate', 'pagehide'])
+    window.addEventListener(event, stop, { capture: true, passive: true, signal });
 }
 
 function readPageRefinement(
@@ -667,10 +697,36 @@ export function SearchPage({
         (!range || isBookCountRange(range))
       );
     }) ?? [];
-  const assets =
+  const assetData =
     publicCatalogue && statementRefinementAvailable && !initialOptionsPending && data?.recovery?.status === 'ready'
-      ? assetCriteria(committedState, data.conditionMetadata, data.refinement)
+      ? data
       : undefined;
+  const assetPage =
+    assetTypes && !filtersOnly && !embedded && assetData?.queryState && discovery?.status === 'ready'
+      ? discovery.page
+      : undefined;
+  const assets = useMemo(
+    () =>
+      assetData &&
+      assetCriteria(
+        committedState,
+        assetData.conditionMetadata,
+        assetData.refinement,
+        assetPage && { page: assetPage, locale, yearProperties: assetData.yearProperties },
+      ),
+    [assetData, committedState, assetPage, locale],
+  );
+  const pageValues = assets?.pageValues;
+  const offerPageValues =
+    pageValues &&
+    assetTypes &&
+    !draft.type &&
+    !draft.kinds?.length &&
+    !editingResource &&
+    draftFacets.type?.length === assetTypes.length &&
+    draftFacets.type.every((type) => assetTypes.includes(type)) &&
+    draftFacets['rezics:assetKind']?.length === 1 &&
+    draftFacets['rezics:assetKind'][0] === assets?.kind;
   const showBookTags =
     !!fields?.tags &&
     !editingResource &&
@@ -1002,11 +1058,14 @@ export function SearchPage({
       Object.fromEntries(entries.filter(([key]) => Object.hasOwn(sheetUnits, key))),
     );
   }
-  for (const [property, range] of Object.entries(committedState.ranges ?? {})) {
+  const ranges = Object.entries(committedState.ranges ?? {});
+  const pairedCounts =
+    standalone && !!bookType && ranges.filter(([key, range]) => isBookCount(key) && isBookCountRange(range)).length > 1;
+  for (const [property, range] of ranges) {
     if (assets?.packed && Object.hasOwn(sheetUnits, property)) continue;
     const remaining = {
       ...committedState,
-      ranges: Object.fromEntries(Object.entries(committedState.ranges ?? {}).filter(([key]) => key !== property)),
+      ranges: Object.fromEntries(ranges.filter(([key]) => key !== property)),
     };
     if (assets?.triangleRange && property === triangles && (range.gte !== undefined || range.lte !== undefined)) {
       const lower = range.gte === undefined ? undefined : BigInt(range.gte).toLocaleString(locale);
@@ -1016,7 +1075,7 @@ export function SearchPage({
       continue;
     }
     if (bookType && isBookCount(property) && isBookCountRange(range)) {
-      add(`range:${property}`, countRangeLabel(property, range, options), remaining, { property, range });
+      add(`range:${property}`, countRangeLabel(property, range, options, pairedCounts), remaining, { property, range });
       continue;
     }
     add(
@@ -1300,6 +1359,7 @@ export function SearchPage({
       return;
     }
     const source = document.activeElement;
+    const removing = source?.matches('[data-search-constraints] a:focus-visible');
     void router.navigate({ href, resetScroll: false, hashScrollIntoView: false }).then(() => {
       requestAnimationFrame(() => {
         if (
@@ -1310,6 +1370,7 @@ export function SearchPage({
           return;
         const region = document.querySelector<HTMLElement>('[data-search-page] [data-search-results]');
         region?.focus({ preventScroll: true });
+        if (region && removing) return revealAfterRemoval(region);
         const bounds = region?.getBoundingClientRect();
         if (bounds && (bounds.top < 0 || bounds.top > window.innerHeight)) region?.scrollIntoView?.({ block: 'start' });
       });
@@ -1738,11 +1799,13 @@ export function SearchPage({
   // Keep applied properties inside Refinement's bounded first page, even on
   // shared links that initially load the catalogue-wide property directory.
   const refinementPriority = (property: string) =>
-    standalone && (baseline.facets[property]?.length || committedState.ranges?.[property])
-      ? 0
-      : property === RESOURCE_LANGUAGE_PROPERTY
-        ? 1
-        : 2;
+    pageValues?.has(property)
+      ? -1
+      : standalone && (baseline.facets[property]?.length || committedState.ranges?.[property])
+        ? 0
+        : property === RESOURCE_LANGUAGE_PROPERTY
+          ? 1
+          : 2;
   const filterRefinementProperties = applicableRefinementProperties(
     data?.refinement?.properties ?? [],
     filterApplicability,
@@ -1784,25 +1847,23 @@ export function SearchPage({
   const refinement = !initialOptionsPending && filterRefinementProperties.length ? data?.refinement : undefined;
   const refinementFields = (surface: 'desktop' | 'mobile', featured = false) => {
     if (!data || !refinement) return null;
-    const properties = featured
-      ? refinement.properties
-          .filter((field) => field.property === assetFormat || field.property === assetLicence)
-          .map((field) => ({
-            ...field,
-            labels: {
-              [locale]:
-                field.property === assetFormat
-                  ? m.asset_search_format({}, options)
-                  : m.asset_search_licence({}, options),
-            },
-            ...(field.property === assetLicence &&
-              (draftFacets[assetLicence]?.length ||
-                (refinement.initial?.status === 'ready' &&
-                  refinement.initial.page.facets.some(
-                    (entry) => entry.property === assetLicence && entry.values.length,
-                  ))) && { help: m.asset_search_terms({}, options) }),
-          }))
+    const fields = featured
+      ? refinement.properties.filter((field) => field.property === assetFormat || field.property === assetLicence)
       : filterRefinementProperties;
+    const properties = fields.map((field) => {
+      if (!featured && !pageValues?.has(field.property)) return field;
+      const licence = field.property === assetLicence;
+      const hasValues =
+        draftFacets[field.property]?.length ||
+        (offerPageValues && pageValues?.has(field.property)) ||
+        (refinement.initial?.status === 'ready' &&
+          refinement.initial.page.facets.some((entry) => entry.property === field.property && entry.values.length));
+      return {
+        ...field,
+        labels: { [locale]: licence ? m.asset_search_licence({}, options) : m.asset_search_format({}, options) },
+        ...(licence && hasValues && { help: m.asset_search_terms({}, options) }),
+      };
+    });
     const facetValues = assets?.choices
       ? Object.fromEntries(
           Object.entries(draftFacets).filter(([key]) => featured === (key === assetFormat || key === assetLicence)),
@@ -1845,8 +1906,12 @@ export function SearchPage({
               : {}
           }
           preserveSelectedWhenUnavailable={[RESOURCE_LANGUAGE_PROPERTY]}
-          selectedValueFallbacks={featured ? [assetFormat, assetLicence] : [RESOURCE_LANGUAGE_PROPERTY]}
-          selectionLimits={{ [RESOURCE_LANGUAGE_PROPERTY]: RESOURCE_LANGUAGE_SELECTION_LIMIT }}
+          resultChoices={offerPageValues ? pageValues : undefined}
+          selectionLimits={{
+            [RESOURCE_LANGUAGE_PROPERTY]: RESOURCE_LANGUAGE_SELECTION_LIMIT,
+            [assetFormat]: FILTER_LIMITS.in,
+            [assetLicence]: FILTER_LIMITS.in,
+          }}
           conditions={{
             ...(draft.type ? { type: draft.type } : {}),
             facetValues,
@@ -2074,7 +2139,7 @@ export function SearchPage({
           {m.candidate_loading({}, options)}
         </p>
       )}
-      {refinementFields(surface)}
+      {!pageValues && refinementFields(surface)}
       <input type="hidden" name="filter" value={editedState.filter ?? ''} />
       {currentScope?.kind === 'realm' ? (
         <RealmAuthorSearchEntry locale={locale} realmId={currentScope.id} />
@@ -2212,6 +2277,7 @@ export function SearchPage({
             />
           )}
           {assets.choices && refinementFields(surface, true)}
+          {pageValues && refinementFields(surface)}
         </>
       )}
       {compactBooks && (

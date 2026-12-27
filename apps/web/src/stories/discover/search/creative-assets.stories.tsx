@@ -83,12 +83,12 @@ export const PastedPackageKind: Story = {
   },
 };
 
-const prepareWithoutOptions = () => prepareAssetSearch({ firstFacetStatus: 503 });
+const prepareWithoutOptions = () => prepareAssetSearch({ firstFacetStatus: 503, inspect: true });
 const preparePendingOptions = () => prepareAssetSearch({ firstFacetStatus: 202 });
 const assetSearch = '/search?f.type=rezics%3ACreativeAsset&f.type=rezics%3AAssetVersion&f.rezics%3AassetKind=';
 
 export const ModelWithoutOptions: Story = {
-  name: 'Set a triangle limit when format choices are unavailable',
+  name: 'Choose a GLB and a declared licence while options are unavailable',
   render: () => browse(prepareWithoutOptions, assetSearch + 'model'),
   play: async ({ canvas, canvasElement, userEvent }) => {
     const page = within(canvasElement.ownerDocument.body);
@@ -97,6 +97,13 @@ export const ModelWithoutOptions: Story = {
     await userEvent.type(within(limits).getByRole('textbox', { name: m.refinement_upper() }), '35000');
     await expect(page.getByRole('button', { name: m.search_facet_retry() })).toBeVisible();
     await expect(page.getByRole('button', { name: m.search_book_switch() })).toBeVisible();
+    await expect(page.getByText(m.search_choices_from_results())).toBeVisible();
+    const format = 'GLB (glTF) · model/gltf-binary';
+    const licence = 'CC-BY-4.0';
+    await userEvent.click(page.getByRole('checkbox', { name: format }));
+    await userEvent.click(page.getByRole('checkbox', { name: licence }));
+    await expect(page.getByRole('checkbox', { name: licence })).toBeChecked();
+    await expect(inspectionReads).toEqual([]);
     await expect(assetSearchRequest()?.filter).toEqual({ and: [types, code('rezics:assetKind', 'model')] });
   },
 };
@@ -109,7 +116,40 @@ export const SheetWhilePreparing: Story = {
     await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_grid() }));
     await userEvent.click(await page.findByRole('checkbox', { name: m.asset_search_packed() }));
     await expect(page.getByLabelText(m.asset_search_edge())).toBeVisible();
+    await userEvent.click(page.getByRole('checkbox', { name: 'PNG' }));
+    await expect(page.getByRole('checkbox', { name: 'PNG' })).toBeChecked();
+    // These sheets disclose no licence. The lantern's licence belongs to another search.
+    await expect(page.queryByRole('checkbox', { name: 'CC-BY-4.0' })).toBeNull();
     await expect(page.getByRole('button', { name: m.search_facet_retry() })).toBeVisible();
+  },
+};
+
+export const RecoverLicence: Story = {
+  name: 'Keep the exact format and licence when choices recover',
+  render: () => browse(prepareWithoutOptions, assetSearch + 'model'),
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const page = within(canvasElement.ownerDocument.body);
+    const format = 'GLB (glTF) · model/gltf-binary';
+    const licence = 'CC-BY-4.0';
+    await userEvent.click(await canvas.findByRole('button', { name: m.asset_search_models() }));
+    await userEvent.click(await page.findByRole('checkbox', { name: format }));
+    await userEvent.click(page.getByRole('button', { name: m.search_facet_retry() }));
+    await waitFor(() => expect(page.queryByText(m.search_choices_from_results())).toBeNull());
+    await expect(page.getByRole('checkbox', { name: format })).toBeChecked();
+    const choice = page.getByRole('checkbox', { name: licence });
+    await expect(choice).not.toBeChecked();
+    await userEvent.click(choice);
+    await expect(page.getByRole('checkbox', { name: licence })).toBeChecked();
+    await expect(assetSearchRequest()?.filter).toEqual({ and: [types, code('rezics:assetKind', 'model')] });
+    await userEvent.click(page.getByRole('button', { name: filterApplicationCopy(getLocale()).apply }));
+    const selected = [types, code('rezics:assetKind', 'model'), code('schema:encodingFormat', 'model/gltf-binary')];
+    await waitFor(() =>
+      expect(assetSearchRequest()?.filter).toEqual({ and: [...selected, code('rezics:licenseName', licence)] }),
+    );
+    const remove = await canvas.findByRole('link', { name: (name) => name.includes(licence) });
+    await userEvent.click(remove);
+    await waitFor(() => expect(assetSearchRequest()?.filter).toEqual({ and: selected }));
+    await expect(inspectionReads).toEqual([]);
   },
 };
 

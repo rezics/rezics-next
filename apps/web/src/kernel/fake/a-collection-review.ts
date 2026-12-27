@@ -50,7 +50,7 @@ import definitions from '../recorded/definitions-release.json';
 import collectionRecording from '../recorded/library-collection.json';
 import { fixtureWindow } from './collection-search-window';
 import { communityAuthor } from './subject-community';
-import { storyViewerId } from './identities';
+import { storyAccountId, storyViewerId } from './identities';
 
 /** Exact identities keep these illustrative responses separate from recordings and other Web owners. */
 export const collectionReviewIds = {
@@ -73,6 +73,7 @@ const archive = ['Winter reading', 'New voices', 'Summer crossings', 'After the 
 type ReviewCollection = keyof typeof collectionReviewIds | number;
 const collectionId = (kind: ReviewCollection) =>
   typeof kind === 'number' ? reviewId(800 + kind) : collectionReviewIds[kind];
+export type CollectionSearchOutcome = 'ready' | 'interrupted' | 'denied';
 export type BookListScenario =
   | 'ready'
   | 'empty'
@@ -80,7 +81,8 @@ export type BookListScenario =
   | 'unavailable'
   | 'large'
   | { editions: readonly ReviewItem[] }
-  | { catalogue: readonly ReviewItem[] };
+  | { catalogue: readonly ReviewItem[] }
+  | { collection: 'books'; accountId: string; query: string; outcome: CollectionSearchOutcome };
 let activeBookList: BookListScenario | undefined;
 let directory: 'sample' | 'many' | undefined;
 const failures = new Set<string>();
@@ -88,6 +90,22 @@ const failures = new Set<string>();
 // An isolated catalogue supplies its own identities and has no generated rating data.
 function selectedCatalogue() {
   return typeof activeBookList === 'object' && 'catalogue' in activeBookList ? activeBookList.catalogue : undefined;
+}
+
+function collectionSearch() {
+  return typeof activeBookList === 'object' && 'collection' in activeBookList ? activeBookList : undefined;
+}
+
+function canReadCollection(request: Request, input: SearchInput) {
+  const search = collectionSearch();
+  if (!search) return true;
+  const id = input.scope?.kind === 'collection' ? input.scope.id : scopedCollection(input.filter);
+  return (
+    search.outcome !== 'denied' &&
+    request.headers.has('authorization') &&
+    storyAccountId() === search.accountId &&
+    id === collectionReviewIds[search.collection]
+  );
 }
 
 export function prepareCollectionDirectory(size: 'sample' | 'many' = 'sample') {
@@ -413,13 +431,16 @@ function* searchEntries(input: SearchInput, { offset = 0, facetsOnly = false } =
           value.toLocaleLowerCase(),
         ),
       ));
-  const catalogue = editor
-    ? [...reviewItemMap.values()]
-    : (selectedCatalogue() ?? [
-        ...(activeBookList === 'ready' ? classicCatalogueBooks : reviewBooks),
-        ...reviewLiterary,
-        ...(typeof activeBookList === 'object' && 'editions' in activeBookList ? activeBookList.editions : []),
-      ]);
+  const scoped = collectionSearch();
+  const catalogue = scoped
+    ? collectionRows(scoped.collection, 'en').map((member) => reviewItemMap.get(member.subjectId!)!)
+    : editor
+      ? [...reviewItemMap.values()]
+      : (selectedCatalogue() ?? [
+          ...(activeBookList === 'ready' ? classicCatalogueBooks : reviewBooks),
+          ...reviewLiterary,
+          ...(typeof activeBookList === 'object' && 'editions' in activeBookList ? activeBookList.editions : []),
+        ]);
   const entries = catalogue.filter(accepts);
   const ranked = input.sort === 'rating' && activeBookList !== 'ready' && !selectedCatalogue();
   // IDs ascend from the ordinary titles through archive ID 1000 and up. Its suffix starts at
@@ -586,6 +607,7 @@ const bookSuggestions: NonNullable<FakeRoute['story']> = ({ request }) => {
       return { status: 400, code: 'invalid_request' };
     }
   }
+  if (!canReadCollection(request, input)) return { status: 403, code: 'forbidden' };
   const catalogue = selectedCatalogue();
   if (catalogue && input.filter && 'type' in input.filter && input.filter.type.in.includes('skos:Concept')) {
     const tags = new Map(catalogue.flatMap((item) => item.keywords ?? []).map((tag) => [tag.id, tag]));
@@ -627,7 +649,24 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       return directoryAnswer(input);
   }
   if (!activeBookList) return;
+  if (!canReadCollection(request, input)) return { status: 403, code: 'forbidden' };
   if (input.prepareShare) return exampleSearchLink(input);
+  const scoped = collectionSearch();
+  if (scoped) {
+    // A single constructed response for the Web visit. Native Discovery does not admit this combination.
+    if (
+      !discovery ||
+      input.text !== scoped.query ||
+      input.sort !== 'rating' ||
+      'ratingPopulation' in input ||
+      !input.filter ||
+      !('and' in input.filter) ||
+      input.filter.and.length !== 1 ||
+      input.cursor
+    )
+      return { status: 422, code: 'unsupported_query' };
+    if (scoped.outcome === 'interrupted') return { status: 503, code: 'dependency_unavailable' };
+  }
   const exactType = input.filter && 'type' in input.filter ? input.filter.type.in[0] : undefined;
   if (
     !discovery &&
@@ -700,7 +739,7 @@ const searchAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
       >,
     })),
     kinds: {
-      values: ['schema:Book', 'schema:BookSeries', 'bf:Instance'].map((id) => ({
+      values: (scoped ? ['schema:Book'] : ['schema:Book', 'schema:BookSeries', 'bf:Instance']).map((id) => ({
         id,
         labels: definitions.release.types[id as 'schema:Book'].labels,
         icon: 'book',
@@ -721,6 +760,7 @@ const facetFrontiers = Array.from({ length: 10 }, (_, index) => `facet review /+
 const facetsAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
   const input = (await request.json()) as SearchInput;
   const scope = input.scope?.kind === 'collection' ? input.scope.id : scopedCollection(input.filter);
+  if (!canReadCollection(request, input)) return { status: 403, code: 'forbidden' };
   const kind = scope ? collectionKinds.get(scope) : undefined;
   if (!activeBookList && kind === undefined) return;
   const entries =
@@ -758,7 +798,7 @@ const facetsAnswer: NonNullable<FakeRoute['story']> = async ({ request }) => {
 };
 
 function reviewEntry(id: string) {
-  if (typeof activeBookList === 'object') {
+  if (typeof activeBookList === 'object' && !('collection' in activeBookList)) {
     const items = 'catalogue' in activeBookList ? activeBookList.catalogue : activeBookList.editions;
     const item = items.find((item) => item.id === id);
     if (item) return item;
