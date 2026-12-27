@@ -30,6 +30,56 @@ guest sign-in, it opens the picker without reading device boards. Only the admit
 accept Apply. Publication stays a separate action.
 See the [Rank guide](../../../../../docs/products/community/boards.md) and `pages-rank--` stories.
 
+### Export a selected board
+
+A trusted host can request one local board through the [Rank SDK](rank-export.ts).
+The supplied reader works without a DOM, React, generated messages or browser storage.
+Bind the review to the chosen source, profile, visit, recipient, board ID, version and format.
+Expose just the bound operation to the assistant. The host owns consent and revocation.
+Use a fresh version for every edit, including a change to one note. A saved row's version
+cannot identify a later unsaved edit.
+
+For a host with its own selected reader, use Bun from this directory with workspace dependencies
+installed. Here `grant` is the host's existing approval and `visit` owns that one local board.
+
+```ts
+import { exportSelectedRank } from './rank-export.ts';
+
+const result = await exportSelectedRank(
+  { id: grant.id, version: grant.version, format: 'editable' },
+  {
+    isCurrent: (selection) => grant.permits(selection),
+    readSelected: (id) => visit.readBoard(id),
+  },
+);
+if (result.kind === 'ready') {
+  const { name, type, content } = result.file;
+  // content is the complete JSON string. Delivery needs its own authorized destination.
+}
+```
+
+`isCurrent` must synchronously check the exact selection and live grant before and after the read.
+`readSelected(id, current)` returns the current `{ id, version, board }` or `null`, directly or by
+promise. A reader that waits before accessing the source should recheck `current()` then.
+For an approved **Saved boards** row on the same browser origin use
+`exportSavedRank(selection, isCurrent)`. It rechecks after opening IndexedDB and reads only
+that key in a read-only transaction. Neither entry lists boards, reads an unsent composer,
+looks up Subjects, writes a file or grants publication.
+
+Only `ready` returns the reviewed selection and file. The version applies at the selected read.
+Check the grant again before delivery. If another tab saved a new version before the read,
+`changed` requires a new review even when the title matches. A missing
+or revoked selection or failed read gives `unavailable`. Reestablish access before retrying.
+For `invalid`, correct the selection, board or size. All refusals leave the source untouched.
+
+The SDK uses the [shared writer](rank-file.ts) for a single `rezics.board` file (version 1)
+within the 1 MiB import limit. It processes at most 200 entries in linear time. An untitled board uses its
+layout kind as the SDK fallback and the localized layout name in Web. Reopen an `editable`
+file in Rank to recover all keys in order, including repeated or unavailable Subjects,
+unplaced items and notes. For `template`, expect the visible cell order followed by the
+pool, all unplaced with notes cleared. Both formats strip Post uploads. The local version
+stays in the receipt, separate from the file format version.
+
 ### Placing one entry
 
 On a phone, putting the last of 200 entries first by stepping takes 199 edits. That outlasts

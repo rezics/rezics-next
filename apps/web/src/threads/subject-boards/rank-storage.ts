@@ -1,5 +1,5 @@
 import { isSubjectBoard, type SubjectBoard } from '@rezics/document';
-import { reuseBoard } from './model';
+import { reuseBoard } from './rank-file';
 
 export const savedBoardLimit = 16;
 export type SavedBoard = { id: string; version: string; updated: number; board: SubjectBoard };
@@ -9,11 +9,14 @@ export type BoardChange =
 type Result = { kind: 'ready'; rows: SavedBoard[] } | { kind: 'changed' | 'full' | 'unavailable' };
 const storeName = 'boards';
 
-function database() {
+function database(create = true) {
   return new Promise<IDBDatabase>((resolve, reject) => {
     const request = indexedDB.open('rezics-rank', 1);
     let blocked = false;
-    request.onupgradeneeded = () => request.result.createObjectStore(storeName, { keyPath: 'id' });
+    request.onupgradeneeded = () => {
+      if (!create) request.transaction?.abort();
+      else request.result.createObjectStore(storeName, { keyPath: 'id' });
+    };
     request.onblocked = () => {
       blocked = true;
       reject(new Error('Rank storage blocked'));
@@ -34,6 +37,23 @@ function valid(row: SavedBoard) {
     isSubjectBoard(row.board) &&
     !row.board.items.some((item) => item.style?.upload)
   );
+}
+
+// A reviewed export can read exactly one key. Never open the picker or recreate cleared storage.
+export async function readSavedBoard(id: string, current: () => boolean): Promise<SavedBoard | null> {
+  const db = await database(false);
+  try {
+    if (!current()) return null;
+    const row = await new Promise<SavedBoard | undefined>((resolve, reject) => {
+      const tx = db.transaction(storeName, 'readonly');
+      const request = tx.objectStore(storeName).get(id);
+      tx.onabort = () => reject(tx.error);
+      tx.oncomplete = () => resolve(request.result);
+    });
+    return row && valid(row) ? row : null;
+  } finally {
+    db.close();
+  }
 }
 
 /** Access only on explicit Save or Open. Compare the version and replace in one transaction across tabs. */
