@@ -66,9 +66,8 @@ export const SubjectDefaultCompositionNaming: Story = {
     if (!owner || !trigger || !input || !help) throw new Error('The default shell search naming surface is missing.');
 
     await expect(trigger).toBeVisible();
-    const visibleName = trigger.querySelector('span')!.innerText.trim();
+    const visibleName = trigger.innerText.trim();
     await expect(trigger).toHaveAccessibleName(visibleName);
-    await expect(trigger).toHaveAttribute('aria-label', visibleName);
     await expect(trigger).toHaveAccessibleDescription(m.header_search_keyboard_help());
     await expect(trigger).toHaveAttribute('aria-keyshortcuts', 'Control+k Meta+k');
     await expect(trigger).toHaveAttribute('aria-describedby', help.id);
@@ -87,9 +86,9 @@ export const SubjectDefaultCompositionNaming: Story = {
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(trigger).toBeVisible());
 
-    const queryName = trigger.querySelector('span')!.innerText.trim();
+    const queryName = trigger.innerText.trim();
+    await expect(queryName).toBe('Visible draft');
     await expect(trigger).toHaveAccessibleName(queryName);
-    await expect(trigger).toHaveAttribute('aria-label', queryName);
     await expect(trigger).toHaveAccessibleDescription(m.header_search_keyboard_help());
     await expect(canvas.getByRole('button', { name: queryName })).toBeVisible();
   },

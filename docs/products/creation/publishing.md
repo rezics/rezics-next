@@ -134,8 +134,10 @@ version changed, reopen the book and check the latest draft before making anothe
   every chapter, even from old links. Your draft and releases stay saved. Publishing the
   opening again can restore access.
 - In **Prepare and publish**, choose **Withdraw current chapter release…** to remove the current
-  contents from discovery. Review the listed chapters and confirm. The opening keeps its
-  visibility. Existing chapter links still depend on current access.
+  contents from discovery. Check the published title and the listed chapters. A different saved
+  title belongs to your draft. If Studio cannot show the public title, check the Book and release
+  IDs before confirming. The opening keeps its visibility. Existing chapter links still depend
+  on current access.
 
 ## Include an existing Post
 

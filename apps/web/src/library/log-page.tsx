@@ -179,12 +179,14 @@ export function PublishedLogPageView({
   log,
   isOwner,
   revision: loadedRevision,
+  ownerRead,
   originating,
   sessionSubject = null,
 }: {
   log: PublishedLog;
   isOwner: boolean;
   revision?: number;
+  ownerRead?: { retry: () => void; pending: boolean };
   originating?: PublishedLogOrigin;
   sessionSubject?: string | null;
 }) {
@@ -201,6 +203,7 @@ export function PublishedLogPageView({
   const deleteErrorId = useId();
   const effectId = useId();
   const focusVersion = useRef(0);
+  const retryFocus = useRef<{ origin: object; version: number } | null>(null);
   const suppressFocusTracking = useRef(false);
   const presentationTargets = useRef<PresentationTargets | null>(null);
   const currentOriginPresentation = originPresentation(originating);
@@ -416,6 +419,12 @@ export function PublishedLogPageView({
   }
 
   useLayoutEffect(() => {
+    if (retryFocus.current && !ownerRead) {
+      const { origin, version } = retryFocus.current;
+      retryFocus.current = null;
+      if (originating?.lifetime === origin && focusVersion.current === version)
+        focusLocalTarget(targets.readingContext);
+    }
     const intent = targets.focusIntent;
     if (!intent) return;
     if (presentationTargets.current !== targets || intent.lifetime !== lifetime) {
@@ -604,6 +613,25 @@ export function PublishedLogPageView({
             </div>
           </section>
         </Exposure>
+      ) : ownerRead ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-4">
+          <p role="status" className="text-sm text-muted-foreground">
+            {m.exposure_actions_unavailable()}
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            className="ui-control"
+            aria-disabled={ownerRead.pending}
+            onClick={() => {
+              if (ownerRead.pending || !originating) return;
+              retryFocus.current = { origin: originating.lifetime, version: focusVersion.current };
+              ownerRead.retry();
+            }}
+          >
+            {ownerRead.pending ? m.status_retrying() : m.access_reload()}
+          </Button>
+        </div>
       ) : null}
       {!deleted ? (
         <>

@@ -83,9 +83,29 @@ export function ManuscriptHandoff(props: Props) {
 }
 
 type Panel =
-  | (HandoffRead & { pages: OrderPage[] })
+  | (HandoffRead & { pages: OrderPage[]; saved: boolean })
   | { state: 'reading' | 'denied' | 'stale' | 'unavailable' }
   | { state: 'uncertain'; command: HandoffCommand };
+
+type ReadOptions = {
+  pages?: OrderPage[];
+  previousTag?: string;
+  confirm?: (read: HandoffRead) => boolean;
+};
+
+// An acknowledgement belongs to the confirmed read in this visit. Eligibility can
+// change even when the outline and the editor's grant have the same validator.
+function stillConfirmed(previous: Panel, next: HandoffRead, manage: boolean) {
+  if (previous.state !== 'ready' || !previous.saved || previous.etag !== next.etag) return false;
+  if (manage || next.scope !== 'order') return true;
+  return (
+    previous.scope === 'order' &&
+    previous.revisionId === next.revisionId &&
+    next.items[0]?.canSwapNext === true &&
+    next.items[0].occurrenceId === previous.items[0]?.occurrenceId &&
+    next.items[1]?.occurrenceId === previous.items[1]?.occurrenceId
+  );
+}
 
 function HandoffSession({
   catalogueId,
@@ -103,7 +123,7 @@ function HandoffSession({
   const copy = scope === 'order' ? orderCopy[locale] : titleCopy[locale];
   const [panel, setPanel] = useState<Panel>({ state: 'reading' });
   const [busy, setBusy] = useState(false);
-  const [saved, setSaved] = useState(false);
+  const saved = panel.state === 'ready' && panel.saved;
   const [resume, setResume] = useState<'idle' | 'hidden' | 'checking'>('idle');
   useLoadingFeedback(busy, panel.state === 'reading' ? 'cover' : 'activity');
   const request = useRef<AbortController | null>(null);
@@ -115,6 +135,9 @@ function HandoffSession({
     pending.current = false;
     viewer.current = null;
   }, []);
+  function clearSaved() {
+    setPanel((view) => (view.state === 'ready' && view.saved ? { ...view, saved: false } : view));
+  }
   const unresolved = () => current() && pending.current;
   useAuthoringDeparture(
     unresolved,
@@ -129,7 +152,7 @@ function HandoffSession({
 
   // One operation owns this visit at a time. Keep an ambiguous command only for an exact replay.
   const run = useCallback(
-    async (data: HandoffRequest, previousTag?: string, pages: OrderPage[] = []): Promise<HandoffReply | null> => {
+    async (data: HandoffRequest, options: ReadOptions = {}): Promise<HandoffReply | null> => {
       if (request.current || !current()) return null;
       const controller = new AbortController();
       request.current = controller;
@@ -143,31 +166,31 @@ function HandoffSession({
       pending.current = write && reply.state === 'uncertain';
       if (data.op === 'open' && document.visibilityState === 'visible') setResume('idle');
       switch (reply.state) {
-        case 'ready':
+        case 'ready': {
           if (
             reply.scope !== scope ||
             reply.viewer.accountId !== accountId ||
             (viewer.current && !sameHostedViewer(viewer.current, reply.viewer))
           ) {
             retire();
-            setSaved(false);
             setPanel({ state: 'denied' });
             return null;
           }
           viewer.current = reply.viewer;
+          const { previousTag, pages = [], confirm } = options;
           if (
             (previousTag && reply.etag !== previousTag) ||
+            (confirm && !confirm(reply)) ||
             (reply.scope === 'order' && pages.some((page) => 'cursor' in page && page.cursor === reply.nextCursor))
           ) {
-            setSaved(false);
             setPanel({ state: 'stale' });
             return null;
           }
-          setPanel({ ...reply, pages });
+          setPanel((previous) => ({ ...reply, pages, saved: !!confirm || stillConfirmed(previous, reply, manage) }));
           break;
+        }
         case 'denied':
           retire();
-          setSaved(false);
           setPanel({ state: 'denied' });
           break;
         case 'uncertain':
@@ -180,13 +203,13 @@ function HandoffSession({
       }
       return reply;
     },
-    [accountId, scope, csrfToken, current, retire, transport],
+    [accountId, scope, manage, csrfToken, current, retire, transport],
   );
 
   const read = useCallback(
-    (previousTag?: string, pages: OrderPage[] = []) => {
-      const page = pages.at(-1);
-      return run({ op: 'open', scope, catalogueId, accountId, manage, ...(page ? { page } : {}) }, previousTag, pages);
+    (options: ReadOptions = {}) => {
+      const page = options.pages?.at(-1);
+      return run({ op: 'open', scope, catalogueId, accountId, manage, ...(page ? { page } : {}) }, options);
     },
     [run, accountId, catalogueId, manage, scope],
   );
@@ -203,18 +226,16 @@ function HandoffSession({
     return () => document.removeEventListener('visibilitychange', change);
   }, []);
   useEffect(() => {
-    if (panel.state === 'ready' && resume === 'checking' && !busy) void read(panel.etag, panel.pages);
+    if (panel.state === 'ready' && resume === 'checking' && !busy)
+      void read({ previousTag: panel.etag, pages: panel.pages });
   }, [panel, busy, resume, read]);
 
   async function submit(command: HandoffCommand) {
-    setSaved(false);
+    clearSaved();
     const reply = await run(command);
     if (reply?.state !== 'saved' || !current()) return;
     setPanel({ state: 'reading' });
-    // The old continuation belongs to the previous revision. Anchor at the occurrence moved up.
-    const after = await read(undefined, command.op === 'swap' ? [{ focus: command.secondOccurrenceId }] : []);
-    if (!current() || after?.state !== 'ready') return;
-    const matches =
+    const confirm = (after: HandoffRead) =>
       command.op === 'swap'
         ? after.scope === 'order' &&
           after.revisionId === reply.revisionId &&
@@ -227,8 +248,8 @@ function HandoffSession({
             after.recipient?.id === command.recipient?.id &&
             (command.recipient?.kind !== 'organization' ||
               (after.recipient?.kind === 'organization' && after.recipient.role === command.recipient.role));
-    if (matches) setSaved(true);
-    else setPanel({ state: 'stale' });
+    // The old continuation belongs to the previous revision. Anchor at the occurrence moved up.
+    await read({ confirm, pages: command.op === 'swap' ? [{ focus: command.secondOccurrenceId }] : [] });
   }
 
   const notice =
@@ -256,8 +277,8 @@ function HandoffSession({
         busy={busy}
         navigate={(pages) => {
           if (busy || !current()) return;
-          setSaved(false);
-          void read(panel.etag, pages);
+          clearSaved();
+          void read({ previousTag: panel.etag, pages });
         }}
         swap={
           manage
@@ -321,7 +342,7 @@ function HandoffSession({
               outline={outline}
               lookup={async (query, signal) => {
                 if (!current() || signal.aborted) return null;
-                setSaved(false);
+                clearSaved();
                 const result = await transport.send({ op: 'lookup', scope, ...selection, query }, signal, csrfToken);
                 if (!current() || signal.aborted) return null;
                 if (result.state === 'found') return result.candidate;

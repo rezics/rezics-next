@@ -346,6 +346,35 @@ export const ReviewSelectedChanges: Story = {
   },
 };
 
+export const InterruptedApply: Story = {
+  tags: ['!dev', 'interaction'],
+  play: async (context) => {
+    await ReviewSelectedChanges.play!(context);
+    const canvas = within(context.canvasElement);
+    const privacy = canvas.getByRole('checkbox', { name: m.library_import_source_privacy_confirm() });
+    const timestamps = canvas.getByRole('checkbox', { name: m.library_import_source_timestamps_confirm() });
+    await userEvent.click(privacy);
+    await userEvent.click(timestamps);
+    canvas.getByRole('button', { name: m.library_mal_confirm() }).focus();
+    await userEvent.keyboard('{Enter}');
+    const notice = await canvas.findByText(m.library_mal_uncertain());
+    await waitFor(() => expect(notice).toHaveFocus());
+    const submitted = canvas.getByRole('region', { name: m.library_mal_submitted_changes() });
+    await expect(within(submitted).getByText('Firefly Club')).toBeVisible();
+    for (const consent of [privacy, timestamps]) {
+      await expect(consent).toBeChecked();
+      await expect(consent).toHaveAttribute('aria-disabled', 'true');
+    }
+    await userEvent.click(within(submitted).getByRole('button', { name: m.library_mal_show_retry() }));
+    await expect(notice).toHaveFocus();
+    await userEvent.tab();
+    await expect(canvas.getByRole('button', { name: m.library_mal_retry_command() })).toHaveFocus();
+    await userEvent.keyboard('{Enter}');
+    const results = await canvas.findByRole('region', { name: m.library_import_results() });
+    await waitFor(() => expect(results).toHaveFocus());
+  },
+};
+
 export const ObservedPreviousAndFirst: Story = { args: { navigation: 'observed' } };
 export const FailedPreviousExactRetry: Story = { args: { navigation: 'failed-previous' } };
 export const RetainedEdgeFirst: Story = { args: { navigation: 'retained-edge' } };

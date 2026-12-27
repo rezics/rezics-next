@@ -32,11 +32,13 @@ type MessageOptions = ReturnType<typeof presentationMessageOptions>;
 
 export function CurationFailureNotice({
   failure,
+  opening = false,
   correction,
   busy = false,
   locale,
 }: {
   failure: Exclude<PublicationRead, { ok: true }>;
+  opening?: boolean;
   correction?: ValidationCorrection | undefined;
   busy?: boolean;
   locale?: string | undefined;
@@ -60,7 +62,9 @@ export function CurationFailureNotice({
                       ? m.curation_limited({}, options)
                       : failure.reason === 'unavailable' && failure.outcome === 'unknown'
                         ? m.curation_unknown({}, options)
-                        : m.curation_unavailable({}, options)}
+                        : opening
+                          ? m.curation_opening_unavailable({}, options)
+                          : m.curation_unavailable({}, options)}
         </p>
       )}
       {'phase' in failure && failure.phase === 'activate' ? <p>{m.curation_partial({}, options)}</p> : null}

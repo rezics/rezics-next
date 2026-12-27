@@ -1,6 +1,6 @@
 import { publicationState, setHistoryPublications } from './library-holdings-history';
 import type { FakeRoute } from '../fake-modules';
-import { storyViewerId } from '../fake';
+import { storyAccountId, storyViewerId } from './identities';
 import recording from '../recorded/library-published-logs.json';
 
 export type MyLogsScenario =
@@ -131,7 +131,7 @@ export const routes: FakeRoute[] = [
   {
     method: 'GET',
     path: /^\/v1\/publishedLogs\/([^/]+)$/,
-    story: ({ match }) => {
+    story: ({ request, match }) => {
       if (!scenario || !match?.[1]) return undefined;
       const state = publicationState(match[1]);
       if (!state) return undefined;
@@ -152,7 +152,10 @@ export const routes: FakeRoute[] = [
       return {
         status: 200,
         publishedLog: state.log,
-        headers: { 'cache-control': 'private, no-store', 'Library-Published-Log-Revision': String(state.revision) },
+        headers:
+          request.headers.has('authorization') && storyAccountId() === storyViewerId
+            ? { ...headers, 'Library-Published-Log-Revision': String(state.revision) }
+            : headers,
       };
     },
   },

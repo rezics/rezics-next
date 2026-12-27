@@ -34,6 +34,7 @@ type Scene =
   | 'changed'
   | 'interrupted'
   | 'rejoined'
+  | 'restored'
   | 'withheld';
 
 const id = (n: number) => '0192f3a0-6c1e-7b2a-9d4e-' + String(n).padStart(12, '0');
@@ -59,6 +60,7 @@ function orderWindow(rows: OrderRow[], page?: OrderPage) {
   const items = window
     .map((row, i) => ({ ...row, canSwapNext: row.canSwapNext && !!window[i + 1] }))
     .filter((row, i, all) => row.canSwapNext || all[i - 1]?.canSwapNext);
+  if (page && 'focus' in page && items[0]?.occurrenceId !== page.focus) return null;
   return { items, nextCursor: rows.some((row) => row.ordinal >= start + 20) ? String(start + 19) : null };
 }
 
@@ -69,24 +71,36 @@ function prepare(scope: HandoffScope, scene: Scene, manage: boolean, bookId: str
     let recipient: HandoffRecipient =
       scene === 'assigned' || scene === 'unavailable' ? { kind: 'organization', id: team.id, role: 'member' } : null;
     let title = opening.title;
-    let rows =
-      scene === 'unavailable'
-        ? []
-        : [
-            ...group(1, 'A return ticket', 'The crossing'),
-            ...group(6, 'The keeper’s log', 'The keeper’s log', 'A lamp in the fog'),
-            ...group(18, 'At low tide', 'The night watch', 'The relief boat'),
-            ...group(61, 'Last call', 'Home again'),
-          ];
+    const originalPair = group(scene === 'restored' ? 0 : 1, 'A return ticket', 'The crossing');
+    let rows = scene === 'unavailable' ? [] : [...originalPair];
+    if (scene !== 'unavailable' && scene !== 'restored') {
+      rows.push(
+        ...group(6, 'The keeper’s log', 'The keeper’s log', 'A lamp in the fog'),
+        ...group(18, 'At low tide', 'The night watch', 'The relief boat'),
+        ...group(61, 'Last call', 'Home again'),
+      );
+    }
     let version = 1;
     let revision = 800;
     let revoked = false;
     let lost: string | null = null;
-    const hidePair = () => {
-      // One chapter becomes unavailable without a change to the structure or the grant.
-      if (document.visibilityState === 'hidden') rows = rows.filter((row) => row.ordinal > 2);
+    let returned = false;
+    const leave = () => {
+      if (document.visibilityState !== 'hidden') return;
+      if (scene === 'withheld') {
+        // One chapter becomes unavailable without a change to the structure or the grant.
+        rows = rows.filter((row) => row.ordinal > 2);
+      } else if (scene === 'restored' && version === 2) {
+        // The first return confirms the saved order. The author restores both positions on the next absence.
+        if (returned) {
+          rows = originalPair;
+          revision++;
+          version++;
+        }
+        returned = true;
+      }
     };
-    if (scene === 'withheld') document.addEventListener('visibilitychange', hidePair);
+    if (scene === 'withheld' || scene === 'restored') document.addEventListener('visibilitychange', leave);
     const original = handoffTransport.send;
     const send: HandoffTransport['send'] = async (data) => {
       if (revoked || data.catalogueId !== bookId || ('scope' in data && data.scope !== scope))
@@ -157,7 +171,7 @@ function prepare(scope: HandoffScope, scene: Scene, manage: boolean, bookId: str
     handoffTransport.send = send;
     return () => {
       if (handoffTransport.send === send) handoffTransport.send = original;
-      document.removeEventListener('visibilitychange', hidePair);
+      document.removeEventListener('visibilitychange', leave);
       release?.();
     };
   };

@@ -54,8 +54,8 @@ export type RealmRatingHit = SearchHit & {
   suppressed?: true;
 };
 
-/** A repeat probe reads exactly one raw head. A blocked probe never establishes EOF. */
-export type RealmCanonicalRequest = SearchFrontier & { size: number; repeatOnly?: true };
+/** An exhaustion probe reads at most one raw head. A blocked probe never establishes EOF. */
+export type RealmCanonicalRequest = SearchFrontier & { size: number; exhaustionOnly?: true };
 export type RealmCanonicalTail = 'open' | 'blocked' | 'exhausted';
 
 /** Content-owned native seam. No default provider is fabricated from Global/indexed figures.
@@ -295,8 +295,7 @@ function orderPartitionPages(
 
 type CanonicalWindow = { hits: RealmRatingHit[]; tail: RealmCanonicalTail | undefined };
 
-/** A full page can spend only its remaining rounds. Never use a refilled or
- * prefetched head as proof that the intervening canonical rows were repeats. */
+/** A full page may prove exhaustion but must not consume a prefetched head. */
 async function filledFrontier(
   window: CanonicalWindow,
   lastId: string,
@@ -308,30 +307,16 @@ async function filledFrontier(
   const index = window.hits.findIndex((hit) => !hit.suppressed && hit.id === lastId);
   if (index < 0) throw notReady();
   const last = window.hits[index]!;
-  let consumed: SearchFrontier = { ratingPhase: last.ratingPhase, after: last.sort };
-  if (window.tail === 'blocked') return consumed;
-  for (const hit of window.hits.slice(index + 1)) {
-    if (hit.ratingPhase !== 'unscored' || !hit.suppressed) return consumed;
-    consumed = { ratingPhase: 'unscored', after: hit.sort };
-  }
+  const consumed: SearchFrontier = { ratingPhase: last.ratingPhase, after: last.sort };
+  if (index !== window.hits.length - 1 || window.tail === 'blocked') return consumed;
   if (window.tail === 'exhausted') return null;
-  if (window.tail !== 'open' || !context.priorActive || consumed.ratingPhase !== 'unscored') return consumed;
-
-  for (; rounds < 3; rounds++) {
-    if (Date.now() >= query.deadline) throw new ProblemError('deadline_exceeded');
-    const page = await ratings.readUnscored(query, context, { ...consumed, size: 1, repeatOnly: true });
-    validateReadPageContext(page.context, context, query.populationId);
-    if (!Array.isArray(page.hits) || page.hits.length > 1) throw notReady();
-    if (page.tail === 'exhausted' && !page.hits.length) return null;
-    const head = page.hits[0];
-    if (page.tail !== 'open' || !head) break;
-    normalizeRealmRatingHit(head, context);
-    if (head.ratingPhase !== 'unscored' || !head.suppressed) break;
-    const next: SearchFrontier = { ratingPhase: 'unscored', after: head.sort };
-    if (compare(consumed, next) >= 0) throw notReady();
-    consumed = next;
-  }
-  return consumed;
+  if (window.tail !== 'open' || !context.priorActive || consumed.ratingPhase !== 'unscored' || rounds >= 3)
+    return consumed;
+  if (Date.now() >= query.deadline) throw new ProblemError('deadline_exceeded');
+  const page = await ratings.readUnscored(query, context, { ...consumed, size: 1, exhaustionOnly: true });
+  validateReadPageContext(page.context, context, query.populationId);
+  if (!Array.isArray(page.hits) || page.hits.length > 1) throw notReady();
+  return page.tail === 'exhausted' && !page.hits.length ? null : consumed;
 }
 
 export async function readRealmRatingOrder(options: {

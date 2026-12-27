@@ -436,13 +436,15 @@ export const ChapterCorrection: Story = {
   },
 };
 
+const withdrawalLabel = () => bookReleaseCopy[getLocale()].withdrawNamed.replace('{title}', opening.title);
+
 export const WithdrawalReplaced: Story = {
   name: 'Another device publishes during withdrawal recovery',
   render: () => <ManuscriptPage scenario="replaced" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await click(canvas, m.studio_withdraw_review());
-    await userEvent.click(await canvas.findByRole('checkbox', { name: m.studio_withdraw_confirm() }));
+    await userEvent.click(await canvas.findByRole('checkbox', { name: withdrawalLabel() }));
     await click(canvas, m.studio_withdraw_action());
     await click(canvas, m.studio_workspace_retry());
     const notice = await canvas.findByText(bookReleaseCopy[getLocale()].replaced);
@@ -576,6 +578,26 @@ export const OpeningUpdate: Story = {
     },
   },
   render: () => <ManuscriptPage scenario="update" />,
+};
+
+export const WithdrawRenamedRelease: Story = {
+  name: 'Withdraw a chapter release with a private rename pending',
+  render: () => <ManuscriptPage scenario="update" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await click(await manuscript(canvasElement), copy().opening);
+    await click(canvas, m.studio_withdraw_review());
+    const review = within(await canvas.findByRole('region', { name: m.studio_withdraw_heading() }));
+    await expect(canvas.getByRole('heading', { name: m.studio_withdraw_heading() })).toHaveFocus();
+    await expect(review.getByRole('heading', { name: opening.title })).toBeVisible();
+    await expect(review.getByText('The Last Ferry Home').parentElement).toHaveTextContent(m.studio_revision_current());
+    await expect(review.getByText(chapter.title)).toBeVisible();
+    await expect(review.getByText(m.arc_activate_withdraw_opening())).toBeVisible();
+    const confirm = review.getByRole('button', { name: m.studio_withdraw_action() });
+    await expect(confirm).toBeDisabled();
+    await userEvent.click(review.getByRole('checkbox', { name: withdrawalLabel() }));
+    await expect(confirm).toBeEnabled();
+  },
 };
 
 export const FirstReferences: Story = {

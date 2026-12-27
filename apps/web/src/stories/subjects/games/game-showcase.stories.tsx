@@ -735,13 +735,20 @@ export const LightingKitCredits: Story = {
       project: current.sha256,
       credits: [{ ref: 'subject:' + texture.id, line: newLine }],
     });
+    await userEvent.click(next.dialog.getByText(m.package_credit_preview()));
+    const preview = next.dialog.getByText(newLine, { selector: 'pre', exact: false });
+    await expect(preview).toHaveAttribute('lang', getLocale());
     const draft = await localDownload(
       next.dialog.getByRole('button', { name: m.package_credit_draft() }),
       '.credits.txt',
     );
     const text = await draft.text();
+    await expect(text).toBe(preview.textContent);
+    await expect(text.split('\n', 2)).toEqual([m.package_credit_draft_title(), m.package_credit_draft_warning()]);
     await expect(text).toContain('CC-BY-SA-4.0\n' + newLine);
-    await expect(text).toContain('lens.png\n[Check terms]\n[Check attribution]');
+    await expect(text).toContain(
+      ['lens.png', m.package_credit_draft_terms(), m.package_credit_draft_attribution()].join('\n'),
+    );
     await expect(text).not.toContain('Beacon runtime');
   },
 };

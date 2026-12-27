@@ -4,7 +4,11 @@
 
 These are consumer requirements for the shared Search grammar. Check the [delivery boundary](owner-queries.md#delivery-boundary-and-required-native-evidence) before depending on native support.
 
-## Scoped subject-search consumption (required; runtime pending)
+## Scoped Subject search
+
+[Direct Collection search](../search/sources.md#search-within-one-collection) covers a bounded
+curated or admitted published result. The remaining owner and preparation requirements below
+extend beyond that direct path.
 
 [Search conditions](../search/conditions.md) is the sole shared condition authority for universal mixed-kind requests;
 existing `subjects:search` is its first producer. Search's README owns its native integration. Consumers use the
@@ -18,8 +22,8 @@ in ONE native source/filter/order admission, with complete exclusion/order and c
 Never drop nonowner OR branches or conjoin implicit owner presence to make a query fit.
 
 Library uses existing viewer-self `owner.presence` with exactly [the qualifying union](owner-queries.md#presence).
-Collection uses request-only closed `{"collection":{"id":"UUID"}}`, with one native UUID, no other selectors;
-its shared grammar producer is still pending.
+Collection uses the [request-only grammar](../../packages/filter/README.md#subject-search-within-a-collection)
+with one routed UUID and no other selectors.
 Curated membership is canonical eligible-occurrence EXISTS: duplicate occurrences yield one search subject while
 retaining every occurrence/note/edit identity. A manual-only subject absent Everything MUST match Collection scope.
 Own private dynamic reads use current authorized native facts/pins. Another reader uses complete currently authorized
@@ -56,9 +60,9 @@ receives the REAL verified Actor/native source eligibility and `accessCommandAut
 `collection:read`; principal/basis come from `principalCommandIdentity`. Resource partition equals owner/preparation
 partition, with the same at-most-two-account native active fences (own Collection fences the viewer). No new grant,
 override, Actor, resource, Access port, engine or queue. Current Actor/request/source/family grants/gates/consent
-precede private work. Search's [actual service](../../services/kernel/src/search/service.ts) accepts a viewer STRING;
-the REAL verified request authority bridge is missing, must declare its callers/tests/root typecheck, and cannot
-reconstruct an Actor from `account:ID` or infer a signature here.
+precede private work. The [catalogue route](../../services/kernel/src/search/http/routes.ts) passes the current
+Actor and Access through the read context for direct reads. The principal string alone cannot
+authorize preparation. Require separate verified command authority for derived writes.
 
 Positive own presence uses REAL logical Everything's ID through
 [builtin-identity.ts](../../services/kernel/src/library/builtin-identity.ts): existing `derivedId`, owner namespace/route,
@@ -134,6 +138,6 @@ completed-session-without-state; mixed type/tag/>1M words/text; raw phrases/CJK/
 negative/excluded/order/withheld original AND terminal; text edit/reveal behind frontier; source/release/cursor
 changes; queued owner T; holder fanout steps/total work/crash replay; denied/anonymous ZERO writes/DBOS; and
 same-query scope aliases sharing ONE preparation. These cases are not asserted written, frozen or passed.
-Complete Source2a/privacy/identity, logical-owner authorization bridge, verified request bridge, native index and
-runtime remain pending. This adoption creates no readiness, ABI, type or dependency and preserves all existing
-first-public outcomes and scoped concurrent identity rules, including no global marker/universal page gate.
+Full owner execution still needs logical-owner and preparation authorization, native indexing,
+privacy and identity evidence and physical qualification. Preserve concurrent scoped identity
+rules without introducing a global marker or universal page gate.

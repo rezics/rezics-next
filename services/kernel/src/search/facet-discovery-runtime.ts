@@ -4,12 +4,23 @@ import type { FilterDocument, FilterRelease } from '@rezics/filter';
 import { ProblemError } from '../http/problem-error.ts';
 import type { KeyRing } from '../tokens/seal.ts';
 import type { PublicFilterCost } from '../semantic/index.ts';
-import type { PublicFilterConsumerContext } from './public-filter-consumer-contract.ts';
+import type {
+  PublicFilterConsumerContext,
+  PublicFilterConsumerJob,
+  PublicFilterConsumerOperations,
+} from './public-filter-consumer-contract.ts';
+import type { createFacetNativeOperations } from './facet-discovery-operations.ts';
 import type { FacetScopeCursorBinding } from './facet-discovery-contract.ts';
 import { bindSearchIdentityCursorRequest } from './canonical-keyset-admit.ts';
 import { decodeSearchCursor, encodeSearchCursor, type SearchCursorBinding } from './cursor.ts';
 import type { FacetDiscovery200Response, FacetDiscoveryValue } from './facet-discovery-contract.ts';
-import type { FacetDiscoveryProvider, FacetNativePlan, FacetNativeRead } from './facet-discovery-native.ts';
+import type {
+  FacetDiscoveryProvider,
+  FacetNativePlan,
+  FacetNativeRead,
+  FacetNativeOpening,
+  FacetNativeCapture,
+} from './facet-discovery-native.ts';
 import { codeFacet, typeFacetLabels, type Facet } from './facets.ts';
 import { chooseTexts } from './hits.ts';
 import type { TextNode } from './text.ts';
@@ -21,6 +32,45 @@ const operation = 'POST /v1/subjects:facets';
 const ready = () => new ProblemError('index_not_ready', { headers: { 'retry-after': '1' } });
 const restart = () => new ProblemError('search_restart_required');
 const compare = (left: string, right: string) => Buffer.compare(Buffer.from(left), Buffer.from(right));
+
+/** Pin one physical generation. Only fresh or replacement statement captures may schedule enrollment. */
+export function facetConsumerAdapter(
+  generation: number,
+  open: (
+    context: PublicFilterConsumerContext,
+  ) => Promise<
+    Pick<PublicFilterConsumerOperations, 'capture' | 'query' | 'executeFacetPopulation' | 'closeObservation'>
+  >,
+  prepare?: (job: PublicFilterConsumerJob) => Promise<void>,
+): Pick<Parameters<typeof createFacetNativeOperations>[0], 'capture' | 'query' | 'retireFacet' | 'prepare'> {
+  return {
+    ...(prepare && { prepare }),
+    retireFacet: async (queried, context) => {
+      const handle = await open(context);
+      await handle.closeObservation(queried, context);
+    },
+    query: async (queried, context, property, support) => {
+      const handle = await open(context);
+      if (property === undefined) return handle.query(queried, context);
+      if (!handle.executeFacetPopulation) throw ready();
+      return handle.executeFacetPopulation(queried, property, context, support);
+    },
+    capture: async (plan, snapshot, context, facetObservation) => {
+      const handle = await open(context);
+      return handle.capture(
+        {
+          plan: { ...plan, generation },
+          snapshot,
+          ...(facetObservation && { facetObservation }),
+          ...(prepare &&
+            plan.facetPopulation &&
+            (!facetObservation || facetObservation.kind === 'replacement') && { scheduleFacet: true as const }),
+        },
+        context,
+      );
+    },
+  };
+}
 
 type Position = Readonly<{
   observation: string;
@@ -213,14 +263,14 @@ function ledger(facets: readonly Facet[]) {
     frontierWrites: 0,
   };
   const units = Object.keys(totals) as (keyof PublicFilterCost)[];
-  return (cost: PublicFilterCost, preparation?: readonly PublicFilterCost[]) => {
+  return (cost: PublicFilterCost, preparation?: readonly PublicFilterCost[], priorSteps = 0) => {
     const serving = { ...cost };
     if (units.some((key) => !Number.isSafeInteger(cost[key]) || cost[key] < 0)) throw ready();
     // The native capture reports inclusive cost. Each bounded preparation
     // step has its own input ceiling. Only that exact work can be deducted
     // from the common page. Sibling checks and final disclosure stay shared.
     if (preparation) {
-      if (preparation.length > 3 + 2 * FACET_PREPARATION_STEPS) throw ready();
+      if (priorSteps + preparation.length > 3 + 2 * FACET_PREPARATION_STEPS) throw ready();
       for (const step of preparation) {
         if (!boundedFacetPreparation(step)) throw ready();
         for (const key of units) {
@@ -310,27 +360,9 @@ export async function readFacetDiscovery(
   }
   const reads: FacetNativeRead[] = [];
   let preparing = false;
-  for (const [index, facet] of input.facets.entries()) {
-    checkDeadline();
-    const plan: FacetNativePlan = {
-      filterDocument: input.filter,
-      text: input.text,
-      ...(input.textField === undefined ? {} : { textField: input.textField }),
-      ...(input.creditQualifiers === undefined ? {} : { creditQualifiers: input.creditQualifiers }),
-      property: facet.property,
-      valueKind: facet.property === 'type' ? 'type' : codeFacet(input.release, facet.property) ? 'code' : 'item',
-      meaning: provider.meaning,
-      ...(input.kinds ? { kinds: input.kinds } : {}),
-      ...(input.scope ? { scope: input.scope } : {}),
-    };
-    // A continuation may only reopen its own prepared population. Keep the
-    // authenticated position separate from the canonical registration.
+  function accept(index: number, plan: FacetNativePlan, captured: FacetNativeCapture) {
+    const facet = input.facets[index]!;
     const previous = positions[index];
-    const captured = await provider.operations.captureFacet(
-      { plan, ...(previous && { facetObservation: previous.observation }) },
-      context,
-    );
-    charge(captured.cost, captured.preparation);
     if (captured.status !== 'captured') {
       if (
         captured.status === 'unready' &&
@@ -339,7 +371,7 @@ export async function readFacetDiscovery(
       )
         throw restart();
       preparing = true;
-      continue;
+      return;
     }
     const snapshot = captured.queried.snapshot;
     // Direct admission is deliberately closed until its independent native proof exists.
@@ -360,7 +392,63 @@ export async function readFacetDiscovery(
       after: previous?.key ?? null,
     };
     if (previous && previous.consumer !== consumerBinding(read)) throw restart();
-    reads.push(read);
+    reads[index] = read;
+  }
+
+  // Fresh statement siblings can reserve their individual descriptors before
+  // any one value generation consumes the request. Cursors keep their original
+  // stop-on-mismatch order. Never delay a scoped or text/PIT operation.
+  const groupStatements =
+    input.facets.length > 1 &&
+    !input.scope &&
+    input.text === undefined &&
+    input.textField === undefined &&
+    input.creditQualifiers === undefined &&
+    !positions.some(Boolean) &&
+    input.facets.every((facet) => facet.property !== 'type' && facet.cursor === undefined);
+  const pending: { index: number; plan: FacetNativePlan; phase: FacetNativeOpening; steps: number }[] = [];
+  for (const [index, facet] of input.facets.entries()) {
+    checkDeadline();
+    const plan: FacetNativePlan = {
+      filterDocument: input.filter,
+      text: input.text,
+      ...(input.textField === undefined ? {} : { textField: input.textField }),
+      ...(input.creditQualifiers === undefined ? {} : { creditQualifiers: input.creditQualifiers }),
+      property: facet.property,
+      valueKind: facet.property === 'type' ? 'type' : codeFacet(input.release, facet.property) ? 'code' : 'item',
+      meaning: provider.meaning,
+      ...(input.kinds ? { kinds: input.kinds } : {}),
+      ...(input.scope ? { scope: input.scope } : {}),
+    };
+    // A continuation may only reopen its own prepared population. Keep the
+    // authenticated position separate from the canonical registration.
+    const previous = positions[index];
+    const captured = await provider.operations.captureFacet(
+      {
+        plan,
+        ...(previous && { facetObservation: previous.observation }),
+        ...(groupStatements && { groupStatements: true as const }),
+      },
+      context,
+    );
+    charge(captured.cost, captured.preparation);
+    if (captured.status === 'reserved' || captured.status === 'started') {
+      if (!groupStatements) throw ready();
+      pending.push({ index, plan, phase: captured, steps: captured.preparation.length });
+    } else accept(index, plan, captured);
+  }
+  // Resolve pending query handoffs before building values. Resume only the
+  // original one-use closures, serially, under the same deadline and ledger.
+  for (const stage of ['reserved', 'started'] as const) {
+    for (const entry of pending) {
+      if (entry.phase.status !== stage) continue;
+      checkDeadline();
+      const next = await entry.phase.resume();
+      charge(next.cost, next.preparation, entry.steps);
+      entry.phase = next;
+      entry.steps += next.preparation?.length ?? 0;
+      if (next.status !== 'started') accept(entry.index, entry.plan, next);
+    }
   }
   if (preparing || reads.length !== input.facets.length) throw ready();
   checkDeadline();
