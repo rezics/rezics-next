@@ -62,6 +62,12 @@ Descriptions stay hidden along an unavailable path. If a child still has its own
 Subject, remove or change its parent to review its description again.
 Review distinguishes editions with the same name and shows the choices being removed.
 
+If a save fails and the editor rechecks your access, **Try again** repeats only the read.
+When you still manage the same policy, the editor keeps local edits and removals. For each
+**Unconfirmed Subject**, choose **Edit** to select the Subject and reenter its public description,
+or remove that new option. An **Unavailable Subject** already belongs to the saved policy.
+Review the affected rules and choices before saving again.
+
 If a writer has no available choice in a required field, restore access to the Subject, provide
 an unrestricted option or make the field optional. A child of an unavailable Subject also disappears.
 A manager can still use a visible manager-only option. After the repair, writers can refresh the
@@ -80,6 +86,12 @@ shared bounded Subject picker. The [transport](transport.ts) sends the complete 
 policy revision in one `discussionFields` PUT. Retry an uncertain write with the original body and key.
 After an accepted save, reread only the policy to obtain the assigned IDs. A failed refresh retries
 that read. A revision conflict requires discarding the reviewed draft and reloading current fields.
+
+A 404 on the first save conceals its cause. Hide the draft until a current fields-only read confirms the
+same account, management and policy revision. Use that read for both discard and removal review.
+Clear names, IDs and descriptions of unconfirmed Subjects, retaining the option IDs used by parents
+and rules. If a retry after an uncertain save returns 404, the first write may have succeeded.
+Reload the current fields to check. The editor never starts a replacement write from that draft.
 
 [Classification contract](../../../../../../docs/realm-classification.md) ·
 [Management examples](../../../stories/realms/readers-across-languages/discussion-field-settings.stories.tsx) ·

@@ -1,11 +1,20 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@rezics/ui/shadcn/button';
 import { m } from '../../../paraglide/messages.js';
 import { useAuthoringDeparture } from '../../../threads/authoring-departure';
 import type { CommunityVisitApplication } from '../../contract/visit';
 import { readDiscussionFields, writeDiscussionFields } from './actions';
 import { FieldEditor, FieldList, PolicyReview } from './fields';
-import { availableSubjects, fieldIssue, newField, put, type Editing, type Field, type Subject } from './policy';
+import {
+  availableSubjects,
+  fieldIssue,
+  newField,
+  put,
+  recoverFields,
+  type Editing,
+  type Field,
+  type Subject,
+} from './policy';
 import type { Command, Policy, ReadResult, WriteResult } from './transport';
 
 type Props = {
@@ -17,28 +26,37 @@ type Props = {
   coverSrc: CommunityVisitApplication['coverSrc'];
 };
 
+function usePolicyRead(
+  { active, isCurrent, realmId, subject }: Pick<Props, 'active' | 'isCurrent' | 'realmId' | 'subject'>,
+  receive: (result: ReadResult) => void,
+) {
+  const observe = useEffectEvent(receive);
+  useEffect(() => {
+    if (!active || !isCurrent()) return;
+    const controller = new AbortController();
+    function finish(result: ReadResult) {
+      if (!controller.signal.aborted && isCurrent()) observe(result);
+    }
+    void readDiscussionFields({ data: { realmId, subject }, signal: controller.signal }).then(finish, () =>
+      finish({ kind: 'unavailable' }),
+    );
+    return () => controller.abort();
+  }, [active, isCurrent, realmId, subject]);
+}
+
 export function DiscussionFieldsEditor(props: Props) {
-  const { active, isCurrent, realmId, subject } = props;
+  const { active } = props;
   const [read, setRead] = useState<ReadResult>();
   const [accepted, setAccepted] = useState<number>();
   const status = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     if (active && accepted !== undefined) status.current?.focus();
   }, [accepted, active]);
-  useEffect(() => {
-    if (!active || read || !isCurrent()) return;
-    const controller = new AbortController();
-    function finish(result: ReadResult) {
-      if (controller.signal.aborted || !isCurrent()) return;
-      if (result.kind === 'ready' && accepted !== undefined && result.policy.policyRevision < accepted)
-        return setRead({ kind: 'unavailable' });
-      setRead(result);
-    }
-    void readDiscussionFields({ data: { realmId, subject }, signal: controller.signal }).then(finish, () =>
-      finish({ kind: 'unavailable' }),
-    );
-    return () => controller.abort();
-  }, [active, isCurrent, realmId, subject, read, accepted]);
+  usePolicyRead({ ...props, active: active && !read }, (result) => {
+    if (result.kind === 'ready' && accepted !== undefined && result.policy.policyRevision < accepted)
+      return setRead({ kind: 'unavailable' });
+    setRead(result);
+  });
 
   // A receipt confirms the write, but only a fresh read contains the server-bound option IDs.
   function reload(revision?: number) {
@@ -59,7 +77,7 @@ export function DiscussionFieldsEditor(props: Props) {
           policy={read.policy}
           reload={reload}
           clearReceipt={() => setAccepted(undefined)}
-          denied={() => setRead({ kind: 'denied' })}
+          observe={setRead}
         />
       ) : read ? (
         <div className="space-y-3">
@@ -79,7 +97,7 @@ type DraftProps = Props & {
   clearReceipt: () => void;
   policy: Policy;
   reload: (revision?: number) => void;
-  denied: () => void;
+  observe: (read: ReadResult) => void;
 };
 
 function Draft({
@@ -91,14 +109,15 @@ function Draft({
   isCurrent,
   csrfToken,
   coverSrc,
-  denied,
+  observe,
   reload,
 }: DraftProps) {
   const [fields, setFields] = useState<Field[]>(policy.fields);
   const [subjects, setSubjects] = useState(() => availableSubjects(policy));
   const [editing, setEditing] = useState<Editing>();
   const [review, setReview] = useState(false);
-  const [result, setResult] = useState<'saving' | 'unknown' | 'invalid' | 'conflict'>();
+  const [result, setResult] = useState<'saving' | 'unknown' | 'invalid' | 'conflict' | 'recovered'>();
+  const [recovery, setRecovery] = useState<'checking' | 'unavailable' | 'stale' | 'uncertain'>();
   const heading = useRef<HTMLHeadingElement>(null);
   const container = useRef<HTMLElement>(null);
   const nextFocus = useRef<string | undefined>(undefined);
@@ -107,7 +126,7 @@ function Draft({
   const mounted = useRef(false);
   const changed = JSON.stringify(fields) !== JSON.stringify(policy.fields);
   const valid = !fields.some((field) => fieldIssue(field, fields));
-  const unresolved = result === 'unknown' || result === 'saving';
+  const unresolved = result === 'unknown' || result === 'saving' || recovery === 'uncertain';
   const dirty = changed || (!!editing && (!!editing.option || editing.field !== editing.original));
 
   useLayoutEffect(() => {
@@ -126,8 +145,24 @@ function Draft({
     );
     (button ?? heading.current)?.focus();
   });
+  usePolicyRead({ active: active && recovery === 'checking', isCurrent, realmId, subject }, (read) => {
+    if (!mounted.current || recovery !== 'checking') return;
+    nextFocus.current = 'status';
+    if (read.kind === 'denied') return observe(read);
+    if (read.kind !== 'ready') return setRecovery('unavailable');
+    const repaired = recoverFields(fields, policy.policyRevision, read.policy);
+    if (!repaired) return setRecovery('stale');
+    // Replace the baseline too. Discard and removal review must use the same current disclosure.
+    observe(read);
+    setFields(repaired);
+    setSubjects(availableSubjects(read.policy));
+    setReview(false);
+    setResult('recovered');
+    setRecovery(undefined);
+  });
+
   function discard() {
-    if (result === 'conflict') return reload();
+    if (recovery || result === 'conflict') return reload();
     setSubjects(availableSubjects(policy));
     setFields(policy.fields);
     setReview(false);
@@ -147,7 +182,8 @@ function Draft({
     {
       title: m.rfm_leave(),
       unsaved: m.realm_setup_leave_unsaved(),
-      pending: m.rfm_pending(),
+      pending: recovery === 'uncertain' ? m.rfm_unconfirmed() : m.rfm_pending(),
+      discardPending: m.rfm_unconfirmed(),
       discardTitle: m.realm_appearance_discard_title(),
       discardUnsaved: m.realm_setup_leave_unsaved(),
       discardAction: m.realm_appearance_discard(),
@@ -183,12 +219,14 @@ function Draft({
       !mounted.current ||
       !isCurrent() ||
       writing.current ||
+      recovery ||
       !review ||
       !changed ||
       !valid ||
       result === 'conflict'
     )
       return;
+    const retrying = !!pending.current;
     const command = pending.current ?? {
       realmId,
       subject,
@@ -207,12 +245,52 @@ function Draft({
     }
     if (!mounted.current || !isCurrent()) return;
     writing.current = false;
-    if (outcome.kind === 'denied') return denied();
+    if (outcome.kind === 'denied') return observe({ kind: 'denied' });
     if (outcome.kind === 'saved') return reload(outcome.revision);
     if (outcome.kind !== 'unknown') pending.current = null;
+    nextFocus.current = 'status';
+    if (outcome.kind === 'concealed') {
+      // A refused replay cannot establish whether the earlier write took effect.
+      setResult(undefined);
+      return setRecovery(retrying ? 'uncertain' : 'checking');
+    }
     setResult(outcome.kind);
     if (outcome.kind === 'invalid') setReview(false);
-    nextFocus.current = 'status';
+  }
+
+  if (recovery) {
+    return (
+      <section ref={container} className="space-y-3">
+        <p tabIndex={-1} data-field-opener="status" role="status">
+          {recovery === 'checking'
+            ? m.rw_realm_checking()
+            : recovery === 'stale'
+              ? m.rfm_conflict()
+              : recovery === 'uncertain'
+                ? m.rfm_unconfirmed()
+                : m.rfm_unavailable()}
+        </p>
+        {recovery !== 'checking' && (
+          <div className="flex flex-wrap gap-2">
+            {recovery === 'unavailable' && (
+              <Button
+                type="button"
+                className="ui-control"
+                onClick={() => {
+                  nextFocus.current = 'status';
+                  setRecovery('checking');
+                }}
+              >
+                {m.status_retry()}
+              </Button>
+            )}
+            <Button type="button" variant="outline" className="ui-control" onClick={() => requestDiscard(discard)}>
+              {m.rfm_reload()}
+            </Button>
+          </div>
+        )}
+      </section>
+    );
   }
 
   const title = review
@@ -230,7 +308,7 @@ function Draft({
       {editing ? (
         <FieldEditor
           editing={editing}
-          saved={policy.fields.find((item) => item.id === editing.field.id)}
+          before={policy.fields}
           fields={fields}
           subjects={subjects}
           coverSrc={coverSrc}
@@ -251,16 +329,22 @@ function Draft({
         />
       ) : (
         <>
+          {result === 'recovered' && (
+            <p tabIndex={-1} data-field-opener="status" role="status" className="text-sm">
+              {m.rfm_recovered()}
+            </p>
+          )}
           {review ? (
             <PolicyReview before={policy.fields} fields={fields} subjects={subjects} />
           ) : (
             <FieldList
+              before={policy.fields}
               fields={fields}
               subjects={subjects}
               edit={(field) => edit(field ? { field, original: field } : { field: newField() })}
             />
           )}
-          {result && (
+          {result && result !== 'recovered' && (
             <p tabIndex={-1} data-field-opener="status" role="status" className="text-sm">
               {result === 'unknown'
                 ? m.rfm_unknown()

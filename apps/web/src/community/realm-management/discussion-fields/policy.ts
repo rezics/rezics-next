@@ -48,6 +48,23 @@ export function availableSubjects(policy: Policy): Subject[] {
   }));
 }
 
+// A fields-only read confirms only the Subjects still disclosed by the saved policy.
+// Keep the draft's option IDs so a missing choice can be repaired without breaking its links.
+export function recoverFields(draft: Field[], revision: number, current: Policy): Field[] | null {
+  if (revision !== current.policyRevision) return null;
+  const visible = new Set(current.subjects.map((item) => item.id));
+  return draft.map((field) => ({
+    ...field,
+    options: field.options.map((value) => {
+      if (!value.subjectId || visible.has(value.subjectId)) return value;
+      const slot = { ...value };
+      delete slot.subjectId;
+      delete slot.description;
+      return slot;
+    }),
+  }));
+}
+
 export function policyText(raw: string, kind: 'name' | 'description') {
   const required = kind === 'name';
   const maximum = required ? 80 : 64;
