@@ -17,6 +17,7 @@ import type { KeyRing } from '../tokens/seal.ts';
 import { decodeSearchCursor, encodeSearchCursor, type SearchCursorBinding } from './cursor.ts';
 import { collectionOpening } from './collection-candidates.ts';
 import { openTitleCards } from './collection-title-cards.ts';
+import type { TitleLocator } from './collection-title-window.ts';
 import { checkHits, type CurrentRelationRelease, type Hit } from './disclosure/check.ts';
 import { compileFilter } from './filter.ts';
 import { normalizePublicRatingFigure, type PublicRatingEpoch } from './rating-source.ts';
@@ -196,12 +197,22 @@ async function titleCardInput(
   return { ...input, titleCards };
 }
 
+function firstLabel(subject: IndexedSubject) {
+  return (
+    subject.labels.reduce<(typeof subject.labels)[number] | undefined>(
+      (first, label) => (!first || first.language > label.language ? label : first),
+      undefined,
+    )?.value ?? null
+  );
+}
+
 /** Start from every authorized terminal, including manual-only members and current negatives.
  * The first disclosure read consumes that exact snapshot. Any closing read must be fresh. */
 async function select(
   input: CollectionOrderInput,
   ids: readonly string[],
   predicate: ReturnType<typeof collectionPredicate>,
+  originals?: Map<string, string | null>,
 ) {
   const { source, filter, currentText, spoilerThreshold } = input;
   const homes = Map.groupBy(ids, subjectPartition);
@@ -246,6 +257,8 @@ async function select(
     for (const id of keys) {
       const subject = subjects.get(id);
       if (!subject || subject.visibility !== 'visible' || subject.redirect !== null) changed();
+      // Keep the raw input even when this terminal will fail the predicate.
+      originals?.set(id, firstLabel(subject));
       hits.push({ id, partition, securityRevision: subject.securityRevision, matched: [] });
       anchors.push([snapshot.epoch ?? null, subject, ...(revisions ? [revisions.get(id)!] : [])]);
     }
@@ -304,22 +317,18 @@ function byRating(a: Point, b: Point) {
   return b.score - a.score;
 }
 
-async function present(input: CollectionOrderInput, subjects: readonly IndexedSubject[]) {
+async function present(input: CollectionOrderInput, subjects: readonly IndexedSubject[], published: boolean) {
   const ids = subjects.map(({ id }) => id);
   const { order } = input;
   const views = (await input.views(ids)) ?? unready();
   const global = order.kind === 'global' ? await order.read() : undefined;
   const realm = order.kind === 'realm' ? await order.read(ids) : undefined;
   if (realm && (!realm.basis || realm.figures.length !== ids.length)) unready();
-  const labels = subjects.map(
-    (subject) =>
-      subject.labels.reduce<(typeof subject.labels)[number] | undefined>(
-        (first, label) => (!first || first.language > label.language ? label : first),
-        undefined,
-      )?.value ?? null,
-  );
-  // Realm rank uses Semantic canonical_name. Catalogue ties use the installed name_key.
-  const names = order.kind === 'name' || global ? await input.normalizeNames(labels) : labels;
+  const labels = subjects.map(firstLabel);
+  // Only live catalogue order and live text use the installed normalizer.
+  // A shared order projects in locator order and verifies the key separately.
+  const normalize = order.kind === 'global' || (order.kind === 'name' && (!published || !!input.currentText));
+  const names = normalize ? await input.normalizeNames(labels) : labels;
   if (names.length !== ids.length) unready();
   const points = subjects.map((subject, i): Point => {
     const view = views.get(subject.id) ?? unready();
@@ -435,8 +444,34 @@ type Population = {
 };
 
 type TitlePopulation = Omit<Population, 'subjectIds'> & {
-  batches: readonly (readonly string[])[];
+  batches: readonly (readonly TitleLocator[])[];
 };
+
+type TitleInput = { terminal: string; label: string | null; live?: string | null };
+
+/** The private projection needs no sort key. Preserve exact locator order,
+ * including each negative's original input, until disclosure proves both cuts. */
+function titleRows(
+  batch: readonly TitleLocator[],
+  points: Point[],
+  originals: Map<string, string | null>,
+  text: boolean,
+) {
+  const selected = new Map(points.map((point) => [point.subject.id, point]));
+  const rows: CollectionSelection[] = [];
+  const inputs: TitleInput[] = [];
+  for (const { terminal, keyDigest } of batch) {
+    const label = originals.get(terminal);
+    if (label === undefined) changed();
+    const point = selected.get(terminal);
+    inputs.push({ terminal, label, ...(text && point && { live: point.name }) });
+    if (!point) continue;
+    if ((text ? firstLabel(point.subject) : point.name) !== label) changed();
+    rows.push({ point, key: [keyDigest, terminal] });
+  }
+  if (rows.length !== points.length) changed();
+  return { rows, inputs };
+}
 
 /** A title lookahead keeps its own outcomes and order. Current cards may share
  * one complete cut. Ordinary Source limits still apply to each packet. */
@@ -463,7 +498,14 @@ export async function captureCollection(
   population: Population,
 ) {
   const { packets, finalize } = await capturePackets(input, predicate, population);
-  return { ...packets[0]!, finalize };
+  const { rows, digest } = packets[0]!;
+  return {
+    rows,
+    digest,
+    async finalize() {
+      await finalize();
+    },
+  };
 }
 
 /** Re-read every selected and excluded input after projection. Each digest
@@ -473,29 +515,40 @@ async function capturePackets(
   predicate: ReturnType<typeof collectionPredicate>,
   population: Population | TitlePopulation,
 ) {
-  const batches = 'batches' in population ? population.batches : [population.subjectIds];
-  const ids = batches.map((batch) => [...batch].sort());
+  const batches = 'batches' in population ? population.batches : undefined;
+  const ids =
+    'batches' in population
+      ? population.batches.map((batch) => batch.map(({ terminal }) => terminal).sort())
+      : [[...population.subjectIds].sort()];
   const all = ids.flat();
   if (!population.digest || new Set(all).size !== all.length) unready();
   const opening: [string, number][][] = [];
   async function capture() {
-    const input = 'batches' in population ? await titleCardInput(originalInput, predicate, all) : originalInput;
+    const input = batches ? await titleCardInput(originalInput, predicate, all) : originalInput;
+    const originals = batches && new Map<string, string | null>();
     const selections = [];
     for (const [i, batch] of ids.entries()) {
       // A rejection in the displayed packet can promote the next match. Always retain its full selection.
-      const selection = await select(input, batch, predicate);
+      const selection = await select(input, batch, predicate, originals);
       const keys = selection.selected.map(({ id, securityRevision }): [string, number] => [id, securityRevision]);
       if (opening[i] && !isDeepStrictEqual(opening[i], keys)) changed();
       opening[i] = keys;
       selections.push(selection);
     }
-    const { points, rating } = await present(input, selections.flatMap(({ selected }) => selected));
+    const { points, rating } = await present(
+      input,
+      selections.flatMap(({ selected }) => selected),
+      !!batches,
+    );
     const packets = [];
     let start = 0;
-    for (const { anchors, outcomes, selected } of selections) {
-      // Split before sorting. A global sort could move the lookahead into the displayed packet.
+    for (const [i, { anchors, outcomes, selected }] of selections.entries()) {
       const end = start + selected.length;
-      const rows = await orderPoints(input.order, points.slice(start, end));
+      const packet = points.slice(start, end);
+      const { rows, inputs } =
+        batches && originals
+          ? titleRows(batches[i]!, packet, originals, !!input.currentText)
+          : { rows: await orderPoints(input.order, packet), inputs: [] };
       start = end;
       const state = canonicalize([
         population.digest,
@@ -503,13 +556,14 @@ async function capturePackets(
         input.release.head,
         population.generation,
         population.indexUuid,
+        ...(batches ? [batches[i], inputs] : []),
         anchors,
         outcomes,
         rating,
         rows.map(({ key, point }) => [key, point.figure]),
       ]);
       if (!state) unready();
-      packets.push({ rows, digest: createHash('sha256').update(state).digest('hex') });
+      packets.push({ rows, inputs, digest: createHash('sha256').update(state).digest('hex') });
     }
     return packets;
   }
@@ -519,6 +573,7 @@ async function capturePackets(
     async finalize() {
       const current = await capture();
       if (packets.some((packet, i) => current[i]!.digest !== packet.digest)) changed();
+      return current.map(({ inputs }) => inputs);
     },
   };
 }

@@ -4,18 +4,29 @@
 
 ## Shared Collection title pages
 
-A [title seek](../collection-title-page.ts) with 100 matches and one extra can read their
-[card facts together](cost-queries.md#current-book-cards-in-a-shared-title-order).
-[Selection](../collection-order.ts) still checks 100 then 1,
-both before and after projection. Each phase reads [public figures](../../rating/public-figure-http.ts)
-once for the selected IDs and [normalizes](../bounded-sort-keys.ts) the distinct labels together.
-It splits the result at the number of **passing** rows in the first packet before sorting
-and comparing each packet with its original witnesses.
+A ready [shared title order](../collection-search.ts) serves visitor name pages
+without text from the publication. First and Next need no engine requests. On
+the dense 100 + 1 page with identical names this saves four metadata requests
+and two analyses for a guest. It saves no SQL statements on that page. Keep the
+[worker's installation checks](../collection-title-projector.ts) and analysis in
+the cost of building and repairing the order.
 
-For 101 identical nonempty titles on First or Next this reduces four figure statements
-and four analyzer requests to two of each. Both phases still request 101 figure keys.
-Distinct labels can require multiple native batches. A failed predicate can move the extra
-onto the page. Retain both packets' negatives and reprove all witnesses, including the extra.
+[Selection](../collection-order.ts) still checks 100 then 1 before and after projection.
+Each phase can read [card facts together](cost-queries.md#current-book-cards-in-a-shared-title-order)
+and reads [public figures](../../rating/public-figure-http.ts) once for all passing IDs.
+A rejection can promote the extra onto the page. Preserve packet order, all negatives
+and the extra. For each of 101 authorized terminals, [verify](../collection-title-key.ts)
+the exact first-language label against the published bytes twice. This costs 202 input
+hashes over up to 1,654,784 original UTF-8 bytes plus framing and keys. The two ranges
+carry up to 3,264 extra binary proof bytes including the exclusive anchor.
+
+A [saved ready window](../collection-title-page.ts) retains only locators and digests.
+Compare both private captures before reauthorizing the exact placements and reading
+their keys in the [same final proof](../../library/cost-collection-reads.md#shared-collection-ranges).
+Verify both captures against these keys and check strict order across the packet boundary.
+The lookup costs s + 1 candidates and final disclosure at most s + 1 more, including
+the extra. At s = 100 the ceiling stays 202. Count the keyed statements, points, witnesses
+and bytes separately. New ranges and unfinished pages keep their independent final proof.
 
 For an ordinary anonymous title visit without text, the [route](../http/routes.ts) checks
 Search before validation. After validation it observes Advanced with the Global Context and
@@ -25,10 +36,13 @@ current Global authorization on the resource connection. This costs seven statem
 seven checkouts, including the initial Search check. An expired observation cannot be renewed
 in place. Unknown hooks and separately metered Access readers keep independent reads.
 
-At each end the [visitor](../collection-search.ts) with a title source reads the alias
-inventory and then the [physical UUID and current mapping fields](../indices.ts) together.
-Charge four metadata requests plus the analyzer requests, including their transport bytes.
-A changed generation or allocation invalidates the page. Count
+Each turn still checks the release, clean publication, change coverage and reader
+lifetime, including empty and progress turns. A pinned visit restarts on a changed
+publication. Text needs a matching live installation, current matcher and
+[normalization](../bounded-sort-keys.ts) of passing labels at both captures. An unpinned
+first page without the publication can use the ordinary live order. An anonymous
+no-text fallback with a title source still pays four metadata requests for the alias,
+allocation and mapping at both ends, plus analysis. Charge
 [all other visit work](../../../../../docs/search/filtered-list-cost.md#complete-collection-visits)
 separately.
 

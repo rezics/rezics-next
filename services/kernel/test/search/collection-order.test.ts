@@ -304,10 +304,19 @@ test('a shared title cursor resumes at the unconsumed support under the same vis
   expect(resumed.previous).toBe(watermark);
   expect(resumed.basis).toBe(initial.basis);
   expect(resumed.page).not.toBe(initial.page);
+  const rebuilt = identify(first, nonce, 'rebuilt');
+  expect(rebuilt.slot).toBe(initial.slot);
+  expect(rebuilt.basis).not.toBe(initial.basis);
+  expect(rebuilt.page).not.toBe(initial.page);
+  expect(() => titleCollectionIdentity(page, nonce, tag, 'title-order', 8)).toThrow();
   expect(() => identify(page, 'cd'.repeat(32))).toThrow();
   expect(() => identify(page, nonce, 'renamed')).toThrow();
   expect(() => visitorCollectionIdentity(page, nonce, tag, 'title-order', 7)).toThrow();
 });
+
+function locator(terminal: string) {
+  return { terminal, original: terminal, occurrence: terminal, keyDigest: 'f'.repeat(64) };
+}
 
 test('shared title presentation keeps a promoted match in its own packet and rechecks exclusions', async () => {
   const { input, population, subjects } = fixture();
@@ -318,15 +327,38 @@ test('shared title presentation keeps a promoted match in its own packet and rec
     observed.push([...ids]);
     return views(ids);
   };
+  delete input.currentText;
+  input.normalizeNames = async () => {
+    throw new Error('A published order without text must not contact the analyzer');
+  };
   // Both labels are Twins. A global sort would move a ahead of b and hide the inverted boundary.
   const cut = await captureTitlePackets(input, collectionPredicate(filter, release), {
     ...population,
-    batches: [[b, excluded], [a]],
+    indexUuid: null,
+    batches: [[locator(b), locator(excluded)], [locator(a)]],
   });
+  expect(cut.packets.flatMap((packet) => packet.inputs)).toEqual([
+    { terminal: b, label: 'Twins' },
+    { terminal: excluded, label: 'Excluded' },
+    { terminal: a, label: 'Twins' },
+  ]);
   expect(cut.packets.map(({ rows }) => rows.map(({ point }) => point.subject.id))).toEqual([[b], [a]]);
   subjects.get(excluded)!.securityRevision++;
   await expect(cut.finalize()).rejects.toMatchObject({ code: 'search_restart_required' });
   expect(observed).toEqual([[b, a], [b, a]]);
+});
+
+test('live title text retains both the analyzer output and exact lookahead input', async () => {
+  const { input, population, subjects } = fixture();
+  input.order = { kind: 'name' };
+  input.normalizeNames = async (names) => names.map(() => 'twins');
+  const cut = await captureTitlePackets(input, collectionPredicate(filter, release), {
+    ...population,
+    batches: [[locator(a)], [locator(b)]],
+  });
+  expect(cut.packets[1]!.inputs).toEqual([{ terminal: b, label: 'Twins', live: 'twins' }]);
+  subjects.get(b)!.labels[0]!.value = 'Ｔwins';
+  await expect(cut.finalize()).rejects.toMatchObject({ code: 'search_restart_required' });
 });
 
 test('sealed order preserves zero, missing names and equal scores across an exact page boundary', async () => {
