@@ -154,7 +154,7 @@ The complete table still requires a positive rectangular grid with an actual cel
 positions. This is an additive profile acceptance change; ordinary snapshots retain their meaning.
 
 At a collapsed caret or selection, block actions show their target and support turn-into, move, duplicate and
-delete by pointer and keyboard. A selection spanning blocks moves or duplicates its contiguous top-level range
+delete by pointer and keyboard. By default a selection spanning blocks moves or duplicates its contiguous top-level range
 as a unit. Moving preserves subtree IDs. Duplicating assigns new IDs and remaps references to definitions
 duplicated in the same operation. Deleting the last editable block leaves a valid empty paragraph. ID repair and movement remain in the editor's transaction
 pipeline rather than a later destructive normalization.
@@ -197,6 +197,27 @@ and keeps the selection inside the moved section or maps it through the interven
 changes. Narrow a selection that would be split. Reopen after a draft or selection
 change. One Undo restores the order. The note still needs saving. Collaborator visits
 and host-supplied inspection keep their existing tools.
+
+### Move one step in a notebook page
+
+Use **Move block up** or **Move block down** beside the block picker, or
+Alt+Shift+↑ and Alt+Shift+↓. Notebook pages opt in through `adjacentMoves`.
+Existing shortcut assignments and disabled bindings take precedence.
+At a caret or text selection the arrows move the touched top-level blocks,
+including an entire quote. Moving a heading alone leaves its body in place.
+Use **Arrange sections** to take the body too.
+
+Inside a list the same commands move complete sibling items, including
+nested lists and task state. Both ends must belong to the same innermost
+list. An edge, a mixed list range or a table cell text selection cannot
+move the enclosing container by accident. **Move whole blocks** keeps its
+top-level meaning. One Undo reverses one move.
+
+The editor compares the endpoint paths and collects the selected siblings
+from the mounted document. Moving one item needs its adjacent sibling and
+the two positions, regardless of list length. Native document updates and
+snapshot validation can still cost up to the admitted draft size. No
+notebook read or write runs on movement. See the [checklist comparison](research/product-visits/blockwrite.md).
 
 ### Move a passage within the draft
 

@@ -253,6 +253,10 @@ publication require independent grants. The exact private address is available i
 Leaving with unsaved changes or an unresolved command requires a decision. Staying keeps this visit's
 draft and any retry. A confirmed save cannot clear edits made after submission.
 
+Use the [adjacent move controls](../../../../docs/editor.md#move-one-step-in-a-notebook-page)
+to reorder a passage or checklist inside a draft. The [River survey story](../stories/content/knowledge/knowledge-private.stories.tsx)
+keeps the submitted page in memory across a return to notebook reading and a fresh editor visit.
+
 ### Preview and save a working draft
 
 Writers see the editable title, draft status, preview and save. Local preview uses the current draft, keeps the
