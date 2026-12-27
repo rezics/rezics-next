@@ -135,6 +135,13 @@ export const Human: Story = {
     await expect(context.canvasElement.querySelector('[data-slot="account-management-links"]')).toBeNull();
   },
 };
+export const AuthorSearch: Story = {
+  parameters: { admitted: ['profile_search', 'collections'] },
+  render: () => (
+    <PageStory visitor="Signed Out" path="/@mira" prepareFixture={() => installActivityReturnFixture('author')} />
+  ),
+};
+
 export const SignedIn: Story = {
   render: () => (
     <PageStory
