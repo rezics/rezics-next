@@ -1,0 +1,125 @@
+import { expect, test } from 'bun:test';
+import { GLOBAL_CONTEXT } from '../../src/semantic/definitions.ts';
+import { discoveryKey } from '../support/released-discovery.ts';
+import { publishBookOriginals } from './support/book-composition.ts';
+
+test('a late exact Book title wins one sealed 51-page order and old cursors cannot advance it', async () => {
+  const deadline = Date.now() + 600_000;
+  const { fixture, createSubject, waitForPublication } = await publishBookOriginals(deadline, 60_000, {
+    searchWorker: 'owned-child',
+    writeRateOverrides: JSON.stringify({ 'new-account': { write: { maximum: 6000, seconds: 60 } } }),
+  });
+  try {
+    await fixture.setup.openFeatures(['search']);
+    await fixture.grant('editor', ['moderation:hide'], GLOBAL_CONTEXT);
+    const search = fixture.search!;
+    const origin = await search.startDefaultSearchServer(() => {});
+    const ties: string[] = [];
+    for (let i = 0; i < 1000; i++) {
+      const book = await createSubject('schema:Book', 'Atlas 世界');
+      ties.push(book.id);
+    }
+    // Publish all lower-scoring titles before the final posting is even written.
+    await waitForPublication(ties, deadline);
+    await fixture.renewCredential('editor', 30_000);
+    const exact = await fixture.request(
+      'editor',
+      'POST',
+      '/v1/subjects',
+      { type: 'schema:Book', labels: { en: '世界' }, statements: {} },
+      discoveryKey(),
+    );
+    expect(exact.status).toBe(201);
+    const expected = [(exact.body.subject as { id: string }).id, ...ties.sort()];
+    await waitForPublication(expected, deadline);
+
+    async function read(cursor?: string) {
+      const response = await fetch(new URL('/v1/subjects:search', origin), {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          text: '世界',
+          filter: { type: { in: ['schema:Book'] } },
+          languages: ['en'],
+          descriptions: true,
+          limit: 20,
+          cursor,
+        }),
+      });
+      const body = (await response.json()) as { code?: string; next: string | null; subjects: { id: string }[] };
+      return { status: response.status, body };
+    }
+    async function first() {
+      const until = Date.now() + 180_000;
+      for (;;) {
+        const result = await read();
+        if (result.status === 200) return result;
+        expect(result.status).toBe(503);
+        expect(['index_not_ready', 'semantic_not_ready']).toContain(result.body.code);
+        if (Date.now() >= until) throw new Error('Subject literal preparation did not publish First');
+        await Bun.sleep(250);
+      }
+    }
+
+    let current = await first();
+    for (let offset = 0; offset < expected.length; offset += 20) {
+      expect(current.status).toBe(200);
+      expect(current.body.subjects.map(({ id }) => id)).toEqual(expected.slice(offset, offset + 20));
+      const cursor = current.body.next;
+      if (offset === 1000) {
+        expect(cursor).toBeNull();
+        break;
+      }
+      if (offset === 980) {
+        // Before EOF retires the observation, prove there was one build, one
+        // completed page per delivery, and no replacement on Next or replay.
+        const { rows } = await fixture.inspect(
+          `SELECT count(*)::int AS pages, max(p.ceiling) AS ceiling, max(p.charged) AS charged,
+                  max(p.rounds) AS rounds, min(p.tail_consumed) AS consumed
+           FROM search.public_filter_prepared b
+           JOIN search.public_filter_observation o ON (o.partition_no,o.registration,o.prepared_build,o.prepared_generation)
+             =(b.partition_no,b.registration,b.build,b.generation)
+           JOIN search.public_filter_coverage_page p ON (p.partition_no,p.observation)=(o.partition_no,o.observation)
+           JOIN search.public_filter_preparation_segment s ON (s.partition_no,s.registration,s.build,s.generation)
+             =(b.partition_no,b.registration,b.build,b.generation)
+           WHERE b.partition_no=0 AND b.literal_rank AND b.population_job IS NULL AND b.raw_exhausted
+             AND b.segment_state='complete' AND s.literal_subject=$1::uuid AND s.raw_ordinal>=100
+             AND b.raw_count=1001 AND b.output_count=1001 AND o.state='open' AND p.state='finished'
+           GROUP BY o.observation`,
+          [expected[0]],
+        );
+        expect(rows).toEqual([{ pages: 50, ceiling: 42, charged: 41, rounds: 1, consumed: 20 }]);
+      }
+      if (!cursor) throw new Error('The sealed order ended early');
+      current = await read(cursor);
+      if (offset === 0) {
+        // The replay must not consume or retire the successful second page.
+        expect(await read(cursor)).toMatchObject({ status: 409, body: { code: 'search_restart_required' } });
+      }
+    }
+
+    // Withdraw the first unused lookahead while it still belongs to the reader's sealed order.
+    const opening = await first();
+    expect(opening.body.subjects.map(({ id }) => id)).toEqual(expected.slice(0, 20));
+    if (!opening.body.next) throw new Error('Missing withdrawal cursor');
+    await fixture.renewCredential('editor', 30_000);
+    const hidden = await fixture.request(
+      'editor',
+      'POST',
+      `/v1/subjects/${expected[20]}:hide`,
+      { reason: 'Withdraw a retained title' },
+      discoveryKey(),
+    );
+    expect(hidden.status).toBe(200);
+    const next = await read(opening.body.next);
+    if (next.status === 200) expect(next.body.subjects.map(({ id }) => id)).toEqual(expected.slice(21, 41));
+    else
+      expect([
+        [409, 'search_restart_required'],
+        [503, 'index_not_ready'],
+        [503, 'semantic_not_ready'],
+      ]).toContainEqual([next.status, next.body.code]);
+  } finally {
+    await fixture.close();
+  }
+}, 1_080_000);
