@@ -49,7 +49,10 @@ No source document body is fetched while browsing backlinks. The mounted history
 test cover exact operands, bounded traversal, draft retention and retirement. The Kernel scenario covers cross-notebook
 citation and copy, independent historical selections, scoped continuation, unauthorized reads and source trash.
 
-Each reference result offers a repair link when the current owner can revise. The link carries a visit token.
+[View context and repair](../../../../docs/knowledge/references.md#check-and-repair-a-passage) reuse
+the editor’s private operations and departure protection. The shared dialog keeps one selected occurrence
+through a change of viewport. Dismissal after a source change rereads the supplying page. The separate
+repair link in source details carries a visit token when the current owner can revise.
 The exact source revision, digest, reference ID and backlink target stay in an in-memory handoff bound to the
 current session, exposure observation and locale. The repair view verifies the saved edge and compares its target
 with a newly inspected exact replacement. Paste a same-site document or citation link, or choose the

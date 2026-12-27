@@ -115,17 +115,21 @@ function notes() {
   return [new File([JSON.stringify({ version: memoPortableVersion, memos })], 'Sketchbook.json')];
 }
 
+function render() {
+  return (
+    <PageStory
+      visitor="Signed In"
+      accountId={knowledgeCreateAccount}
+      credentialMode="session"
+      path="/knowledge"
+      prepareFixture={prepare}
+    />
+  );
+}
+
 function review(choose: () => File[], total: number): Story {
   return {
-    render: () => (
-      <PageStory
-        visitor="Signed In"
-        accountId={knowledgeCreateAccount}
-        credentialMode="session"
-        path="/knowledge"
-        prepareFixture={prepare}
-      />
-    ),
+    render,
     play: async ({ canvas, canvasElement }) => {
       const screen = within(canvasElement.ownerDocument.body);
       await userEvent.click(await canvas.findByRole('button', { name: m.notes_transfer_title() }));
@@ -138,3 +142,67 @@ function review(choose: () => File[], total: number): Story {
 
 export const ReviewLocalFiles = review(files, 11);
 export const ReviewNotesJson = review(notes, 3);
+
+const opening = 'Watching the tide from the north pier. '.repeat(5);
+
+function crossing(second: boolean) {
+  const entries = [
+    'Rain at the crossing. #walk',
+    opening + (second ? 'Kingfisher.' : 'Heron.'),
+    'Rain at the crossing. #walk',
+    '',
+    ...(second ? ['Return by the footbridge. #walk'] : []),
+  ];
+  return entries.flatMap((text, index) => {
+    const uid = 'Pier' + (index + 1);
+    const time = `2024-04-11T09:1${index}:00Z`;
+    const metadata = {
+      uid,
+      creator: 'walker',
+      contentPath: 'memos/' + uid + '.md',
+      state: index === 1 ? 'ARCHIVED' : 'NORMAL',
+      visibility: 'PRIVATE',
+      createTime: time,
+      updateTime: time,
+      pinned: !index,
+      tags: text.includes('#walk') ? ['walk'] : [],
+    };
+    return [new File([JSON.stringify(metadata)], uid + '.json'), new File([text], uid + '.md')];
+  });
+}
+
+export const RepeatMemosImport: Story = {
+  render,
+  parameters: {
+    docs: {
+      description: {
+        story:
+          'Two synthetic Memos exports from the same day. After a lost response and exact retry, compare the second set. Check item 2 twice. The first detail read fails and the next reveals a different ending. Review the empty file and select the new capture.',
+      },
+    },
+  },
+  play: async ({ canvas, canvasElement }) => {
+    const screen = within(canvasElement.ownerDocument.body);
+    const press = async (name: string) => userEvent.click(await screen.findByRole('button', { name }));
+    const upload = async (second: boolean) => {
+      await userEvent.upload(
+        await screen.findByLabelText(m.notes_import_choose(), { selector: 'input' }),
+        crossing(second),
+      );
+      await screen.findByText(m.notes_import_totals({ total: second ? 5 : 4, saved: 0 }));
+    };
+    await userEvent.click(await canvas.findByRole('button', { name: m.notes_transfer_title() }));
+    await userEvent.click(await screen.findByText(m.notes_transfer_import()));
+    await upload(false);
+    await userEvent.click(await screen.findByText(m.notes_import_dates()));
+    await userEvent.click(await screen.findByText(m.notes_import_organization()));
+    await press(m.notes_import_select());
+    await press(m.notes_import_save({ count: 2 }));
+    await press(m.knowledge_private_retry_exact());
+    await press(m.notes_import_save({ count: 1 }));
+    await screen.findByText(m.notes_import_totals({ total: 4, saved: 2 }));
+    await press(m.notes_import_clear());
+    await upload(true);
+    await press(m.notes_import_compare());
+  },
+};

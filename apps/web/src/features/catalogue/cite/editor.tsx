@@ -8,8 +8,10 @@ import { coverSrc } from '../../../media/cover-src';
 import { m } from '../../../paraglide/messages.js';
 import type { Locale } from '../../../paraglide/runtime.js';
 import { entryFeedback, type EntryChoice, type EntryFeedback } from '../entry-lookup';
+import { AuthorFields } from './author-fields';
+import { prepareAuthors, type Author } from './authors';
 import type { Filter, Finder } from './find';
-import { formatCitation, line, validLocation } from './format';
+import { formatCitation, line, needsAuthors, validLocation } from './format';
 import { CitationPreview, LocationField } from './preview';
 import type { Row } from './project';
 import type { Source } from './source';
@@ -128,7 +130,10 @@ function Evidence({ source, locale }: { source: Source; locale: Locale }) {
       </div>
       {source.missing.length > 0 && (
         <p className="text-muted-foreground">
-          {m.cite_missing({ fields: new Intl.ListFormat(locale).format(source.missing) }, o)}
+          {m.cite_missing(
+            { fields: new Intl.ListFormat(locale).format(source.missing.map((field) => field.label)) },
+            o,
+          )}
         </p>
       )}
       {source.evidence.length > 0 && (
@@ -156,6 +161,8 @@ export type Draft = {
   location: string;
   locationSource: string;
   position: number | null;
+  authors: Author[];
+  fromCsl: boolean;
 };
 
 export function Editor({
@@ -164,6 +171,7 @@ export function Editor({
   draft,
   rows,
   change,
+  changeAuthors,
   save,
   replace,
   cancel,
@@ -174,7 +182,8 @@ export function Editor({
   draft: Draft;
   rows: Row[];
   change: (location: string) => void;
-  save: (source: Source, location: string) => void;
+  changeAuthors: (authors: Author[]) => void;
+  save: (source: Source, location: string, authors: Author[]) => void;
   replace: () => void;
   cancel: () => void;
   retry: () => void;
@@ -182,12 +191,18 @@ export function Editor({
   const o = { locale };
   const { source, location, position } = draft;
   const transferred = draft.locationSource !== draft.id && !!line(location);
-  const preview = source && !transferred && formatCitation(source, location, locale, origin);
+  const authors = prepareAuthors(draft.authors);
+  const changed =
+    JSON.stringify(draft.authors) !== JSON.stringify(rows.find((row) => row.id === draft.id)?.authors ?? []);
+  const conflict = !!source && !!draft.authors.length && !needsAuthors(source);
+  const incomplete = draft.authors.some((a) => ('literal' in a ? !line(a.literal) : !line(a.family) || !line(a.given)));
+  const preview =
+    source && !transferred && !conflict && authors && formatCitation(source, location, locale, origin, authors);
   const duplicate = rows.some(
     (row, index) => index !== position && row.id === draft.id && row.location === line(location),
   );
   const submit = () => {
-    if (source && preview && !duplicate) save(source, line(location));
+    if (source && preview && authors && !duplicate) save(source, line(location), authors);
   };
   const previous = position === null ? undefined : rows[position];
   return (
@@ -227,6 +242,16 @@ export function Editor({
         </div>
       )}
       <LocationField locale={locale} location={location} onChange={change} onEnter={submit} />
+      {conflict && source?.details && <bdi className="whitespace-pre-line text-sm">{source.details}</bdi>}
+      {source && (needsAuthors(source) || conflict) && (
+        <AuthorFields
+          locale={locale}
+          entries={draft.authors}
+          change={changeAuthors}
+          conflict={conflict}
+          oversized={!authors && !incomplete}
+        />
+      )}
       {source && transferred && (
         <div className="grid gap-2 text-sm">
           {source.details && <bdi className="whitespace-pre-line">{source.details}</bdi>}
@@ -238,7 +263,7 @@ export function Editor({
           )}
         </div>
       )}
-      {source && !transferred && !preview && validLocation(location) && (
+      {source && !transferred && !conflict && authors && !preview && validLocation(location) && (
         <p role="alert">{m.subject_citation_unavailable({}, o)}</p>
       )}
       {duplicate && (
@@ -264,9 +289,17 @@ export function Editor({
           }
         />
       )}
-      <Button type="button" className="ui-control-sm w-fit" variant="link" onClick={replace}>
-        {m.geo_annotations_change({}, o)}
-      </Button>
+      {changed ? (
+        (authors || incomplete) && (
+          <p className="text-sm text-muted-foreground">
+            {incomplete ? m.cite_author_required({}, o) : m.cite_author_switch({}, o)}
+          </p>
+        )
+      ) : (
+        <Button type="button" className="ui-control-sm w-fit" variant="link" onClick={replace}>
+          {m.geo_annotations_change({}, o)}
+        </Button>
+      )}
     </section>
   );
 }
