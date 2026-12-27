@@ -78,9 +78,9 @@ export const HoldAndRetry: Story = {
     await fireEvent.click(follow, { detail: 1 });
     await expect(lostReply).not.toHaveBeenCalled();
     await userEvent.click(options.getByText(m.library_visibility_public()));
-    const name = `${m.library_follow()} · ${m.library_visibility_public()}`;
+    const name = m.library_follow_publicly();
     await userEvent.click(options.getByRole('button', { name }));
-    await canvas.findByRole('alert');
+    await expect(await canvas.findByRole('alert')).toHaveTextContent(m.library_follow_unconfirmed({ action: name }));
     await expect(lostReply.mock.calls[0]![0].audience).toBe('public');
     const retry = await canvas.findByRole('button', { name });
     await expect(canvas.queryByRole('button', { name: m.library_follow_visibility() })).toBeNull();

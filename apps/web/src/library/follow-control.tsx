@@ -1,4 +1,4 @@
-import { FollowAction } from './follow-action';
+import { FollowAction, followCommand } from './follow-action';
 import type { RecordAudience } from './record-audience';
 import { Menu, type MenuEntry } from '@rezics/ui/menu';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
@@ -368,7 +368,10 @@ function FollowControlState({
       : failure === 'forbidden' || failure === 'unauthorized' || failure === 'closed'
         ? m.library_follow_forbidden({}, options)
         : unconfirmed
-          ? m.library_follow_unconfirmed({ action: label }, options)
+          ? m.library_follow_unconfirmed(
+              { action: intent.current?.audience ? followCommand(intent.current.audience, locale) : label },
+              options,
+            )
           : failure
             ? m.error_message({}, options)
             : '';

@@ -18,6 +18,23 @@ export function audienceLabel(value: RecordAudience, options?: { locale: Locale 
   return value === 'public' ? m.library_visibility_public({}, options) : m.library_visibility_private({}, options);
 }
 
+export function followAudienceHelp(locale: Locale, collections: boolean | null = null) {
+  const options = { locale };
+  const settings = {
+    collections: m.settings_public_collections({}, options),
+    activity: m.settings_public_activity_heading({}, options),
+  };
+  return {
+    private: m.library_follow_private_help({}, options),
+    public:
+      collections === null
+        ? m.library_follow_public_help(settings, options)
+        : collections
+          ? m.library_follow_profile_enabled(settings, options)
+          : m.library_follow_hidden(settings, options),
+  };
+}
+
 export function RecordAudienceField({
   value,
   onChange,

@@ -23,6 +23,20 @@ export type MixedDiscoveryRequest = DiscoveryRequest & {
   kindCountLeaf?: number;
 };
 
+/** Presentation priority only. Never turn a submitted bound into a displayed quantity. */
+export function bookRangeProperties({ descriptions, properties: requested, filter }: MixedDiscoveryRequest) {
+  if (!descriptions || requested !== undefined) return;
+  const properties = new Set<string>();
+  function visit(node: DiscoveryFilterDocument) {
+    if ('and' in node) node.and.forEach(visit);
+    else if ('or' in node) node.or.forEach(visit);
+    else if ('not' in node) visit(node.not);
+    else if ('statement' in node && 'range' in node.statement) properties.add(node.statement.property);
+  }
+  if (filter !== undefined) visit(parseDiscoveryFilter(filter));
+  return [...properties];
+}
+
 /** The independent view covers only the positive Book filter defined by Semantic Source. */
 export function isBookViewRequest(request: MixedDiscoveryRequest): boolean {
   if (

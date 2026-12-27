@@ -14,15 +14,26 @@ produce null. A visible subject with complete evidence and no selected represent
 the existing deadline classification remains `deadline_exceeded` at HTTP boundaries.
 
 The active immutable release is resolved once, with its current activation rechecked before return.
-Only the actual terminal Type's effective `listPresentation.keyFacts` is used: at most four properties,
-three distinct actual values per property, and no vertical fallback for old releases without hints.
+Generic reads use the actual terminal Type's effective `listPresentation.keyFacts`, at most four
+properties and three distinct actual values per property. Releases without hints have no fallback.
+
+Search cards with descriptions and no requested property list can opt into `bookCounts`.
+For an original Book or Edition, read the same holder's released single-value character, word
+and chapter counts in the existing slot batch, including its closing proof. Each count needs
+one disclosed, non-deprecated, exact nonnegative integer with unit `1` and no withheld candidate.
+Keep the four-property limit. Reserve room for authors, date and the Edition's Work first,
+then active count ranges, other counts and finally page count when applicable. The filter
+supplies only property priority. Never display a bound or a related record's amount.
+Prepared cards bind their count profile to the private publication. A mismatch uses the
+ordinary current reader.
+
 Global Detail display uses the same addressed batches. For each expanded slot it also reads the latest rejected candidates up to the remaining display limit, excludes selected IDs after the limit, and applies the current visibility witness to the selected and rejected facts together.
 
 `effectiveGlobalSlotFactsBatch` reads up to 256 addressed slots on each existing snapshot.
 It folds compact history in log order, reads expanded candidates in adoption order, and checks
 candidate disclosure in batches of up to 256 under the public statement audience.
 The existing Search statement and Fact formatters supply item, time, quantity
-and patterned-code values. Unsafe integer or lossy decimal amounts are omitted, without rounding.
+and patterned-code values. Quantity facts keep exact decimal text, without rounding.
 Items independently resolve and authorize both original and terminal; unavailable items supply no
 ID or label and are not replaced by later values. Only actual current label facts are filled.
 

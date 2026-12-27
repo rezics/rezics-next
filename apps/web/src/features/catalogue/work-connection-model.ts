@@ -6,6 +6,7 @@ export type WorkOccurrence = {
   id: string;
   holder: string;
   title: string;
+  type?: string;
   language?: string;
   statement: Stmt;
   related: Record<string, unknown>;
@@ -56,6 +57,7 @@ export function workOccurrences(id: string, current: ConnectionSection): WorkOcc
     result.push({
       id: target,
       holder: inbound ? target : id,
+      ...(typeof summary.type === 'string' && { type: summary.type }),
       statement: stmt as unknown as Stmt,
       title: typeof label === 'string' ? label : '',
       ...(typeof language === 'string' ? { language } : {}),

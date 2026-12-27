@@ -94,7 +94,8 @@ import {
 } from './shared';
 import { DocumentValue } from './document-value';
 import { LanguageTag, SPOILER_PROPERTY, SpoilerBlur, type ValueLabels } from './values';
-import type { PublicationOverlayReading } from './subject-metadata';
+import { publicPublicationStatements, type PublicationOverlayReading } from './subject-metadata';
+import { BookLength, bookLengthLabels } from '../../subject/book-length';
 
 type CoreMessages = {
   unknown: string;
@@ -630,6 +631,17 @@ function subjectHeader(
     />
   );
   if (literary && options.bookLead) {
+    const lengths = bookLengthLabels(subject.type, options.locale, (property) => {
+      const candidates = (subject.statements[property] ?? []).filter((entry) => entry.rank !== 'deprecated');
+      if (candidates.length !== 1) return;
+      const [statement] = publicPublicationStatements(subject, property, options.reader, options.locale);
+      if (
+        statement?.property.id === property &&
+        statement.property.data_type === 'quantity' &&
+        statement.value.type === 'value'
+      )
+        return statement.value.content;
+    });
     return (
       <SubjectDetailLead
         family="book"
@@ -667,6 +679,7 @@ function subjectHeader(
             {creators.length > 0 && (
               <CreatorByline creators={creators} locale={options.locale} creditsHref={options.bookLead.creditsHref} />
             )}
+            <BookLength lengths={lengths} />
             {options.bookLead.edition && publication}
             {options.bookLead.parentWork}
             <WorkRatingHeadline
@@ -1021,7 +1034,6 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
   const dates: Record<string, ReactNode> = {};
   const bookForms: string[] = [];
   const editionFacts: string[] = [];
-  let words: string | undefined;
 
   const presentable = (statement: Stmt): ReactNode => {
     const { value, property } = statement;
@@ -1154,17 +1166,6 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
           }
         }
         if (options.bookLead && statement.rank !== 'deprecated') {
-          if (
-            property === 'schema:wordCount' &&
-            chosen.length === 1 &&
-            isRecord(content) &&
-            content.unit === '1' &&
-            typeof content.amount === 'string' &&
-            /^\+?\d+$/.test(content.amount) &&
-            !('lowerBound' in content || 'upperBound' in content)
-          ) {
-            words = new Intl.NumberFormat(options.locale).format(BigInt(content.amount));
-          }
           if (options.bookLead.edition && typeof content === 'string') {
             const datatype = statement.property.data_type;
             if (property === 'schema:inLanguage' && datatype === 'string') {
@@ -1367,7 +1368,6 @@ function prepareSubject(read: SubjectRead, options: Options, shown: Set<string>)
       options,
       options.bookLead && (
         <BookPublication
-          words={words}
           forms={options.bookLead.edition ? editionFacts : bookForms}
           published={dates['schema:datePublished']}
           edition={options.bookLead.edition}

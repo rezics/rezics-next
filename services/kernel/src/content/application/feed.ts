@@ -479,7 +479,7 @@ export function createFeedApplication(
           asOf: personal ? position.boundary : (discoveryAsOf ?? position.boundary),
           ...(reactionsAsOf === undefined ? {} : { reactionsAsOf }),
           ...(!query.cursor &&
-            personal && {
+            (personal || (sources.discovery === 'ready' && discoveryReplay)) && {
               replay: await ports.cursor.encode(
                 actor,
                 bindingQuery,
