@@ -9,7 +9,7 @@ import { fakeAdmitted } from '../fake-admissions';
 import type { FakeRoute } from '../fake-modules';
 import { exampleDiscussionHit } from './discussion-selection';
 import { storyAccountId } from './identities';
-import { linkedModel, translationConcept } from './realm-discovery';
+import { japaneseEdition, linkedModel, translationConcept } from './realm-discovery';
 import {
   clubAccessDenied,
   interfaceRealmDiscussionThreads,
@@ -27,13 +27,14 @@ export const readingSection = key(2);
 export const bugsSection = key(13);
 export const comparingEditions = key(3);
 export const featured = key(6);
+export const verifiedModel = key(10);
 const other = key(4);
 const assigned = [
   [comparingEditions],
   [other, featured],
   [other],
   [readingSection],
-  [comparingEditions, featured, key(8), key(10)],
+  [comparingEditions, featured, key(8), verifiedModel],
 ];
 
 export function managedDiscussionFixture(realmId: string): DiscussionClassificationsPage {
@@ -103,10 +104,13 @@ export function managedDiscussionFixture(realmId: string): DiscussionClassificat
         source: 'approval',
         required: false,
         maximum: 1,
-        options: [{ id: key(10), subjectId: id, managerOnly: true }],
+        options: [{ id: verifiedModel, subjectId: id, managerOnly: true }],
       },
     ],
     subjects: [
+      ...(active?.scenario === 'edition'
+        ? [{ id: japaneseEdition.id, type: japaneseEdition.type, name: japaneseEdition.labels.en }]
+        : []),
       { id, type, name },
       { id: translationConcept.id, type: translationConcept.type, name: translationConcept.name },
     ],
@@ -119,6 +123,7 @@ export function managedDiscussionFixture(realmId: string): DiscussionClassificat
 type Scenario =
   | 'current'
   | 'bugs'
+  | 'edition'
   | 'lost'
   | 'conflict'
   | 'sparse'
@@ -141,7 +146,8 @@ type Visit = {
 let active: Visit | undefined;
 export function prepareManagedDiscussions(scenario: Scenario) {
   const visit: Visit = { scenario, changed: new Map() };
-  if (scenario === 'bugs') visit.bugs = prepareBugReports(linkedModel.id);
+  if (scenario === 'bugs' || scenario === 'edition')
+    visit.bugs = prepareBugReports(scenario === 'edition' ? japaneseEdition.id : linkedModel.id);
   active = visit;
   return () => {
     visit.bugs?.release();
@@ -224,7 +230,7 @@ function discussionPage(params: URLSearchParams, signedIn = false) {
               : active?.scenario === 'delegate' || active?.scenario === 'losing-delegation'
                 ? 'delegate'
                 : null,
-          approvable: references.includes(linkedModel.id) ? [key(10)] : [],
+          approvable: references.includes(linkedModel.id) ? [verifiedModel] : [],
         };
       continue;
     }

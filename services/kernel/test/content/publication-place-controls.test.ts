@@ -11,7 +11,7 @@ import { readBatch, type CloudEvent } from '../../src/events/log.ts';
 import { partitionOf, routeOf } from '../../src/route/route.ts';
 import { GLOBAL_CONTEXT } from '../../src/semantic/contract/global-context.ts';
 import { realmBoardWorld } from './realm-board-create-support.ts';
-import { seedGovernanceAuthority } from './support/disclosure-fixtures.ts';
+import { seedGovernanceAuthority, seedResourceDenial } from './support/disclosure-fixtures.ts';
 
 async function recordedEvents(world: Awaited<ReturnType<typeof realmBoardWorld>>, subject: string, ...types: string[]) {
   const found = new Map<string, CloudEvent>();
@@ -513,6 +513,13 @@ test('a private saved intersection enrolls separately and all overlapping views 
       valid: '(,)',
     });
     await w.checked('POST', '/v1/grants', grant(w.owner.accountId));
+    const edition = await w.subject('bf:Instance');
+    await w.checked(
+      'PUT',
+      '/v1/publication-places/' + realmId + '/answer-policy',
+      { expectedRevision: 0, mode: 'questions' },
+      204,
+    );
     const field = { source: 'assignment', required: false, maximum: 1 };
     const option = (label: string) => ({ id: crypto.randomUUID(), label, managerOnly: false });
     const bugs = option('Bugs');
@@ -534,7 +541,7 @@ test('a private saved intersection enrolls separately and all overlapping views 
             id: crypto.randomUUID(),
             name: 'Verified',
             source: 'approval',
-            options: [{ id: crypto.randomUUID(), subjectId: w.conceptId, managerOnly: true }],
+            options: [{ id: crypto.randomUUID(), subjectId: edition, managerOnly: true }],
           },
         ],
       },
@@ -563,7 +570,7 @@ test('a private saved intersection enrolls separately and all overlapping views 
     const receipt = await put(save, 200, key);
     expect(await put(save, 200, key)).toEqual(receipt);
     const { viewId } = receipt;
-    const quiet = { viewId, revision: 1, name: save.name, selection, realmId, subscribed: false, supportsAlerts: true };
+    const quiet = { viewId, revision: 1, name: save.name, selection, realmId, subscribed: false };
     expect(await list()).toEqual([quiet]);
     await w.checked('GET', path, undefined, 404);
     await w.checked('PUT', path, { action: 'remove', viewId, expectedRevision: 1 }, 404);
@@ -588,6 +595,7 @@ test('a private saved intersection enrolls separately and all overlapping views 
       const [event] = await recordedEvents(w, post.id, 'com.rezics.content.post.published.v1');
       return {
         post,
+        threadId: thread.id as string,
         async deliver() {
           await effect.run(event!);
           return (
@@ -599,12 +607,149 @@ test('a private saved intersection enrolls separately and all overlapping views 
         },
       };
     }
-    const approval = await put({ ...save, name: 'Confirmed reports', selection: { filters: verified.options[0].id } });
-    await put({ action: 'subscribe', viewId: approval.viewId, expectedRevision: 1 }, 400);
-    expect(await list()).toContainEqual(
-      expect.objectContaining({ viewId: approval.viewId, supportsAlerts: false, subscribed: false }),
+
+    async function subscribe(name: string, selection: Record<string, string>) {
+      const { viewId } = await put({ ...save, name, selection });
+      await put({ action: 'subscribe', viewId, expectedRevision: 1 });
+      return () => put({ action: 'remove', viewId, expectedRevision: 2 });
+    }
+    const editionQuestions = { subjectId: edition, questionsOnly: 'yes' };
+    const ask = () =>
+      publish({ filed: [], subject: edition, question: true, title: 'Is this edition missing a page?' });
+    type Question = Awaited<ReturnType<typeof ask>>;
+    async function reply({ threadId }: Question) {
+      const { post } = await w.checked('POST', '/v1/threads/' + threadId + '/posts', {
+        visibility: 'published',
+        licence: 'MIT',
+        body: fromPlainText('Check the appendix.'),
+      });
+      return { postId: post.id as string, revisionId: post.revisionId as string };
+    }
+    async function hiddenReply(question: Question) {
+      const { postId } = await reply(question);
+      await seedResourceDenial(w.db.admin, routeOf(postId)!, postId, reader.accountId, ['post:read']);
+    }
+    const accept = ({ threadId }: Question, answer: Awaited<ReturnType<typeof reply>>) =>
+      w.checked('PUT', '/v1/threads/' + threadId + '/accepted-answer', { expectedSelectionId: null, answer }, 204);
+    const approved = verified.options[0].id as string;
+    async function approve({ threadId, post }: Question) {
+      await w.checked(
+        'PUT',
+        directory + '/' + threadId,
+        { policyRevision, revision: 0, openingRevisionId: post.revisionId, filingAs: 'manager', choices: [approved] },
+        200,
+      );
+    }
+    const accepted = 'com.rezics.content.thread.accepted-answer.changed.v1';
+    const classified = 'com.rezics.content.thread.classified.v1';
+    const published = 'com.rezics.content.post.published.v1';
+    async function destinations({ threadId }: Question, type: string, subject = threadId) {
+      const [event] = await recordedEvents(w, subject, type);
+      expect(effect.types).toContain(type);
+      await effect.run(event!);
+      const { items } = await w.checked(
+        'GET',
+        '/v1/accounts/' + reader.accountId + '/notifications?kind=discussion_view',
+        undefined,
+        200,
+        viewer,
+      );
+      return items.flatMap((item: { threadId: string; postId: string }) =>
+        item.threadId === threadId ? [item.postId] : [],
+      );
+    }
+
+    // Recheck absence at dispatch for this reader, even when a reply arrived before the opening event ran.
+    const stopWaiting = await subscribe('First replies needed', { ...editionQuestions, replyStatus: 'no-replies' });
+    expect(await (await ask()).deliver()).toEqual([{ kind: 'discussion_view' }]);
+    expect(await (await publish({ question: true, subject: await w.subject('bf:Instance') })).deliver()).toEqual([]);
+    expect(await (await publish({ subject: edition })).deliver()).toEqual([]);
+    const replied = await ask();
+    await reply(replied);
+    expect(await replied.deliver()).toEqual([]);
+    const privateReply = await ask();
+    await hiddenReply(privateReply);
+    expect(await privateReply.deliver()).toEqual([{ kind: 'discussion_view' }]);
+    await stopWaiting();
+
+    const stopOpen = await subscribe('Still open', { ...editionQuestions, answerStatus: 'no-accepted-answer' });
+    expect(await (await ask()).deliver()).toEqual([{ kind: 'discussion_view' }]);
+    const open = await ask();
+    await reply(open);
+    expect(await open.deliver()).toEqual([{ kind: 'discussion_view' }]);
+    const resolved = await ask();
+    await accept(resolved, await reply(resolved));
+    expect(await resolved.deliver()).toEqual([]);
+    await stopOpen();
+
+    // Matching after enrollment is insufficient when the opening itself predates enrollment.
+    const old = await ask();
+    expect(await old.deliver()).toEqual([]);
+    const stopApproved = await subscribe('Confirmed editions', { filters: approved });
+    const stopAnswered = await subscribe('Resolved questions', { ...editionQuestions, answerStatus: 'accepted' });
+    const stopReplied = await subscribe('Awaiting selection', { ...editionQuestions, replyStatus: 'unaccepted' });
+    await approve(old);
+    expect(await destinations(old, classified)).toEqual([]);
+
+    // Approval, a reply or acceptance can qualify a question later. Each alert opens the same first Post.
+    const verifiedQuestion = await ask();
+    expect(await verifiedQuestion.deliver()).toEqual([]);
+    await approve(verifiedQuestion);
+    expect(await destinations(verifiedQuestion, classified)).toEqual([verifiedQuestion.post.id]);
+    const waiting = await ask();
+    expect(await waiting.deliver()).toEqual([]);
+    const candidate = await reply(waiting);
+    expect(await destinations(waiting, published, candidate.postId)).toEqual([waiting.post.id]);
+    await accept(waiting, candidate);
+    expect(await destinations(waiting, accepted)).toEqual([waiting.post.id]);
+    const answered = await ask();
+    expect(await answered.deliver()).toEqual([]);
+    const selected = await reply(answered);
+    await accept(answered, selected);
+    expect(await destinations(answered, published, selected.postId)).toEqual([]);
+    expect(await destinations(answered, accepted)).toEqual([answered.post.id]);
+
+    // A refusal under the account preference covers the opening even if another view matches later.
+    const setAlerts = (expectedVersion: number, enabled: boolean) =>
+      w.checked(
+        'PATCH',
+        '/v1/accounts/' + reader.accountId + '/preferences',
+        { expectedVersion, notifications: { discussion_view: enabled } },
+        200,
+        viewer,
+      );
+    const suppressed = await ask();
+    expect(await suppressed.deliver()).toEqual([]);
+    const pendingReply = await reply(suppressed);
+    const off = await setAlerts(0, false);
+    expect(await destinations(suppressed, published, pendingReply.postId)).toEqual([]);
+    await setAlerts(off.version, true);
+    await accept(suppressed, pendingReply);
+    expect(await destinations(suppressed, accepted)).toEqual([]);
+    await stopApproved();
+    await stopAnswered();
+    await stopReplied();
+
+    // The reply alone cannot satisfy an approval intersection. Eight newer, hidden replies fill the first window.
+    const stopCombined = await subscribe('Verified with replies', {
+      ...editionQuestions,
+      filters: approved,
+      replyStatus: 'unaccepted',
+    });
+    const combined = await ask();
+    expect(await combined.deliver()).toEqual([]);
+    const visible = await reply(combined);
+    expect(await destinations(combined, published, visible.postId)).toEqual([]);
+    for (let index = 0; index < 8; index++) await hiddenReply(combined);
+    await approve(combined);
+    expect(await destinations(combined, classified)).toEqual([combined.post.id]);
+    const continued = await w.db.admin.query(
+      `SELECT views_done, view_resume_id FROM content.publication_watch_notice_work
+       WHERE route=$1 AND post_id=$2 AND view_step > 1`,
+      [routeOf(combined.post.id), combined.post.id],
     );
-    await put({ action: 'remove', viewId: approval.viewId, expectedRevision: 1 });
+    expect(continued.rows).toEqual([{ views_done: true, view_resume_id: null }]);
+    await stopCombined();
 
     // An Editor report qualifies through its parent only if it is a question without a Topic.
     const search = await put({

@@ -319,7 +319,12 @@ export function NotificationsCard({
                 const confirmed = state.known.notifications[kind];
                 const hasDraft = state.intent?.[kind] !== undefined || checked !== confirmed;
                 const readOnly = state.currentAdvice && !canEdit ? `${ids}-read-only` : undefined;
-                const help = kind === 'answer_change' ? m.settings_notification_answer_change_help() : undefined;
+                const help =
+                  kind === 'answer_change'
+                    ? m.settings_notification_answer_change_help()
+                    : kind === 'discussion_view'
+                      ? m.rcv_match()
+                      : undefined;
                 const description =
                   [help && `${id}-help`, linked && `${id}-values`, readOnly, linked && `${id}-back`, waitDescription]
                     .filter(Boolean)

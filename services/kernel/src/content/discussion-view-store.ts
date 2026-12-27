@@ -26,7 +26,6 @@ export async function storedViews(client: AccessClient, owner: { route: number; 
     selection: storedSelection(row.selection),
     revision: row.revision,
     subscribed: row.subscribed,
-    supportsAlerts: row.supports_alerts,
   }));
 }
 

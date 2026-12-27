@@ -17,19 +17,6 @@ const path = /^\/v1\/accounts\/([^/]+)\/discussion-views$/;
 const denied = { status: 403, code: 'forbidden' };
 const conflict = { status: 409, code: 'conflict' };
 
-function alertable(selection: DiscussionView['selection']) {
-  const { fields } = managedDiscussionFixture(interfaceRealmId);
-  const direct = fields.filter((field) => field.source === 'assignment');
-  return (
-    !selection.answerStatus &&
-    !('replyStatus' in selection) &&
-    (!selection.emptyFieldId || direct.some((field) => field.id === selection.emptyFieldId)) &&
-    (selection.filters?.split(',') ?? []).every((id) =>
-      direct.some((field) => field.options.some((item) => item.id === id)),
-    )
-  );
-}
-
 export function prepareDiscussionViews(accountId: string, scenario: 'current' | 'lost' | 'full' | 'empty' = 'current') {
   const view = (name: string, selection: DiscussionView['selection'], subscribed = false): DiscussionView => ({
     name,
@@ -38,7 +25,6 @@ export function prepareDiscussionViews(accountId: string, scenario: 'current' | 
     selection,
     revision: 1,
     subscribed,
-    supportsAlerts: alertable(selection),
   });
   const rows = [
     view('Featured translations', { filters: featured, subjectId: linkedModel.id }, true),
@@ -109,14 +95,12 @@ export const routes: FakeRoute[] = [
           fixture.views.some((row) => row !== previous && row.name === name)
         )
           return conflict;
-        const supportsAlerts = alertable(selection);
-        const next = { viewId, revision, name, realmId, selection, subscribed: false, supportsAlerts };
+        const next = { viewId, revision, name, realmId, selection, subscribed: false };
         if (previous) Object.assign(previous, next);
         else fixture.views.push(next);
       } else if (!previous) return denied;
       else if (input.action === 'remove') fixture.views.splice(fixture.views.indexOf(previous), 1);
       else {
-        if (input.action === 'subscribe' && !previous.supportsAlerts) return denied;
         previous.revision = revision;
         previous.subscribed = input.action === 'subscribe';
       }

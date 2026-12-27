@@ -5,8 +5,9 @@ WITH changed AS (
     AND revision = :expected::integer
   RETURNING route, account_id, view_id, board_id, enrolled_at, revision
 ), added AS (
-  INSERT INTO content.discussion_view_alert (route, account_id, view_id, board_id, anchor_id, enrolled_at)
-  SELECT route, account_id, view_id, board_id, anchor_id, enrolled_at
+  INSERT INTO content.discussion_view_alert (route, account_id, view_id, board_id, signal, anchor_id, enrolled_at)
+  SELECT route, account_id, view_id, board_id, signal, anchor_id, enrolled_at
   FROM changed CROSS JOIN unnest(:anchors::uuid[]) input(anchor_id)
+    CROSS JOIN unnest(:signals::text[]) triggers(signal)
 )
 SELECT revision FROM changed LIMIT 1;

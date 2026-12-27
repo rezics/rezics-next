@@ -51,28 +51,45 @@ preference. The [dialog](../../../../apps/web/src/community/realm-community/disc
 links to that switch and never changes it. If the switch is off, the subscription remains
 active and the finalizer records a refusal. Turning the switch on cannot replay a refusal.
 
-For example, select **Bugs**, include child sections, require **Translation** and an opening reference
-to a model, and ask for questions that mention “freeze” in the title or opening. Choose
-all or any assignment choices. The Subject, question, empty assignment field and text
-conditions always intersect with that choice test. Order only affects the visit.
+For an edition, select its explicit opening Subject, **Questions only** and **No visible
+replies**. A reader who is waiting for an answer can instead select **No visible accepted
+answer**. The latter includes questions with visible discussion and no visible decision.
+The reader can add **Bugs**, include child sections, require **Translation**, and search
+for “freeze” in the title or opening. All or any applies only to the selected options.
+The other conditions always intersect with them. Order only affects the visit.
 
-A reply, accepted answer or approval depends on later decisions and the visitor.
-A selection with any of those conditions remains available for reading with a reason
-beside it. Reject attempts to subscribe to it. Never drop a condition to send an alert.
+Every valid selection can be subscribed to. A subscription must predate the Thread's
+first publication, including release from draft. Later matches use the same cutoff and
+the [180-day notice horizon](notifications-contract.md#delivery-limits) measured from that
+opening. Subscribing, editing, restoring and importing do not backfill older Threads.
 
-The [publication effect](board-watch-notices.ts) validates the exact outbox identity and
-first published revision. The same rule applies to a draft's first publication. A reply,
-later edit, refiling or restore cannot start delivery.
+The [effect](board-watch-notices.ts) binds the payload, subject, event identity, time
+and source position to the original outbox record. It seeks only subscriptions to
+[events that can complete a selection](discussion-view-selection.ts).
+
+| Event | What can complete a match |
+| --- | --- |
+| Opening publication | The new question, assignment, opening text, reference, empty field or absence of a visible reply or accepted answer. |
+| Reply publication | The actual published reply and its current head must be readable to the recipient. An unrelated visible reply cannot stand in for it. A visible accepted answer excludes the “with replies, no accepted answer” selection. |
+| Accepted answer | The exact live selection, readable reply and selected revision under the current place policy. An answer clear or a replaced decision cannot supply this evidence. |
+| Approved reference | A newly approved option needed by the filter, backed by the current opening and an original reference. An [uninterrupted approval](classification-update.sql) survives unrelated filing changes. Removal or editing the opening invalidates it. |
+
+An approval can come before or after a reply or answer. Check all conditions on either
+relevant event. Recheck absence even when a reply was published before the opening
+event was processed. With answers off, readers can still distinguish no visible replies
+from visible replies. A view needing acceptance waits for a usable policy and a new
+matching event. Losing access or clearing an answer does not itself trigger an alert.
 
 - Keep [surviving direct choices](classification-update.sql) and require the same path
   through [original parent IDs](classification-publication.ts) and today's readable
-  choices for a child match. Moving a child into Bugs cannot deliver an old publication.
+  choices for a child match. Keep approval paths from the approving decision.
+  Moving a child into Bugs cannot deliver an old publication.
   An empty field must be absent both then and now. A removed choice cannot prove
   original absence.
 - An explicit Subject must appear in both the original and current opening references.
   A title or a reply mentioning the model cannot replace that reference.
 - Match the [directory's text](classification-source.sql) against both the publication
-  and current disclosure. Use the bounded headline and the spoiler-free opening text.
+  and current disclosure. Use the full bounded title and the spoiler-free opening text.
   A changed title no longer proves an original title hit. Preserve only an unchanged
   bit for that purpose. A search term added on edit cannot trigger an alert. The
   [source read](board-watch-source.sql) receives eligible terms as bound parameters
@@ -81,10 +98,12 @@ later edit, refiling or restore cannot start delivery.
 [Delivery](discussion-view-notices.ts) groups overlapping views by account before the first
 decision. Confirm the private directory grant, policy, current path and Subject eligibility,
 Realm and Post access for the actual recipient. Recheck the source and prove at least one
-unchanged matching enrollment inside the recipient transaction. A reader cannot notify
-themselves. The [optional notice finalizer](notifications-contract.md) applies preferences,
+unchanged matching enrollment inside the recipient transaction. Skip the opening author
+and the event actor. A pending view consumes no decision. All matching views and events
+share the opening Post as the finalization key and destination.
+The [optional notice finalizer](notifications-contract.md) applies preferences,
 mute, account status, duplicate suppression and replay protection. The Inbox rechecks the
-destination. No notice contains the search, view name or field labels.
+destination. No notice contains the search, view name, field labels, reply or approver.
 
 ## Cost and continuation
 
@@ -94,23 +113,31 @@ would also touch every unrelated reader. Instead a subscription indexes one nece
 original Subject, one required choice, each direct alternative when needed, or the Board
 for a selection without a positive choice or Subject. A save writes no subscription.
 
-- At most 20 account slots, 4 KiB of selection JSON per slot and 32 alert keys per view.
-  Changing a view reads one bounded owner range and at most eight fields with 64 options,
-  plus one explicit Subject. Status selections also use one bounded current listing read.
-  Erasure deletes at most 20 views and cascades to at most 640 dependent keys.
+- Each of 20 account slots holds up to 4 KiB of selection JSON. Each selection uses
+  at most 32 keys for each of two relevant events. Changing a view reads one bounded
+  owner range and at most eight fields with 64 options, plus one explicit Subject.
+  Erasure deletes at most 20 views and cascades to at most 1,280 dependent keys.
 - [Each page](discussion-view-recipients.sql) seeks up to eight entries from each of at most
-  193 indexed ranges (Board, 64 original choices and ancestors, 128 original Subject IDs).
-  Group and sort at most 1,544 raw keys. Advance by the last examined database timestamp and view ID,
-  including a page of refusals. Each of at most eight accounts contributes a maximum of 20
-  enrolled selections, 84 distinct Subject checks and one recipient decision. Release the
-  range checkout before Access. Only text subscriptions require searching up to 20
-  distinct terms against the two bounded revision texts per eligible reader. No document
-  bytes leave the database for this match. The publication transaction adds at most
-  64 original edges using its already verified fields, without another policy lookup.
-- Progress shares the original publication's retention and stores a separate cursor from
-  Board watches. A failed page can resume under the same event. Committed sends and refusals
-  survive retries. In steady state the work grows with candidate enrollments on these
-  ranges, including false positives for popular Subjects. The synchronous publish command
-  never waits for those readers. The [native journey](../../test/content/publication-place-controls.test.ts)
-  covers a qualifying selection beyond the first page. This bound is independent of
-  unrelated history and makes no throughput guarantee for a hot publication.
+  257 indexed ranges for a single event type (Board, 64 original edges, 64 approval edges,
+  128 original Subject IDs). Group and sort at most 2,056 raw keys. Each of at most eight
+  accounts contributes at most 20 enrolled selections, 84 distinct Subject checks and
+  one recipient decision. Release the range checkout before Access.
+- At most 20 distinct search terms use the two bounded revision texts per eligible
+  reader. No document bytes leave the database for this match. The publication
+  transaction pins the original revision and up to 64 original edges. Filing binds
+  up to 64 approval edges and the revision for each of at most 32 active approvals.
+  Neither command visits subscribers.
+- A [recipient activity check](discussion-view-activity.ts) needs at most two Post chains
+  each for the accepted answer and triggering reply, plus the opening. When a decision
+  needs to prove absence or find an earlier visible reply, inspect eight ordered reply
+  keys and one lookahead per step. Unknown is never absence. Persist the unfinished
+  enrollment and exact reply continuation. Discard that prefix if the Thread home changed.
+- Each event has its own [progress](discussion-view-progress.sql) under the original
+  publication's retention. The opening shares its work row with the Board pass. Later
+  events create work only after finding a candidate. [Advance](discussion-view-advance.sql)
+  past the last completed enrollment by database timestamp and view ID, including
+  refusals. A conditional step prevents a replay from skipping unfinished evidence.
+  The [native journey](../../test/content/publication-place-controls.test.ts) covers
+  overlapping subscriptions, a match beyond the first enrollment page, hidden replies
+  across windows and a disabled account preference. Work grows with candidate
+  enrollments on these ranges, including false positives for popular Subjects.

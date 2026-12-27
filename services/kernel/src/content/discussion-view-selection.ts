@@ -1,16 +1,20 @@
 import { selectedSubjects, subjectTargets, type ClassificationField } from './discussion-classification.ts';
 import type { DiscussionViewSelection } from './discussion-view-schemas.ts';
 
-/** Approval and reader-specific reply or answer state cannot be proved at publication. */
-export function publicationSelection(fields: ClassificationField[], query: DiscussionViewSelection) {
-  if (query.answerStatus || 'replyStatus' in query) return false;
-  if (query.emptyFieldId && !fields.some((field) => field.id === query.emptyFieldId && field.source === 'assignment'))
-    return false;
-  const choices = query.filters?.split(',') ?? [];
-  const assignments = new Set(
-    fields.flatMap((field) => (field.source === 'assignment' ? field.options.map((value) => value.id) : [])),
-  );
-  return choices.every((id) => assignments.has(id));
+export type ViewSignal = 'opening' | 'approval' | 'reply' | 'answer';
+
+/** Only seek events that can complete a positive predicate. Absence is checked at the same time. */
+export function viewSignals(fields: ClassificationField[], query: DiscussionViewSelection): ViewSignal[] {
+  if (query.emptyFieldId && !fields.some((field) => field.id === query.emptyFieldId)) return [];
+  const sources = new Map(fields.flatMap((field) => field.options.map((option) => [option.id, field.source] as const)));
+  const selected = query.filters?.split(',').map((id) => sources.get(id)) ?? [];
+  if (selected.includes(undefined)) return [];
+  const signals: ViewSignal[] = [];
+  if (selected.includes('approval')) signals.push('approval');
+  if (query.answerStatus === 'accepted' || query.replyStatus === 'answered') signals.push('answer');
+  else if (query.replyStatus === 'unaccepted') signals.push('reply');
+  else if (!signals.length || (query.match === 'any' && selected.includes('assignment'))) signals.push('opening');
+  return signals;
 }
 
 export function selectionSubjects(fields: ClassificationField[], query: DiscussionViewSelection) {

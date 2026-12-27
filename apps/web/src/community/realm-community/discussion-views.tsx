@@ -250,10 +250,9 @@ function ViewDialog({ accountId, current, scope, csrfToken }: Props & { csrfToke
         ) : (
           <bdi className="block font-semibold">{name}</bdi>
         )}
-        {canOpen && !row.supportsAlerts ? <p className="text-muted-foreground">{m.rcv_unsupported()}</p> : null}
         {csrfToken ? (
           <div role="group" aria-label={name} className="flex flex-wrap gap-1">
-            {subscribed || (canOpen && row.supportsAlerts) ? (
+            {subscribed || canOpen ? (
               <Button
                 type="button"
                 variant="outline"
@@ -392,17 +391,20 @@ function ViewDialog({ accountId, current, scope, csrfToken }: Props & { csrfToke
               {!editor ? (
                 <>
                   {!rows.length ? <p className="text-muted-foreground">{m.rcv_empty()}</p> : null}
-                  {canOpen && rows.some((row) => row.supportsAlerts) ? (
-                    <p className="text-muted-foreground">
-                      {m.rcv_alerts()}{' '}
-                      <a
-                        className="text-foreground underline underline-offset-4"
-                        href={preferences}
-                        onClick={visit(preferences)}
-                      >
-                        {m.thread_watch_preferences()}
-                      </a>
-                    </p>
+                  {canOpen && rows.length > 0 ? (
+                    <div className="space-y-1 text-muted-foreground">
+                      <p>{m.rcv_match()}</p>
+                      <p>
+                        {m.rcv_alerts()}{' '}
+                        <a
+                          className="text-foreground underline underline-offset-4"
+                          href={preferences}
+                          onClick={visit(preferences)}
+                        >
+                          {m.thread_watch_preferences()}
+                        </a>
+                      </p>
+                    </div>
                   ) : null}
                   <ul ref={list} className="divide-y divide-border">
                     {rows.map(renderRow)}

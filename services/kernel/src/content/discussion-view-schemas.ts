@@ -15,7 +15,7 @@ export const DiscussionViewSelectionSchema = t.Omit(
 const name = t.String({ minLength: 1, maxLength: 80 });
 const revision = t.Integer({ minimum: 1, maximum: 2147483647 });
 const named = { name, realmId: id, selection: DiscussionViewSelectionSchema };
-const view = t.Object({ viewId: id, ...named, revision, subscribed: t.Boolean(), supportsAlerts: t.Boolean() }, closed);
+const view = t.Object({ viewId: id, ...named, revision, subscribed: t.Boolean() }, closed);
 export const DiscussionViewListSchema = t.Object({ views: t.Array(view, { maxItems: DISCUSSION_VIEW_LIMIT }) }, closed);
 export const DiscussionViewChangeSchema = t.Union([
   t.Object(

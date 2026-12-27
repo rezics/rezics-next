@@ -346,7 +346,8 @@ test('discussion changes cannot substitute another post, a stale label or a priv
       actions: { ...answer.actions, open: { kind: 'thread_post', threadId: answer.threadId, postId: 'post-2' } },
     }),
   ).toThrow();
-  const view = notice({ kind: 'discussion_view', summary: 'new discussion matching a saved view' });
+  const view = notice({ kind: 'discussion_view', summary: 'new match for a saved view' });
+  expect(decode(view).summary).toBe(view.summary);
   expect(() => decode({ ...view, target: { ...view.target, viewName: 'My saved view' } })).toThrow();
 });
 

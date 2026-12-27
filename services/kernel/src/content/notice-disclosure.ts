@@ -241,7 +241,7 @@ export async function discloseNoticeCandidates(
           mention: 'mentioned you',
           thread_watch: 'new activity in a watched discussion',
           publication_activity: 'new discussion in a watched place',
-          discussion_view: 'new discussion matching a saved view',
+          discussion_view: 'new match for a saved view',
         }[kind];
       }
       const ref = { threadId, postId } satisfies NoticePostReference;

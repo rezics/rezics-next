@@ -157,7 +157,9 @@ finalizers serialize on the same recipient/source advisory transaction key, and 
 for a prior [saved-view or publication delivery](notifications-contract.md#notify-a-participant-about-a-decision). Refusals
 remain final across preference changes. The account-home watch and its inverse enrollment keys
 change atomically. Erasure includes board tombstones and cascades to every enrollment key.
-Retention includes board source progress.
+Retention includes board source progress. [Saved views](discussion-views.md#new-publication-alerts)
+share the opening's work row with an independent cursor. Later reply, approval and answer events
+can qualify a view. They have their own progress and never rerun the Board watch pass.
 The finalizer's current native account point also fences suspension/authentication fencing committed after the
 released source Access checks. This is independent of the optional preference; required moderation remains on its
 existing mandatory path.

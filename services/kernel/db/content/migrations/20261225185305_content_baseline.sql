@@ -2425,11 +2425,10 @@ CREATE TABLE content.discussion_view (
     board_id uuid NOT NULL,
     selection jsonb NOT NULL CHECK (jsonb_typeof(selection) = 'object' AND octet_length(selection::text) <= 4096),
     revision integer NOT NULL CHECK (revision > 0),
-    supports_alerts boolean NOT NULL,
     enrolled_at timestamp with time zone,
     CHECK (route = ((get_byte(uuid_send(account_id), 10) * 256) + get_byte(uuid_send(account_id), 11))),
     CHECK (route = ((get_byte(uuid_send(view_id), 10) * 256) + get_byte(uuid_send(view_id), 11))),
-    CHECK (enrolled_at IS NULL OR (supports_alerts AND isfinite(enrolled_at))),
+    CHECK (enrolled_at IS NULL OR isfinite(enrolled_at)),
     PRIMARY KEY (route, account_id, view_id),
     UNIQUE (route, account_id, slot),
     UNIQUE (route, account_id, name)
@@ -2443,11 +2442,12 @@ CREATE TABLE content.discussion_view_alert (
     board_id uuid NOT NULL,
     anchor_id uuid NOT NULL,
     enrolled_at timestamp with time zone NOT NULL CHECK (isfinite(enrolled_at)),
-    PRIMARY KEY (route, account_id, view_id, anchor_id),
+    signal text NOT NULL CHECK (signal IN ('opening', 'approval', 'reply', 'answer')),
+    PRIMARY KEY (route, account_id, view_id, signal, anchor_id),
     FOREIGN KEY (route, account_id, view_id) REFERENCES content.discussion_view(route, account_id, view_id) ON DELETE CASCADE
 );
 
-CREATE INDEX discussion_view_alert_fanout ON content.discussion_view_alert (board_id, anchor_id, enrolled_at, view_id) INCLUDE (route, account_id);
+CREATE INDEX discussion_view_alert_fanout ON content.discussion_view_alert (board_id, signal, anchor_id, enrolled_at, view_id) INCLUDE (route, account_id);
 
 CREATE TABLE content.discussion_list (
     route integer NOT NULL,
@@ -4650,6 +4650,12 @@ CREATE TABLE content.publication_watch_notice_work (
     view_cursor_time timestamp with time zone,
     view_cursor_id uuid,
     views_done boolean DEFAULT false NOT NULL,
+    view_step bigint DEFAULT 0 NOT NULL CHECK (view_step >= 0),
+    view_resume_id uuid,
+    reply_before_at timestamp with time zone,
+    reply_before_id uuid,
+    reply_source text,
+    CHECK (num_nonnulls(view_resume_id, reply_before_at, reply_before_id, reply_source) IN (0, 4)),
     CHECK ((view_cursor_time IS NULL) = (view_cursor_id IS NULL)),
     done boolean DEFAULT false CONSTRAINT board_watch_notice_work_done_not_null NOT NULL,
     CONSTRAINT board_watch_notice_work_check CHECK (((cursor_created_at IS NULL) = (cursor_watch_id IS NULL))),
@@ -4659,7 +4665,7 @@ CREATE TABLE content.publication_watch_notice_work (
     CONSTRAINT board_watch_notice_work_route_check CHECK ((route BETWEEN 0 AND 65535)),
     CONSTRAINT board_watch_notice_work_source_epoch_check CHECK ((source_epoch > 0)),
     CONSTRAINT board_watch_notice_work_source_position_check CHECK ((source_position > 0)),
-    CONSTRAINT board_watch_notice_work_pkey PRIMARY KEY (route, post_id)
+    CONSTRAINT board_watch_notice_work_pkey PRIMARY KEY (route, source_id)
 );
 
 CREATE TABLE content.reaction (
@@ -5456,8 +5462,11 @@ CREATE TABLE content.thread (
     classification_revision integer DEFAULT 0 NOT NULL,
     classification_opening uuid,
     publication_choices uuid[] DEFAULT '{}'::uuid[] NOT NULL,
-    -- Edges from original choices to parents and fields, at most 64 pairs of UUIDs.
+    publication_revision_id uuid,
+    -- Edges from original choices to parents and fields, at most 64 pairs of UUIDs per decision.
     publication_lineage jsonb DEFAULT '{}'::jsonb NOT NULL CHECK (jsonb_typeof(publication_lineage) = 'object' AND octet_length(publication_lineage::text) <= 5120),
+    approval_lineage jsonb DEFAULT '{}'::jsonb NOT NULL CHECK (jsonb_typeof(approval_lineage) = 'object' AND octet_length(approval_lineage::text) <= 5120),
+    approval_revisions jsonb DEFAULT '{}'::jsonb NOT NULL CHECK (jsonb_typeof(approval_revisions) = 'object' AND octet_length(approval_revisions::text) <= 2048),
     publication_title_unchanged boolean DEFAULT true NOT NULL,
     CONSTRAINT thread_publication_choices_check CHECK (cardinality(publication_choices) <= 32 AND array_position(publication_choices, NULL) IS NULL AND publication_choices <@ classification_choices),
     CONSTRAINT thread_classification_check CHECK (classification_revision >= 0 AND cardinality(classification_choices) <= 32 AND array_position(classification_choices, NULL) IS NULL AND ((kind = 'discussion' AND classification_revision > 0) OR (classification_revision = 0 AND classification_choices = '{}'::uuid[] AND classification_opening IS NULL))),

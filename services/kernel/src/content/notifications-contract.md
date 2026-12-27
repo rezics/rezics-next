@@ -42,6 +42,9 @@ clear. Repeating the same command or changing unrelated assignments produces no 
   one recipient and a final active-enrollment guard. Use the opening Post as source. Serialize with
   [publication watches](watches-contract.md#deliver-one-opening-notice) and other notices for that
   publication. The first permitted send wins. A refused view cannot suppress a permitted place watch.
+  [Later matches](discussion-views.md#new-publication-alerts) use the same opening key. The
+  saved-view item identifies the opening author and Thread even when an approval, reply or
+  answer completes the selection. It discloses no approver or private filter.
 
 ## Select the original publication
 
