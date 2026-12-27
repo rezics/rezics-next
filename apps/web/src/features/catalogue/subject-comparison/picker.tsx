@@ -86,7 +86,7 @@ export function useComparison({ locale, context, realm, reader, read = readPair,
   const input = useId();
   const [selection, setSelection] = useState<SelectionState>();
   const panel = useRef<HTMLDivElement>(null);
-  const restore = useRef<ValueAddress | 'retry' | undefined>(undefined);
+  const restore = useRef<ValueAddress | 'control' | undefined>(undefined);
   const preview = useRef<ShortIdentifierProps['preview']>(undefined);
   const pending = useRef<{ id: string; other: string; controller: AbortController; suspended: boolean } | undefined>(
     undefined,
@@ -100,7 +100,7 @@ export function useComparison({ locale, context, realm, reader, read = readPair,
     setSelection(undefined);
   }
 
-  async function compare(id: string, other: string, origin?: ValueAddress | 'retry', selected?: EntityPickerSubject) {
+  async function compare(id: string, other: string, origin?: ValueAddress | 'control', selected?: EntityPickerSubject) {
     if (!current()) return;
     pending.current?.controller.abort();
     const controller = new AbortController();
@@ -117,7 +117,7 @@ export function useComparison({ locale, context, realm, reader, read = readPair,
       return;
     }
     const next = contentSubjectPreset(other, result.right.title.text || m.subject_value_unlabelled({}, o));
-    setSelection({ state: 'ready', pair: result, choice: next, returning: !!origin && origin !== 'retry' });
+    setSelection({ state: 'ready', pair: result, choice: next, returning: !!origin && origin !== 'control' });
     try {
       await onAdmit?.(id, other);
     } catch {
@@ -132,29 +132,62 @@ export function useComparison({ locale, context, realm, reader, read = readPair,
   const right = route?.right;
   const enter = useEffectEvent(() => {
     // A committed replacement already has the new pair. History entries have only coordinates.
-    if (!left || !right) return;
+    if (!left || !right || left === right) {
+      if (selection) clear();
+      return;
+    }
     if (selection?.state === 'ready' && selection.pair.left.id === left && selection.pair.right.id === right) return;
     void compare(left, right);
   });
   useLayoutEffect(() => () => pending.current?.controller.abort(), [left, right]);
   useEffect(() => {
-    enter();
+    if (route) enter();
   }, [left, right]);
 
   // Retire displayed data before suspension. A restored document must acquire both sides again.
-  const resume = useEffectEvent(() => {
-    const attempt = pending.current;
-    if (attempt?.suspended) void compare(attempt.id, attempt.other, restore.current);
-  });
-  useEffect(() => {
-    const suspend = () => {
+  useReadingSuspension(
+    () => {
       const attempt = pending.current;
       if (!attempt || attempt.suspended) return;
       attempt.suspended = true;
       attempt.controller.abort();
       preview.current = undefined;
       setSelection({ state: 'loading' });
-    };
+    },
+    () => {
+      const attempt = pending.current;
+      if (attempt?.suspended) void compare(attempt.id, attempt.other, restore.current);
+    },
+  );
+  useLayoutEffect(() => {
+    const origin = restore.current;
+    if (selection?.state === 'loading' || !origin) return;
+    if (selection?.state === 'ready' && route && (selection.pair.left.id !== left || selection.pair.right.id !== right))
+      return;
+    const trigger =
+      origin !== 'control'
+        ? panel.current?.querySelector<HTMLElement>(`[data-comparison-statement="${origin.id}.${origin.statement}"]`)
+        : undefined;
+    if (!document.activeElement || document.activeElement === document.body) {
+      const destination =
+        origin !== 'control' && trigger?.dataset.comparisonProperty === origin.property
+          ? trigger
+          : document.getElementById(input);
+      destination?.focus({ preventScroll: true });
+      destination?.scrollIntoView({ block: 'center', behavior: 'instant' });
+    }
+    restore.current = undefined;
+  }, [selection, input, left, right]);
+  function remember(address: ValueAddress) {
+    restore.current = address;
+  }
+  return { compare, clear, selection, panel, input, preview, remember };
+}
+
+export function useReadingSuspension(onSuspend: () => void, onResume: () => void) {
+  const suspend = useEffectEvent(onSuspend);
+  const resume = useEffectEvent(onResume);
+  useEffect(() => {
     const visibility = () => (document.hidden ? suspend() : resume());
     const show = (event: PageTransitionEvent) => {
       if (event.persisted && !document.hidden) resume();
@@ -168,27 +201,6 @@ export function useComparison({ locale, context, realm, reader, read = readPair,
       window.removeEventListener('pageshow', show);
     };
   }, []);
-  useLayoutEffect(() => {
-    const origin = restore.current;
-    if (selection?.state === 'loading' || !origin) return;
-    const trigger =
-      origin !== 'retry'
-        ? panel.current?.querySelector<HTMLElement>(`[data-comparison-statement="${origin.id}.${origin.statement}"]`)
-        : undefined;
-    if (!document.activeElement || document.activeElement === document.body) {
-      const destination =
-        origin !== 'retry' && trigger?.dataset.comparisonProperty === origin.property
-          ? trigger
-          : document.getElementById(input);
-      destination?.focus({ preventScroll: true });
-      destination?.scrollIntoView({ block: 'center', behavior: 'instant' });
-    }
-    restore.current = undefined;
-  }, [selection, input]);
-  function remember(address: ValueAddress) {
-    restore.current = address;
-  }
-  return { compare, clear, selection, panel, input, preview, remember };
 }
 
 export function comparisonChoices(
@@ -245,7 +257,7 @@ function Selection(props: ComparisonProps & { current: () => boolean }) {
           type="button"
           variant="outline"
           className="ui-control"
-          onClick={() => void compare(id, selection.other, 'retry')}
+          onClick={() => void compare(id, selection.other, 'control')}
         >
           {m.subject_section_retry({}, o)}
         </Button>

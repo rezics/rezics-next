@@ -20,6 +20,7 @@ import { bookEditions } from '../../../kernel/fixtures/book-showcase';
 import { catalogueContributor } from '../../../kernel/fake/catalogue-actions';
 import { musicSubjects } from '../../../kernel/fake/music-showcase';
 import { PageStory, PatternStory, type PageStoryContext } from '../../page';
+import { lookupFixture } from '../../support/subject-lookup';
 import { chooseSelectOptionByName } from '../../support/select-option';
 
 const id = (n: number) => '01939240-28a1-7c61-870c-' + String(n).padStart(12, '0');
@@ -368,5 +369,92 @@ export const ChangeAndReturn: Story = {
     await canvas.findByRole('heading', { name: m.not_found_heading() }, { timeout: 8000 });
     await expect(canvas.queryByRole('table')).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.report_copy() })).toBeNull();
+  },
+};
+
+function musicLookup() {
+  const { album, event, recording } = musicSubjects;
+  return lookupFixture(
+    false,
+    [album, event, recording].map(({ id, type, labels }) => ({ id, type, labels })),
+  );
+}
+const start = () => (
+  <PageStory
+    visitor="Signed Out"
+    audienceFixture="music"
+    ratingsFixture="subject-ratings-global"
+    path={comparisonHref(getLocale())}
+    prepareFixture={musicLookup}
+  />
+);
+export const Start: Story = { render: start };
+
+const sameNameEditions = () => prepareBookShowcase('isbn-comparison');
+const editions = () => (
+  <PageStory
+    visitor="Signed Out"
+    audienceFixture="book"
+    ratingsFixture="book-showcase-ratings"
+    path={comparisonHref(getLocale())}
+    prepareFixture={sameNameEditions}
+  />
+);
+export const ChooseEditions: Story = { render: editions };
+
+export const SecondEntryKnown: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      audienceFixture="music"
+      ratingsFixture="subject-ratings-global"
+      path={comparisonHref(getLocale(), { right: musicSubjects.event.id, view: 'shared' })}
+      prepareFixture={musicLookup}
+    />
+  ),
+};
+export const InvalidAddress: Story = {
+  render: () => <PageStory visitor="Signed Out" path={comparisonHref(getLocale()) + '?left=invalid'} />,
+};
+export const SameEntry: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      audienceFixture="music"
+      ratingsFixture="subject-ratings-global"
+      path={comparisonHref(getLocale(), { left: musicSubjects.album.id, right: musicSubjects.album.id })}
+      prepareFixture={musicLookup}
+    />
+  ),
+};
+
+export const FromNames: Story = {
+  tags: ['!dev', 'interaction'],
+  render: start,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const choose = async (label: string, query: string, title: RegExp) => {
+      const field = await canvas.findByRole('combobox', { name: label }, { timeout: 12000 });
+      await userEvent.type(field, query);
+      await userEvent.click(await canvas.findByRole('option', { name: title }, { timeout: 8000 }));
+      await canvas.findByRole('link', { name: title }, { timeout: 8000 });
+    };
+    await choose(m.subject_compare_first(), 'Harbour Sessions', /Harbour Sessions/);
+    await choose(m.subject_compare_second(), 'North Quay', /An Evening at North Quay/);
+    await chooseSelectOptionByName(
+      canvas.getByRole('combobox', { name: m.subject_compare_view() }),
+      m.subject_compare_shared(),
+    );
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_compare_title() }));
+    await canvas.findByRole('table', {}, { timeout: 8000 });
+    await userEvent.click(canvas.getByRole('button', { name: m.subject_compare_swap() }));
+    await waitFor(
+      () => {
+        const columns = within(canvas.getByRole('table')).getAllByRole('columnheader');
+        expect(columns[0]!.querySelector('a')?.href).toContain(musicSubjects.event.id);
+        expect(columns[1]!.querySelector('a')?.href).toContain(musicSubjects.album.id);
+      },
+      { timeout: 8000 },
+    );
   },
 };
