@@ -125,7 +125,7 @@ export function ShelfStateFilter({
   const label = (
     <>
       <span className={view.state ? 'sr-only' : undefined}>{m.library_shelf_address_state()}</span>
-      <span className={view.state ? 'min-w-0 wrap-anywhere' : 'max-md:sr-only'}>{current}</span>
+      <span className={view.state ? 'min-w-0 wrap-anywhere' : 'sr-only'}>{current}</span>
     </>
   );
   if (!interactive) {

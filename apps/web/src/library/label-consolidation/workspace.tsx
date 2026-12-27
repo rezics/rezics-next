@@ -1,7 +1,6 @@
 import { currentShelfWorkContext } from '../shelf-work-context/context';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useAuthoringDeparture } from '../../threads/authoring-departure';
-import { visibleSelectionLauncher } from '../selection-review-view';
 import { SelectionBar } from '@rezics/ui/selection-bar';
 import { m } from '../../paraglide/messages.js';
 import { readSubjectLabelPage } from '../labels-actions';
@@ -301,7 +300,7 @@ export function ConsolidationWorkspace({
           </>
         )}
       </div>
-      {/* Keep both launchers measurable so focus follows the visible layout if the viewport changes. */}
+      {/* Keep the original launcher mounted while the review owns focus. */}
       {active && picked.length > 0 && controls ? (
         <div className={open ? 'invisible' : undefined}>
           <SelectionBar
@@ -326,11 +325,7 @@ export function ConsolidationWorkspace({
             }
             actions={null}
             primaryAction={
-              <Button
-                className="ui-control"
-                data-selection-review-opener
-                onClick={(event) => showPanel(event.currentTarget)}
-              >
+              <Button className="ui-control" onClick={(event) => showPanel(event.currentTarget)}>
                 {openLabel}
               </Button>
             }
@@ -362,7 +357,7 @@ export function ConsolidationWorkspace({
           locale={locale}
           restoreToken={restore?.headers['x-csrf-token']}
           isCurrent={current}
-          finalFocus={() => (current() ? (visibleSelectionLauncher(opener.current) ?? launcher.current) : false)}
+          finalFocus={() => (current() ? (opener.current?.isConnected ? opener.current : launcher.current) : false)}
           stateLabel={consolidationState}
           onOpenChange={(value) => {
             if (!locking.current && current()) setOpen(value);

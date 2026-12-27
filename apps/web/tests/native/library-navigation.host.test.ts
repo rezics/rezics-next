@@ -118,38 +118,40 @@ async function followCollectionsAndReturnToShelf(signal: AbortSignal) {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`${native.web}/en/library?${initialShelf}`, { waitUntil: 'domcontentloaded' });
   await page.locator('html[data-hydrated]').waitFor();
-  await page.getByRole('link', { name: 'All Collections', exact: true }).waitFor();
-
+  const view = page.getByRole('button', { name: 'View options', exact: true });
+  await view.click();
   const list = page
     .getByRole('group', { name: 'Layout', exact: true })
     .getByRole('button', { name: 'List', exact: true });
   await list.click();
   await page.waitForURL((url) => url.searchParams.get('layout') === 'list');
-  await page.locator('[data-shelf-sort] summary').click();
-  const sort = page.getByRole('combobox', { name: 'Sort by', exact: true });
+  await page.keyboard.press('Escape');
+  const sort = page.getByRole('button', { name: /^Sort by / });
   await sort.click();
-  await page.getByRole('option', { name: 'Date added', exact: true }).click();
-  await page.getByRole('button', { name: 'Apply sort', exact: true }).click();
+  await page.getByRole('radio', { name: 'Date added', exact: true }).click();
   const isSavedShelf = (url: URL) =>
     url.pathname === '/en/library' &&
     url.searchParams.get('layout') === 'list' &&
     url.searchParams.get('orderBy') === 'createdAt' &&
+    url.searchParams.get('direction') === 'desc' &&
     url.searchParams.get('state') === libraryEntry.state;
   await page.waitForURL(isSavedShelf);
 
   const title = 'Native library member';
   const { subjectHref } = await import('../../src/subject/subject-href.ts');
   const subjectPath = subjectHref({ id: subjectId, label: title }, 'en').href;
-  const shelfRow = page.getByRole('link', { name: title, exact: true }).and(page.locator(`a[href="${subjectPath}"]`));
+  const shelfRow = page
+    .getByRole('link', { name: title, exact: true })
+    .and(page.locator(`a[href="${subjectPath}?open=read"]`));
   await shelfRow.click();
   await page.waitForURL((url) => url.pathname === subjectPath);
   await page.getByRole('heading', { name: title, exact: true }).waitFor();
   await page.goBack({ waitUntil: 'domcontentloaded' });
   await page.waitForURL(isSavedShelf);
   await shelfRow.waitFor({ state: 'visible' });
-  expect(await list.getAttribute('aria-pressed')).toBe('true');
-  expect((await sort.innerText()).trim()).toBe('Date added');
-  const listTarget = await list.boundingBox();
+  expect(await view.getAttribute('data-shelf-view')).toBe('list');
+  expect(await sort.getAttribute('aria-label')).toBe('Sort by Date added Newest first');
+  const listTarget = await view.boundingBox();
   expect(listTarget && Math.min(listTarget.height, listTarget.width)).toBeGreaterThanOrEqual(44);
   const returnedEntry = await native.kernel(entryPath, {}, 'bob');
   expect(returnedEntry.status).toBe(200);

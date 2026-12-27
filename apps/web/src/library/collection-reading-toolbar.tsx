@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react';
+import { ListToolbar } from '@rezics/ui/toolbar';
 import { cn } from '@rezics/ui/utils';
 import { buttonVariants } from '@rezics/ui/shadcn/button';
 import { PageOrderSelect } from '../features/page-order-select';
@@ -34,65 +35,66 @@ export function CollectionReadingToolbar({
     { value: 'list', label: m.library_layout_list() },
     { value: 'grid', label: m.library_layout_grid() },
   ] as const;
-  const orders = [
-    { value: 'original', label: m.rw_collections_original() },
-    { value: 'title', label: m.rw_collections_title() },
-    { value: 'title-desc', label: m.rw_collections_title_desc() },
-  ] as const;
   return (
     <div
       ref={toolbarRef}
       data-slot="collection-toolbar"
-      className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 border-y border-border py-1 sm:gap-x-2 sm:py-2 max-sm:[&_[role=combobox]]:px-2"
+      className="min-w-0 border-y border-border py-1 sm:py-2 max-sm:[&_[role=combobox]]:px-2"
     >
-      {searchAdmitted && searchId && (
-        <a
-          className={buttonVariants({
-            variant: 'outline',
-            className: 'ui-control max-w-full h-auto whitespace-normal',
-          })}
-          href={searchResourceScopeAction(getLocale(), { kind: 'collection', id: searchId })}
-        >
-          {m.search_collection_all()}
-        </a>
-      )}
-      {children}
-      {order ? (
-        <PageOrderSelect
-          compact
-          label={m.rw_collections_page_order()}
-          value={order.value}
-          orders={orders}
-          onChange={order.change}
-        />
-      ) : null}
-      <div className={cn('min-w-0 max-w-full', !order && 'ms-auto')}>
-        <LayoutSelect
-          label={m.library_layout()}
-          value={value}
-          options={options}
-          onValueChange={(layout) => {
-            if (onValueChange) return onValueChange(layout);
-            const target = href(layout);
-            if (router) void router.navigate({ href: target });
-            else window.location.assign(target);
-          }}
-        />
-        <noscript>
-          <nav aria-label={m.library_layout()} data-slot="collection-layout" className="flex min-w-0 flex-wrap gap-3">
-            {options.map((option) => (
+      <ListToolbar
+        label={m.library_collection_members()}
+        className="gap-y-1 sm:gap-x-2"
+        filters={
+          <>
+            {searchAdmitted && searchId && (
               <a
-                key={option.value}
-                href={href(option.value)}
-                aria-current={value === option.value ? 'page' : undefined}
-                className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
+                className={buttonVariants({
+                  variant: 'outline',
+                  className: 'ui-control max-w-full h-auto whitespace-normal',
+                })}
+                href={searchResourceScopeAction(getLocale(), { kind: 'collection', id: searchId })}
               >
-                {option.label}
+                {m.search_collection_all()}
               </a>
-            ))}
-          </nav>
-        </noscript>
-      </div>
+            )}
+            {children}
+          </>
+        }
+        sort={order ? <PageOrderSelect value={order.value} onChange={order.change} /> : null}
+        view={
+          <div className={cn('min-w-0 max-w-full', !order && 'ms-auto')}>
+            <LayoutSelect
+              label={m.library_layout()}
+              value={value}
+              options={options}
+              onValueChange={(layout) => {
+                if (onValueChange) return onValueChange(layout);
+                const target = href(layout);
+                if (router) void router.navigate({ href: target });
+                else window.location.assign(target);
+              }}
+            />
+            <noscript>
+              <nav
+                aria-label={m.library_layout()}
+                data-slot="collection-layout"
+                className="flex min-w-0 flex-wrap gap-3"
+              >
+                {options.map((option) => (
+                  <a
+                    key={option.value}
+                    href={href(option.value)}
+                    aria-current={value === option.value ? 'page' : undefined}
+                    className={cn(buttonVariants({ variant: 'link' }), 'ui-control')}
+                  >
+                    {option.label}
+                  </a>
+                ))}
+              </nav>
+            </noscript>
+          </div>
+        }
+      />
     </div>
   );
 }

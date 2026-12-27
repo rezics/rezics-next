@@ -38,7 +38,11 @@ function Purchases() {
     </PatternStory>
   );
 }
-const meta = { title: 'Patterns/Library/Team asset purchases', component: Purchases } satisfies Meta<typeof Purchases>;
+const meta = {
+  title: 'Library/Shelf/Team asset purchases',
+  id: 'patterns-library-team-asset-purchases',
+  component: Purchases,
+} satisfies Meta<typeof Purchases>;
 export default meta;
 export const ChooseLicense: StoryObj<typeof meta> = {};
 export const CheckSelection: StoryObj<typeof meta> = {

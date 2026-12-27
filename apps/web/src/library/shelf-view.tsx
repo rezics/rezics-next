@@ -2,8 +2,7 @@ import { shortenIdentifier } from '@rezics/ui/short-identifier';
 import { selectionGroups } from './selection-identity';
 import { ResourceIdentifier } from '../resource-identifier';
 import { OperationReference } from './bulk-operation-presentation';
-import { useShelfReturn } from './shelf-return';
-import { NativeDisclosure } from '@rezics/ui/native-disclosure';
+import { useShelfReturn, type useShelfSortReturn } from './shelf-return';
 import { useSelectedEntryCorrection, useSelectedEntryCorrectionAccess } from './selected-entry-correction/view';
 import { useReceivedAssignmentReading } from './received-label-assignment-reading/use-reading';
 import { useConsolidationSelection } from './label-consolidation/selection';
@@ -83,7 +82,6 @@ import {
   SelectionReviewView,
   SelectionReviewList,
   StatusChangeSummary,
-  visibleSelectionLauncher,
   type SelectionReviewItem,
 } from './selection-review-view';
 import { OperationDetailsLink } from './bulk-operation-presentation';
@@ -138,7 +136,7 @@ type Controls = ReturnType<typeof useShelfRows> & {
   locale: string;
   hydrated: boolean;
   remember: ReturnType<typeof useShelfReturn>['remember'];
-  rememberSort: ReturnType<typeof useShelfReturn>['rememberSort'];
+  rememberSort: ReturnType<typeof useShelfSortReturn> | undefined;
   shelfReturn: { viewer: string; view: ShelfSearch } | undefined;
   selecting: boolean;
   toggleSelection: () => void;
@@ -462,11 +460,11 @@ function ShelfSelectionBar({
       : controls.labelWriteAdmitted && controls.labelRemoveAdmitted;
   return (
     <>
-      <div className="ms-auto flex flex-wrap items-center gap-2 empty:hidden" data-shelf-selection-launcher>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 empty:hidden" data-shelf-selection-launcher>
         {eligible && !count ? (
           <Button
             type="button"
-            className={controls.selecting ? 'ui-control-sm' : 'ui-touch-target max-md:p-0'}
+            className={controls.selecting ? 'ui-control-sm' : 'ui-touch-target max-md:p-0 @max-3xl/toolbar:p-0 md:ms-1'}
             variant={controls.selecting ? 'outline' : 'ghost'}
             size="sm"
             disabled={!controls.hydrated || controls.selectionPending}
@@ -479,7 +477,7 @@ function ShelfSelectionBar({
             ) : (
               <>
                 <ListChecksIcon aria-hidden />
-                <span className="max-md:sr-only">{m.library_selection_start()}</span>
+                <span className="max-md:sr-only @max-3xl/toolbar:sr-only">{m.library_selection_start()}</span>
               </>
             )}
           </Button>
@@ -522,7 +520,6 @@ function ShelfSelectionBar({
               <Button
                 className="ui-control"
                 variant="outline"
-                data-selection-review-opener
                 disabled={controls.selectionPending || !controls.isCurrent()}
                 onClick={(event) => {
                   launcher.current = event.currentTarget;
@@ -694,7 +691,7 @@ function BulkStatusReview({
             onClick={() => {
               if (!controls.isCurrent()) return;
               controls.invalidateBulkStatusReview(false);
-              visibleSelectionLauncher(launcher.current)?.focus();
+              if (launcher.current?.isConnected) launcher.current.focus();
             }}
           >
             {m.action_cancel()}
@@ -739,6 +736,16 @@ function ShelfEntryIdentity({
   const edition = editionOf(entry, controls);
   return (
     <span className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground empty:hidden" data-shelf-entry-identity>
+      {controls.sort?.orderBy === 'priority' && entry.priority !== undefined ? (
+        entry.priority === null ? (
+          <span>{m.library_rich_entry_unranked()}</span>
+        ) : (
+          <span className="font-semibold text-foreground tabular-nums">
+            <span aria-hidden>#{entry.priority}</span>
+            <span className="sr-only">{m.library_rich_entry_priority_value({ value: entry.priority })}</span>
+          </span>
+        )
+      ) : null}
       {includeType && entry.subject?.typeLabel && controls.type !== entry.subject.type ? (
         <span>{entry.subject.typeLabel}</span>
       ) : null}
@@ -776,7 +783,7 @@ function visibleStateLabel(entry: PersonalLibraryEntry) {
 
 function TileProgress({ progress }: { progress: ReturnType<typeof entryProgress> }) {
   return progress ? (
-    <div className="mt-1 text-xs text-foreground [&_[data-slot=progress-row]]:justify-center">
+    <div className="mt-1 text-xs text-muted-foreground [&_[data-slot=progress]]:max-w-16 [&_[data-slot=progress-row]]:justify-center [&_[data-slot=progress-row]]:gap-x-1.5 [&_[data-slot=progress-track]]:h-1">
       <ProgressRow {...progress} />
     </div>
   ) : null;
@@ -816,7 +823,7 @@ function GridView({ controls, size }: { controls: Controls; size: ShelfSize }) {
                   <ShelfSelectionControl
                     label={edition?.name ?? title.text}
                     selection={selection}
-                    className="absolute top-2 start-2 z-20 w-auto rounded-md bg-background p-1.5 shadow-sm [&_[data-slot=checkbox]]:after:-inset-[14px]"
+                    className="absolute start-2 z-20 w-auto rounded-md bg-background p-1.5 shadow-sm @max-[88px]/cover-controls:top-2 @min-[88px]/cover-controls:bottom-2 [&_[data-slot=checkbox]]:after:-inset-[14px]"
                   />
                   <ListRowControl className="absolute! end-0 bottom-0 z-20">
                     <MenuTriggerSlot />
@@ -984,7 +991,7 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
         )
           return;
         const orderBy = field === 'added' ? 'createdAt' : field === 'finished' ? 'finishedAt' : 'lastActivity';
-        controls.rememberSort(field);
+        controls.rememberSort?.(field);
         void navigate({
           to: '/library',
           search: (previous) => {
@@ -1007,8 +1014,8 @@ function TableView({ controls, state }: { controls: Controls; state?: string }) 
 }
 
 type ShelfEntriesProps = {
-  filters?: ReactNode;
-  singleTools?: ReactNode;
+  toolbar?: (selection: ReactNode) => ReactNode;
+  rememberSort?: ReturnType<typeof useShelfSortReturn>;
   mutationLease?: ShelfMutationLease;
   isCurrent?: () => boolean;
   refreshEntries?: () => Promise<void>;
@@ -1025,7 +1032,6 @@ type ShelfEntriesProps = {
   columns?: string;
   cursor?: string;
   pageNumber?: number;
-  pagination?: ReactNode;
   paginationEnd?: ReactNode;
   state?: string;
 };
@@ -1117,8 +1123,8 @@ export function ShelfEntries(props: ShelfEntriesProps) {
 
 function ShelfEntriesPage({
   entries,
-  filters,
-  singleTools,
+  toolbar,
+  rememberSort,
   shelfReturn,
   locale,
   layout,
@@ -1129,7 +1135,6 @@ function ShelfEntriesPage({
   columns,
   cursor,
   pageNumber,
-  pagination,
   paginationEnd,
   state,
   mutationLease,
@@ -1172,7 +1177,9 @@ function ShelfEntriesPage({
     lease: mutationLease,
     refreshEntries:
       correctionAccess && shelfRows.selected.length === shelfRows.labelTargets.length ? refreshEntries : undefined,
-    onClose: () => visibleSelectionLauncher(launcher.current)?.focus(),
+    onClose: () => {
+      if (launcher.current?.isConnected) launcher.current.focus();
+    },
   });
   const destination = useShelfDestination();
   const controls: Controls = {
@@ -1188,7 +1195,7 @@ function ShelfEntriesPage({
           }))
       : [],
     remember: back.remember,
-    rememberSort: back.rememberSort,
+    rememberSort,
     selecting: selecting || shelfRows.labelTargets.length > 0,
     toggleSelection: () => setSelecting((active) => !active),
     shelfReturn,
@@ -1255,37 +1262,25 @@ function ShelfEntriesPage({
   )
     return (
       <>
-        {filters}
-        {pagination}
+        {toolbar?.(null)}
         {statusNotice || empty}
         {paginationEnd}
       </>
     );
-  const tools = (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-1 gap-y-1 md:gap-x-3">
-      {filters}
-      <ShelfSelectionBar
-        controls={controls}
-        bulkRemoval={bulkRemoval}
-        selectionLimitReached={selectionLimitReached}
-        launcher={launcher}
-        previewRef={previewRef}
-        correction={correction}
-        correctionRef={correctionRef}
-      />
-      {pagination}
-    </div>
+  const actions = (
+    <ShelfSelectionBar
+      controls={controls}
+      bulkRemoval={bulkRemoval}
+      selectionLimitReached={selectionLimitReached}
+      launcher={launcher}
+      previewRef={previewRef}
+      correction={correction}
+      correctionRef={correctionRef}
+    />
   );
   return (
     <>
-      {singleTools ? (
-        <NativeDisclosure label={m.library_shelf_tools()}>
-          {tools}
-          {singleTools}
-        </NativeDisclosure>
-      ) : (
-        tools
-      )}
+      {toolbar ? toolbar(actions) : actions}
       {statusNotice}
       {shelfRows.bulkStatusReviewChanged ? (
         <p role="status" className="text-sm">

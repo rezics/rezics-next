@@ -3,7 +3,16 @@ import { ListRow, ListRowLink } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useIsMobile } from '@rezics/ui/hooks/use-mobile';
 import { ShellContextNavigation } from '../shell/contextual-navigation';
-import { CheckIcon, ChevronDownIcon } from 'lucide-react';
+import {
+  BookOpenIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  FolderIcon,
+  LibraryBigIcon,
+  ListIcon,
+  PinIcon,
+  ShieldCheckIcon,
+} from 'lucide-react';
 import { useId, type ComponentProps, type ReactNode } from 'react';
 import { useTemplateMode } from '../templates/api';
 import { useOperation } from '../kernel/exposure';
@@ -141,6 +150,18 @@ function destinationMenuEntries(entries: readonly LibraryNavigationEntry[]): Men
   );
 }
 
+const destinationIcons = new Map([
+  ['tracked', LibraryBigIcon],
+  ['continue', BookOpenIcon],
+  ['records', ShieldCheckIcon],
+  ['collections', FolderIcon],
+]);
+
+function DestinationIcon({ entry }: { entry: LibraryNavigationEntry }) {
+  const Icon = entry.pin ? PinIcon : (destinationIcons.get(entry.id) ?? ListIcon);
+  return <Icon aria-hidden className="size-4 shrink-0" />;
+}
+
 /** Show full titles in either host. Only the open selector reveals unavailable pin identities. */
 function DestinationList({
   entries,
@@ -184,11 +205,12 @@ function DestinationList({
               aria-hidden={entry.href ? true : undefined}
               className={`ui-touch-target flex min-h-10 min-w-0 items-center gap-2 rounded-md px-3 py-2 text-sm leading-5 ${entry.current ? 'bg-muted font-semibold' : ''} ${entry.href ? '' : 'text-muted-foreground'}`}
             >
+              <DestinationIcon entry={entry} />
               <div className="min-w-0 flex-1 space-y-1 whitespace-normal [overflow-wrap:anywhere]">
                 <span>{entry.label}</span>
-                {entry.id === 'collections' && collectionsCount ? <span id={countId}>{collectionsCount}</span> : null}
                 {!entry.href && inMenu ? <span className="block text-xs font-normal">{entry.id}</span> : null}
               </div>
+              {entry.id === 'collections' && collectionsCount ? <span id={countId}>{collectionsCount}</span> : null}
               {entry.current ? <CheckIcon aria-hidden="true" className="size-4 shrink-0" /> : null}
             </div>
             {entry.href ? (

@@ -1,11 +1,14 @@
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
 import { prepareUntrackedClassics } from '../../../kernel/fake/classic-books';
+import { setLibraryMemberStoryState } from '../../../kernel/fake/library-entries-story';
 import { memberShelfFixture } from '../../../kernel/fake/library-member-fixture';
 import { classicBooks, classicSummary } from '../../../kernel/fixtures/classic-books';
 import { getLocale } from '../../../paraglide/runtime.js';
 
 /** Use the same four routed works on the public directory, the Subject and the private shelf. */
 export function prepareFirstLibrary() {
+  // Begin both readers together once per visit. A rerender while saving must not clear the private shelf.
+  setLibraryMemberStoryState('first-use');
   const release = prepareUntrackedClassics();
   const previous = globalThis.fetch;
   const visit = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -40,7 +43,10 @@ export function prepareFirstLibrary() {
   }) as typeof fetch;
   globalThis.fetch = visit;
   return () => {
-    if (globalThis.fetch === visit) globalThis.fetch = previous;
+    if (globalThis.fetch === visit) {
+      globalThis.fetch = previous;
+      memberShelfFixture.select(null);
+    }
     release();
   };
 }

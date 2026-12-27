@@ -6,6 +6,7 @@ import {
   storySessionCsrfToken,
 } from './react-start';
 import { storyKernelOrigin as kernelOrigin } from './kernel-origin';
+import type { SavedEditions } from '../src/narrata/saved-editions';
 const runtime = globalThis as typeof globalThis & { __rezicsStoryFetchInstalled?: boolean };
 let reportPreview = false;
 
@@ -32,6 +33,7 @@ export function createStoryFetch(liveFetch: typeof fetch, recordedFetch?: typeof
       url.origin !== window.location.origin ||
       (url.pathname !== '/api/search/suggestions' &&
         url.pathname !== '/api/search/trending' &&
+        url.pathname !== '/api/narrata/saves' &&
         url.pathname !== '/api/catalogue/identity-intake' &&
         url.pathname !== '/media/avatar-upload-advice') ||
       method.toUpperCase() !== 'GET'
@@ -39,6 +41,20 @@ export function createStoryFetch(liveFetch: typeof fetch, recordedFetch?: typeof
       return liveFetch(input, init);
     const request = requestForStory(input instanceof Request ? input : url, init);
     request.signal.throwIfAborted();
+    if (url.pathname === '/api/narrata/saves') {
+      // Library and Continue share this reader's empty interactive save list.
+      if (!request.headers.get('cookie') || request.headers.get('x-rezics-reader') !== storyAccountId())
+        return new Response(null, { status: 401 });
+      return Response.json({
+        before: null,
+        items: [],
+        usedBytes: 0,
+        maxBytes: 1048576,
+        usedRecords: 0,
+        maxRecords: 100,
+        writable: true,
+      } satisfies SavedEditions);
+    }
     if (url.pathname === '/api/catalogue/identity-intake') {
       const { identityIntakeResponse } = await import('../src/features/catalogue/identity-intake-server');
       request.signal.throwIfAborted();

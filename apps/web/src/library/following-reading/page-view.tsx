@@ -73,14 +73,8 @@ export function FollowingPageTools({
         )}
         {sortable && (
           <PageOrderSelect
-            compact
-            label={m.rw_collections_page_order()}
+            fieldLabel={m.people_names_label()}
             value={view.order}
-            orders={[
-              { value: 'original', label: m.rw_collections_original() },
-              { value: 'title', label: m.subject_credit_name_asc() },
-              { value: 'title-desc', label: m.subject_credit_name_desc() },
-            ]}
             onChange={(order) => change({ ...view, order })}
           />
         )}

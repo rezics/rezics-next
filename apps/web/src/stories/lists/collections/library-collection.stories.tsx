@@ -177,8 +177,10 @@ async function compactCollectionReady(context: { canvasElement: HTMLElement }) {
     expect(hero!.getBoundingClientRect().height).toBeLessThanOrEqual(view.innerHeight * 0.55);
     expect(member!.getBoundingClientRect().bottom).toBeLessThanOrEqual(view.innerHeight);
     const filter = within(toolbar!).getByRole('button', { name: m.collection_filters() }).getBoundingClientRect();
-    for (const name of [m.rw_collections_page_order(), m.library_layout()]) {
-      const control = within(toolbar!).getByRole('combobox', { name });
+    for (const control of [
+      within(toolbar!).getByRole('button', { name: (name) => name.startsWith(m.rw_collections_page_order()) }),
+      within(toolbar!).getByRole('combobox', { name: m.library_layout() }),
+    ]) {
       await expect(control).toBeVisible();
       await expect(control).toBeEnabled();
       const rect = control.getBoundingClientRect();
@@ -354,7 +356,7 @@ export const PageOrderAndReturn: Story = {
   play: async (context) => {
     await variantReady(context, variants.ReaderPublicMany.title);
     const canvas = within(context.canvasElement);
-    const order = () => canvas.findByRole('combobox', { name: m.rw_collections_page_order() });
+    const order = () => canvas.findByRole('button', { name: (name) => name.startsWith(m.rw_collections_page_order()) });
     await expect(await order()).toBeVisible();
     const rows = () => [
       ...context.canvasElement.querySelectorAll<HTMLElement>('[data-collection-occurrence-availability]'),
@@ -375,10 +377,10 @@ export const PageOrderAndReturn: Story = {
     await expect(params.get('returnTo')).toBe(`/${getLocale()}/library/collections?cursor=reading-club&layout=rows`);
     const choose = async (label: string) => {
       await userEvent.click(await order());
-      const options = await within(context.canvasElement.ownerDocument.body).findByRole('listbox');
-      await userEvent.click(within(options).getByRole('option', { name: label }));
+      const role = window.matchMedia('(max-width: 767px), (pointer: coarse)').matches ? 'radio' : 'menuitemradio';
+      await userEvent.click(await within(context.canvasElement.ownerDocument.body).findByRole(role, { name: label }));
     };
-    await choose(m.rw_collections_title());
+    await choose(m.library_column_title());
     await expect(rows()[0]).toHaveTextContent('Kokoro');
     await expect(rows()[0]).toHaveTextContent(m.library_collection_position_on_page({ position: 4 }));
     await expect(next()).toHaveAttribute('href', continuation);
@@ -896,7 +898,9 @@ export const UnlistedVisitor: Story = {
     await expect(view.getByText(collectionItemCount(0))).toBeVisible();
     await expect(view.getByText(m.library_collection_empty())).toBeVisible();
     await expect(view.queryByRole('button', { name: m.library_collection_add_items() })).toBeNull();
-    await expect(view.queryByRole('combobox', { name: m.rw_collections_page_order() })).toBeNull();
+    await expect(
+      view.queryByRole('button', { name: (name) => name.startsWith(m.rw_collections_page_order()) }),
+    ).toBeNull();
     await expect(context.canvasElement.querySelector('[data-list-search]')).toBeNull();
     await expect(view.queryByRole('link', { name: 'The Little Prince' })).toBeNull();
     await expect(context.canvasElement.ownerDocument.querySelector('script[type="application/ld+json"]')).toBeNull();
@@ -1112,7 +1116,9 @@ export const MembersPreparing: Story = {
     await expect(await canvas.findByText(m.library_dynamic_preparing())).toBeVisible();
     await expect(canvas.queryByRole('button', { name: memberPageLabel(m.rwshelfspot_page_links()) })).toBeNull();
     await expect(context.canvasElement.querySelector('[data-list-search]')).toBeNull();
-    await expect(canvas.queryByRole('combobox', { name: m.rw_collections_page_order() })).toBeNull();
+    await expect(
+      canvas.queryByRole('button', { name: (name) => name.startsWith(m.rw_collections_page_order()) }),
+    ).toBeNull();
     await expect(canvas.queryByText(m.library_collection_empty())).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.library_collection_export_download() })).toBeNull();
     await expect(canvas.queryByRole('button', { name: m.library_collection_export_copy() })).toBeNull();

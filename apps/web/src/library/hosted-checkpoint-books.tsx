@@ -1,3 +1,5 @@
+import { Cover } from '@rezics/ui/cover';
+import { coverSrc } from '../media/cover-src';
 import { ActivityTime, fullDateTime } from '@rezics/ui/relative-time';
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { BookOpenIcon, ChevronDownIcon } from 'lucide-react';
@@ -381,7 +383,7 @@ export function HostedCheckpointBooksView({
         )
           focusIntent.current = null;
       }}
-      className={`@container/checkpoints min-w-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring ${compactNotice ? 'flex items-center gap-3 rounded-lg bg-muted/60 px-3 py-1' : 'space-y-2'}`}
+      className={`@container/checkpoints min-w-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring ${compactNotice ? 'flex items-center gap-3 rounded-lg bg-muted/60 px-3 py-1' : preview ? 'space-y-0.5' : 'space-y-2'}`}
     >
       <div className={compactNotice ? 'sr-only' : 'flex flex-wrap items-center justify-between gap-x-4'}>
         {preview && result.state === 'loaded' && (items.length > 1 || continuation) ? (
@@ -447,6 +449,23 @@ export function HostedCheckpointBooksView({
                       onClick={openChapter}
                       className="group flex min-w-0 items-center gap-3 rounded-sm px-1 py-2.5 wrap-anywhere hover:bg-muted focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
                     >
+                      {preview && (
+                        <span className="block w-12 shrink-0">
+                          <Cover
+                            inline
+                            decorative
+                            size="fill"
+                            subject={{
+                              id: item.subjectId,
+                              title: item.work?.value ?? item.title,
+                              types: ['schema:Book'],
+                            }}
+                            cover={null}
+                            ratio="5:7"
+                            src={coverSrc}
+                          />
+                        </span>
+                      )}
                       <span className="min-w-0 flex-1">
                         <span className="flex flex-wrap items-baseline gap-x-2">
                           <bdi
@@ -490,7 +509,9 @@ export function HostedCheckpointBooksView({
                           className="ui-control-sm max-w-32 gap-1 whitespace-normal px-1.5 text-muted-foreground"
                           onClick={() => setExpanded(open ? null : item)}
                         >
-                          {m.library_hosted_updates({}, options)}
+                          <span className={preview ? '@max-[22rem]/checkpoints:sr-only' : undefined}>
+                            {m.library_hosted_updates({}, options)}
+                          </span>
                           <span className="sr-only">
                             {' '}
                             {item.work?.value ?? item.title}

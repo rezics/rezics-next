@@ -14,7 +14,7 @@ import { catalogueStressId, harborBook } from '../../../kernel/fixtures/book-cat
 import { PageStory } from '../../page';
 
 const meta = {
-  title: 'Library/Personal Library/Chapters since adding an edition',
+  title: 'Library/Shelf/New chapters',
   id: 'pages-library-revisit',
   parameters: { layout: 'fullscreen', admitted: ['personal_library', 'reading_progress', 'collections'] },
   beforeEach() {

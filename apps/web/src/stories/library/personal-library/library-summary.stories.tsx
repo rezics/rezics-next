@@ -9,7 +9,7 @@ import { AppShell } from '../../../shell/shell';
 import { PatternStory } from '../../page';
 
 const meta = {
-  title: 'Library/Personal Library/Summary',
+  title: 'Library/Shelf/Summary',
   id: 'patterns-library-summary',
   parameters: { layout: 'fullscreen', admitted: ['personal_library', 'reading_progress', 'collections'] },
 } satisfies Meta;

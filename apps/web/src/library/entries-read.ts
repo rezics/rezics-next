@@ -67,6 +67,7 @@ export type PersonalLibraryEntry = {
   activeProgressSession?: ProgressLabelInput | null;
   subject: LibrarySubject | null;
   personalScore?: number | null;
+  priority?: number | null;
   viewerRowKey?: string;
   changeKey: string;
   removeKey: string;
@@ -189,6 +190,7 @@ type RawEntry = {
   finishedAt?: string | null;
   activeProgressSession?: (ProgressLabelInput & { presentation?: NativeProgressPresentation }) | null;
   personalScore?: number | null;
+  priority?: number | null;
   subject?: Parameters<typeof subjectOf>[0];
 };
 
@@ -231,6 +233,7 @@ function presentEntry(entry: RawEntry): ReloadedLibraryEntry {
     subject: subjectOf(entry.subject),
     ...(entry.subject && entry.facts ? { facts: entry.facts } : {}),
     ...(entry.personalScore !== undefined ? { personalScore: entry.personalScore } : {}),
+    ...(entry.priority !== undefined ? { priority: entry.priority } : {}),
     workContext: null,
   };
 }

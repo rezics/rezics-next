@@ -149,16 +149,6 @@ export function StatusChangeSummary({
   );
 }
 
-export function visibleSelectionLauncher(opener: HTMLButtonElement | null) {
-  if (!opener?.isConnected) return null;
-  // SelectionBar mounts separate desktop and phone actions. Stay in this live bar after a resize.
-  if (opener.getClientRects().length) return opener;
-  const actions = opener
-    .closest('[role="region"]')
-    ?.querySelectorAll<HTMLButtonElement>('[data-selection-review-opener]');
-  return Array.from(actions ?? []).find((action) => action.getClientRects().length) ?? opener;
-}
-
 export function SelectionReviewView({
   open,
   onOpenChange,
@@ -226,7 +216,7 @@ export function SelectionReviewView({
     if (!isCurrentEpisode() || !isCurrent() || !opener?.isConnected) return false;
     const next = nextFocus?.();
     if (next?.isConnected) return next;
-    return visibleSelectionLauncher(opener) ?? false;
+    return opener;
   };
   const selectionStateOptions = [
     { value: null, label: m.library_selection_choose() },

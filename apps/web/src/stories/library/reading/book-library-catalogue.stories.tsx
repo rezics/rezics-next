@@ -11,7 +11,7 @@ import { getLocale } from '../../../paraglide/runtime.js';
 import { BookListVisit } from '../../book/book-list-visit';
 
 const meta = {
-  title: 'Library/Reading/Book Library Visit',
+  title: 'Book/Catalogue',
   id: 'pages-books-catalogue',
   parameters: {
     layout: 'fullscreen',

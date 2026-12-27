@@ -6,6 +6,8 @@ import { LIBRARY_PAGE_LIMIT } from '../../library/reads';
 import shelfPage from '../recorded/subject-page.json';
 import entriesRecording from '../recorded/library-entries.json';
 import sessionsRecording from '../recorded/library-progress-sessions.json';
+import { standardRatingQuestion } from './ratings';
+import { shelfArtwork } from '../fixtures/library-artwork';
 
 export type MemberShelfState =
   | 'populated'
@@ -18,6 +20,27 @@ export type MemberShelfState =
   | 'unavailable';
 export const largeShelfCount = 637;
 const id = (n: number) => `0192f3a0-6c1e-7b2a-9d4e-${String(n).padStart(12, '0')}`;
+// Keep zero, ties and missing values distinct when the reader reverses an order.
+const placement = new Map([
+  ['01a17a3b-6b89-748f-a486-33c354ef3c9a', { priority: 3, personalScore: 17 }],
+  ['01a17a3b-6bd9-706f-b395-987536454933', { priority: null, personalScore: 0 }],
+  ['01a17a3b-6bc3-764f-8727-7872d197bd93', { priority: 5, personalScore: 14 }],
+  ['01a17a3b-6bab-705b-935e-d6dc0cacd82d', { priority: 1, personalScore: null }],
+  ['01a17a3b-0884-721b-91ef-d7ffd7bb58e4', { priority: null, personalScore: 19 }],
+  [id(2201), { priority: 3, personalScore: 14 }],
+  [id(2202), { priority: 9, personalScore: null }],
+]);
+const scoreQuestion = {
+  id: standardRatingQuestion.id,
+  meaning: standardRatingQuestion.label,
+  revision: standardRatingQuestion.revision,
+  grain: standardRatingQuestion.grain,
+  minimumUnits: standardRatingQuestion.scale.min,
+  maximumUnits: standardRatingQuestion.scale.max,
+  stepUnits: standardRatingQuestion.scale.displayStep,
+  lifecycleState: 'active',
+  lifecycleRevision: 1,
+};
 const shelfDescriptions = new Map([
   [
     '01a17a3b-6b89-748f-a486-33c354ef3c9a',
@@ -68,7 +91,7 @@ function memberEntries() {
       subject: {
         ...row.subject,
         id: row.subjectId,
-        cover: session && 'cover' in session.subject ? session.subject.cover : null,
+        cover: shelfArtwork(row.subjectId),
       },
       activeProgressSession:
         active && session
@@ -110,7 +133,7 @@ function memberEntries() {
         type: 'schema:TVSeries',
         types: ['schema:TVSeries'],
         label: { value: 'Signals from Home', language: 'en' },
-        cover: null,
+        cover: shelfArtwork(id(2201)),
       },
       activeProgressSession: {
         id: id(2601),
@@ -142,7 +165,7 @@ function memberEntries() {
         type: 'schema:Movie',
         types: ['schema:Movie'],
         label: { value: 'The Last Tram', language: 'en' },
-        cover: null,
+        cover: shelfArtwork(id(2202)),
       },
       activeProgressSession: null,
     },
@@ -190,6 +213,7 @@ function largeEntries(originals: MemberEntry[], count = largeShelfCount): Member
         subject: {
           ...source.subject,
           id: id(10000 + number),
+          cover: null,
           label: {
             value: shelfVolumeTitle(number),
             language:
@@ -233,6 +257,14 @@ export function createMemberShelfFixture() {
             : row.lastActivityAt;
     // This is the simulated HTTP producer order; the shelf never sorts a returned page.
     return current(request).sort((a, b) => {
+      if (order === 'priority' || order === 'personalScore') {
+        const left = placement.get(a.subjectId)?.[order] ?? null;
+        const right = placement.get(b.subjectId)?.[order] ?? null;
+        if (left === right) return a.subjectId.localeCompare(b.subjectId);
+        if (left === null) return 1;
+        if (right === null) return -1;
+        return direction * (left - right);
+      }
       const left = value(a);
       const right = value(b);
       if (order === 'title')
@@ -269,8 +301,10 @@ export function createMemberShelfFixture() {
     const pages = Math.ceil(ordered.length / limit);
     const through = ordered.length > 8192 ? Math.floor(4096 / limit) + 1 : pages;
     const end = requestedPage > through ? ordered.length : offset + limit;
+    const order = query.get('orderBy');
     return {
       status: 200,
+      ...(order === 'personalScore' ? { scoreQuestion } : {}),
       ...(requestedPage
         ? {
             navigation: {
@@ -283,7 +317,13 @@ export function createMemberShelfFixture() {
         : {}),
       libraryEntries: ordered.slice(requestedPage > through ? end : offset, end).map((row) => {
         const session = row.activeProgressSession;
-        const entry = query.get('orderBy') === 'title' ? { ...row, titleCoverage: 'labelled' as const } : row;
+        const entry = {
+          ...row,
+          ...(order === 'title' ? { titleCoverage: 'labelled' as const } : {}),
+          ...(order === 'priority' || order === 'personalScore'
+            ? { [order]: placement.get(row.subjectId)?.[order] ?? null }
+            : {}),
+        };
         if (session?.presentation.meaning !== 'known') return entry;
         return {
           ...entry,

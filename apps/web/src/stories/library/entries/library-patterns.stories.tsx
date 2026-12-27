@@ -71,7 +71,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'The real current personal Library composition in PatternStory, through the installed recorded HTTP transport. Entry presentations exercises table, grid and list through production display controls. Table rows keep the chosen fields when they reflow on narrow shelves. Grid sizes exercises small, medium and large through those same controls, with separate starting states for each size. The list keeps each supplied Book state on its own entry. The grid puts entry actions on the cover. Selection and current-owner retirement remain production behavior. Filter navigation is exercised on Pages/Library/Entries. Review these same states, including long titles, with the global phone390 and desktop1280 viewport controls. All authored outcomes are UNRUN; these illustrative inputs establish no native or visual proof.',
+          'The real current personal Library composition in PatternStory, through the installed recorded HTTP transport. Entry presentations exercises table, grid and list through production display controls. Table rows keep the chosen fields when they reflow on narrow shelves. Grid sizes exercises small, medium and large through those same controls, with separate starting states for each size. The list keeps each supplied Book state on its own entry. The grid puts entry actions on the cover. Selection and current-owner retirement remain production behavior. Try the filters in Library → Shelf → Books and reading progress. Review these same states, including long titles, with the global phone390 and desktop1280 viewport controls. All authored outcomes are UNRUN; these illustrative inputs establish no native or visual proof.',
       },
     },
   },

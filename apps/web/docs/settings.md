@@ -145,8 +145,8 @@ session and one native PUT/DELETE with CSRF and an idempotency key retained acro
 permission failures stay visible. Follows convey no read grant, membership, Library fact or entitlement, and these
 controls read no follower counts.
 
-`Patterns/Following/Follow control` uses the real presenter in `Pages`, with IDs
+`Library/Following/Follow Control` uses the real presenter, with IDs
 `patterns-following-follow-control--follow-and-remove`, `--delete-only`, `--unavailable-target`, `--loading`,
 `--pending`, `--ambiguous-retry`, `--conflict` and `--revoked`. Review the same IDs at 390/1280 through locale and
-theme globals. `Pages/Library/Following` adds `--remove-unavailable-target` using the recorded list plus its existing
+theme globals. `Library/Following/Following` adds `--remove-unavailable-target` using the recorded list plus its existing
 contract-shaped DELETE fake.

@@ -1,8 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { m } from '../../../paraglide/messages.js';
-import type { SavedEditions } from '../../../narrata/saved-editions';
-import { narrataApiPrefix } from '../../../narrata/contract';
 import { getLocale } from '../../../paraglide/runtime.js';
 import { bookSeries, bookSummary, orchardEditions, seriesVolumes } from '../../../kernel/fixtures/book-showcase';
 import { prepareBookShowcase } from '../../../kernel/fake/book-showcase';
@@ -113,28 +111,7 @@ function prepareBranches() {
   const release = prepareBookShowcase('branching-sequels');
   const close = prepareEditionChapters();
   const progress = prepareIndependentSession('measures');
-  const previous = globalThis.fetch;
-  const fixture = (async (input, init) => {
-    if (
-      typeof input === 'string' &&
-      input.startsWith(narrataApiPrefix + 'saves?') &&
-      init?.method === 'GET' &&
-      new Headers(init.headers).get('x-rezics-reader') === chapterReaderId
-    )
-      return Response.json({
-        before: null,
-        items: [],
-        usedBytes: 0,
-        maxBytes: 1048576,
-        usedRecords: 0,
-        maxRecords: 100,
-        writable: true,
-      } satisfies SavedEditions);
-    return previous(input, init);
-  }) as typeof fetch;
-  globalThis.fetch = fixture;
   return () => {
-    if (globalThis.fetch === fixture) globalThis.fetch = previous;
     progress();
     close();
     release();

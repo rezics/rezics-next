@@ -156,7 +156,9 @@ export const ActualCombined: Story = {
     await expect(remaining.has('f.schema:keywords')).toBe(true);
     await expect(remaining.has('r.schema:wordCount')).toBe(false);
     await expect(remaining.has('cursor')).toBe(false);
-    await expect(canvas.queryByRole('combobox', { name: m.rw_collections_page_order() })).toBeNull();
+    await expect(
+      canvas.queryByRole('button', { name: (name) => name.startsWith(m.rw_collections_page_order()) }),
+    ).toBeNull();
     await selectedState(canvasElement, 'combined');
     const fields = within(await within(document.body).findByRole('dialog', { name: m.collection_filters() }));
     const upper = await fields.findByDisplayValue('999999999999999');

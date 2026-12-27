@@ -28,7 +28,7 @@ import { resetLabelAssignmentStory, setLibraryLabelStorySizes } from '../../../k
 import { setLibraryEntriesStoryMode } from '../../../kernel/fake/library-entries-story';
 
 const meta = {
-  title: 'Library/Personal Library/Shelf Workflows',
+  title: 'Library/Shelf/Selection and sorting',
   id: 'patterns-library-personal-library',
   beforeEach: () => setLibraryEntriesStoryMode('recorded'),
   parameters: {
@@ -244,13 +244,11 @@ export const ChronologicalOrder: Story = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await canvas.findByRole('heading', { name: m.library_heading(), level: 1 });
-    await userEvent.click(canvasElement.querySelector('[data-shelf-sort] summary')!);
-    await expect(await canvas.findByRole('combobox', { name: m.library_sort_by() })).toHaveTextContent(
-      m.library_sort_finished(),
-    );
-    await expect(canvas.getByRole('combobox', { name: m.library_sort_direction() })).toHaveTextContent(
-      m.library_sort_oldest(),
-    );
+    await expect(
+      await canvas.findByRole('button', {
+        name: [m.library_sort_by(), m.library_sort_finished(), m.library_sort_oldest()].join(' '),
+      }),
+    ).toBeVisible();
     await expect(canvas.getByRole('link', { name: m.library_next_page() })).toHaveAttribute(
       'href',
       `/${getLocale()}/library?orderBy=finishedAt&direction=asc&layout=table&cursor=constructed-next-page`,
