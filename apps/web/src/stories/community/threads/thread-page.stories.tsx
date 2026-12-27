@@ -18,6 +18,8 @@ import {
   conversationPageSize,
   conversationReview,
   conversationThreadCursor,
+  conversationUntitled,
+  interruptReplyCount,
   discussionReaderId,
   largeConversationThread,
   largeThreadReplyCount,
@@ -320,7 +322,30 @@ export const SparseContinuation: Story = {
     );
   },
 };
-export const IndependentFailure: Story = { args: { ...participant, path: threadHref(conversationFailure) } };
+export const IndependentFailure: Story = {
+  args: { ...participant, path: threadHref(conversationFailure) },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('button', { name: m.thread_reply_placeholder() })).toBeEnabled();
+    await expect(canvas.getByText(m.board_thread_activity_unavailable())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.thread_activity_refresh_count() })).toBeEnabled();
+    await expect(canvas.getByText(/The written description gives us enough/u)).toBeVisible();
+    await expect(canvas.queryByText(m.rw_discussion_no_replies())).toBeNull();
+  },
+};
+
+export const CheckReplyCount: Story = {
+  name: 'Check the public count on a page with no visible replies',
+  args: { ...participant, path: threadHref(conversationUntitled) },
+  beforeEach: interruptReplyCount,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(await canvas.findByRole('button', { name: m.thread_reply_placeholder() })).toBeEnabled();
+    await expect(canvas.getByText(m.board_thread_activity_unavailable())).toBeVisible();
+    await expect(canvas.getByText(m.rw_discussion_no_replies())).toBeVisible();
+    await expect(canvas.queryByText(m.rwreplies_zero())).toBeNull();
+  },
+};
 export const SignedOutDiscussion: Story = { args: { visitor: 'Signed Out', credentialMode: 'anonymous' } };
 
 const publicParent = conversationDiscussionReplies[1]!;
