@@ -585,6 +585,7 @@
   "auth_opening_target": "切り替え先",
   "auth_opening_unavailable": "アカウントの詳細は利用できません。開始は無効です。",
   "auth_opening_unknown": "切り替えを確認できませんでした。まず現在のアカウントを確認してください。再度切り替えるには、再ログインと確認が必要です。",
+  "auth_organization_compare_account": "セキュリティでログイン中のアカウントと照合する（新しいタブ）",
   "auth_organization_conflict": "組織を作成できませんでした。ハンドルはすでに使われている可能性があります。",
   "auth_organization_create": "組織を作成",
   "auth_organization_created": "組織 @{handle} を作成しました。",

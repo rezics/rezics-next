@@ -585,6 +585,7 @@
   "auth_opening_target": "切換至",
   "auth_opening_unavailable": "帳戶詳細資料無法使用。開啟已停用。",
   "auth_opening_unknown": "無法確認切換結果。請先檢查目前使用的帳號。如要再次切換，必須重新登入並確認。",
+  "auth_organization_compare_account": "比對「帳戶安全」中的登入帳戶 ID（新分頁）",
   "auth_organization_conflict": "無法建立組織。這個使用者名稱可能已被使用。",
   "auth_organization_create": "建立組織",
   "auth_organization_created": "組織 @{handle} 已建立。",
