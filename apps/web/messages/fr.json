@@ -17775,6 +17775,7 @@
   "subject_compare_change": "Changer",
   "subject_compare_change_first": "Changer la première entrée",
   "subject_compare_change_second": "Changer la deuxième entrée",
+  "subject_compare_chapter_scope": "Chaque ligne regroupe les entrées liées à la même fiche de chapitre. Le catalogue peut être incomplet.",
   "subject_compare_choose": "Comparer « {title} » avec",
   "subject_compare_different": "Valeurs différentes",
   "subject_compare_empty": "Ces entrées ne présentent aucune donnée comparable.",

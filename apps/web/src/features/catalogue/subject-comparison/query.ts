@@ -71,6 +71,17 @@ async function overviewReader(
     );
     // Field names come from the pinned schema even when neither reading discloses a value.
     if (eligible) {
+      if (kind === 'bf:Instance') {
+        record.edition = {
+          chapters: !!page.catalogue?.directions?.some(
+            (direction) =>
+              direction.property === 'rezics:chapter' &&
+              direction.direction === 'forward' &&
+              direction.state === 'admitted' &&
+              direction.release === body.subject.release,
+          ),
+        };
+      }
       if (software) record.software = true;
       const fields: NonNullable<ComparisonRecord['fields']> = {};
       const properties = new Set(release.types[kind]?.properties);

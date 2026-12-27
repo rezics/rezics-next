@@ -5,7 +5,7 @@ import { Checkbox } from '@rezics/ui/shadcn/checkbox';
 import { Table, TableBody, TableCell, TableFooter, TableHead, TableHeader, TableRow } from '@rezics/ui/shadcn/table';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useLayoutEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
-import { placementOrdinals } from '../../../books/reader/catalogue-chapters';
+import { placementOrdinals, type ChapterPlacement } from '../../../books/reader/catalogue-chapters';
 import { chapterAddress, useChapterViewer } from '../../../books/reader/catalogue-contents';
 import { ChapterContentsList, ChapterContentsRow, PlacementLabel } from '../../../books/reader/chapter-contents-list';
 import type { ChapterBook } from '../../../books/reader/chapter-discovery';
@@ -19,6 +19,7 @@ import { literaryStyle } from './style';
 export type EditionVisit = {
   editions: string[];
   ordered: boolean;
+  source?: boolean;
   holder: string;
   statement: string;
   chapter: string;
@@ -30,6 +31,7 @@ type Column = {
   heading: ReactNode;
   status: ReactNode;
   book: ChapterBook | undefined;
+  source?: ((row: ChapterPlacement) => string | undefined) | undefined;
 };
 
 function useEditionIndex(
@@ -37,11 +39,18 @@ function useEditionIndex(
   viewer: string | null,
   generation: string,
   visit: EditionVisit | undefined,
+  publicCatalogue: boolean,
 ) {
   const [restart, setRestart] = useState(0);
   const cursor = !restart && book?.id === visit?.holder ? visit?.cursor : undefined;
   const page = useChapterMatches(
-    book && { book, viewer, generation: generation + ':' + restart, source: { kind: 'catalogue' } },
+    book && {
+      book,
+      viewer: publicCatalogue ? null : viewer,
+      publicCatalogue,
+      generation: generation + ':' + restart,
+      source: { kind: 'catalogue' },
+    },
     undefined,
     cursor,
   );
@@ -89,61 +98,83 @@ function Placement({
   ordered,
   locale,
   titleNumber,
+  source,
+  alternate,
 }: {
   entry: Entry;
   open: OpenPlacement;
   ordered: boolean;
   locale: Locale;
   titleNumber?: number | undefined;
+  source?: string | undefined;
+  alternate?: boolean;
 }) {
   const { row, kind, href, ordinal } = entry;
   const o = { locale };
   return (
-    <a
-      href={href}
-      data-holder={entry.holder}
-      data-placement={row.statement}
-      onClick={(event) => open(event, entry)}
-      className="ui-touch-target flex min-w-0 scroll-mt-[calc(var(--shell-header-height,0px)+25dvh)] flex-wrap items-baseline gap-x-2 gap-y-1 rounded px-1 py-2 text-destination hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <span className="sr-only">{entry.edition} · </span>
-      {ordered ? (
-        <span className="flex min-w-0 items-baseline gap-2">
-          <PlacementLabel row={row} locale={locale} />
-          {titleNumber && <small className="shrink-0 whitespace-nowrap text-muted-foreground">#{titleNumber}</small>}
-        </span>
-      ) : (
-        <>
-          <span className="sr-only">
-            {row.label || m.subject_value_unlabelled({}, o)}
-            {titleNumber && ` #${titleNumber}`} ·{' '}
+    <>
+      <a
+        href={href}
+        data-holder={entry.holder}
+        data-placement={row.statement}
+        onClick={(event) => open(event, entry)}
+        className="ui-touch-target flex min-w-0 scroll-mt-[calc(var(--shell-header-height,0px)+25dvh)] flex-wrap items-baseline gap-x-2 gap-y-1 rounded px-1 py-2 text-destination hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="sr-only">{entry.edition} · </span>
+        {ordered ? (
+          <span className="flex min-w-0 items-baseline gap-2">
+            <PlacementLabel row={row} locale={locale} />
+            {titleNumber && <small className="shrink-0 whitespace-nowrap text-muted-foreground">#{titleNumber}</small>}
           </span>
-          <bdi className="font-medium tabular-nums underline underline-offset-4">
-            {row.position || m.literary_edition_chapters_unknown({}, o)}
+        ) : (
+          <>
+            <span className={alternate ? undefined : 'sr-only'}>
+              <bdi lang={row.lang}>{row.label || m.subject_value_unlabelled({}, o)}</bdi>
+              {titleNumber && ` #${titleNumber}`} ·{' '}
+            </span>
+            <bdi className="font-medium tabular-nums underline underline-offset-4">
+              {row.position || m.literary_edition_chapters_unknown({}, o)}
+            </bdi>
+          </>
+        )}
+        {ordered && !row.position && (
+          <span className="text-xs text-muted-foreground">{m.literary_edition_chapters_unknown({}, o)}</span>
+        )}
+        {kind && (
+          <bdi lang={kind.language} className="text-xs text-muted-foreground">
+            {kind.value}
           </bdi>
-        </>
+        )}
+        {ordinal && (
+          <span className="text-xs text-muted-foreground">
+            {m.literary_edition_chapters_entry({ number: ordinal }, o)}
+          </span>
+        )}
+      </a>
+      {source && (
+        <a
+          href={source}
+          data-holder={entry.holder}
+          data-placement-source={row.statement}
+          className="ui-touch-target inline-flex items-center px-1 text-xs text-destination underline-offset-4 hover:underline focus-visible:underline"
+          onClick={(event) => open(event, entry)}
+        >
+          {m.value_why({}, o)}
+          <span className="sr-only">
+            {' '}
+            · {entry.edition} · <bdi lang={row.lang}>{row.label}</bdi> · {row.position}{' '}
+            {ordinal && m.literary_edition_chapters_entry({ number: ordinal }, o)}
+          </span>
+        </a>
       )}
-      {ordered && !row.position && (
-        <span className="text-xs text-muted-foreground">{m.literary_edition_chapters_unknown({}, o)}</span>
-      )}
-      {kind && (
-        <bdi lang={kind.language} className="text-xs text-muted-foreground">
-          {kind.value}
-        </bdi>
-      )}
-      {ordinal && (
-        <span className="text-xs text-muted-foreground">
-          {m.literary_edition_chapters_entry({ number: ordinal }, o)}
-        </span>
-      )}
-    </a>
+    </>
   );
 }
 
-function placementLink(root: HTMLElement, entry: Entry) {
+function placementLink(root: HTMLElement, entry: Entry, source = false) {
   return (
     root.querySelector<HTMLAnchorElement>(
-      `a[data-holder="${entry.holder}"][data-placement="${entry.row.statement}"]`,
+      `a[data-holder="${entry.holder}"][data-placement${source ? '-source' : ''}="${entry.row.statement}"]`,
     ) ?? undefined
   );
 }
@@ -261,6 +292,7 @@ function EditionHeading({ edition, locale, reveal }: { edition: Edition; locale:
 /** A column owns one bounded, independently continued index. A failed edition cannot lend another its rows. */
 export function EditionChapters({
   columns,
+  publicCatalogue = false,
   owner,
   visit,
   viewer,
@@ -268,6 +300,7 @@ export function EditionChapters({
   locale,
 }: {
   columns: Column[];
+  publicCatalogue?: boolean;
   owner: string;
   visit: EditionVisit | undefined;
   viewer: string | null;
@@ -281,9 +314,10 @@ export function EditionChapters({
   const session = useChapterViewer();
   const admitted = session.ready && (!viewer || session.viewer === viewer);
   const generation = instance + ':' + session.generation;
-  const first = useEditionIndex(admitted ? columns[0]?.book : undefined, session.viewer, generation, visit);
-  const second = useEditionIndex(admitted ? columns[1]?.book : undefined, session.viewer, generation, visit);
-  const third = useEditionIndex(admitted ? columns[2]?.book : undefined, session.viewer, generation, visit);
+  const scope = [session.viewer, generation, visit, publicCatalogue] as const;
+  const first = useEditionIndex(admitted ? columns[0]?.book : undefined, ...scope);
+  const second = useEditionIndex(admitted ? columns[1]?.book : undefined, ...scope);
+  const third = useEditionIndex(admitted ? columns[2]?.book : undefined, ...scope);
   const indexes = [first, second, third];
   const editions = columns.map((column, i) => ({ ...column, ...indexes[i]! }));
   const { table, pinned, reveal } = useComparisonTable(admitted, editions);
@@ -298,14 +332,21 @@ export function EditionChapters({
   useEffect(() => {
     if (router && table.current && active && !waiting) {
       const root = table.current;
-      restoreHistoryReturnFocus(router, 'book-directory', root, owner, () => placementLink(root, active));
+      restoreHistoryReturnFocus(
+        router,
+        'book-directory',
+        root,
+        owner,
+        () => placementLink(root, active, visit?.source) ?? placementLink(root, active),
+      );
     }
-  }, [router, owner, active, waiting]);
+  }, [router, owner, active, waiting, visit]);
   function open(event: MouseEvent<HTMLAnchorElement>, entry: Entry) {
     if (!router) return;
     const point: EditionVisit = {
       editions: columns.map(({ id }) => id),
       ordered,
+      ...(event.currentTarget.dataset.placementSource && { source: true }),
       holder: entry.holder,
       statement: entry.row.statement,
       chapter: entry.row.id,
@@ -339,7 +380,11 @@ export function EditionChapters({
       )}
     >
       <div className="flex flex-wrap items-center justify-between gap-x-4">
-        <p className={literaryStyle.muted}>{m.literary_edition_chapters_scope({}, o)}</p>
+        <p className={literaryStyle.muted}>
+          {publicCatalogue && !ordered
+            ? m.subject_compare_chapter_scope({}, o)
+            : m.literary_edition_chapters_scope({}, o)}
+        </p>
         {groups.length > 0 && (
           <label className="ui-touch-target flex cursor-pointer items-center gap-2">
             <Checkbox checked={ordered} onCheckedChange={setOrdered} />
@@ -373,7 +418,7 @@ export function EditionChapters({
         <TableBody role="rowgroup" className="@max-lg:block">
           {ordered ? (
             <TableRow role="row" className={responsive + ' hover:bg-transparent'}>
-              {editions.map(({ entries, id }) => (
+              {editions.map(({ entries, id, source }) => (
                 <TableCell role="cell" key={id} className="min-w-0 p-1 align-top whitespace-normal">
                   <ChapterContentsList>
                     {entries.map((entry) => (
@@ -384,6 +429,7 @@ export function EditionChapters({
                           <Placement
                             entry={entry}
                             open={open}
+                            source={source?.(entry.row)}
                             ordered
                             locale={o.locale}
                             titleNumber={titles.get(entry.row.id)}
@@ -412,7 +458,7 @@ export function EditionChapters({
                       <span className="ms-2 text-xs whitespace-nowrap text-muted-foreground">#{titleNumber}</span>
                     )}
                   </TableHead>
-                  {editions.map(({ id, book, page }) => {
+                  {editions.map(({ id, book, page, source }) => {
                     const matches = entries.filter((e) => e.holder === id);
                     return (
                       <TableCell
@@ -426,6 +472,8 @@ export function EditionChapters({
                               key={entry.row.statement}
                               entry={entry}
                               open={open}
+                              source={source?.(entry.row)}
+                              alternate={entry.row.label !== row.label || entry.row.lang !== row.lang}
                               ordered={false}
                               locale={o.locale}
                               titleNumber={titleNumber}

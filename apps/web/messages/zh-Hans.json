@@ -17775,6 +17775,7 @@
   "subject_compare_change": "更换",
   "subject_compare_change_first": "更换第一个条目",
   "subject_compare_change_second": "更换第二个条目",
+  "subject_compare_chapter_scope": "同一行的条目指向同一条章节记录。空缺可能是因为目录尚未收录完整。",
   "subject_compare_choose": "选择与“{title}”比较的条目",
   "subject_compare_different": "不同的值",
   "subject_compare_empty": "这两个条目暂无可供比较的资料。",

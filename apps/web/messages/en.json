@@ -17775,6 +17775,7 @@
   "subject_compare_change": "Change",
   "subject_compare_change_first": "Change first entry",
   "subject_compare_change_second": "Change second entry",
+  "subject_compare_chapter_scope": "Rows group entries for the same chapter record. A gap can mean the catalogue is incomplete.",
   "subject_compare_choose": "Compare {title} with",
   "subject_compare_different": "Different values",
   "subject_compare_empty": "No comparable facts are visible in these entries.",

@@ -221,20 +221,32 @@ function FacetOptions({
 /** Catalogue comparison and filtered search share disclosure, preparation and pagination. */
 export function useChapterMatches(
   entry:
-    | { book: ChapterBook; viewer: string | null; generation: number | string; source: ChapterQuery['scope'] }
+    | {
+        book: ChapterBook;
+        viewer: string | null;
+        generation: number | string;
+        source: ChapterQuery['scope'];
+        publicCatalogue?: boolean;
+      }
     | undefined,
   selection: ChapterFilters = noFilters,
   initial?: string | null,
 ) {
   const query = entry && { ...chapterQuery(entry.book, entry.source, selection), limit: contentsPreviewSize };
   return useWindows<ChapterSearchPage['items'][number]>(
-    ['results', entry?.book.id, entry?.viewer, entry?.generation, query],
+    ['results', entry?.book.id, entry?.viewer, entry?.generation, query, !!entry?.publicCatalogue],
     async (cursor, signal) => {
       if (!entry || !query) return null;
       const { book, viewer } = entry;
       return readChapterMatches({
         headers: csrfHeaders(),
-        data: { id: book.id, locale: book.locale as Locale, viewer, query: { ...query, ...(cursor && { cursor }) } },
+        data: {
+          id: book.id,
+          locale: book.locale as Locale,
+          viewer,
+          ...(entry.publicCatalogue && { publicCatalogue: true as const }),
+          query: { ...query, ...(cursor && { cursor }) },
+        },
         signal,
       });
     },

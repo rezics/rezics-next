@@ -17775,6 +17775,7 @@
   "subject_compare_change": "変更",
   "subject_compare_change_first": "1件目を変更",
   "subject_compare_change_second": "2件目を変更",
+  "subject_compare_chapter_scope": "同じ章のレコードに紐づく項目を行ごとにまとめています。空欄は目録の情報不足による場合があります。",
   "subject_compare_choose": "「{title}」と比較する項目",
   "subject_compare_different": "値が異なるもの",
   "subject_compare_empty": "この2件には比較できる情報が表示されていません。",
