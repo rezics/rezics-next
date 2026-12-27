@@ -73,6 +73,8 @@ and compares the saved head, public pointer, and lifecycle generation before wri
 refresh and preserves the draft. Publishing one document never recursively walks or publishes the private tree.
 Public navigation is an explicit list of already-published targets in that document, not a filtered serialization of
 its private primary tree. Each target is independently checked when read.
+A [public notebook](knowledge/public-notebooks.md) links two to four published notes in a chosen
+reading order. Sharing the link changes no publication or private placement.
 
 Later private edits leave the selected public revision unchanged. Update publication selects a new exact revision.
 Withdraw removes public access immediately at the authoritative source; derived discovery may catch up later but

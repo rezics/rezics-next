@@ -68,6 +68,14 @@ export function libraryFor(profile: Profile): GameLibrary {
     profile === 'empty' || profile === 'welcome' ? [] : profile === 'single' ? [nightTrain] : [...installed];
   if (profile === 'copies' || profile === 'steam-changed')
     instances.push({ ...nightTrain, id: 'game-night-train-archive' });
+  if (profile === 'copies') {
+    const pilot = { kind: 'local', name: 'Harbor Pilot' } as const;
+    instances.push(
+      { ...pilot, id: 'game-harbor-north', installSource: { platform: 'steam', steamAppId: '12345' } },
+      { ...pilot, id: 'game-harbor-south', installSource: { platform: 'steam', steamAppId: '54321' } },
+      { ...pilot, id: 'game-harbor-west', installSource: { platform: 'gog' } },
+    );
+  }
   if (profile === 'large') {
     const places = ['Coast', 'Canyon', 'Caverns', 'Lake', 'Desert', 'Rainforest', 'Glacier'];
     for (const place of places) {

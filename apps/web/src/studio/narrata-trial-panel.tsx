@@ -11,6 +11,7 @@ import {
   chooseTrial,
   recordedRoute,
   rerunTrial,
+  resumeTrial,
   rewindTrial,
   startTrial,
   TrialBook,
@@ -146,9 +147,7 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
     run(async (signal) => {
       const prior = paused.current;
       if (next.kind === 'resume' && prior) {
-        await prior.book.verify(prior.book.local.occurrenceId, signal);
-        await prior.book.verify(prior.frame.row.occurrenceId, signal);
-        show(prior);
+        show(await resumeTrial(prior, signal));
         return;
       }
       const book = await fresh(signal);
@@ -310,9 +309,21 @@ export function TrialPanel({ binding, command, editor, restore, bookHref, openin
                     })
                   }
                   jump={(address) => jump(play.book, address)}
-                  rewind={(step) => {
-                    remember(play);
-                    run(async (signal) => show(await rewindTrial(play, step, signal)));
+                  rewind={(step) =>
+                    run(async (signal) => {
+                      const next = await rewindTrial(play, step, signal);
+                      remember(play);
+                      show(next);
+                    })
+                  }
+                  restoreOriginal={() => {
+                    const original = play.branch?.original;
+                    if (!original) return;
+                    run(async (signal) => {
+                      const next = await resumeTrial(original, signal);
+                      remember(play);
+                      show(next);
+                    });
                   }}
                   record={() => remember(play)}
                   replay={() => replay(recordedRoute(play))}

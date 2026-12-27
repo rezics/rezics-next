@@ -1,22 +1,23 @@
+import { ChoiceField } from '@rezics/ui/choice-field';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { X } from 'lucide-react';
+import { PassageNavigation } from './passage-navigation.tsx';
+import { useManuscriptList } from './manuscript-list.ts';
 import type { Text } from '@codemirror/state';
 import type { EditorView } from '@codemirror/view';
-import {
-  useEffect,
-  useId,
-  useImperativeHandle,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type KeyboardEvent,
-  type Ref,
-} from 'react';
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react';
 import type { Heading, OutlineIndex } from './outline-index.ts';
 import { fullPreview } from './markdown-buffer.ts';
 
 export type OutlineControls = { follow: (line: number) => void; focus: () => void };
 
 const pageSize = 40;
+const levels = [
+  { value: '6', label: 'All levels' },
+  { value: '1', label: 'H1 only' },
+  ...[2, 3, 4, 5].map((level) => ({ value: String(level), label: 'H1–H' + level })),
+];
 
 function preceding(headings: Heading[], line: number) {
   let low = 0;
@@ -44,38 +45,14 @@ export function ManuscriptOutline({
 }) {
   const doc = view.state.doc;
   const help = useId();
-  const search = useRef<HTMLInputElement>(null);
-  const list = useRef<HTMLOListElement>(null);
   const [result, setResult] = useState<{ doc: Text; index: OutlineIndex | null }>();
   const [query, setQuery] = useState('');
   const [depth, setDepth] = useState(6);
   const [line, setLine] = useState(1);
   const [chosen, setChosen] = useState<number>();
-  const pendingFocus = useRef(false);
   const indexing = useRef(false);
   const updating = result?.doc !== doc;
   const index = result?.index;
-
-  useImperativeHandle(
-    ref,
-    () => ({
-      focus: () => search.current?.select(),
-      follow: (next) => {
-        if (open) {
-          setLine(next);
-          setChosen(undefined);
-        }
-      },
-    }),
-    [open],
-  );
-
-  useLayoutEffect(() => {
-    if (!open) return;
-    setLine(view.state.doc.lineAt(view.state.selection.main.head).number);
-    setChosen(undefined);
-    search.current?.select();
-  }, [open, view]);
 
   useEffect(() => {
     if (!updating) return;
@@ -120,153 +97,154 @@ export function ManuscriptOutline({
   const start = Math.floor(Math.max(active, 0) / pageSize) * pageSize;
   const end = Math.min(matches.length, start + pageSize);
 
+  const { search, list, move, navigate } = useManuscriptList({
+    active,
+    total: updating ? 0 : matches.length,
+    pageSize,
+    results: matches,
+    choose: setChosen,
+    onClose,
+    onEnter: () => jump(matches[active]!),
+  });
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      focus: () => search.current?.select(),
+      follow: (next) => {
+        if (open) {
+          setLine(next);
+          setChosen(undefined);
+        }
+      },
+    }),
+    [open],
+  );
+
   useLayoutEffect(() => {
-    const item = list.current?.querySelector('button[tabindex="0"]');
-    if (!(item instanceof HTMLButtonElement)) return;
-    if (pendingFocus.current) item.focus({ preventScroll: true });
-    pendingFocus.current = false;
-    item.scrollIntoView({ block: 'nearest' });
-  }, [active, matches]);
+    if (!open) return;
+    setLine(view.state.doc.lineAt(view.state.selection.main.head).number);
+    setChosen(undefined);
+    search.current?.select();
+  }, [open, view]);
 
   if (!open) return null;
-
-  function move(next: number) {
-    if (updating || !matches.length) return;
-    const position = Math.max(0, Math.min(next, matches.length - 1));
-    if (position === active) list.current?.querySelector<HTMLButtonElement>('button[tabindex="0"]')?.focus();
-    else {
-      pendingFocus.current = true;
-      setChosen(position);
-    }
-  }
 
   function jump(heading: Heading) {
     if (!index || updating || view.state.doc !== doc || view.composing || view.state.readOnly) return;
     onJump(heading, index.previewLevels);
   }
 
-  function navigate(event: KeyboardEvent) {
-    if (event.nativeEvent.isComposing) return;
-    if (event.key === 'Escape') {
-      event.preventDefault();
-      onClose();
-      return;
-    }
-    if (event.target === search.current) {
-      if (event.key === 'Enter' && matches[active]) jump(matches[active]!);
-      else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') move(active);
-      else return;
-    } else if (list.current?.contains(event.target as Node)) {
-      if (event.key === 'ArrowDown') move(active + 1);
-      else if (event.key === 'ArrowUp') move(active - 1);
-      else if (event.key === 'Home') move(0);
-      else if (event.key === 'End') move(matches.length - 1);
-      else if (event.key === 'PageDown') move(active + pageSize);
-      else if (event.key === 'PageUp') move(active - pageSize);
-      else return;
-    } else return;
-    event.preventDefault();
-  }
-
   return (
-    <nav className="manuscript-outline" aria-label="Manuscript outline" onKeyDown={navigate}>
-      <div className="outline-tools">
-        <h2>Outline</h2>
-        <button type="button" aria-label="Close outline" title="Close (Esc)" onClick={onClose}>
-          ×
-        </button>
-      </div>
-      <div className="outline-filters">
-        <span className="sr-only" id={help}>
-          Use the arrow keys to browse headings, Enter to jump and Escape to close.
-        </span>
-        <input
-          ref={search}
-          type="search"
-          aria-label="Find a heading"
-          aria-describedby={help}
-          placeholder="Find a heading"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value);
-            setChosen(0);
-          }}
-        />
-        <select
-          aria-label="Show heading levels"
-          value={depth}
-          onChange={(event) => {
-            setDepth(Number(event.target.value));
-            setChosen(0);
-          }}
+    <nav
+      className="@container flex min-h-0 flex-col gap-2 border-e border-sidebar-border bg-sidebar p-3 text-sidebar-foreground"
+      aria-label="Manuscript outline"
+      onKeyDown={navigate}
+    >
+      <div className="grid grid-cols-[1fr_auto] items-center gap-2 @md:grid-cols-[auto_1fr_auto]">
+        <h2 className="font-semibold">Outline</h2>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="ui-touch-target"
+          aria-label="Close outline"
+          title="Close (Esc)"
+          onClick={onClose}
         >
-          <option value={6}>All levels</option>
-          <option value={1}>H1 only</option>
-          {[2, 3, 4, 5].map((level) => (
-            <option key={level} value={level}>
-              H1–H{level}
-            </option>
-          ))}
-        </select>
+          <X aria-hidden />
+        </Button>
+        <div className="col-span-full flex items-center gap-2 @md:col-span-1 @md:col-start-2 @md:row-start-1">
+          <span className="sr-only" id={help}>
+            Use the arrow keys to browse headings, Enter to jump and Escape to close.
+          </span>
+          <Input
+            className="flex-1"
+            ref={search}
+            type="search"
+            aria-label="Find a heading"
+            aria-describedby={help}
+            placeholder="Find a heading"
+            value={query}
+            onChange={(event) => {
+              setQuery(event.target.value);
+              setChosen(0);
+            }}
+          />
+          <ChoiceField
+            aria-label="Show heading levels"
+            className="w-auto shrink-0"
+            value={String(depth)}
+            items={levels}
+            onValueChange={(value) => {
+              setDepth(Number(value));
+              setChosen(0);
+            }}
+          />
+        </div>
       </div>
       {matches.length ? (
         <>
-          <ol ref={list} className="outline-list" start={start + 1} aria-busy={updating}>
+          <ol
+            ref={list}
+            className="min-h-0 flex-1 overflow-auto overscroll-contain"
+            start={start + 1}
+            aria-busy={updating}
+          >
             {matches.slice(start, end).map((item, position) => (
               <li key={item.line}>
-                <button
-                  type="button"
+                <Button
+                  variant="ghost"
+                  className="ui-control grid w-full grid-cols-[auto_minmax(0,1fr)_auto] items-baseline gap-2 rounded-lg px-2 py-2 text-start font-normal ring-inset aria-[current=location]:bg-sidebar-accent aria-[current=location]:font-semibold data-[level=1]:font-semibold"
                   disabled={updating}
                   aria-current={!updating && item === current ? 'location' : undefined}
                   data-level={item.level}
                   tabIndex={start + position === active ? 0 : -1}
-                  style={{ paddingInlineStart: 8 + (item.level - 1) * 10 }}
+                  style={{ paddingInlineStart: 8 + (item.level - 1) * 8 }}
                   onClick={() => jump(item)}
                 >
-                  <span>H{item.level}</span>
+                  <span className="text-xs text-muted-foreground">H{item.level}</span>
                   <bdi>
                     {item.title.length > 240 ? item.title.slice(0, 240) + '…' : item.title || 'Untitled heading'}
                   </bdi>
-                  <span>Line {item.line}</span>
-                </button>
+                  <span className="text-xs text-muted-foreground tabular-nums">Line {item.line}</span>
+                </Button>
               </li>
             ))}
           </ol>
-          <div className="outline-pages">
-            {start > 0 && (
-              <button disabled={updating} type="button" onClick={() => move(start - pageSize)}>
-                Previous
-              </button>
-            )}
-            <span role="status">
-              {updating
-                ? 'Updating…'
-                : matches.length > pageSize
-                  ? `${start + 1}–${end} of ${matches.length}`
-                  : `${matches.length} heading${matches.length === 1 ? '' : 's'}`}
-            </span>
-            {end < matches.length && (
-              <button disabled={updating} type="button" onClick={() => move(end)}>
-                Next
-              </button>
+          <div className="border-t border-sidebar-border pt-1">
+            {matches.length > pageSize ? (
+              <PassageNavigation
+                previous="Previous headings"
+                next="Next headings"
+                onPrevious={!updating && start > 0 ? () => move(start - pageSize) : undefined}
+                onNext={!updating && end < matches.length ? () => move(end) : undefined}
+              >
+                {updating ? 'Updating…' : `${start + 1}–${end} of ${matches.length}`}
+              </PassageNavigation>
+            ) : (
+              <p role="status" className="pt-1 text-xs text-muted-foreground">
+                {updating ? 'Updating…' : `${matches.length} heading${matches.length === 1 ? '' : 's'}`}
+              </p>
             )}
           </div>
         </>
       ) : (
-        <p role="status">
+        <p className="py-2 text-muted-foreground" role="status">
           {updating || index === undefined ? (
             'Updating outline…'
           ) : index === null ? (
             <>
               Couldn’t read headings.{' '}
-              <button type="button" onClick={() => setResult(undefined)}>
+              <Button variant="link" className="ui-control-sm px-0" type="button" onClick={() => setResult(undefined)}>
                 Retry
-              </button>
+              </Button>
             </>
           ) : index.headings.length ? (
             <>
               No matching headings.{' '}
-              <button
+              <Button
+                variant="link"
+                className="ui-control-sm px-0"
                 type="button"
                 onClick={() => {
                   setDepth(6);
@@ -276,7 +254,7 @@ export function ManuscriptOutline({
                 }}
               >
                 Show all headings
-              </button>
+              </Button>
             </>
           ) : (
             <>

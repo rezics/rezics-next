@@ -1,6 +1,7 @@
 import { identityPeers, shortenIdentifier } from '@rezics/ui/short-identifier';
 import { knowledgeAuthoringImageSelection } from './media';
 import { KnowledgeDetails, KnowledgeIdentity, KnowledgeValue, knowledgeControl, knowledgeLink } from './workspace';
+import { startSeriesHref } from './series/address';
 import { KnowledgePublicationReaderLink } from './publication-return';
 import {
   useEffect,
@@ -727,6 +728,14 @@ export function KnowledgePublicationPanel({
             <KnowledgePublicationReaderLink address={{ notebookId: head.notebookId, documentId }} locale={locale}>
               {m.knowledge_publication_live({}, options)}
             </KnowledgePublicationReaderLink>
+            <a
+              href={startSeriesHref(locale, documentId, publishedRevisionId, publishedId)}
+              target="_blank"
+              rel="noreferrer"
+              className={link}
+            >
+              {m.knowledge_series_start({}, options)}
+            </a>
           </nav>
           {head.revisionId !== publishedRevisionId ? (
             <p role="status">{m.knowledge_publication_new_draft({}, options)}</p>
@@ -857,6 +866,7 @@ export function KnowledgePublicationPanel({
             <div className="max-w-prose space-y-2">
               <p>{m.knowledge_publication_withdraw_scope({}, options)}</p>
               <p>{m.knowledge_publication_withdraw_citations({}, options)}</p>
+              <p>{m.knowledge_series_withdraw({}, options)}</p>
             </div>
           ) : (
             <div className="min-w-0 max-w-prose border-t border-border pt-4">

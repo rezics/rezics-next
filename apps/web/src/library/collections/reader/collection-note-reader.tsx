@@ -1,3 +1,5 @@
+import { readingTarget } from '../reading-schedule';
+import { ReadingAssignment } from './reading-schedule';
 import { ListRowControl } from '@rezics/ui/list-row';
 import { Button } from '@rezics/ui/shadcn/button';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
@@ -46,6 +48,13 @@ export function CollectionNoteReader({
   }, [note, expanded, previewLines]);
 
   if (note === null || note === undefined || note === '') return null;
+  const target = readingTarget(note);
+  if (target)
+    return (
+      <ListRowControl className={className}>
+        <ReadingAssignment target={target} />
+      </ListRowControl>
+    );
   const action = expanded ? m.library_collection_note_reader_collapse() : m.library_collection_note_reader_expand();
 
   return (

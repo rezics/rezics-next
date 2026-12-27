@@ -118,6 +118,49 @@ original result before submitting a different intent. A discarded draft cannot b
 
 ## Curate exact occurrences
 
+### Reading club schedules
+
+The [schedule editor](../../apps/web/src/library/collections/editor/reading-schedule-editor.tsx)
+changes one draft occurrence through the ordinary curator-note operation. A schedule is a
+[plain-text note convention](../../apps/web/src/library/collections/reading-schedule.ts).
+The first line is `[readalong 2027-01-12] Chapter 2`. Use a valid four-digit Gregorian year,
+month and day, a space after the bracket and a nonempty single-line stopping point. Subsequent
+lines hold the optional prompt. The entire note shares the 1,000-character limit. Unrecognized
+notes remain ordinary text. A chapter label can describe an edition or a reread without claiming
+a catalogue placement. Reordering a member carries its schedule. A private copy of a public
+selection starts with blank notes, so a second group can set its own pace.
+
+A date gives a reading deadline in the reader's local calendar. It never unlocks a prompt.
+The [reader](../../apps/web/src/library/collections/reader/reading-schedule.tsx) shows each
+chapter and date and lets the reader reveal the prompt independently. Keep prompts out of
+page-finder results and page metadata. This is a spoiler courtesy. The admitted note remains
+available in full through the API and note-bearing exports. Only the existing Collection and
+resource checks grant access. A shared entry link conveys neither the reader's place nor their
+Library state. It creates no group, invitation, attendance record or discussion.
+
+Two consecutive readings of the same book defeat a work-level completion flag. Choose the
+earliest target on or after today among the displayed occurrences, breaking ties in display
+order. For two or more rows, offer a jump only when there is such a date. Never claim to have
+found the next date across a cursor. The first unseen entry still requires the existing native
+continuation. This adds one linear scan of the bounded page and no queries, index or stored
+reader history. The [Collection operation costs](../../services/kernel/src/library/cost-publication.md#collection-operation-costs)
+for membership, order, admission and edits stay unchanged.
+
+#### Evidence behind the schedule
+
+- [Bookclubs meeting setup](https://help.bookclubs.com/support/solutions/articles/39000026565-how-to-create-a-book-club-meet)
+  pairs material with a meeting date. Its [discussion guide](https://bookclubs.com/blog/how-to-run-an-online-book-club-discussion)
+  recommends identifying chapters before opening a thread. Use the date and section together.
+  Leave venues, invitations and the group's attendance outside a public guide.
+- [The StoryGraph readalongs](https://roadmap.thestorygraph.com/changelog/readalongs-)
+  separate forum target dates from progress locks. [One host](https://app.thestorygraph.com/readalongs/143bac0d-9d79-4a29-8a1e-73e34283f1f6)
+  explicitly avoids those locks for different editions, audio and rereads. We chose reader-controlled
+  disclosure because a finished book cannot identify which scheduled reading someone has reached.
+- [BookWyrm's List and ListItem source](https://github.com/bookwyrm-social/bookwyrm/blob/99ffe50c970826ea2398139cfecfe9658477e847/bookwyrm/models/list.py)
+  orders approved entries, derives their audience from the list and makes each edition unique
+  within it. Keep audience and order with the guide. Edition uniqueness would collapse two
+  meetings on the same text. Its group editing rules would also assume a separate membership model.
+
 ### Paste Edition links
 
 The owned private curated list editor previews up to ten pasted REZICS Edition links in input order. It reports
@@ -171,7 +214,7 @@ owns export visibility, scope and limits.
 Sharing from a public curated occurrence links to the Collection ID and exact occurrence ID in the path.
 The visit reads the current live occurrence and its resource under anonymous admission. It then rechecks the Collection
 and exact member before returning the row. Each occurrence keeps its own link. The landing displays that
-occurrence's complete curator note once as part of the row. Inspect opens the other member details. The landing
+occurrence's note once as part of the row, with any [scheduled prompt](#reading-club-schedules) folded. Inspect opens the other member details. The landing
 carries its exact address through resource return and reads one occurrence without paging or a retained cursor.
 The Collection title links to the ordinary list.
 

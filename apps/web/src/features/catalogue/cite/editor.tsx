@@ -154,6 +154,7 @@ export type Draft = {
   isbn?: string | undefined;
   source?: Source | null;
   location: string;
+  locationSource: string;
   position: number | null;
 };
 
@@ -180,7 +181,8 @@ export function Editor({
 }) {
   const o = { locale };
   const { source, location, position } = draft;
-  const preview = source && formatCitation(source, location, locale, origin);
+  const transferred = draft.locationSource !== draft.id && !!line(location);
+  const preview = source && !transferred && formatCitation(source, location, locale, origin);
   const duplicate = rows.some(
     (row, index) => index !== position && row.id === draft.id && row.location === line(location),
   );
@@ -225,7 +227,20 @@ export function Editor({
         </div>
       )}
       <LocationField locale={locale} location={location} onChange={change} onEnter={submit} />
-      {source && !preview && validLocation(location) && <p role="alert">{m.subject_citation_unavailable({}, o)}</p>}
+      {source && transferred && (
+        <div className="grid gap-2 text-sm">
+          {source.details && <bdi className="whitespace-pre-line">{source.details}</bdi>}
+          <p role="status">{m.cite_location_check({}, o)}</p>
+          {!duplicate && validLocation(location) && (
+            <Button type="button" variant="outline" className="ui-control w-fit" onClick={() => change(location)}>
+              {m.cite_location_keep({}, o)}
+            </Button>
+          )}
+        </div>
+      )}
+      {source && !transferred && !preview && validLocation(location) && (
+        <p role="alert">{m.subject_citation_unavailable({}, o)}</p>
+      )}
       {duplicate && (
         <p role="status" className="text-sm">
           {m.cite_duplicate({}, o)}

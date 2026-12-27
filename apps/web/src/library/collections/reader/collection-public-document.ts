@@ -1,3 +1,4 @@
+import { notePreview } from '../reading-schedule';
 import { collectionRenderPolicy, type CollectionPageResult, type CollectionPolicyPage } from './collection-load';
 import { memberHref, memberLabel } from '../collection-resource';
 import type { HeadContext } from '../../../shell/head';
@@ -23,7 +24,7 @@ export function collectionPublicItemList(
         '@type': 'ListItem',
         position: index + 1,
         item: { '@id': new URL(path, origin).href, name },
-        ...('note' in member && member.note ? { description: member.note } : {}),
+        ...('note' in member && member.note ? { description: notePreview(member.note) } : {}),
       },
     ];
   });

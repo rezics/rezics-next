@@ -4,10 +4,11 @@ import { ListToolbar, ToolbarButton } from '@rezics/ui/toolbar';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ChoiceField } from '@rezics/ui/choice-field';
-import { ArrowRight, Expand, Folders, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
+import { ArrowRight, Bookmark, Expand, Folders, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
 import { Check } from '../controls';
 import { type ClipCursor, type ClipFilters, type Entry, type SavedClip, setLimit } from './saved';
 import { SetList, SetReview, unchanged, type Selection } from './sets';
+import { PassageInput } from './reader';
 import { useCapture } from './services';
 
 const labels = { selection: 'Passage', article: 'Article', citation: 'Citation', template: 'Template' };
@@ -20,9 +21,20 @@ export function ClipSummary({ item }: { item: Entry }) {
   return (
     <span className="clip-summary min-w-0">
       <strong dir="auto">{item.title.trim() || 'Untitled clip'}</strong>
+      {item.address && (
+        <small dir="ltr" className="clip-address">
+          {item.address}
+        </small>
+      )}
       {item.originalTitle && <small dir="auto">Originally “{item.originalTitle}”</small>}
       <small>
         {item.site} · {labels[item.mode]} · {new Date(item.captured).toLocaleDateString()}
+        {item.reading && (!item.address || item.reading.part > 0) && (
+          <span className="clip-later">
+            {' · '}
+            {item.reading.part ? 'Resume part ' + (item.reading.part + 1) : 'Read later'}
+          </span>
+        )}
       </small>
       {item.passage && (
         <span className="clip-excerpt" dir="auto">
@@ -39,7 +51,7 @@ export function ClipSummary({ item }: { item: Entry }) {
 type Props = {
   active: boolean;
   editing: boolean;
-  open: (item: SavedClip) => void;
+  open: (item: SavedClip, later: boolean) => void;
   openReviewClip: (item: SavedClip) => void;
   returnId?: string;
   webOrigin: string;
@@ -69,6 +81,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
   const focus = useRef<'return' | 'page' | 'review' | undefined>(returnId ? 'return' : undefined);
   const { ids, set } = selection;
   const selected = new Set(ids);
+  const later = !!filters.later;
   const filtered = !!(filters.mode || filters.annotated || filters.tag?.trim());
   const entries = result?.entries ?? [];
   const visible = entries.filter(({ id }) => selected.has(id)).length;
@@ -147,7 +160,11 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
       (value) => {
         if (!current) return;
         select('');
-        open(value);
+        if (later && !value.reading) {
+          fail('This clip left Read later. Refresh or find it in All clips.');
+          return;
+        }
+        open(value, later);
         window.scrollTo({ top: 0 });
       },
       (error) => {
@@ -159,7 +176,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
     return () => {
       current = false;
     };
-  }, [active, opening, getClip, open]);
+  }, [active, opening, getClip, open, later]);
 
   function choose(next: string[]) {
     change({ ids: next, set: next.length ? set : undefined });
@@ -217,6 +234,28 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
       </div>
       <div className="clip-shelf">
         <div className="stack">
+          <div className="row clip-views" role="group" aria-label="Clip view">
+            <Button
+              size="sm"
+              variant="ghost"
+              aria-pressed={!later}
+              onClick={() => filter({ ...filters, later: false })}
+            >
+              All clips
+            </Button>
+            <Button size="sm" variant="ghost" aria-pressed={later} onClick={() => filter({ ...filters, later: true })}>
+              <Bookmark aria-hidden /> Read later
+            </Button>
+            {later && (
+              <PassageInput
+                open={(item) => {
+                  select('');
+                  open(item, true);
+                  window.scrollTo(0, 0);
+                }}
+              />
+            )}
+          </div>
           <ListToolbar
             label="Find saved clips"
             className="clip-tools"
@@ -276,7 +315,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
                 Has annotation
               </Check>
               {filtered && (
-                <Button variant="ghost" size="sm" onClick={() => filter({})}>
+                <Button variant="ghost" size="sm" onClick={() => filter({ later })}>
                   Clear filters
                 </Button>
               )}
@@ -289,7 +328,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
                   .filter(Boolean)
                   .join(' · ')}
               </small>
-              <Button variant="ghost" size="sm" onClick={() => filter({})}>
+              <Button variant="ghost" size="sm" onClick={() => filter({ later })}>
                 Clear filters
               </Button>
             </div>
@@ -346,7 +385,7 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
           {outside && !loading && !!entries.length && !error && (
             <div className="row">
               <p role="status">That clip is outside the current results.</p>
-              {(history.length > 0 || filtered || query) && (
+              {(history.length > 0 || filtered || query || later) && (
                 <Button
                   size="sm"
                   variant="outline"
@@ -372,14 +411,22 @@ export function Saved({ open, active, editing, openReviewClip, returnId, webOrig
                 {history.length
                   ? 'No more saved clips.'
                   : query.trim() || filtered
-                    ? 'No saved clips match. Try another title, source, passage or tag.'
-                    : libraryOnly
-                      ? 'Highlight text on a page, open Connect in the side panel and choose New clip. Refresh here after saving.'
-                      : 'Choose New clip to save a passage, article or citation here.'}
+                    ? later
+                      ? 'No clips in Read later match. Try another search or clear filters.'
+                      : 'No saved clips match. Try another title, source, passage or tag.'
+                    : later
+                      ? 'Read later is empty. Open a saved passage or article and choose Add to Read later.'
+                      : libraryOnly
+                        ? 'Highlight text on a page, open Connect in the side panel and choose New clip. Refresh here after saving.'
+                        : 'Choose New clip to save a passage, article or citation here.'}
               </p>
-              {(query || filtered) && (
-                <Button variant="outline" size="sm" onClick={() => filter({}, '')}>
-                  Show all clips
+              {(query || filtered || later) && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => filter(later && (query || filtered) ? { later } : {}, '')}
+                >
+                  {later && (query || filtered) ? 'Clear search and filters' : 'Show all clips'}
                 </Button>
               )}
             </div>

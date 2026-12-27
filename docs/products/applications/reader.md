@@ -37,6 +37,11 @@ to check the full outline if a search misses it.
   Choose a name to check the saved chapter and language. The book may have a new title.
   Choose **Open saved passage** to read the original publication. Go back to compare
   another bookmark on the same page.
+- **To practice recall**, open a name in **Account bookmarks** in Library. Choose
+  **Create study card** and write a question the passage answers. Return to **Study cards**,
+  try to recall the answer, then choose **Show passage**. Each rating shows when the question
+  will come back. Questions and progress stay in this browser for your account.
+  You can change the source or remove a card without deleting its bookmark.
 - **To track a reread or a print copy**, use [Library progress](../personal/progress.md).
   Opening a chapter or returning to a bookmark leaves that history alone.
 

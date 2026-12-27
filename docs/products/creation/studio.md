@@ -76,6 +76,18 @@ apply and save. In the original chapter’s outline menu, open **Chapter body la
 and attach the saved translation. Check both languages before
 [releasing the Gamebook](publishing.md#release-a-gamebook).
 
+## Find a passage
+
+Remember a line, but not the chapter? In **Overview**, choose **Chapter drafts** beside the
+book, then **Find in drafts**. Enter a word or phrase and choose **Search**. Studio searches
+saved chapter text, including drafts outside the outline. Use **Continue search** to read
+further. Two chapters with the same title have separate excerpts and document references.
+
+Choose an excerpt to select the words in the latest draft. If the version changed, check the
+new text before editing. **Save draft** keeps your revision private. Use the back arrow to
+return to your search. Search again after a save. To put the new version in the book, open
+the chapter from the table of contents and review the outline change.
+
 ## Return to a chapter
 
 Choose **Chapter drafts** beside the book. If two chapters have the same title, preview

@@ -174,3 +174,41 @@ export async function readSocialEntries(
   signal.throwIfAborted();
   return [...new Map(pages.flat().map((entry) => [entry.id, entry])).values()];
 }
+
+// A subscription can outlive the author view or the saved opening. Neither ID is evidence of authorship.
+export async function readAuthorUpdates(
+  client: KernelClient,
+  accountId: string,
+  locale: string,
+  selection: { threadId: string } | { order: 'newest' | 'oldest'; cursor: string | null },
+  signal: AbortSignal,
+) {
+  const fetch = { signal, cache: 'no-store', redirect: 'manual' } as const;
+  function issue(row: Thread) {
+    if (row.kind !== 'discussion' || row.authorId !== accountId) return [];
+    return opening(locale, row, 'posts', row.createdAt).map(({ title, href, at, detail }) => ({
+      threadId: row.id,
+      title,
+      href,
+      at,
+      detail: detail ?? '',
+    }));
+  }
+  if ('threadId' in selection) {
+    const result = await client.threads({ id: selection.threadId }).get({ fetch });
+    if ([401, 403, 404, 410].includes(result.status)) return null;
+    const { thread } = page(result);
+    return { items: thread.id === selection.threadId ? issue(thread) : [], next: null };
+  }
+  const { order, cursor } = selection;
+  const result = await client.accounts({ accountId }).threads.get({
+    query: { kind: 'discussion', order, limit: String(limit), ...(cursor ? { cursor } : {}) },
+    fetch,
+  });
+  if (result.status === 400 && cursor) return 'expired' as const;
+  if ([401, 403, 404, 410].includes(result.status)) return null;
+  const { threads, next } = page(result);
+  if (threads.length > limit || (next !== null && (!next || next.length > 4096)))
+    throw new Error('Invalid author page');
+  return { items: threads.flatMap(issue), next };
+}

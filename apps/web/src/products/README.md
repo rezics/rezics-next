@@ -5,10 +5,15 @@ product. Writing tools come first, followed by tools for checking sources and th
 organizing and exploring. On a phone the same choices appear in a single column.
 Use Tab to move through them and Enter to open one. Back returns to the choice you made.
 
+Use **Reading** to find a book, resume a session, review a bookmarked passage or
+check a loan. **Community** includes public discussions and Realms, personal feeds,
+follows, drafts and published logs. The shortcuts move focus to the section without an
+extra stop in Back history. A lock marks a destination that needs sign-in.
+
 ## Choose an address
 
 The product name opens its start on the main REZICS site. For a link to that start, open
-**Help & direct links**, select a product and choose **Copy link**.
+**Help & direct links**, select a product or task and choose **Copy link**.
 
 Some products also have their own websites. Choose an address under the product to open
 that site, or use **Copy link** beside it. When several addresses are listed, each opens
@@ -33,7 +38,10 @@ configured guide. **Create Zone** opens the starter choices. Books uses the same
 
 Use the [shell’s product names and start paths](../shell/product-navigation.ts) and
 [icons](../shell/product-icons.ts). Keep one concrete task per product in each language
-in [copy.ts](copy.ts). The [directory](directory.tsx) renders ordinary links without
+in [copy.ts](copy.ts). [Task shortcuts](tasks.tsx) reuse the destination headings,
+access rules and localized paths for both the link and the address picker. A shortcut
+can carry a fixed section such as account bookmarks. Keep a user’s current passage,
+filters and private file data out of the address. The [directory](directory.tsx) renders ordinary links without
 preloading destinations or querying private work. The shell supplies session state.
 The [product plan](../../../../docs/product-entries.md) describes which jobs belong together.
 

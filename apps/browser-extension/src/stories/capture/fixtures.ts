@@ -188,3 +188,31 @@ export const sets = [
 export const interrupted = [
   { name: 'Pier survey', key: 'pier survey', revision: '3', ids: ['tide-tables', 'missing', 'ferry-times'] },
 ];
+
+const soundWalk = [
+  'We lowered a microphone into the gap between the last two stones. From the wall we heard only the wind, but below the surface the tide had begun to turn. Each wave brought the clink of a loose shell against the cable.',
+  'The first recording was almost unusable. A ferry had turned to face the current, and the propellers made the whole pier vibrate. We walked west, clipping the wire to the handrail to keep it off the rocks.',
+  'By noon a quieter sound had appeared. Two short knocks, a pause, then a longer scrape. We marked the time and tried to find the same rhythm among the boats tied along the quay.',
+  'At the mouth of the harbor, a line of buoys rose and fell almost in unison. The nearest one had lost most of its paint. We listened for another minute before moving the microphone.',
+  'The tide left a pale line on the stone. In the space just below it, the shells began to move. Their small collisions sounded like rain on a window.',
+  'Back at the studio, we set the recording beside the notes from our first walk. The interval between waves had changed, yet the two knocks were still there. We could hear them even through the ferry noise.',
+  'A fisherman finally recognized the sound. He pointed to a loose plate on the old landing steps. Every time the swell lifted the pontoon, the plate tapped twice against the edge of the pier.',
+  'The next recording begins on the steps. Listen for the first few seconds before the water reaches the plate. There is a quiet chorus of clicks, each one a shell turning in the tide.',
+];
+
+export const readLater: SavedClip[] = [
+  {
+    ...saved[3]!,
+    markdown: soundWalk.join('\n\n'),
+    reading: { added: '2026-07-01T10:00:00.000Z', part: 1 },
+  },
+  ...saved.slice(0, 2).map((item) => ({ ...item, reading: { added: '2026-06-30T08:00:00.000Z', part: 0 } })),
+  ...fieldJournal.slice(0, 21).map((item, day) => ({
+    ...item,
+    mode: 'selection' as const,
+    quote: { exact: 'High water reached the north pier at 08:' + (10 + day) + '.', prefix: '', suffix: '' },
+    markdown: '> High water reached the north pier at 08:' + (10 + day) + '.',
+    reading: { added: item.captured, part: 0 },
+  })),
+  saved[2]!,
+];

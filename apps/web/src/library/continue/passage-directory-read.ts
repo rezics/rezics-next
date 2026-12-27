@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequest, setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
 import * as v from 'valibot';
+import { studyPassage } from './study-passage';
 import { passageAccess, resolvePassage } from '../../books/reader/passage-resolution';
 import { createHostedCatalogueApi, hostedId } from '../../books/reader/native-api';
 import { passageBookmarkName, type PassageBookmarkAddress } from '../../books/reader/passage-bookmarks';
@@ -41,7 +42,7 @@ const requestSchema = v.strictObject({
   locale: v.picklist(locales),
   action: v.variant('kind', [
     v.strictObject({ kind: v.literal('list'), cursor: v.exactOptional(cursor) }),
-    v.strictObject({ kind: v.picklist(['inspect', 'open']), target }),
+    v.strictObject({ kind: v.picklist(['inspect', 'open', 'study']), target }),
   ]),
 });
 export type PassageKey = v.InferOutput<typeof target>;
@@ -50,6 +51,7 @@ export type PassageRead = v.InferOutput<typeof requestSchema>;
 export type PassageResult =
   | { state: 'listed'; page: PassagePage }
   | { state: 'inspected'; title: string; book?: string; language?: string }
+  | { state: 'answer'; excerpt: string; title: string; book?: string; language?: string }
   | { state: 'open'; address: PassageBookmarkAddress }
   | { state: 'denied' | 'stale' | 'missing' | 'withheld' | 'unavailable' };
 
@@ -103,12 +105,15 @@ export const readPassageDirectory = createServerFn({ method: 'POST' })
           snapshot.sourceRevisionId !== book.structureRevisionId)
       )
         return { state: 'withheld' };
-      return {
-        state: 'inspected',
+      const source = {
         title: row.title,
         ...(snapshot?.title && { book: snapshot.title }),
         ...(row.selectedLanguage && { language: row.selectedLanguage }),
       };
+      if (action.kind === 'inspect') return { state: 'inspected', ...source };
+      const excerpt = await studyPassage(api, admitted);
+      if (!current()) return { state: 'denied' };
+      return excerpt ? { state: 'answer', excerpt, ...source } : { state: 'withheld' };
     } catch {
       return { state: 'unavailable' };
     }

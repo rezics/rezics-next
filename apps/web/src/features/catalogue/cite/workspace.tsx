@@ -56,7 +56,13 @@ export function CiteWorkspace({
   useAuthoringDeparture(
     dirty,
     false,
-    JSON.stringify([rows.map(({ id, location }) => [id, location]), draft?.location, numbered]),
+    JSON.stringify([
+      rows.map(({ id, location }) => [id, location]),
+      draft?.location,
+      draft?.locationSource,
+      draft?.id,
+      numbered,
+    ]),
     undefined,
     () => request.current?.abort(),
   );
@@ -101,7 +107,9 @@ export function CiteWorkspace({
     // Refresh every occurrence, even when the writer cancels or was choosing a replacement.
     setRows((current) => current.map((row) => (row.id === id ? refreshRow(row, source) : row)));
     const matches = !isbn || (!!source?.isbn && normalizeBookIsbn(source.isbn) === isbn);
-    setDraft({ id, position, location, isbn, source: matches ? source : null });
+    // Remember where the writer checked the locator, even across retries or multiple replacements.
+    const locationSource = draft?.locationSource ?? id;
+    setDraft({ id, position, location, locationSource, isbn, source: matches ? source : null });
     setChoosing(false);
     setTask(undefined);
     setFocus('location');
@@ -214,7 +222,7 @@ export function CiteWorkspace({
       <div
         className={`grid min-w-0 items-start gap-8 ${populated ? 'lg:grid-cols-[minmax(0,1.08fr)_minmax(0,1fr)] lg:gap-10' : ''}`}
       >
-        <div ref={main} tabIndex={-1} className="min-w-0 scroll-mt-24 space-y-4 outline-none">
+        <div ref={main} tabIndex={-1} className="min-w-0 scroll-mt-36 space-y-4 outline-none lg:scroll-mt-24">
           {notice && (
             <p role="status" className="text-sm font-medium">
               {notice}
@@ -252,7 +260,10 @@ export function CiteWorkspace({
               origin={origin}
               draft={draft}
               rows={rows}
-              change={(location) => setDraft({ ...draft, location })}
+              change={(location) => {
+                setDraft({ ...draft, location, locationSource: draft.id });
+                if (location === draft.location) setFocus('location');
+              }}
               save={commit}
               replace={() => {
                 setChoosing(true);

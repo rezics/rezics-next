@@ -189,7 +189,9 @@ export function createDesktopRpc(
   let toolRequest = 0;
   let gameSearch: AbortController | undefined;
   let platformSearch: AbortController | undefined;
+  const local = localGameDesktop(core, chosen, () => selected.clear(), publishInstalled);
   const host: HostRpcHandlers = {
+    reviewLocalGameLocations: local.reviewLocalGameLocations,
     ...protectedGame.handlers,
     searchInstallGames(text) {
       gameSearch?.abort();
@@ -416,7 +418,7 @@ export function createDesktopRpc(
   const plugins: DesktopPluginEntries = {
     'local-game': {
       handlers: {
-        ...localGameDesktop(core, chosen, () => selected.clear(), publishInstalled).handlers,
+        ...local.handlers,
         ...profiles.handlers,
       },
       abandonRendererRequests: profiles.abandonRendererRequests,
@@ -444,6 +446,8 @@ export function createDesktopRpc(
   return {
     handlers: Object.fromEntries(commands) as DesktopRpcHandlers,
     abandonRendererRequests() {
+      selected.clear();
+      local.abandonRendererRequests();
       toolRequest++;
       core.creativeTools.clear();
       protectedGame.abandon();
