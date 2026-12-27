@@ -129,6 +129,25 @@ catalogue link. Check the selected Subject before confirming. If a linked
 Subject becomes unavailable, you can still edit the memo or remove the link.
 Changing a link leaves your Library alone.
 
+## Tag several memos
+
+Choose **Tag memos** and select up to 20 saved memos across pages. The open
+memo stays in the editor. Choose **Review tags**. Leave **Add tag** selected
+or choose the exact label to replace. Enter the new label or pick a suggestion.
+Replacing `trip/2025` leaves `trip/2026` alone. A memo with both the old
+and new labels keeps one copy of the new label.
+
+Check each change. To add a tag to a memo with 12 tags, choose which one
+to replace on that memo or leave it out. **Save changes** counts only the
+memos that will change. You can stop after the current memo. Closing the
+review keeps all completed saves.
+
+Choose **Issues** to reach a memo that needs attention. If a reply is lost,
+retry that same action before leaving. For a refused or outdated change,
+choose **Review latest version**, check the proposed tags again, then save
+or remove the memo from the selection. **Show memos with this tag** starts
+a fresh search. Later, choose the new name in **Filters**.
+
 ## Recover your writing
 
 Open **Saved revisions** to read earlier text. With a clean editor, choose

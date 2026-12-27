@@ -48,6 +48,10 @@ A label belongs to each memo that carries it. The latest active capture supplies
 A slash is part of a label. Choosing a name filters by that exact label or adds it to one draft.
 After the last use goes to Trash the name leaves the suggestions until restored or used again.
 
+[Tag selected memos](../research/product-visits/tagbatch.md) changes one exact label on each chosen
+active memo. Review each replacement against its own version. Existing destination labels survive a
+merge. A conflict requires another review. Each accepted change stands even if the next one fails.
+
 A private text search looks for a literal phrase anywhere in the current plain text. It ignores case and
 repeated spaces. It excludes old revisions, Trash, notebooks and linked Subject details. The reader checks
 a limited range at a time. If more remains, a page without matches tells you only about that range.
