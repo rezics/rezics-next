@@ -67,6 +67,7 @@ function contentIdentity(value: unknown): string {
 export function ItemCard({
   item,
   value,
+  headingLevel = 3,
   link,
   listPresentationFor,
   facts,
@@ -88,6 +89,7 @@ export function ItemCard({
 }: {
   item: Item & { release?: { platforms: string[]; languages: string[] } };
   value: RowValue & { subject?: string | null; subjectLabel?: string | undefined };
+  headingLevel?: 2 | 3;
   link?: RowValue['link'];
   listPresentationFor?: (types: readonly string[]) => ListPresentation | undefined;
   facts?: Readonly<Record<string, readonly Fact[]>>;
@@ -199,7 +201,7 @@ export function ItemCard({
               : 'min-w-0 flex-1 space-y-1'
           }
         >
-          <ContentItemHeading level={3} className="text-sm font-semibold leading-snug wrap-anywhere">
+          <ContentItemHeading level={headingLevel} className="text-sm font-semibold leading-snug wrap-anywhere">
             {preview || (catalogue && !catalogue.context.target) ? (
               <bdi lang={item.label.lang}>{title}</bdi>
             ) : (
@@ -248,6 +250,7 @@ export function ItemCard({
       </ContentItemFrame>
     ) : (
       <CoverCard
+        headingLevel={headingLevel}
         link={TitleLink}
         {...(!preview && (!catalogue || catalogue.context.target) ? { href } : {})}
         title={title}
@@ -306,6 +309,7 @@ export function CoverList({
   items,
   value,
   label,
+  headingLevel = 3,
   itemVisit,
   preview = false,
   fixedDensity = false,
@@ -322,6 +326,7 @@ export function CoverList({
   items: Item[];
   value: RowValue & { subject?: string | null; subjectLabel?: string | undefined };
   label: string;
+  headingLevel?: 2 | 3;
   /** Optional per-row destination and disclosed assertion focus for bounded visit adapters. */
   itemVisit?: (
     item: Item,
@@ -420,6 +425,7 @@ export function CoverList({
         gatedDetails={item.gated ? visit?.details : null}
         item={item}
         value={value}
+        headingLevel={headingLevel}
         {...(visit?.link ? { link: visit.link } : {})}
         {...(visit?.href ? { destinationHref: visit.href } : {})}
         returnTo={returnTo}

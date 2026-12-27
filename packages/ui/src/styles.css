@@ -765,6 +765,19 @@
     overflow-wrap: anywhere;
   }
 
+  /* Base UI omits the visible overlay for nested dialogs. Stack the child portal
+     as a unit so its dismissal backdrop also sits above the parent's controls. */
+  [data-slot='dialog-portal'] > [data-slot='dialog-content'] {
+    &[data-nested-dialog-open]:has(~ [data-slot='dialog-portal']) {
+      opacity: 0.25;
+    }
+
+    & ~ [data-slot='dialog-portal']:has(> [data-slot='dialog-content'][data-nested]) {
+      position: relative;
+      z-index: 50;
+    }
+  }
+
   [data-slot='sheet-content'] {
     max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     overflow-y: auto;

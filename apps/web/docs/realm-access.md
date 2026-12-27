@@ -50,9 +50,13 @@ before redirecting. Otherwise it reads the home by ID. Each branch makes a bound
 and leaves shelf continuation to the existing separate endpoints. An anonymous request carries no session bearer.
 `tests/realm-pages-cost.test.ts` checks request and display bounds at 1, 10 and 100 fixture rows.
 
-If a named address cannot be confirmed, keep the shared missing state and current-reader retry.
-Suggest asking the sender for the current address. A reader may open the [public directory](#public-realm-discovery)
-without carrying any address, name or filters from the failed visit. Only an explicit selection opens another Realm.
+For both ID and named routes, retain the current-reader check and the same missing state for a hidden or
+unknown Realm. [Shared link recovery](../../../docs/products/community/realms.md#if-a-shared-link-opens-page-not-found)
+uses the shell's sign-in return policy for guests. Signed-in readers can check their own account at
+`/settings#account` without passing the failed link to Settings. Back restores the original history entry.
+Try again reruns the current route and its normal address checks. The missing state supplies no Realm
+identity, membership decision or access command. The [public directory](#public-realm-discovery) receives
+no address, name or filters from the failed visit. Only an explicit selection opens another Realm.
 
 The named and UUID Realm routes share Home, Categories, Tags, Catalogue, Publications, About and permission-gated
 Settings. Home reads the Realm's discussion feed and links directly to its conversations. Categories shows the
