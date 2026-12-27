@@ -1,0 +1,134 @@
+import { Button } from '@rezics/ui/shadcn/button';
+import { identityPeers } from '@rezics/ui/short-identifier';
+import { useEffect, useState } from 'react';
+import { m } from '../../../../paraglide/messages.js';
+import { getLocale } from '../../../../paraglide/runtime.js';
+import { ResourceIdentifier } from '../../../../resource-identifier';
+import { collectionSharedMemberAddress } from '../../../../subject/collection-return';
+import { LibraryDisclosureSummary } from '../../../disclosure-summary';
+import { readingDate } from '../../reading-schedule';
+import { readGuideDeadline } from './guide-start-query';
+import type { Deadline } from './reading-plan';
+import { ForgetSession } from './session-preparation';
+import { savedSessions, sessionKey, type SessionNote } from './session-notes';
+
+export function SavedReadings({ collectionId }: { collectionId?: string }) {
+  const [rows, setRows] = useState<SessionNote[]>([]);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    function read() {
+      setRows(
+        (savedSessions() ?? [])
+          .filter((row) => !collectionId || row.collectionId === collectionId)
+          .sort((a, b) => a.day.localeCompare(b.day)),
+      );
+    }
+    read();
+    window.addEventListener('storage', read);
+    window.addEventListener('pageshow', read);
+    return () => {
+      window.removeEventListener('storage', read);
+      window.removeEventListener('pageshow', read);
+    };
+  }, [collectionId, open]);
+  if (!rows.length) return null;
+  const peers = identityPeers(
+    rows,
+    (row) => row.id,
+    (row) => [row.guide, row.title, row.chapter, row.day],
+  );
+  return (
+    <details
+      className="min-w-0 max-w-prose text-sm"
+      data-saved-readings
+      onToggle={(event) => setOpen(event.currentTarget.open)}
+    >
+      <LibraryDisclosureSummary className="font-medium">
+        {m.collection_session_list({ count: rows.length })}
+      </LibraryDisclosureSummary>
+      {open && (
+        <>
+          <p className="mb-2 text-muted-foreground">{m.collection_session_scope()}</p>
+          <ol className="divide-y border-y">
+            {rows.map((row) => (
+              <li key={sessionKey(row)} className="py-2 wrap-anywhere">
+                <details name="saved-reading">
+                  <LibraryDisclosureSummary>
+                    <span className="grid min-w-0 gap-1 text-start">
+                      <span className="font-semibold">
+                        {readingDate(row.day, getLocale())} · {row.chapter}
+                      </span>
+                      <span>
+                        {row.title} · {row.guide}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {row.finished ? m.collection_session_finished() : m.collection_session_todo()}
+                      </span>
+                    </span>
+                  </LibraryDisclosureSummary>
+                  <ReadingCheck row={row} forgotten={() => setRows(rows.filter((item) => item !== row))} />
+                </details>
+                {peers.has(row.id) && <ResourceIdentifier value={row.id} peers={peers.get(row.id)} />}
+              </li>
+            ))}
+          </ol>
+        </>
+      )}
+    </details>
+  );
+}
+
+function ReadingCheck({ row, forgotten }: { row: SessionNote; forgotten: () => void }) {
+  const [active, setActive] = useState(false);
+  const [result, setResult] = useState<Deadline | null | 'error'>();
+  const [retry, setRetry] = useState(0);
+  const { collectionId, id } = row;
+  useEffect(() => {
+    if (!active) return;
+    const request = new AbortController();
+    readGuideDeadline({ data: { collectionId, memberId: id }, signal: request.signal }).then(
+      (value) => {
+        if (!request.signal.aborted) setResult(value);
+      },
+      () => {
+        if (!request.signal.aborted) setResult('error');
+      },
+    );
+    return () => request.abort();
+  }, [collectionId, id, active, retry]);
+  return (
+    <div className="space-y-2 py-2">
+      {row.question && <p className="border-s-2 ps-3 whitespace-pre-wrap">{row.question}</p>}
+      {result === null && <p role="status">{m.collection_session_missing()}</p>}
+      {result === 'error' && <p role="alert">{m.collection_lists_agenda_error()}</p>}
+      {active && result === undefined && <p role="status">{m.collection_lists_agenda_loading()}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        {result && result !== 'error' ? (
+          <a
+            href={collectionSharedMemberAddress('/' + getLocale() + '/collections/' + collectionId, id)}
+            className="ui-control inline-flex min-w-0 items-center font-medium text-primary underline underline-offset-4"
+          >
+            {m.collection_session_current({
+              value: [readingDate(result.day, getLocale()), result.chapter, result.title].join(' · '),
+            })}
+          </a>
+        ) : (
+          <Button
+            type="button"
+            className="ui-control h-auto whitespace-normal"
+            disabled={active && result === undefined}
+            variant="outline"
+            onClick={() => {
+              setActive(true);
+              setResult(undefined);
+              setRetry(retry + 1);
+            }}
+          >
+            {m.collection_session_check()}
+          </Button>
+        )}
+        <ForgetSession row={row} forgotten={forgotten} />
+      </div>
+    </div>
+  );
+}

@@ -1,5 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, waitFor, within } from 'storybook/test';
+import { prepareClassicBookFixture } from '../../../kernel/fake/classic-books';
+import { classicSummary, longSerial, prepareLongSerial } from '../../../kernel/fixtures/classic-books';
 import { prepareCollectionDirectory } from '../../../kernel/fake/a-collection-review';
 import { interruptNextGuideNote, setCollectionStoryMode } from '../../../kernel/fake/collection-page-stories';
 import {
@@ -348,4 +350,32 @@ export const LegacyLibraryReturn: Story = {
     await expect(back).toHaveAttribute('href', '/' + getLocale() + '/collections/mine');
     await expect(main.getByRole('heading', { name: m.not_found_heading() })).toBeVisible();
   },
+};
+
+function prepareReading() {
+  prepareLongSerial();
+  const reset = prepareClassicBookFixture();
+  const club = exactCollectionShareFixture({
+    publication: { id: longSerial.revised, label: classicSummary(longSerial.revised).label.value },
+    readings: [
+      '[readalong 2027-01-12] Notes from the harbour archive\nWho put the notes together?',
+      '[readalong 2027-01-19] Notes from the harbour archive\nWhat would you keep?',
+    ],
+  }).prepare();
+  return () => {
+    club();
+    reset();
+  };
+}
+export const ReadTogether: Story = {
+  render: () => (
+    <PageStory
+      visitor="Signed Out"
+      path={list}
+      prepareFixture={prepareReading}
+      previewNewTabs
+      audienceFixture="classic"
+      ratingsFixture="subject-ratings-global"
+    />
+  ),
 };

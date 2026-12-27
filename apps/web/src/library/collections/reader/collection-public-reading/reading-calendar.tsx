@@ -5,6 +5,7 @@ import { CalendarDays } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { m } from '../../../../paraglide/messages.js';
 import { ReadingChoices } from './reading-choices';
+import { SavedReadings } from './saved-readings';
 import { ReadingReview } from './reading-review';
 import { savedPlan, storePlan, planLimit, type Deadline } from './reading-plan';
 import { calendarDayText } from '../../../calendar-day-field';
@@ -119,6 +120,7 @@ function Dates({ collectionId, pageHref }: { collectionId: string; pageHref: str
     );
   return (
     <div className="min-w-0 space-y-3 text-sm" data-reading-calendar>
+      <SavedReadings collectionId={collectionId} />
       <form
         method="post"
         className="flex flex-wrap items-end gap-2"
