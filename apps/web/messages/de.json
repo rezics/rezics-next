@@ -4417,6 +4417,7 @@
   "economy_prediction_liquidity_unavailable": "Für diesen Markt sind keine Angaben zur Liquidität im Orderbuch verfügbar.",
   "economy_prediction_no_evidence": "Es wurden noch keine Quelldaten erfasst.",
   "economy_prediction_no_position": "Du hast keine Position in diesem Markt.",
+  "economy_prediction_observation_id": "Beobachtungs-ID",
   "economy_prediction_observations": "Erfasste Quelldaten",
   "economy_prediction_observed": "Beobachtetes Ergebnis",
   "economy_prediction_observed_at": "Erfasst am",

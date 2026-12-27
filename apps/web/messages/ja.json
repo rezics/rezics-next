@@ -4417,6 +4417,7 @@
   "economy_prediction_liquidity_unavailable": "この市場の気配値と流動性は確認できません。",
   "economy_prediction_no_evidence": "情報源の確認記録はまだありません。",
   "economy_prediction_no_position": "この市場にあなたのポジションはありません。",
+  "economy_prediction_observation_id": "確認記録 ID",
   "economy_prediction_observations": "情報源の確認記録",
   "economy_prediction_observed": "確認した結果",
   "economy_prediction_observed_at": "確認日時",

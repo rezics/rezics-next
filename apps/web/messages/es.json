@@ -4417,6 +4417,7 @@
   "economy_prediction_liquidity_unavailable": "No se puede consultar la liquidez cotizada de este mercado.",
   "economy_prediction_no_evidence": "No se han registrado observaciones de la fuente.",
   "economy_prediction_no_position": "No tienes ninguna posición en este mercado.",
+  "economy_prediction_observation_id": "ID de la observación",
   "economy_prediction_observations": "Observaciones de la fuente",
   "economy_prediction_observed": "Resultado observado",
   "economy_prediction_observed_at": "Fecha de observación",

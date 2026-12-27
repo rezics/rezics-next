@@ -4417,6 +4417,7 @@
   "economy_prediction_liquidity_unavailable": "暂时无法获取此市场的报价流动性数据。",
   "economy_prediction_no_evidence": "暂无来源观测记录。",
   "economy_prediction_no_position": "你在此市场没有持仓。",
+  "economy_prediction_observation_id": "观测记录 ID",
   "economy_prediction_observations": "来源观测记录",
   "economy_prediction_observed": "观测结果",
   "economy_prediction_observed_at": "观测时间",
