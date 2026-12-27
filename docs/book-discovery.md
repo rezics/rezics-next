@@ -54,10 +54,16 @@ A starter document supplies no live Zone ID. Following, pinning and unfollowing 
 Zone use the same native identity as any other Zone.
 
 The [selection planner](../apps/web/src/feeds/topics.ts) works before sign-in and before a reader
-chooses any interests. It selects at most three lists. The built-in host makes one public facet
+chooses any interests. It selects at most three lists. The built-in host opens with one public
 request for up to eight tags and eight genres. A facet supplies a property and a Concept.
 It carries no assertion of scheme membership, no count and no popularity claim. The order of
 candidate topics rotates by UTC day. Books never assumes that unfiltered rating order is available.
+
+If the combined page is still preparing, **Try again** requests each first page separately
+after the server's wait. Each complete page can supply choices as soon as it arrives.
+The next retry requests only a missing list and honors its own wait. A later result can
+fill a free slot or offer more choices through **Shuffle topics**. It leaves the current
+selection in place. A fresh visit starts with the combined page. Books never polls.
 
 **All books** works even when the catalogue has no tags or genres. It samples one public page
 of up to 20 works in native ID order. Within that page the [preview](../apps/web/src/feeds/book-directions.ts)
@@ -66,6 +72,15 @@ makes no genre, ranking or publication-date claim. **Show other books** samples 
 window on request. A final window can still show its remaining titles. **See all** and the saved
 Search keep the complete Book predicate in normal title order.
 
+While a tag or genre list prepares, **Topics in these books** can offer up to two links
+below the displayed sample. Only the opening public ID page can supply these optional
+Concept labels. Use direct facts on the works shown now. Leave the order of the books
+unchanged. Skip hidden, pinned or selected topics and repeated property and Concept pairs.
+A tag and a genre can share a name. Distinguish their properties on both the shortcut and
+the shelf. These links add no preview read and make no claim about the rest of the list.
+Each opens the exact Book and property filter in Search, which owns its own retry.
+Back restores the link if still offered or the sample heading if it has gone away.
+
 With no selected interests or pins, the catalogue sample can be ready before the topics,
 even if the topic request has already returned a preparation notice. The first usable
 sample stays in place for the visit. Topic controls, retry and the remaining shelves
@@ -73,7 +88,8 @@ appear below it, with direct links to any matches already shown. A manual retry 
 finds no tags or genres reports that result there. Each named topic can be retried
 independently. When **Shuffle topics** keeps the sample in the selection, it stays above
 the controls. The new topics and any retries precede the alternatives. Replacing the
-sample itself removes it from the selection. Back and Restore keep the shelf order.
+sample itself removes it from the selection. Back restores the selected shelf order.
+Resetting previews returns the sample to its original place.
 When topics are ready first or together, the planner keeps their usual order. On small
 screens a full six-work sample fills two rows when it opens alone and keeps both rows
 as topics arrive. Other previews retain horizontal navigation. Short phones show
@@ -82,8 +98,14 @@ the sample’s title links above the covers to keep the first choices clear of n
 On the built-in host, enter one or two phrases of up to 48 characters each. A positive direction
 such as `想看音乐和建筑` produces separate literal Book searches for `音乐` and `建筑`. Each
 retains its own display language, native relevance order and full Search destination. The reader
-can replace a phrase, remove it for this visit or restore the original selection. A query without
-matches stays visible with its own controls. Use the header for an exact title or ISBN.
+can replace a phrase or remove it for this visit. A query without matches stays visible with
+its own controls. Use the header for an exact title or ISBN.
+
+Typing leaves the current shelves in place until **Show books**. The action beside the question
+restores the last applied phrases or clears the field if there were none. Escape in the field
+does the same. Each preview keeps its position. **Reset input and previews** clears the draft and
+temporary choices and returns every shelf to its first group. Pinned shelves and saved searches stay.
+An authored Zone without a phrase field offers **Reset previews**.
 
 A signed-in reader can explicitly reuse a compatible saved text search or try up to two saved
 **For You** preferences. Only positive phrases are offered. Exclude phrases containing a normalized

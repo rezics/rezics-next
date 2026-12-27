@@ -10,7 +10,7 @@ import { useId, type ComponentProps } from 'react';
 import { m } from '../paraglide/messages.js';
 import { getLocale } from '../paraglide/runtime.js';
 
-export type Send = (command: BenchmarkCommand, confirmed?: () => void) => void;
+export type Send = (command: BenchmarkCommand, confirmed?: () => void, labels?: Labels) => void;
 export type Providers = BenchmarkTaskPage['providers'];
 export const row = 'flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2';
 export const columns = 'grid min-w-0 gap-4 sm:grid-cols-2';
@@ -43,6 +43,8 @@ export function number(value: number | null | undefined, digits = 3) {
 export function date(value: string) {
   return new Date(value).toLocaleString(getLocale(), { dateStyle: 'medium', timeStyle: 'short' });
 }
+
+export const taskName = (index: number) => m.benchmark_task({ n: String(index + 1) });
 
 export const targetKey = ({ releaseId, provider }: BenchmarkTarget) => JSON.stringify([releaseId, provider]);
 

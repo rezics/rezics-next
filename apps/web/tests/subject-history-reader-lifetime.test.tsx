@@ -501,7 +501,7 @@ test('Subject history list pagination and revision explanation belong to the ori
       [403, m.changes_denied()],
       [404, m.changes_missing()],
       [409, m.changes_conflict()],
-      [503, m.changes_unavailable()],
+      [503, m.changes_detail_unavailable()],
     ] as const) {
       detailStatus = status;
       await h.click(revision);

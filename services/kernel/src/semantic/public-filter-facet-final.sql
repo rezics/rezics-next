@@ -67,7 +67,7 @@ WITH binding AS MATERIALIZED (
   CROSS JOIN LATERAL (VALUES (r->>'original'),(r->>'terminal')) k(id)
   WHERE NOT b.pending AND NOT b.fenced AND NOT b.behind AND NOT EXISTS(SELECT FROM changed)
 ), homes AS MATERIALIZED (
-  SELECT h.home,v.source_epoch,v.source_position,
+  SELECT h.home,v.source_epoch,v.source_position,n.position AS head_position,
     n.owner_epoch=v.source_epoch AND NOT n.population_fenced AS current
   FROM (SELECT DISTINCT home FROM own_keys) h CROSS JOIN covered b
   LEFT JOIN LATERAL (
@@ -75,19 +75,29 @@ WITH binding AS MATERIALIZED (
     WHERE (partition_no,registration,bootstrap,source_home)=(0,b.registration,b.bootstrap,h.home) LIMIT 1
   ) v ON true
   LEFT JOIN LATERAL (
-    SELECT owner_epoch,population_fenced FROM semantic.public_filter_privacy_head
+    SELECT owner_epoch,position,population_fenced FROM semantic.public_filter_privacy_head
     WHERE partition_no=h.home LIMIT 1
   ) n ON true
 ), subjects AS MATERIALIZED (
-  SELECT k.id,h.current AND v.owner_epoch=h.source_epoch AND v.position<=h.source_position AS current
+  SELECT k.id,h.home,h.source_epoch,h.head_position,
+    h.current AND v.owner_epoch=h.source_epoch AND v.position<=h.source_position AS current,
+    h.current AND v.owner_epoch=h.source_epoch AND v.position>h.source_position AND v.position<=h.head_position AS moved
   FROM own_keys k LEFT JOIN homes h ON h.home=k.home
   LEFT JOIN LATERAL (
     SELECT owner_epoch,position FROM semantic.public_filter_privacy_subject
     WHERE (partition_no,subject_id)=(k.home,k.id::uuid) LIMIT 1
   ) v ON true
+), moved_subject AS (
+  -- An edit to another property can move a contributor or label without
+  -- changing this filter. Missing evidence still only withholds the page.
+  SELECT 'changed'::text AS phase,'returned_subject'::text AS scope,
+    home AS source_home,source_epoch,source_epoch AS current_epoch,
+    head_position::text AS position,false AS population_fenced
+  FROM subjects WHERE moved ORDER BY home LIMIT 1
 )
 SELECT b.*,0::integer AS slot,0::integer AS own_births,
-  coalesce((SELECT jsonb_agg(to_jsonb(c)) FROM changed c),'[]'::jsonb) AS heads,
+  coalesce((SELECT jsonb_agg(to_jsonb(c)) FROM changed c),
+    (SELECT jsonb_agg(to_jsonb(m)) FROM moved_subject m),'[]'::jsonb) AS heads,
   (SELECT count(*)::integer FROM homes) AS own_homes,
   (SELECT count(*)::integer FROM subjects) AS own_subjects,
   NOT b.behind AND EXISTS(SELECT FROM subjects)

@@ -1,4 +1,5 @@
 import { Button } from '@rezics/ui/shadcn/button';
+import { FieldLabel } from '@rezics/ui/shadcn/field';
 import { Input } from '@rezics/ui/shadcn/input';
 import { ArrowDownIcon, SearchIcon } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
@@ -42,7 +43,10 @@ export function ImportReviewJump({
   }
 
   return (
-    <div role="search" aria-label={m.rwimportjump_find()} className="grid min-w-0 gap-2">
+    <div role="search" aria-labelledby={`${id}-label`} className="grid min-w-0 gap-2">
+      <FieldLabel id={`${id}-label`} htmlFor={`${id}-query`}>
+        {m.rwimportjump_find()}
+      </FieldLabel>
       <div className="flex min-w-0 flex-wrap items-center gap-x-4 gap-y-1">
         <div className="relative min-w-0 flex-1 basis-64">
           <SearchIcon
@@ -53,8 +57,8 @@ export function ImportReviewJump({
             ref={input}
             type="search"
             autoComplete="off"
-            aria-label={m.rwimportjump_find()}
-            placeholder={m.rwimportjump_find()}
+            id={`${id}-query`}
+            placeholder={m.library_column_title()}
             aria-controls={listId}
             aria-describedby={needle ? id : undefined}
             className="ps-9"

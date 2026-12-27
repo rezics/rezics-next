@@ -259,6 +259,53 @@ export const WithoutFacets: StoryObj<typeof meta> = {
   play: waitForSample,
   render: () => member('/books', 'plain'),
 };
+
+export const RevertPreviewEdit: StoryObj<typeof meta> = {
+  tags: ['!dev', 'interaction'],
+  globals: { locale: 'en' },
+  render: WithoutFacets.render!,
+  play: async ({ canvas, userEvent }) => {
+    const input = await canvas.findByRole('textbox', { name: m.books_discovery_ask() });
+    const pinned = { label: 'crossing' };
+    const unpin = { name: m.books_discovery_unpin(pinned) };
+    await userEvent.type(input, pinned.label + '{Enter}');
+    await userEvent.click(await canvas.findByRole('button', { name: m.books_discovery_save_pin(pinned) }));
+    await canvas.findByRole('button', unpin);
+
+    // Only the second group of English matches contains War and Peace.
+    const label = 'the';
+    await userEvent.clear(input);
+    await userEvent.type(input, label + '{Enter}');
+    await userEvent.click(await canvas.findByRole('button', { name: m.books_discovery_more({ label }) }));
+    const preview = within(canvas.getByRole('region', { name: label }));
+    const last = await preview.findByRole('link', { name: 'War and Peace' });
+    await userEvent.clear(input);
+    await userEvent.type(input, 'tide');
+    canvas.getByRole('button', { name: m.books_discovery_revert({ phrases: label }) }).focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(input).toHaveFocus();
+    await expect(input).toHaveValue(label);
+    await expect(last).toBeVisible();
+
+    const reset = () => canvas.getByRole('button', { name: m.books_discovery_reset() });
+    await userEvent.type(input, ' sea');
+    reset().focus();
+    await userEvent.keyboard('{Enter}');
+    await expect(input).toHaveFocus();
+    await expect(input).toHaveValue('');
+    await expect(canvas.queryByRole('region', { name: label })).toBeNull();
+    await expect(canvas.getByRole('button', unpin)).toBeVisible();
+
+    // Without an applied phrase both the old and new input sources are empty.
+    await userEvent.click(
+      await canvas.findByRole('button', { name: m.books_discovery_more({ label: m.feeds_topic_catalogue() }) }),
+    );
+    await userEvent.type(input, 'voyage');
+    await userEvent.click(reset());
+    await expect(input).toHaveValue('');
+  },
+};
+
 let searchVisit: PageStoryContext | undefined;
 export const PinLiteralSearch: StoryObj<typeof meta> = {
   name: 'Pin, unpin and return from a literal Book search by keyboard',
@@ -292,14 +339,19 @@ export const PinLiteralSearch: StoryObj<typeof meta> = {
     await waitFor(() => expect(returned).toHaveFocus());
   },
 };
-function guestBooks(...visit: Parameters<typeof prepareBookTopics>) {
+function guestBooks(
+  mode: Parameters<typeof prepareBookTopics>[0],
+  options?: Parameters<typeof prepareBookTopics>[1],
+  onReady?: (context: PageStoryContext) => void,
+) {
   return (
     <PageStory
       visitor="Signed Out"
       path="/books"
+      {...(onReady && { onReady })}
       prepareFixture={() => {
         const requests = prepareStoryServerRequests();
-        const topics = prepareBookTopics(...visit);
+        const topics = prepareBookTopics(mode, options);
         return () => {
           topics();
           requests();
@@ -363,6 +415,92 @@ export const PartialCatalogue: StoryObj<typeof meta> = {
     } finally {
       books.resolve();
     }
+  },
+};
+export const SampleChoices: StoryObj<typeof meta> = {
+  tags: ['!dev', 'interaction'],
+  name: 'Open a topic from the displayed books while lists prepare',
+  render: () => guestBooks('recover', { sample: true }),
+  play: async ({ canvasElement, mount, userEvent }) => {
+    const ready = Promise.withResolvers<PageStoryContext>();
+    const genre = Promise.withResolvers<void>();
+    const reads: string[] = [];
+    try {
+      await mount(guestBooks('recover', { sample: true, genre: genre.promise, reads }, ready.resolve));
+      const { router } = await ready.promise;
+      const page = within(canvasElement);
+      const group = () => page.findByRole('group', { name: m.books_discovery_sample_topics() });
+      const links = within(await group()).getAllByRole('link');
+      await expect(links).toHaveLength(2);
+      const [tag, other] = links;
+      const property = (link: HTMLElement, name: string) =>
+        new URL(link.getAttribute('href')!, canvasElement.baseURI).searchParams.get('f.schema:' + name);
+      await expect(property(tag!, 'keywords')).toBe(crossingId);
+      await expect(property(other!, 'genre')).toBe(crossingId);
+      await expect(reads).toEqual(['facets']);
+      tag!.focus();
+      await userEvent.keyboard('{Enter}');
+      await page.findByText(m.search_reader_results_not_ready());
+      router.history.back();
+      const returned = within(await group()).getAllByRole('link');
+      await waitFor(() => expect(returned[0]).toHaveFocus());
+      const retry = await page.findByRole('button', { name: m.search_facet_retry() });
+      await waitFor(() => expect(retry).not.toHaveAttribute('aria-disabled', 'true'), { timeout: 5000 });
+      retry.focus();
+      await userEvent.keyboard('{Enter}');
+      await waitFor(() => expect(reads).toContain('schema:genre'));
+      returned[1]!.focus();
+      genre.resolve();
+      await page.findByText(m.books_discovery_tags_preparing(), { exact: false });
+      const sample = await page.findByRole('region', { name: m.feeds_topic_catalogue() });
+      const discovery = within(sample.parentElement!);
+      await waitFor(() => expect(discovery.getAllByRole('region')).toHaveLength(2));
+      await expect(returned[1]).toHaveFocus();
+      await userEvent.tab();
+      await waitFor(() => expect(returned[1]).not.toBeInTheDocument());
+      await expect(returned[0]).toBeInTheDocument();
+      const shelf = within(discovery.getAllByRole('region')[1]!);
+      const open = within(shelf.getByRole('heading', { level: 2 })).getByRole('link');
+      await expect(property(open, 'genre')).toBe(crossingId);
+      await expect(open).toHaveFocus();
+    } finally {
+      genre.resolve();
+    }
+  },
+};
+export const RecoverOneList: StoryObj<typeof meta> = {
+  tags: ['!dev', 'interaction'],
+  name: 'Browse genres while tags are preparing',
+  render: () => guestBooks('recover'),
+  play: async ({ canvasElement, mount, userEvent }) => {
+    const reads: string[] = [];
+    await mount(guestBooks('recover', { reads }));
+    const page = within(canvasElement);
+    const sample = await page.findByRole('region', { name: m.feeds_topic_catalogue() });
+    const discovery = within(sample.parentElement!);
+    const retry = async () => {
+      const button = await discovery.findByRole('button', { name: m.search_facet_retry() });
+      await waitFor(() => expect(button).not.toHaveAttribute('aria-disabled', 'true'), { timeout: 5000 });
+      button.focus();
+      await userEvent.keyboard('{Enter}');
+    };
+    await discovery.findByText(m.books_discovery_topics_preparing(), { exact: false });
+    await expect(reads).toEqual(['facets']);
+    await retry();
+    await discovery.findByText(m.books_discovery_tags_preparing(), { exact: false });
+    await waitFor(() => expect(discovery.getAllByRole('region')).toHaveLength(2));
+    const genre = discovery.getAllByRole('region')[1]!;
+    const link = within(within(genre).getByRole('heading', { level: 2 })).getByRole('link');
+    await waitFor(() => expect(link).toHaveFocus());
+    const href = link.getAttribute('href')!;
+    await expect(new URL(href, canvasElement.baseURI).searchParams.get('f.schema:genre')).toBe(crossingId);
+    await expect(reads.slice(1).sort()).toEqual(['schema:genre', 'schema:keywords']);
+    await retry();
+    const shuffle = await discovery.findByRole('button', { name: m.books_discovery_shuffle() });
+    await waitFor(() => expect(shuffle).toHaveFocus());
+    await expect(reads.slice(3)).toEqual(['schema:keywords']);
+    await expect(sample).toBeInTheDocument();
+    await expect(link).toHaveAttribute('href', href);
   },
 };
 export const PreparingShuffle: StoryObj<typeof meta> = {

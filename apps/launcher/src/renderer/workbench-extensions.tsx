@@ -180,7 +180,7 @@ function InstalledExtension({
   const { state, online } = dependencies;
   const { safeMode } = state;
   const { dependencyPlan } = extension;
-  const impact = dependencyImpact(dependencyPlan);
+  const affected = dependencyPlan?.affected;
   const { manifest, enabled, revision, source, settings, rollback, revocation, revokedBackup } = extension;
   const { id, name, version, contributes } = manifest;
   const blocked = !!(revocation || dependencyPlan?.blocked);
@@ -188,7 +188,8 @@ function InstalledExtension({
   const listed = source.kind === 'github' && source.catalogue;
   const savedListed = saved?.source.kind === 'github' && saved.source.catalogue;
   const checks = { api, disabled: !online || locked };
-  const title = name + (peers ? ' ' + shortenIdentifier(id, peers) : '');
+  const reference = peers && shortenIdentifier(id, peers);
+  const title = reference ? name + ' ' + reference : name;
   const hasGameTools =
     contributes.games?.length ||
     contributes.loaders?.length ||
@@ -196,13 +197,42 @@ function InstalledExtension({
     contributes.views?.some((v) => v.location === 'game') ||
     contributes.commands?.some((c) => c.game) ||
     contributes.surfaces?.some((s) => s.game);
+  const scopeId = useId();
+  const scope = hasGameTools
+    ? 'All compatible game installations in this Launcher profile share this setting.'
+    : 'This preference applies to the whole Launcher profile.';
+  const scopeNote = (
+    <p className="basis-full text-sm" id={scopeId}>
+      {scope}
+    </p>
+  );
+  const toggleLabel = enabled ? 'Disable' : 'Enable';
+  const toggleProps = { 'aria-label': toggleLabel + ' ' + title, 'aria-describedby': scopeId };
   const toggle =
-    enabled && impact ? (
+    enabled && affected?.length ? (
       <ConfirmAction
         key={'disable-' + revision}
         label="Disable"
-        title={'Disable ' + name + '?'}
-        description={impact}
+        triggerProps={toggleProps}
+        title={
+          <>
+            Disable <bdi>{name}</bdi>?
+            {reference && (
+              <code className="block text-sm font-normal" dir="ltr">
+                {reference}
+              </code>
+            )}
+          </>
+        }
+        description={
+          <>
+            {scope}
+            <span className="mt-2 block font-medium text-foreground">
+              These extensions will stop working until the requirements are met.
+            </span>
+            <span className="mt-1 block max-h-[30dvh] overflow-auto">{affected.join(', ')}</span>
+          </>
+        }
         disabled={locked}
         confirm={disable}
       />
@@ -210,6 +240,7 @@ function InstalledExtension({
       <Button
         variant="outline"
         size="sm"
+        {...toggleProps}
         disabled={locked || (!enabled && !!revocation)}
         onClick={() =>
           edit({
@@ -219,7 +250,7 @@ function InstalledExtension({
           })
         }
       >
-        {enabled ? 'Disable' : 'Enable'}
+        {toggleLabel}
       </Button>
     );
   const removeAction = (
@@ -231,7 +262,7 @@ function InstalledExtension({
         saved
           ? 'This removes both versions and their settings. Your games and mod files stay on this device.'
           : 'This removes its settings and contributions. Your games and mod files stay on this device.',
-        impact,
+        dependencyImpact(dependencyPlan),
       ]
         .filter(Boolean)
         .join(' ')}
@@ -254,7 +285,8 @@ function InstalledExtension({
           </strong>
           <MetaLine className="muted" items={[version, source.kind === 'github' ? source.repository : 'Local file']} />
         </div>
-        <div className="actions">
+        <div className="actions sm:justify-end sm:text-end">
+          {!revocation && scopeNote}
           <Badge variant={enabled && !safeMode && !blocked ? 'secondary' : 'outline'}>
             {extensionStatus(extension, safeMode)}
           </Badge>
@@ -290,6 +322,7 @@ function InstalledExtension({
               <br />
               REZICS revoked this file. {revocation.reason && <bdi>{revocation.reason}</bdi>}
             </p>
+            {scopeNote}
             <div className="actions">
               <span>Saved preference · {enabled ? 'Enabled' : 'Disabled'}</span>
               {toggle}
@@ -432,11 +465,8 @@ export function WorkbenchExtensions({
   const peers = identityPeers(
     visible,
     (row) => row.manifest.id,
-    (row) => [
-      row.manifest.name,
-      row.manifest.version,
-      row.source.kind === 'github' ? row.source.repository : 'Local file',
-    ],
+    // The toggle and its confirmation identify the extension by name.
+    (row) => [row.manifest.name],
   );
   const missing = favorites.filter((id) => !installed?.extensions.some(({ manifest }) => manifest.id === id));
 
