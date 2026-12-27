@@ -139,6 +139,95 @@ test('Editing a namesake series keeps the volume as holder and its exact target 
   }
 });
 
+test('A namesake translator starts a separate proposal while a correction to the original keeps its evidence', async () => {
+  const ui = await mounted();
+  const { render, RelationEditor, relationFixture, within, user, region, click, confirm, m } = ui;
+  try {
+    for (const changePerson of [false, true]) {
+      const fixture = relationFixture('translators');
+      const people = Object.keys(fixture.publicRead.related).map((id) => ({
+        id,
+        title: 'Louise Vidal',
+        typeLabel: '',
+        types: ['schema:Person'],
+        cover: null,
+      }));
+      const other = people.find((item) => item.id !== fixture.slot.target)!;
+      await render(
+        h(RelationEditor, {
+          key: String(changePerson),
+          id: fixture.id,
+          locale: 'en',
+          initial: await fixture.transport.read(fixture.slot),
+          initialProperty: fixture.slot.property,
+          initialSlot: fixture.slot,
+          transport: fixture.transport,
+          search: async () => people,
+        }),
+      );
+      const scope = region();
+      const form = within(scope);
+      const target = () => form.getByRole('combobox', { name: m.relation_target() }) as HTMLInputElement;
+      const url = () => form.getByRole('textbox', { name: m.relation_citation() }) as HTMLInputElement;
+      await click(scope, m.relation_edit_existing());
+      const credit = form.getByRole('textbox', { name: m.subject_credit_named() }) as HTMLInputElement;
+      await act(async () => {
+        await user.clear(credit);
+        await user.type(credit, 'Louise V.');
+        await user.type(url(), 'https://example.org/unsent-a');
+        await user.clear(target());
+        await user.type(target(), 'Vidal');
+      });
+      const option = await within(scope.ownerDocument.body).findByRole('option', {
+        name: new RegExp('Louise Vidal.*' + other.id.slice(-6)),
+      });
+      await act(async () => user.click(option));
+      const decision = form.getByRole('group', {
+        name: m.candidate_confirm_title({ action: m.relation_target_fresh() }),
+      });
+      expect(decision.textContent).toContain('French pocket paperback');
+      expect(decision.textContent).toContain(m.relation_target_credit_notice());
+      expect(fixture.calls.some((call) => call.method === 'POST' && call.path.endsWith('/candidates'))).toBe(false);
+      if (changePerson) {
+        await click(decision, m.relation_target_fresh());
+        expect(url().value).toBe('');
+        expect((form.getByRole('button', { name: m.relation_propose() }) as HTMLButtonElement).disabled).toBe(true);
+        await act(async () => user.type(url(), 'https://example.org/printing-b'));
+        await click(scope, m.relation_add_citation());
+      } else {
+        await act(async () => user.keyboard('{Escape}'));
+        expect(scope.ownerDocument.activeElement).toBe(target());
+        expect(credit.value).toBe('Louise V.');
+        expect(url().value).toBe('https://example.org/unsent-a');
+        await act(async () => user.clear(url()));
+      }
+      await confirm(scope, m.relation_propose());
+      const snak = (id: string, content: string) => ({ property: { id }, value: { type: 'value', content } });
+      const writes = fixture.calls.filter((call) => call.method === 'POST' && call.path.endsWith('/candidates'));
+      expect(writes.map(({ path, body }) => ({ path, body }))).toEqual([
+        {
+          path: '/v1/subjects/' + fixture.id + '/candidates',
+          body: {
+            statement: {
+              ...snak('schema:translator', changePerson ? other.id : fixture.slot.target!),
+              qualifiers: changePerson ? [] : [snak('wdt:P1932', 'Louise V.'), snak('schema:inLanguage', 'fr')],
+              references: [
+                {
+                  parts: [
+                    snak('schema:url', changePerson ? 'https://example.org/printing-b' : 'https://example.org/credits'),
+                  ],
+                },
+              ],
+            },
+          },
+        },
+      ]);
+    }
+  } finally {
+    await ui.close();
+  }
+});
+
 test('Relation Editor proposal/exact-slot family keeps independent native associations, complete evidence and deliberate native review/recovery', async () => {
   const ui = await mounted();
   const {

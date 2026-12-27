@@ -40,7 +40,8 @@ import { GLOBAL, QUESTION } from '../src/kernel/fake/ratings';
 import { readGameReleaseRequirements } from '../src/features/catalogue/game-requirements/read';
 import { dependencyLevels } from '../src/features/pages/package-dependency-levels';
 import { assetTechnicalFields, measurementFilter, previewSettings } from '../src/features/pages/asset-technical';
-import { modelReference } from '../src/features/pages/asset-inspection';
+import { sheetComparison, previewSettings as imageGrid } from '../src/features/asset-tools/image/sheet';
+import { modelReference, spriteReference } from '../src/features/pages/asset-inspection';
 import { assetFields } from '../src/features/pages/asset-publication';
 import { defaultReader } from '../src/subject/reader';
 import { acceptsFile, selectedTool, suggestedTool } from '../src/features/asset-tools/catalogue';
@@ -327,6 +328,33 @@ test('the Subject passes only unambiguous, visible settings and preserves exact 
   expect(sorted).toHaveLength(roster.length);
   expect(sorted.slice(0, 10)).toContainEqual(expect.objectContaining({ property: key, mode: 'range' }));
   expect(orderAssetFilters(roster, ['vfx', 'model'])).toBe(roster);
+});
+
+test('a reported sprite sequence only suggests a loop on its original grid', () => {
+  const subject = structuredClone(gameSubjectMap.get(gameId(411))!);
+  const size = { width: 192, height: 96 };
+  const read = () =>
+    spriteReference({
+      subject,
+      definitions: gameDefinitions,
+      fields: assetFields(subject, {}, gameDefinitions, 'en', defaultReader),
+      technical: assetTechnicalFields(subject, gameDefinitions, 'en'),
+      locale: 'en',
+    });
+  const record = read();
+  const original = imageGrid(size, undefined, record);
+  expect(sheetComparison(size, original, record).suggestion).toBe(6);
+  expect(sheetComparison(size, { columns: 8, rows: 1 }, record).suggestion).toBeUndefined();
+  expect(sheetComparison({ width: 128, height: 64 }, original, record).suggestion).toBeUndefined();
+
+  const property = 'rezics:frameCount';
+  subject.statements[property] = [gameStatement(property, { amount: '+6', lowerBound: '+5', unit: '1' })];
+  expect(read()?.frameCount).toBeUndefined();
+  delete subject.statements[property];
+  delete subject.statements['rezics:frameRate'];
+  const untimed = read();
+  expect(imageGrid(size, undefined, untimed)).toEqual({ columns: 4, rows: 2, fps: 12 });
+  expect(sheetComparison(size, original, untimed).suggestion).toBeUndefined();
 });
 
 test('a local model comparison takes one exact count from the visible version', () => {

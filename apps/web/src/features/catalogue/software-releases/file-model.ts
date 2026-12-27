@@ -6,11 +6,18 @@ import { isRecord, spoilerLevel, type Snak, type Subject } from '../../pages/sha
 import { subjectCatalogueTagDefinitions } from '../../pages/subject-catalogue-metadata/model';
 import type { ConnectionVisit } from '../../pages/subject-connections';
 import { publicPublicationStatements } from '../../pages/subject-metadata';
-import { subjectPageRealm } from '../../pages/subject-page-summary';
+import { subjectPageRealm, subjectPageTitle } from '../../pages/subject-page-summary';
 import { subjectBody } from '../../pages/subject-read';
 import { releaseUuid } from '../release-fidelity/model';
 import { workOccurrences } from '../work-connection-model';
-import { softwareReadingKind, type ReleaseDestination } from './model';
+import {
+  projectSoftwareFacts,
+  releaseOfSoftware,
+  softwareReleaseDate,
+  softwareVersion,
+  softwareReadingKind,
+  type ReleaseDestination,
+} from './model';
 
 export type FileScope = {
   id: string;
@@ -42,11 +49,12 @@ export function releaseFileScope(
   page: SubjectPageData,
   read: ReturnType<typeof subjectBody>,
   reader: Reader,
+  kind: 'application' | 'release' = 'release',
 ): FileScope | undefined {
   if (!read || page.account || read.account || page.subject !== read.subject.id) return;
   const { subject } = read;
   const definitions = subjectCatalogueTagDefinitions(subject, page.catalogue);
-  if (!definitions || softwareReadingKind(definitions, subject.type) !== 'release') return;
+  if (!definitions || softwareReadingKind(definitions, subject.type) !== kind) return;
   const context = fileContext(page.context, subject.context, subjectPageRealm(page));
   if (!context) return;
   return {
@@ -67,6 +75,47 @@ function sameContext(expected: SelectedContext, actual: SelectedContext | undefi
       ? actual.population.kind === 'global'
       : actual.population.kind === 'realm' && actual.population.id === expected.population.id)
   );
+}
+
+// A membership in the application window is a candidate. Confirm its exact forward statement again.
+export function pairedRelease(
+  page: SubjectPageData,
+  {
+    application,
+    realm,
+    locale,
+    choice,
+  }: { application: FileScope; realm?: string | undefined; locale: string; choice: { id: string; membership: string } },
+) {
+  const body = subjectBody(page);
+  if (!body || page.subject !== choice.id || body.subject.id !== choice.id || subjectPageRealm(page) !== realm) return;
+  const scope = releaseFileScope(page, body, application.reader);
+  if (
+    !scope ||
+    scope.release !== application.release ||
+    scope.board !== application.board ||
+    scope.requestedReader !== application.requestedReader ||
+    !sameContext(application.context, scope.context)
+  )
+    return;
+  const definitions = subjectCatalogueTagDefinitions(body.subject, page.catalogue);
+  const facts = definitions && projectSoftwareFacts(body, definitions, locale, scope.reader.spoilerLevel);
+  if (facts?.application?.id !== application.id || facts.application.membership !== choice.membership) return;
+  const disclosed = (property: string, id?: string) =>
+    id
+      ? publicPublicationStatements(body.subject, property, scope.reader, locale).find((row) => row.id === id)
+      : undefined;
+  if (!disclosed(releaseOfSoftware, choice.membership)) return;
+  const versionSource = disclosed(softwareVersion, facts.version?.id);
+  const version = versionSource?.value;
+  return {
+    scope,
+    title: subjectPageTitle(page, locale),
+    version: version?.type === 'value' && typeof version.content === 'string' ? version.content : undefined,
+    versionSource,
+    date: disclosed(softwareReleaseDate, facts.date?.id) ? facts.date : undefined,
+    files: facts.links.some((link) => link.property === 'rezics:hasFile'),
+  };
 }
 
 /** Keep the description and citations from the same authorized occurrence. Never join by filename. */

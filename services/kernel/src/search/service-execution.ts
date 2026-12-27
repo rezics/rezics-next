@@ -52,7 +52,7 @@ import {
   typeCollectionRankContinuation,
   type SearchSortValue,
 } from './cursor.ts';
-import { isTypeCollectionRankCurrent, readTypeCollectionRank } from './type-collection-rank.ts';
+import { isTypeCollectionRankCurrent, readBookPreview, readTypeCollectionRank } from './type-collection-rank.ts';
 import { composedBookCandidates, composedBookCurrent, composedBookFigures } from './composed-book-reads.ts';
 import { validateRequestSourceSnapshot } from './request-source-snapshot.ts';
 import type { FactClause, Hit as CheckedHit } from './disclosure/check.ts';
@@ -1033,6 +1033,9 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         request.limit = GEO_BATCH_LIMIT;
       }
       const admission = requestPlanner.admit(request);
+      const previewDay = request.bookPreviewDay;
+      if (previewDay !== undefined && (readContext?.savedCollection || readContext?.bookPage))
+        unsupported('/bookPreviewDay');
       const { text, filter, geo: geoCriteria, limit, hitOptions, spoilerThreshold } = admission;
       const distanceOrder = admission.sort === 'distance';
       const sort = admission.sort === 'distance' ? 'id' : admission.sort;
@@ -1391,14 +1394,19 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
         !readContext?.savedCollection &&
         !preparedScope &&
         !text &&
-        sort === 'collections' &&
+        (sort === 'collections' || previewDay !== undefined) &&
         admitted &&
         'type' in admitted
           ? [...new Set(admitted.type.in)]
           : [];
       const rankTypes =
         requestedRankTypes.length > 0 && requestedRankTypes.length <= 2 ? requestedRankTypes : undefined;
-      if (rankedCursor && (!rankTypes || rankedCursor.release !== native!.digest))
+      if (
+        rankedCursor &&
+        (!rankTypes ||
+          rankedCursor.release !== native!.digest ||
+          rankedCursor.after.length !== (previewDay === undefined ? 3 : 2))
+      )
         throw new ProblemError('search_restart_required');
       if (publicFilters && cursor && !directGeo && !retained && !rankedCursor)
         throw new ProblemError('search_restart_required');
@@ -2001,16 +2009,19 @@ export function createSearchExecution(config: SearchServiceOptions, modules: Sea
       try {
         const rank =
           !retained && rankTypes
-            ? await sourceRequest(async () =>
-                readTypeCollectionRank(pool, {
+            ? await sourceRequest(async () => {
+                const window = {
                   physicalTarget: subjectIndexName(prefix, generation!),
                   incarnation: await indexRequest(() => readSubjectIndexUuid(client, prefix, generation!)),
                   types: rankTypes,
                   limit,
                   deadline,
                   ...(rankedCursor && { continuation: rankedCursor }),
-                }),
-              )
+                };
+                return previewDay === undefined
+                  ? readTypeCollectionRank(pool, window)
+                  : readBookPreview(pool, window, previewDay);
+              })
             : undefined;
         if (rankedCursor && rank?.state !== 'ready') throw new ProblemError('search_restart_required');
         const rankPage = rank?.state === 'ready' ? rank : undefined;
