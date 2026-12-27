@@ -166,6 +166,13 @@ test('managed windows preserve publication order and paginate the reader’s vis
     expect(sparse.nextCursor).toBeString();
     expect(ids(await walk(noReplies, reader.bearer, sparse.nextCursor))).toEqual(initial.map(({ id }) => id));
     await invalid(noReplies.replace('no-replies', 'unaccepted') + more(sparse.nextCursor));
+    // The filtered and active scans both paused inside the first report.
+    // Never combine their old hidden prefix with a newly appended readable reply.
+    const { post: added } = await respond();
+    await invalid(noReplies + more(sparse.nextCursor));
+    await invalid(active + more(denied.firstCursor!));
+    await seedResourceDenial(admin, routeOf(added.id)!, added.id, reader.accountId, ['post:read']);
+
     // Twelve displaced openings exceed the sealed carry. The remaining oldest
     // report must wait until the four discarded rows have also been visited.
     for (const item of initial.slice(1)) {
