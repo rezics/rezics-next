@@ -15,6 +15,7 @@ import { KnowledgeNavigationRoute } from './navigation-route';
 import { usePrivateNoteEntry } from './note-entry';
 import { isKnowledgeId } from './private-knowledge';
 import { prepareKnowledgeOrganizationVisit, readKnowledgeMemoVisit, writeKnowledgeMemoVisit } from './private-server';
+import { selectionFallbackFocus } from './public-selection';
 import { knowledgeActionLink, knowledgeControl } from './workspace';
 import { tableCopy } from './table/copy';
 import { memoReturn } from './memo-return';
@@ -194,7 +195,7 @@ export function KnowledgeHome({
       ) : !admitted ? (
         <p role="status">{m.knowledge_navigation_denied()}</p>
       ) : (
-        <AuthoringDepartureBoundary key={owner + (view ?? '')} sessionBound>
+        <AuthoringDepartureBoundary key={owner + (view ?? '')} sessionBound fallbackFocus={selectionFallbackFocus}>
           <MemoWorkspace
             operations={access}
             locale={locale}
