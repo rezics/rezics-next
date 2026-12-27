@@ -9,7 +9,7 @@ type RecipeEntryProps = {
   id?: string;
   label?: string;
   locale: string;
-  context?: string;
+  context?: string | undefined;
   realm?: string | undefined;
   previous?: string | undefined;
 };

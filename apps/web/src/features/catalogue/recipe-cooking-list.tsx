@@ -70,14 +70,14 @@ export function RecipeCookingList({
     >
       {open && (
         <div className="min-w-0 space-y-2">
-          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-2 sm:gap-x-5">
             {base && (
               <div className="flex flex-wrap items-center gap-2">
                 <label className="flex items-center gap-2 font-medium">
                   {m.recipe_cook_servings({}, o)}
                   <Input
                     inputMode="numeric"
-                    className="w-20 text-center tabular-nums"
+                    className="w-16 text-center tabular-nums sm:w-20"
                     value={servings}
                     aria-invalid={invalid}
                     aria-describedby={help}
@@ -90,6 +90,11 @@ export function RecipeCookingList({
                 <span className="text-muted-foreground">{m.recipe_cook_base({ count: base }, o)}</span>
               </div>
             )}
+            {!comparing && (
+              <span className="ms-auto text-sm tabular-nums" role="status">
+                {m.recipe_cook_progress({ done: checked.size, total: rows.length }, o)}
+              </span>
+            )}
             <Button
               ref={switcher}
               type="button"
@@ -100,27 +105,22 @@ export function RecipeCookingList({
               {comparing ? m.recipe_adapt_original({}, o) : m.recipe_adapt_compare({}, o)}
             </Button>
             {!comparing && (
-              <>
-                <span className="text-sm tabular-nums sm:ms-auto" role="status">
-                  {m.recipe_cook_progress({ done: checked.size, total: rows.length }, o)}
-                </span>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="ui-control"
-                  disabled={!checked.size && servings === base && !active}
-                  onClick={() => {
-                    setChecked(new Set());
-                    setTarget(undefined);
-                    setActive(undefined);
-                  }}
-                >
-                  {m.recipe_cook_reset({}, o)}
-                </Button>
-              </>
+              <Button
+                type="button"
+                variant="outline"
+                className="ui-control"
+                disabled={!checked.size && servings === base && !active}
+                onClick={() => {
+                  setChecked(new Set());
+                  setTarget(undefined);
+                  setActive(undefined);
+                }}
+              >
+                {m.recipe_cook_reset({}, o)}
+              </Button>
             )}
           </div>
-          <p id={help} className="text-sm text-muted-foreground">
+          <p id={help} className={comparing && base && !invalid ? 'sr-only' : 'text-sm text-muted-foreground'}>
             {invalid ? (
               <span role="alert" className="text-destructive">
                 {m.recipe_cook_invalid({}, o)}
@@ -138,7 +138,13 @@ export function RecipeCookingList({
             active && (
               <div className="space-y-1 border-s-2 border-foreground ps-3">
                 <p className="font-medium">
-                  {active} · <bdi>{versions[active].name || m.recipe_adapt_name({ side: active }, o)}</bdi>
+                  {m.recipe_adapt_name({ side: active }, o)}
+                  {versions[active].name && (
+                    <>
+                      {' '}
+                      · <bdi>{versions[active].name}</bdi>
+                    </>
+                  )}
                 </p>
                 <p className="whitespace-pre-wrap text-sm" dir="auto">
                   {versions[active].notes}
@@ -247,6 +253,7 @@ export function RecipeCookingList({
                   setActive(undefined);
                   setChecked(new Set());
                   switcher.current?.scrollIntoView({ block: 'center' });
+                  return switcher.current;
                 }}
               />
             </>
