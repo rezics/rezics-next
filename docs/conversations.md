@@ -26,8 +26,14 @@ right to republish a conversation.
 ## Local import in Dialogue
 
 [Review import](products/personal/conversations.md#import-a-private-copy) accepts files and pasted text
-through the [archive reader](../packages/conversation-export/README.md). Connect targets the idle
-file input at `/studio/conversations?create=1`. File selection, search and review stay in memory.
+through the [archive reader](../packages/conversation-export/README.md). A signed-out visitor at
+`/studio/conversations` can review one selection and download its JSON. Aliases start enabled.
+Only the bare address offers this local review. Draft, fork and create links require sign-in.
+Connect targets the idle signed-in file input at `/studio/conversations?create=1`.
+
+File selection, search and review stay in memory. Sign-in carries only a return address.
+To keep a review, export the JSON and select that file again after signing in. An account
+change in a different tab leaves an active local review in place until you clear it or leave.
 The archive worker retains at most 10,000 records and 64 MiB of native data under the reader's
 limits. A new title or source filter scans those labels once. Keep matching positions in source
 order for direct access to each page of 12 summaries. Page two starts at match 13, even when
@@ -64,10 +70,11 @@ A conversation that compares two models can discuss both and still attribute eac
 
 ## Work in Dialogue
 
-Open `/studio/conversations` with the site's locale prefix. This is your private draft list.
-Sign in to return to the requested draft, import or branch. **Start from scratch** opens the title
-and first message. **Review import** opens the local file and paste workflow. A recipient can also
-choose **New conversation** for a blank draft or **Continue privately** on a published turn.
+When signed in, open `/studio/conversations` with the site's locale prefix for your private drafts.
+If asked to sign in on a direct link, you return to the requested draft, import or branch.
+**Start from scratch** opens the title and first message. **Review import** opens the local
+file and paste workflow. A recipient can also choose **New conversation** for a blank draft or
+**Continue privately** on a published turn.
 The branch copy includes only the visible parent chain. **Original conversation** leads back
 to the exact published turn.
 

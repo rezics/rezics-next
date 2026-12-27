@@ -4,7 +4,7 @@ import { FormActions, FormSection } from '@rezics/ui/form-layout';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { AlertTriangle, Download, Pencil } from 'lucide-react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { IdentifierDetail } from '../resource-identifier';
 import { m } from '../paraglide/messages.js';
 import { useAuthoringDeparture } from '../threads/authoring-departure';
@@ -58,10 +58,10 @@ type Props = {
   index: number | undefined;
   warnings: string[];
   back: () => void;
-  start: (copy: Conversation, warning: boolean) => void;
+  action: { start: (copy: Conversation, warning: boolean) => void } | { clear: () => void; resume: ReactNode };
 };
 
-function initialSelection({ conversation, currentId }: Imported): ConversationSelection {
+function initialSelection({ conversation, currentId }: Imported, anonymous: boolean): ConversationSelection {
   const { messages, title, edited } = conversation;
   const ids = messages.map((turn) => turn.id);
   const parents = messages.flatMap((turn) => (turn.parentId ? [turn.parentId] : []));
@@ -70,14 +70,15 @@ function initialSelection({ conversation, currentId }: Imported): ConversationSe
   return {
     title,
     edited: !!edited,
-    anonymous: false,
+    anonymous,
     messageIds: currentId ? branchIds(messages, currentId) : alternatives ? [] : ids,
   };
 }
 
-export function ImportReview({ item, index, warnings, back, start }: Props) {
+export function ImportReview({ item, index, warnings, back, action }: Props) {
   const { conversation, currentId } = item;
-  const [initial] = useState(() => initialSelection(item));
+  const visitor = 'clear' in action;
+  const [initial] = useState(() => initialSelection(item, visitor));
   const [selection, update] = useState(initial);
   const [preview, show] = useState<Conversation>();
   const [working, wait] = useState(false);
@@ -133,7 +134,12 @@ export function ImportReview({ item, index, warnings, back, start }: Props) {
   }
 
   return (
-    <div ref={area} tabIndex={-1} data-import-status className="min-w-0 scroll-mt-24 outline-none">
+    <div
+      ref={area}
+      tabIndex={-1}
+      data-import-status
+      className="min-w-0 scroll-mt-[calc(var(--shell-header-height,4rem)+1rem)] outline-none"
+    >
       {working ? (
         <div className={row}>
           <p role="status">{m.conversation_local_preview()}…</p>
@@ -149,15 +155,23 @@ export function ImportReview({ item, index, warnings, back, start }: Props) {
           </Button>
         </div>
       ) : preview ? (
-        <FormSection title={m.conversation_local_preview()} description={m.conversation_import_handoff()}>
+        <FormSection
+          title={m.conversation_local_preview()}
+          description={visitor ? m.conversation_visitor_leave() : m.conversation_import_handoff()}
+        >
           <div className={row}>
             <Button type="button" variant="outline" onClick={() => show(undefined)}>
               {m.contribute_back()}
             </Button>
-            <Button type="button" variant="outline" onClick={() => download(preview)}>
+            <Button type="button" variant={visitor ? 'default' : 'outline'} onClick={() => download(preview)}>
               <Download aria-hidden />
               {m.conversation_export()}
             </Button>
+            {visitor && (
+              <Button type="button" variant="ghost" onClick={action.clear}>
+                {m.conversation_import_clear()}
+              </Button>
+            )}
             <span className={help}>
               {[
                 selection.anonymous && m.conversation_anonymous(),
@@ -170,21 +184,29 @@ export function ImportReview({ item, index, warnings, back, start }: Props) {
           </div>
           {exportError && <p role="alert">{m.conversation_import_download_failed()}</p>}
           <p className={help}>
-            {selection.anonymous ? m.conversation_alias_help() : m.conversation_import_identifiers()}
+            {selection.anonymous
+              ? visitor
+                ? m.conversation_visitor_aliases()
+                : m.conversation_alias_help()
+              : m.conversation_import_identifiers()}
           </p>
           <Transcript conversation={preview} actions={(message) => <TurnDetails message={message} />} />
           <FormActions>
-            <Button
-              type="button"
-              className="ui-control shrink"
-              onClick={() => {
-                release();
-                start(preview, warning);
-              }}
-            >
-              <Pencil aria-hidden />
-              {m.conversation_import_open()}
-            </Button>
+            {visitor ? (
+              action.resume
+            ) : (
+              <Button
+                type="button"
+                className="ui-control shrink"
+                onClick={() => {
+                  release();
+                  action.start(preview, warning);
+                }}
+              >
+                <Pencil aria-hidden />
+                {m.conversation_import_open()}
+              </Button>
+            )}
           </FormActions>
         </FormSection>
       ) : (

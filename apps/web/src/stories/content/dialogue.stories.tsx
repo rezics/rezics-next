@@ -7,9 +7,12 @@ import {
   type PublishedConversation,
 } from '@rezics/document/conversation';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { storyKernelOrigin } from '../../../.storybook/kernel-origin';
 import { forkHref, readingHref, studioHref } from '../../conversations/addresses';
+import { m } from '../../paraglide/messages.js';
 import { getLocale } from '../../paraglide/runtime.js';
+import { websiteSignInHref } from '../../session/return-target';
 import { PageStory } from '../page';
 
 const owner = '14bbe36a-7914-4d65-b15b-fac7bd2f2ba9';
@@ -202,6 +205,10 @@ function visit(path: (locale: string) => string, scenario: Scenario = 'ordinary'
   };
 }
 const saved = (locale: string) => studioHref(locale, id(0));
+export const Visitor: Story = {
+  render: () => <PageStory path={studioHref(getLocale())} visitor="Signed Out" />,
+};
+export const ReopenImport = visit((locale) => studioHref(locale) + '?create=1');
 export const Library = visit(studioHref);
 export const SavedDraft = visit(saved);
 export const Empty = visit(studioHref, 'empty');
@@ -210,3 +217,35 @@ export const Conflict = visit(saved, 'stale');
 export const InterruptedSave = visit(saved, 'uncertain');
 export const Recipient = visit((locale) => readingHref(locale, source), 'ordinary', true);
 export const ContinueBranch = visit((locale) => forkHref(locale, source, 'follow'));
+
+// A sign-in trip cannot carry a local file. Stay must retain the exact projection,
+// while clearing the review must release the selection as well as the source.
+export const LeaveVisitorReview: Story = {
+  ...Visitor,
+  tags: ['!dev'],
+  play: async ({ canvas, canvasElement }) => {
+    const file = await canvas.findByLabelText(m.conversation_file(), {}, { timeout: 15000 });
+    await expect(file).not.toHaveAttribute('data-rezics-import');
+    await userEvent.upload(file, new File([JSON.stringify(exchange)], 'light.json', { type: 'application/json' }));
+    const branch = await canvas.findAllByRole('button', { name: m.conversation_select_branch() }, { timeout: 15000 });
+    await expect(canvas.getByRole('checkbox', { name: m.conversation_anonymous() })).toBeChecked();
+    await userEvent.click(branch[0]!);
+    await userEvent.click(canvas.getByRole('button', { name: m.conversation_local_preview() }));
+    const resume = await canvas.findByRole('link', { name: m.conversation_visitor_sign_in() }, { timeout: 15000 });
+    await expect(resume).toHaveAttribute('href', websiteSignInHref(studioHref(getLocale()) + '?create=1'));
+    await expect(canvas.queryByRole('button', { name: m.conversation_import_open() })).toBeNull();
+    await userEvent.click(resume);
+    const page = within(canvasElement.ownerDocument.body);
+    const leave = await page.findByRole('alertdialog');
+    await expect(leave).toHaveTextContent(m.conversation_visitor_leave());
+    await userEvent.click(within(leave).getByRole('button', { name: m.thread_authoring_stay() }));
+    await waitFor(() => expect(resume).toHaveFocus());
+    await expect(canvasElement).toHaveTextContent('The beacon flashed twice');
+    await expect(canvasElement).not.toHaveTextContent('Both flashes were recorded');
+    await userEvent.click(canvas.getByRole('button', { name: m.conversation_import_clear() }));
+    const discard = await page.findByRole('alertdialog');
+    await userEvent.click(within(discard).getByRole('button', { name: m.conversation_import_clear() }));
+    await waitFor(() => expect(canvas.getByLabelText(m.conversation_file())).toHaveFocus());
+    await expect(canvasElement).not.toHaveTextContent(exchange.title);
+  },
+};
