@@ -112,6 +112,7 @@ import repairWindowScan from './public-filter-source-binding-repair-window-scan.
 import repairAdvance from './public-filter-source-binding-repair-advance.sql';
 import repairVersion from './public-filter-source-binding-repair-version.sql';
 import repairCurrent from './public-filter-source-binding-repair-current.sql';
+import repairRevised from './public-filter-source-binding-repair-revised.sql';
 import type { Pool, PoolClient, QueryResult } from 'pg';
 import type { Access } from '../access/index.ts';
 import { planPublicFilterEnrollment } from './public-filter-preparation-budget.ts';
@@ -2730,6 +2731,7 @@ export function createNativePublicFilterSourceBinding(
     state: RepairState,
     source: PublicFilterProjectionObservation,
     db: Pool,
+    settlement?: PublicFilterQueriedObservation['consumer'],
   ): Promise<void> {
     const route = routeOf(state.subject!);
     if (
@@ -2745,8 +2747,7 @@ export function createNativePublicFilterSourceBinding(
       (state.bridgeThrough !== undefined && state.version < state.bridgeThrough)
     )
       throw new BindingError('binding_mismatch');
-    // A single home-local statement is the last source-home read after staged foreign projection work.
-    const current = await nativeSourceQuery(db, repairCurrent, {
+    const home = {
       partition_no: state.partition,
       bootstrap: nativeId(bootstrap),
       execution,
@@ -2758,7 +2759,17 @@ export function createNativePublicFilterSourceBinding(
       current_release: source.currentRelease,
       revision: source.revision,
       terminal: source.terminal,
-    });
+    };
+    let current = await nativeSourceQuery(db, repairCurrent, home);
+    // Only settlement can reopen a verified historical page. The source home
+    // must prove that its current writer already covers the later edit. Search
+    // still has to reopen that writer's receipt and its physical winner.
+    if (!current && settlement && source.terminal === state.subject)
+      current = await nativeSourceQuery(db, repairRevised, {
+        ...home,
+        physical_target: settlement.physicalTarget,
+        incarnation: settlement.incarnation,
+      });
     if (!current || current.owner_epoch !== source.epoch || BigInt(current.position) !== state.version)
       throw new BindingError('configuration_changed');
   }
@@ -5833,7 +5844,15 @@ export function createNativePublicFilterSourceBinding(
             ))
           )
             throw new BindingError('owner_unavailable');
-          await currentRepairHome(input.bootstrap, input.execution, project, page.source, db);
+          const settlement =
+            proof &&
+            stockSubjectRepairAdvance(cut, originalSubject) &&
+            input.queried.snapshot.kind === 'prepared' &&
+            page.status === 'complete' &&
+            page.repairLocators.length > 0
+              ? input.queried.consumer
+              : undefined;
+          await currentRepairHome(input.bootstrap, input.execution, project, page.source, db, settlement);
           // Every locator shares this verified page and its currentness checks.
           repairs = page.repairLocators.map((locator) =>
             producedRepair(input.bootstrap, input.execution, step, page, locator),
