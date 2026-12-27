@@ -388,7 +388,7 @@ function validNotice(value: unknown, accountId?: string): value is NativeNotice 
     )
       return false;
   } else if (target.status !== undefined) return false;
-  if (value.kind === 'discussion_view' && value.summary !== 'new discussion matching a saved view') return false;
+  if (value.kind === 'discussion_view' && value.summary !== 'new match for a saved view') return false;
   if (target.place && value.kind !== 'reply' && !discussion) return false;
   if (discussion && open?.kind !== 'thread_post') return false;
   if (value.kind === 'reply' && open !== null && open.kind !== 'thread_post') return false;

@@ -216,7 +216,7 @@ const summaries = {
   publication_activity: 'new discussion in a watched place',
   answer_change: 'accepted an answer',
   status_change: 'changed the discussion status',
-  discussion_view: 'new discussion matching a saved view',
+  discussion_view: 'new match for a saved view',
 };
 const storyId = (value: number) => `01a17a3b-0884-721b-91ef-${value.toString(16).padStart(12, '0')}`;
 export const recordedReply = recordedPosts.posts.find((post) => post.parentId === recordedThread.thread.firstPost.id)!;

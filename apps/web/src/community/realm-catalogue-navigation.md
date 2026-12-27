@@ -256,9 +256,9 @@ linked in the opening post, **Questions only** and **No visible replies**. An op
 meet all four conditions. Choose **No visible accepted answer** instead to include questions
 with visible replies that have no visible accepted answer. Sort order controls reading only.
 
-Only Threads published after the subscription starts can qualify. A Thread can first match at
-publication or later when someone replies, approves a link or accepts an answer. The
-[native matcher](../../../../services/kernel/src/content/discussion-views.md#new-publication-alerts)
+Only Threads published after the subscription starts can qualify. A Thread can match at
+publication. In the next 180 days, a reply, approval or accepted answer can trigger its first match.
+The [native matcher](../../../../services/kernel/src/content/discussion-views.md#new-publication-alerts)
 checks the complete selection under the recipient's current access. A Thread can generate at
 most one saved view notification across all the reader's subscriptions. The notice opens the
 Thread and leaves the reader's private view name and filters out of the Inbox.
