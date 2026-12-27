@@ -386,8 +386,9 @@ Retain unresolved originals with null terminals; never assume a self mapping.
 
 `createRealmSubjectCandidates` is the single live writer/coverage seam. Maintenance fences a
 thread with its native epoch/position, then reconciles its exact thread keyset and writes
-individual current candidates or tombstones under that fence. Old writes lose; baseline is
-insert-only and loses to any live fence, including removal before census. `initialize`
+individual current candidates or tombstones under that fence. A baseline inserts a missing
+row or refreshes only the mapping and type of its exact prior insertion. Any live fence
+defeats it, including removal before census. `initialize`
 installs an empty Realm generation without claiming coverage. Identity repair and
 erasure use the same seam. Maintenance reclaims tombstones only after its replay floor permits;
 rows and pending handoffs contain structural locators, never author, text or grant data.
@@ -412,7 +413,7 @@ and two maintenance current checks; match additionally adds at most 32 Subject c
 Structural maxima: 34 home checkouts for match, three for prefix, five statements/checkout,
 32 candidate rows plus two fixed rows/checkout, 4 KiB/candidate plus 1 KiB/checkout. Census
 steps use one source keyset of one thread, two opening/revision points, one board point,
-one native Semantic identity mapping and one candidate write; revisions hold at most 128
+one prior candidate read, two Semantic observations of one original and one candidate write. Revisions hold at most 128
 originals. Each write updates one exact key under a Realm generation lock and a shared native home lock.
 An active discussion change also updates its [ordered link control](#cost-of-intersecting-managed-choices-and-opening-links)
 on that home. A change between scopes can touch the old and new control. Homes are
@@ -438,6 +439,14 @@ Post and thread takedown, restoration and post restoration reread the exact curr
 candidate state. The existing default worker owns delivery and keeps a source event open until this effect and its
 durable handoff succeed.
 
+An identity event can finish before the first insertion of a linked original. Live and census
+producers capture the existing mappings in one Realm read per batch. They read the Semantic
+mapping and applicable original type before and after writing. If another producer has already
+installed a different mapping, the slower write fails. A changed Semantic observation leaves
+the live delivery or census ordinal pending for retry.
+The same rule applies before advancing an identity page. A stable missing mapping keeps the
+original unresolved and blocks readiness.
+
 Captured-cut work runs on the Content maintenance queue. The minute schedule advances at most 16 route pages per
 invocation, with at most 32 census steps per route page; its singleton route cursor and each census route's cut,
 generation, keyset and ordinal survive retries. Identity changes enqueue one durable keyed repair and continue in
@@ -461,8 +470,8 @@ remain the sole owners of their writer and reader contracts.
 
 #### Live source event
 
-- **Touches:** one indexed outbox event and, for opening revision events, its receipt; one current opening/revision read, one board point, at most 100
-  identity mappings per released batch, one fence and at most 256 indexed candidate writes (128 current plus 128
+- **Touches:** one indexed outbox event and, for opening revision events, its receipt; one current opening/revision read, one board point, one
+  Realm read and two identity and applicable type reads per batch of up to 100 originals, one fence and at most 256 indexed candidate writes (128 current plus 128
   previous subject IDs).
 - **Bound:** subject arrays are schema-capped at 128; each identity read is capped at 100; each candidate update uses
   its exact Realm/original/thread key. No per-event Realm, board or Subject scan is performed.
@@ -471,12 +480,18 @@ remain the sole owners of their writer and reader contracts.
 
 #### Identity continuation
 
-- **Touches:** one indexed original-ID candidate page, one exact mapping batch, up to 32 fences and candidate updates,
-  and one cursor update.
-- **Bound:** fixed 32-row keyset pages; each durable workflow completes one page and hands the next key to a new
-  workflow identity. Sparse and duplicate pages are safe to replay.
-- **Growth check:** `test/content/realm-subject-lifecycle.test.ts` covers duplicate and late source delivery; the
-  census/disclosure owner tests retain their independent storage bounds.
+Only the opening producer fences a Thread. Identity work checks the current native opening
+and only updates a matching active original under the Realm generation lock. The old mapping,
+type, source version and opening revision must still match. A lost update keeps the cursor
+pending. The original, first publication key, live status and sibling links stay intact.
+Terminal and epoch identify the mapping together because epochs belong to control homes.
+
+- **Touches:** one indexed original-ID page, two mapping and original type reads, up to 32 opening
+  and board checks, up to 32 conditional candidate updates and one cursor update.
+- **Bound:** fixed 32-row keyset pages. Each durable workflow completes one page and hands the
+  next key to a new workflow identity. Sparse and duplicate pages are safe to replay.
+- **Growth check:** [identity repair](../../test/content/realm-subject-identity.test.ts) interleaves
+  repair with census and live writes, a competing mapping and a removal.
 
 #### Captured census continuation
 
