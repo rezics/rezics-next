@@ -26,6 +26,11 @@ the linked instructions. I did not operate a publisher account.
 | [Notion Sites publishing](https://www.notion.com/help/public-pages-and-web-publishing) | I followed *Up next* to [site customization](https://www.notion.com/help/edit-and-customize-your-notion-sites). Its paid header options separate breadcrumbs, search and adding a page. The publishing guide describes heading anchors, automatic updates and subpages published by default with permission controls. | Keep chapter position and local search distinct. A link to one article gives no basis for finding a containing notebook or including other pages. The notebook order must arrive in the link. |
 | [Quartz File Explorer](https://quartz.jzhao.xyz/features/explorer) | Selecting *Sorting* in the table of contents added [#sorting](https://quartz.jzhao.xyz/features/explorer#sorting) to the same page. The page also showed backlinks. Its footer identified Quartz v5.6.0. | Let a reader choose a heading without leaving the paper. Keep visible paragraphs reachable too. The recorder sentence has no heading of its own. Do not fetch backlinks or open a linked document to index its text. |
 
+I also opened the [Blendle handbook example](https://www.notion.so/Blendle-s-Employee-Handbook-7692ffe24f07450785f093b94bbe1a09)
+from Notion’s publishing guide. My visit ended at a sign-in form. I could verify
+neither a chapter nor a way back inside the handbook. The public link in the
+guide alone cannot establish anonymous access or explain why it was unavailable.
+
 I separately inspected the [Quartz v4.5.2 transformer](https://github.com/jackyzha0/quartz/blob/v4.5.2/quartz/plugins/transformers/toc.ts#L33-L55)
 ([MIT](https://github.com/jackyzha0/quartz/blob/v4.5.2/package.json)).
 It resets a slug generator per file, visits headings up to a configured depth
@@ -54,6 +59,11 @@ These records are independent of the public visits above.
    leaves a gap. A fragment from the original paper on a corrected selection
    opens Contents. Choosing the corrected paper deliberately reveals the 2%
    estimate. The original selection still asks for the report that said 12%.
+
+In the signed-out desktop and phone examples, opening the exact passage link
+from the notebook showed the standalone title. **Go to cited block** focused
+the lower observation. Back restored the same block in note two with the
+curator’s navigation. A recipient with just the copied link lacks that history.
 
 **When the choice reverses.** A field station posts one address at both gauges.
 The lower recorder is replaced, and tomorrow's crew must see the new operating
