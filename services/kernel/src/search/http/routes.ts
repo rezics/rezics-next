@@ -4,7 +4,7 @@ import { FILTER_LIMITS } from '@rezics/filter';
 import { recoveryCut, type RecoveryCut } from '../recovery-cut.ts';
 import { runBookCatalogueRead } from '../composed-book-reads.ts';
 import { createRouteCatalogue } from './catalogue-search.ts';
-import { hasPublicBookSearchShape, isBookTopicSample } from '../request.ts';
+import { hasPublicBookSearchShape, hasSoleBookType, isBookTopicSample } from '../request.ts';
 import { knowledgeDiscoveryRoutes } from '../http.ts';
 import type { KeyRing } from '../../tokens/seal.ts';
 import { memoizedValue } from '../../memoized.ts';
@@ -1087,6 +1087,14 @@ export function searchRoutes<App>(
               actor,
               active,
               authorize: (resource) => authorize(resource, permit),
+              standaloneBooks:
+                publicBook &&
+                !composed &&
+                actor.kind === 'anonymous' &&
+                body.bookPreviewDay === undefined &&
+                hasSoleBookType(body.filter) &&
+                scopeAccess !== undefined &&
+                scopeAccess === installedAccess?.(),
               ...(publicBook && bookTopicPreview && !composed ? { topicSample: hasSpareCapacity } : {}),
               context: {
                 emptyRecovery: !collection && body.geo === undefined,
