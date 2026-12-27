@@ -2,7 +2,12 @@ import { expect, test } from 'bun:test';
 import { RELEASE_FORMAT, releaseDigest, type Release } from '@rezics/definitions';
 import { publishedCatalogueProperties } from '../../src/search/catalogue-properties.ts';
 import { compilePublicFilterConsumerCapture } from '../../src/search/public-filter-consumer.ts';
-import { bookFacetOperand, bookFacetPlan, preparedBookFacet } from '../../src/search/facet-discovery-native.ts';
+import {
+  bookFacetOperand,
+  bookFacetPlan,
+  facetCapturePurpose,
+  preparedBookFacet,
+} from '../../src/search/facet-discovery-native.ts';
 import { parseText } from '../../src/search/text.ts';
 import { createSearchSourceBindingAdapter } from '../../src/search/source-binding-adapter.ts';
 import { bundledDigest, bundledRelease } from '@rezics/definitions/bundled';
@@ -130,6 +135,35 @@ test('negative qualified alternatives retain qualifier keys independently of con
   for (const key of compiled.dependencyKeys) expect(boundKeys).toContainEqual(key);
 });
 
+test('only the prepared Type facet carries its purpose through ordinary Subject compilation', () => {
+  const meaning = { release: bundledRelease, digest: bundledDigest };
+  const filterDocument = { type: { in: ['schema:Book'] } };
+  const text = parseText('library');
+  const plan = { filterDocument, text, property: 'type', valueKind: 'type' as const, meaning };
+  const ordinary = { filterDocument, text, sort: 'id' as const, size: 1, generation: 1 };
+  const input = { ...ordinary, ...facetCapturePurpose(plan, 'prepared') };
+  const compiled = compilePublicFilterConsumerCapture(input, meaning);
+  const hit = compilePublicFilterConsumerCapture(ordinary, meaning);
+  expect(hit.capture).not.toHaveProperty('typeFacet');
+  expect(compiled.capture).toEqual({ ...hit.capture, typeFacet: true });
+  expect(facetCapturePurpose(plan, 'pit')).toEqual({});
+  expect(() => facetCapturePurpose({ ...plan, property: 'schema:genre' }, 'prepared')).toThrow();
+  const binding = createSearchSourceBindingAdapter();
+  expect(binding.deriveDependencyKeys(meaning, compiled.capture)).toEqual(
+    binding.deriveDependencyKeys(meaning, hit.capture),
+  );
+  for (const change of [
+    { size: 2 },
+    { pageSize: 1 },
+    { catalogueCoverage: true as const, filterDocument: undefined, text: undefined },
+    { bookTypeList: true as const },
+  ]) {
+    const altered = { ...input, ...change };
+    expect(() => compilePublicFilterConsumerCapture(altered, meaning)).toThrow();
+    expect(() => binding.deriveDependencyKeys(meaning, altered)).toThrow();
+  }
+});
+
 test('a prepared statement population is tied to the requested released operand and never a hit or publication plan', () => {
   const meaning = { release: bundledRelease, digest: bundledDigest };
   const input = {
@@ -166,6 +200,7 @@ test('a prepared statement population is tied to the requested released operand 
     { sort: 'id' as const },
     { catalogueCoverage: true as const },
     { overflowProperties: ['schema:genre'] },
+    { typeFacet: true as const },
     { facetPopulation: 'type', overflowProperties: ['type'] },
     { facetPopulation: 'missing', overflowProperties: ['missing'] },
   ]) {

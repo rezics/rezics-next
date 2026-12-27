@@ -71,7 +71,7 @@ function formatBounds(
   return format(String(lower)) + '–' + format(String(upper));
 }
 
-export function countRangeLabel(property: BookCount, range: FilterRange, options: Options) {
+export function countRangeLabel(property: BookCount, range: FilterRange, options: Options, paired: boolean) {
   const units = characterUnits(property, options);
   // Keep one scale across the chip. "1–80万" could be read as a minimum of ten thousand.
   const abbreviated = [range.gte, range.lte].every((bound) => bound === undefined || String(bound).length > 4);
@@ -79,7 +79,22 @@ export function countRangeLabel(property: BookCount, range: FilterRange, options
     if (!units) return bookCountNumber(property, digits, options.locale);
     return abbreviated ? inTenThousands(digits) + units.abbreviation : BigInt(digits).toLocaleString(options.locale);
   });
-  return countLabel(property, options) + ' ' + bounds;
+  const name = countLabel(property, options);
+  const text = name + ' ' + bounds;
+  if (!paired) return text;
+  // Short names already fit inline. Below 22.5rem the details button needs the second row.
+  const stack = !['zh-Hans', 'zh-Hant', 'ja', 'ko'].includes(options.locale);
+  return {
+    text,
+    chip: (
+      <>
+        <span className={stack ? 'min-[22.5rem]:max-sm:block min-[22.5rem]:max-sm:text-xs' : undefined}>{name}</span>{' '}
+        <bdi dir="ltr" className="inline-block max-w-full">
+          {bounds}
+        </bdi>
+      </>
+    ),
+  };
 }
 
 export function tagLabels(tags: readonly BookTag[], labels: Labels, options: Options) {

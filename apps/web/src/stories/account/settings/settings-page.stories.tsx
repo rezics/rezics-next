@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
 import { requestForStory } from '../../../../.storybook/react-start';
 import settingsPreferencesRecording from '../../../kernel/recorded/settings-preferences.json';
+import { demoAgentSubjects } from '../../../kernel/agent-fixtures';
 import { exampleAccountId } from '../../../kernel/fake/settings-account';
 import { setFakeVerificationState } from '../../../kernel/fake/verification';
 import { m } from '../../../paraglide/messages.js';
@@ -431,12 +432,17 @@ export const VerificationApproved: Story = {
   play: async (context) => {
     await pageReady(context);
     const view = within(context.canvasElement);
-    const publicLink = await view.findByRole('link', { name: m.av_public_identity() });
-    await expect(view.queryByText(m.av_verified({ subject: 'Haruka Aizawa' }))).toBeNull();
+    const publicLink = await view.findByRole('link', { name: m.settings_verification_check_public_identity() });
+    const target = `/subjects/${demoAgentSubjects[0]!.id}/`;
+    const requested = await view.findByRole('link', { name: 'Haruka Aizawa' });
+    await expect(requested.getAttribute('href')).toContain(target);
+    const verified = m.av_verified({ subject: 'Haruka Aizawa' });
+    await expect(view.queryByText(verified)).toBeNull();
     await userEvent.click(publicLink);
-    await view.findByText(m.av_verified({ subject: 'Haruka Aizawa' }));
+    const published = await view.findByRole('link', { name: verified });
+    await expect(published.getAttribute('href')).toContain(target);
     await userEvent.click(view.getByRole('link', { name: m.av_applicant_settings() }));
-    await view.findByRole('link', { name: m.av_public_identity() });
+    await view.findByRole('link', { name: m.settings_verification_check_public_identity() });
   },
 };
 

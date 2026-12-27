@@ -495,6 +495,13 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                   : context,
                 record.locator.bookFacet,
               );
+              if (outcome.status === 'replaced') {
+                // Retain the new locator before releasing the old delivery. A
+                // lost reply reopens the same registered work on the next turn.
+                await enqueueRepair(outcome.job, context.deadline);
+                await store.advance(record, null, 0, context.deadline);
+                return;
+              }
               if (!mixed && 'reason' in outcome && outcome.reason !== 'deadline') {
                 const expired = await readExpiredPreparedRepair(
                   options.pool,

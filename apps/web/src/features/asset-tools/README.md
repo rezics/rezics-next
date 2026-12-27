@@ -6,8 +6,11 @@ uses the visible kind and format to offer **Preview local file**. This opens an 
 published version never appears to load an example automatically. Choose **Open local file**, drop
 one file on the controls or explicitly select **Use sample**.
 
-**Add a second local file** keeps A mounted and opens an empty B. At narrow widths **Go to A**
-and **Go to B** focus the other picker and bring its label and file controls into view.
+**Compare with a local image or 3D model** keeps A mounted and opens an empty B. With either visual
+tool in A, B chooses the image or model reader from the local file extension. An image in
+one pane never supplies textures to the other. Audio and particle tools use **Add a second
+local file** for the same tool. At narrow widths **Go to A** and **Go to B** focus the other
+picker and bring its label and file controls into view.
 Cancelling keeps the selection. A failed parse stays in its pane,
 where the file can be replaced. **Close pane B** releases B. Closing the preview releases both
 panes and returns focus to the entry. [Published comparisons](../pages/asset-version-comparison.md)
@@ -43,7 +46,10 @@ to find assets and record sourced properties.
 ## Mounted examples
 
 In Web Storybook, open [Local assets](../../stories/catalogue/files-and-evidence/local-assets.stories.tsx)
-to inspect the glTF lighthouse, compare it with the OBJ sailboat or replace an unreadable second model.
+and choose **Compare a lantern pose with its inventory icon**. Scrub **Swing** in A to check the
+handle against the transparent PNG in B. The reverse interaction keeps the inspected pixel while
+replacing a linked glTF with an embedded file of the same name. Other examples compare the glTF
+lighthouse with the OBJ sailboat or replace an unreadable second model.
 [Reusable lantern model](../../stories/subjects/games/game-showcase.stories.tsx) starts from
 the published version. The recovery interaction there opens both original files through the
 pickers, checks that A survives a failure and replacement in B, and returns to the version.

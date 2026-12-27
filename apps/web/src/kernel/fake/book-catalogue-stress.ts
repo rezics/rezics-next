@@ -14,7 +14,15 @@ import {
   novelCatalogueStress,
   type CatalogueStressSeries,
 } from '../fixtures/book-catalogue-stress';
-import { atlasEditions, bookSeries, bookSummary, isBookShowcase, seriesVolumes } from '../fixtures/book-showcase';
+import {
+  atlasEditions,
+  bookSeries,
+  bookSummary,
+  isBookShowcase,
+  seriesVolumes,
+  tideSeries,
+} from '../fixtures/book-showcase';
+import { isRecord, languageList } from './languages';
 import { classicBook, classicSummary, isClassicBookSubject, redChamberChapterId } from '../fixtures/classic-books';
 import redChamberContents from '../../../../../fixtures/literature/red-chamber-contents.json';
 import accounts from '../recorded/accounts.json';
@@ -649,6 +657,31 @@ const readCheckpoint: NonNullable<FakeRoute['story']> = async ({ request }) => {
 };
 
 export const routes: FakeRoute[] = [
+  {
+    method: 'POST',
+    path: '/v1/subjects:search',
+    story: async ({ request }) => {
+      if (!tideVisit) return;
+      const input: unknown = await request.json();
+      if (!isRecord(input) || input.representation || input.cursor || input.text !== 'Tide') return;
+      const type = isRecord(input.filter) && input.filter.type;
+      if (!isRecord(type) || !Array.isArray(type.in) || type.in.length !== 1 || type.in[0] !== 'schema:BookSeries')
+        return;
+      const locale = languageList(input.languages)[0];
+      return {
+        status: 200,
+        subjects: tideSeries.map(({ id, type, labels, descriptions }) => ({
+          id,
+          type,
+          labels,
+          descriptions,
+          summary: bookSummary(id, locale),
+        })),
+        next: null,
+        as_of: '2026-12-01T00:00:00.000Z',
+      };
+    },
+  },
   {
     method: 'GET',
     path: '/v1/subjects/previews',

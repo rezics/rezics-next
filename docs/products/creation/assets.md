@@ -55,11 +55,17 @@ Choose **Preview local file** on a supported item, then **Open local file** to s
 a file on your device. **Use sample** opens a built-in example. The tools in **Discover**
 start with that example.
 
-**Add a second local file** opens an empty pane B. On a phone, choose **Go to B** or
-**Go to A** to move between files. If B cannot read the file, choose another one
-there or select **Close pane B**.
-Your first file and view stay in place. Closing the preview returns you to the item
-and releases both files.
+In the image or model tool, choose **Compare with a local image or 3D model**. For example,
+pause a model's animation in A and open a screenshot in B to compare silhouettes.
+You can also start with the image, compare two images or open two models. Each file
+can be up to 32 MiB. Models need all their resources embedded. The image stays
+separate from the model's textures. For audio or particles, **Add a second local file**
+opens another file of the same kind.
+
+On a phone, choose **Go to B** or **Go to A** to move between files. Cancelling the
+picker keeps the current file. If B cannot read a file, choose another one there or
+select **Close pane B**. Your first file and view stay in place. Closing the preview
+returns you to the item and releases both files.
 
 | Tool | What to check |
 | --- | --- |

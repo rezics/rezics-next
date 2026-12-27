@@ -48,6 +48,11 @@ export function acceptsFile(tool: Tool, file: Pick<File, 'name' | 'size'>) {
   );
 }
 
+/** Pane B can hold a reference image beside a model, in either order. */
+export function comparisonTools(tool: Tool): readonly Tool[] {
+  return tool === 'image' || tool === 'model' ? ['image', 'model'] : [tool];
+}
+
 /** Prefer self-contained formats. JSON alone does not identify a particle profile. */
 export function previewTool(file: Pick<File, 'name' | 'size'>) {
   return toolNames.find((tool) => tool !== 'particles' && acceptsFile(tool, file));
