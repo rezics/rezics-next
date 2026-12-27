@@ -717,10 +717,12 @@ function ShelfEntryIdentity({
   entry,
   controls,
   includeType = false,
+  playMeasure,
 }: {
   entry: PersonalLibraryEntry;
   controls: Controls;
   includeType?: boolean;
+  playMeasure?: string | undefined;
 }) {
   const edition = editionOf(entry, controls);
   return (
@@ -768,6 +770,7 @@ function ShelfEntryIdentity({
       )}
       {!controls.selecting && gameShelfType(entry.subject?.type) && (
         <GamePlayLinks
+          measure={playMeasure}
           entry={entry}
           locale={controls.locale}
           name={edition?.name ?? titleOf(entry, controls.locale).text}
@@ -899,6 +902,14 @@ function ListView({ controls }: { controls: Controls }) {
               </div>
             </li>
           );
+        // Keep an unscaled amount next to the session it opens, even on a narrow screen.
+        const playMeasure =
+          !controls.selecting &&
+          entry.subject.id === entry.subjectId &&
+          gameShelfType(entry.subject.type) &&
+          progress?.value === null
+            ? progress.label
+            : undefined;
         return (
           <ShelfListRow
             key={entry.subjectId}
@@ -910,10 +921,10 @@ function ListView({ controls }: { controls: Controls }) {
             meta={
               <>
                 <ShelfSelectionControl label={name} selection={selection} className="w-fit" />
-                <ShelfEntryIdentity entry={entry} controls={controls} includeType />
+                <ShelfEntryIdentity entry={entry} controls={controls} includeType playMeasure={playMeasure} />
               </>
             }
-            {...(progress ? { progress } : {})}
+            {...(progress && !playMeasure ? { progress } : {})}
             {...(status ? { status: <EntryStatus row={row} controls={controls} /> } : {})}
             date={
               <span className="inline-flex flex-wrap items-center gap-1">
