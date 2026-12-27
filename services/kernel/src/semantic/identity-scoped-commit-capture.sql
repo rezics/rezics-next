@@ -16,7 +16,7 @@ SET frontier = identity_scope.frontier,
     capture_id = identity_scope.capture_id,
     committed_revision = identity_scope.revision
 FROM current_scope AS identity_scope
-WHERE scope.route = :route::integer
+WHERE NOT scope.detached AND scope.route = :route::integer
   AND scope.collection_id = :collection_id::uuid
   AND scope.source_fence = :source_fence::text
   AND identity_scope.source = jsonb_build_object('kind', 'library', 'identity', scope.identity)

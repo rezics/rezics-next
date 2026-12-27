@@ -19,7 +19,7 @@ WHERE (c.route,c.collection_id,c.curator_account_id)=(:route::integer,:collectio
   AND p.write_state='active' AND p.moved_to IS NULL AND p.epoch=:epoch
   AND a.state='active' AND NOT a.authn_fenced
   AND g.state='complete' AND g.source_exhausted
-  AND s.identity=:identity::jsonb
+  AND NOT s.detached AND s.identity=:identity::jsonb
   AND i.source=jsonb_build_object('kind','library','identity',s.identity)
   AND i.capture_id=s.capture_id AND i.revision=s.committed_revision
   AND i.state='ready' AND i.active=0

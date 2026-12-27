@@ -276,7 +276,7 @@ const fenceSQL = 'SELECT generation::text AS generation FROM library.fact_source
 const referenceSQL =
   'SELECT collection_id FROM library.builtin_collection_reference WHERE route=$1 AND collection_id=$2';
 const scopeIdentitySQL =
-  'SELECT identity FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 AND source_fence=$3';
+  'SELECT identity FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 AND NOT detached AND source_fence=$3';
 const accountSQL =
   'SELECT route, account_id AS "accountId", kind, state, authn_fenced AS fenced, minimum_authn_epoch::text AS "minimumAuthnEpoch" FROM access.account WHERE route=$1 AND account_id=$2';
 const entrySQL = `SELECT COALESCE(e.state IS NOT NULL, false) OR p.fact_id IS NOT NULL AS present, e.state=$4 AS matches,

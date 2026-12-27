@@ -15,7 +15,7 @@ JOIN library.native_source_capture AS capture
   ON capture.route=scope.route AND capture.capture_id=input.capture_id
 JOIN library.native_source_receipt AS receipt
   ON receipt.route=capture.route AND receipt.capture_id=capture.capture_id
-WHERE scope.route=:route::integer
+WHERE NOT scope.detached AND scope.route=:route::integer
   AND scope.collection_id=:collection_id::uuid
   AND scope.source_fence=:source_fence::text
   AND scope.frontier->>'captureId'=input.capture_id::text

@@ -4,10 +4,10 @@
 WITH scopes AS MATERIALIZED (
   SELECT source_fence, identity, capture_id, committed_revision
   FROM library.canonical_source_scope
-  WHERE (route,collection_id)=(:route::integer,:collection_id::uuid)
+  WHERE NOT detached AND (route,collection_id)=(:route::integer,:collection_id::uuid)
   ORDER BY source_fence LIMIT 2
 ), generations AS MATERIALIZED (
-  SELECT generation, state, basis, source_exhausted
+  SELECT generation, state, COALESCE(serving_basis,basis) AS basis, source_exhausted
   FROM library.canonical_source_generation
   WHERE (route,collection_id)=(:route::integer,:collection_id::uuid)
   ORDER BY generation LIMIT 2

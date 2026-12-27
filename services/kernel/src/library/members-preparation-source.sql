@@ -18,6 +18,7 @@ WHERE c.route = :route::integer AND c.collection_id = :collection_id::uuid
   AND g.state = 'complete' AND g.source_exhausted
   AND g.basis->>'incarnation' = c.collection_id::text || ':' || extract(epoch FROM c.created_at)::text
   AND g.basis->'authority'->>'kind' = 'curated' AND g.basis->>'meaning' IS NULL
+  AND NOT s.detached
   AND s.identity->>'route' = c.route::text
   AND s.identity->>'collectionId' = c.collection_id::text
   AND s.identity->>'accountId' = c.curator_account_id::text

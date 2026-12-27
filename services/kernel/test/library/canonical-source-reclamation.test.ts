@@ -1,5 +1,6 @@
 import { expect, test } from 'bun:test';
 import { randomUUID } from 'node:crypto';
+import retainedBinding from '../../src/library/collection-kind-preparation-scope.sql';
 import { canonicalSourceCallAllowance } from '../../src/library/canonical-source-bounds.ts';
 import { advanceCanonicalSourceCapture } from '../../src/library/canonical-source-store.ts';
 import { routeOf } from '../../src/route/route.ts';
@@ -83,6 +84,96 @@ test('a third and fourth curated edit replace detached copies through the native
       [otherRoute, other],
     );
     expect(current.rowCount).toBe(3);
+  } finally {
+    await f.close();
+  }
+}, 120_000);
+
+test('public and once-public edits reuse two slots while exact capture release remains possible', async () => {
+  const f = await createCollectionPresentationFixture();
+  try {
+    const { id } = await f.collection({ visibility: 'public' });
+    const route = routeOf(id)!;
+    const created = await f.send(f.owner.bearer, 'POST', '/v1/subjects', {
+      type: 'schema:Book',
+      labels: { en: 'Public occurrence' },
+    });
+    expect(created.status).toBe(201);
+    const { subject } = await created.json();
+    const { pool, admin } = f.database;
+    const binding = (fence: string) => retainedBinding.run(pool, { route, collection_id: id, source_fence: fence });
+    const capture = () =>
+      advanceCanonicalSourceCapture(pool, {
+        route,
+        collectionId: id,
+        deadline: Date.now() + 30_000,
+        allowance: { reservationId: randomUUID(), ...canonicalSourceCallAllowance() },
+      });
+    const first = new Map<string, Awaited<ReturnType<typeof binding>>>();
+    let interrupted: string | undefined;
+    for (const [index, note] of ['A', 'B', 'C', 'D'].entries()) {
+      const added = await f.send(f.owner.bearer, 'POST', `/v1/collections/${id}/members`, {
+        target: { family: 'subject', id: subject.id },
+        note,
+      });
+      expect(added.status).toBe(201);
+      if (index === 0) {
+        expect(await capture()).toMatchObject({ reason: 'incomplete' });
+        const { rows } = await pool.query(
+          `SELECT frontier->>'captureId' AS anchor FROM library.canonical_source_scope
+           WHERE route=$1 AND collection_id=$2 AND NOT detached`,
+          [route, id],
+        );
+        interrupted = rows[0]!.anchor;
+        expect(interrupted).toBeString();
+        // An account writer advances custody while the Collection generation stays the same.
+        await admin.query('UPDATE access.account SET handle=handle WHERE route=$1 AND account_id=$2', [
+          routeOf(f.owner.accountId)!,
+          f.owner.accountId,
+        ]);
+        expect(await capture()).toMatchObject({ reason: 'incomplete' });
+        const cleared = await pool.query(
+          `SELECT 1 FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2
+             AND NOT detached AND frontier IS NULL`,
+          [route, id],
+        );
+        expect(cleared.rowCount).toBe(1);
+      }
+      await f.prepareSource(id);
+      const head = await pool.query(
+        `SELECT c.revision, g.basis->>'sourceFence' AS fence,
+           (SELECT count(*)::integer FROM library.canonical_source_reference r
+            WHERE (r.route,r.collection_id,r.generation)=(h.route,h.collection_id,h.generation)) AS placements,
+           (SELECT count(*)::integer FROM library.canonical_source_scope
+            WHERE route=$1 AND collection_id=$2 AND NOT detached) AS active
+         FROM library.collection c JOIN library.canonical_source_head h USING(route,collection_id)
+         JOIN library.canonical_source_generation g USING(route,collection_id,generation)
+         WHERE c.route=$1 AND c.collection_id=$2 AND c.listing_ever_public`,
+        [route, id],
+      );
+      const row = head.rows[0]!;
+      expect(row.placements).toBe(index + 1);
+      expect(row.active).toBeLessThanOrEqual(2);
+      if (index < 2) {
+        const exact = await binding(row.fence);
+        expect(exact).toMatchObject({ detached: false, complete: true, committed: true });
+        first.set(row.fence, exact);
+      }
+      if (note === 'C') {
+        const hidden = await f.send(f.owner.bearer, 'PATCH', `/v1/collections/${id}`, {
+          revision: row.revision,
+          visibility: 'unlisted',
+        });
+        expect(hidden.status).toBe(200);
+      }
+    }
+    expect(first.size).toBe(2);
+    for (const [fence, exact] of first) expect(await binding(fence)).toEqual({ ...exact, detached: true });
+    const saved = await pool.query(
+      `SELECT 1 FROM library.native_source_capture WHERE route=$1 AND capture_id=$2 AND NOT complete`,
+      [route, interrupted],
+    );
+    expect(saved.rowCount).toBe(1);
   } finally {
     await f.close();
   }

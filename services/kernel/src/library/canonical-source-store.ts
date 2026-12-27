@@ -303,12 +303,12 @@ export async function initializeCanonicalCollectionSource(
   const identity = nativeSourceIdentity(metadata),
     fence = nativeSourceFence(metadata);
   const current = await tx.query<{ identity: NativeSourceIdentity }>(
-    'SELECT identity FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 AND source_fence=$3',
+    'SELECT identity FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 AND NOT detached AND source_fence=$3',
     [input.route, input.collectionId, fence],
   );
   if (current.rows[0]) return isDeepStrictEqual(current.rows[0].identity, identity) ? current.rows[0].identity : null;
   const retained = await tx.query(
-    'SELECT source_fence FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 ORDER BY source_fence LIMIT 2',
+    'SELECT source_fence FROM library.canonical_source_scope WHERE route=$1 AND collection_id=$2 AND NOT detached ORDER BY source_fence LIMIT 2',
     [input.route, input.collectionId],
   );
   if (retained.rows.length >= 2) return null;
@@ -1138,13 +1138,14 @@ async function restartUnpublishedCapture(
   const old = saved.frontier;
   if (!old || saved.capture !== null || saved.revision !== null) return false;
   return (await mutate(pool, input, l, metadata, async (tx) => {
-    // The owner still binds this Source. Discard only the exact unfinished scan without a receipt or plan.
+    // Recheck the writer change. Public custody keeps even the interrupted native scan.
     const [reset] = await query(tx, l, CANONICAL_SOURCE_STATEMENTS().restartScopeCapture, [
       input.route,
       input.collectionId,
       fence,
       JSON.stringify(old),
       old.captureId,
+      routeOf(metadata.curatorAccountId!),
     ]);
     if (!reset) return false;
     await enqueueIntent(tx, {

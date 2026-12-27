@@ -212,7 +212,7 @@ export function createCollectionKindPreparation(sources: CollectionKindSourceBin
         }),
       ),
     );
-    if (!rows) return null;
+    if (!rows || rows.detached) return null;
     const identity = rows.identity as NativeSourceIdentity;
     const frontier = rows.frontier as NativeSourceFrontier | null;
     if (
@@ -444,6 +444,7 @@ export function createCollectionKindPreparation(sources: CollectionKindSourceBin
         );
         if (
           !row ||
+          row.detached ||
           row.nativeCaptureId !== key.captureId ||
           row.scanned !== '0' ||
           !row.complete ||
