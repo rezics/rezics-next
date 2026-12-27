@@ -70,7 +70,10 @@ With no selected interests or pins, the catalogue sample can be ready before the
 even if the topic request has already returned a preparation notice. The first usable
 sample stays in place for the visit. Topic controls, retry and the remaining shelves
 appear below it, with direct links to any matches already shown. A manual retry that
-finds no tags or genres reports that result there. Back and Restore keep the shelf order.
+finds no tags or genres reports that result there. Each named topic can be retried
+independently. When **Shuffle topics** keeps the sample in the selection, it stays above
+the controls. The new topics and any retries precede the alternatives. Replacing the
+sample itself removes it from the selection. Back and Restore keep the shelf order.
 When topics are ready first or together, the planner keeps their usual order. On small
 screens a full six-work sample fills two rows when it opens alone and keeps both rows
 as topics arrive. Other previews retain horizontal navigation. Short phones show
