@@ -89,6 +89,41 @@ retention rule. See the [collaboration acceptance evidence](../knowledge-workspa
 Public discovery, the owned-notebook directory and the Realm ownership and routing contract keep their respective
 existing scopes.
 
+#### When a contributor leaves
+
+The notebook stays with its owner. In **Manage collaborators**, review both the direct account role
+and any roles for current Realm members. Follow **More** even if the first page shows only one kind.
+A saved revision belongs to the same notebook after a role ends. Removing a role cannot retrieve
+a copy someone already took.
+
+- For one person, review the exact account before removing or changing their direct role. Check
+  **Realm members** separately with the Realm manager. The [membership page](../accounts/memberships.md#remove-a-member-or-impose-a-ban)
+  checks its own authority. A direct Reader can still edit through a Realm's Editor role.
+- To stop sharing with the entire Realm, check its ID and confirm removal for all members. This
+  ends only that notebook role. Other Realms, individual roles and membership remain unchanged.
+  Creating or replacing a Realm role remains a native API operation.
+- To hand reading to someone else, look up the new account, review Reader access and send the
+  private notebook link. Check that the reader can open it. The link conveys no permission.
+  The notebook owner, pilot gate and account erasure limits stay the same.
+
+The [owner panel](../../apps/web/src/knowledge/notebook-collaboration-panel.tsx) used to discard the
+Realm portion of a [native page](../../services/kernel/src/content/knowledge-collaboration-routes.ts).
+One Realm alone could look like no sharing. Both groups now share a single continuation. The
+[grant seek](../../services/kernel/src/access/knowledge-collaboration-grants.ts) orders current roles
+by erasure key for the notebook and route. Each Web page requests 20 roles plus one native lookahead.
+It keeps one page, with at most one optional batch of direct identities and no Realm fan-out or
+membership scan. The list cannot establish a person's effective rights. Confirmation sends one
+owner command for the exact subject. An unknown result retains that request and key. An acknowledgement
+refreshes the first page. That read can fail independently of the command.
+
+**Reference decisions.** In [Outline's collection policy](https://github.com/outline/outline/blob/main/server/policies/collection.ts),
+`includesMembership` checks both individual and group permissions for private document access.
+[BookStack](https://www.bookstackapp.com/docs/user/roles-and-permissions/) combines roles and supports
+content-specific overrides. [Notion's Enterprise handoff](https://www.notion.com/help/transfer-content-deprovisioned-user)
+keeps already shared pages in place and treats inherited access separately. These examples support
+showing independent routes to the same work. REZICS keeps its existing notebook boundary. No nested
+overrides, administrative reassignment or implicit successor is needed for a departing collaborator.
+
 ### Private lifecycle
 
 Trash, restoration, erasure, legal holds, moderation and account termination follow [Deletion](../deletion.md).
