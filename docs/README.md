@@ -8,13 +8,15 @@ result that must survive a change. Use the same revision for the rule, code and 
 
 ## Start a change
 
-| What do you need to decide? | Start here |
-| --- | --- |
-| What can this person do today? | [Product guide](products/index.md) for the visit and [release scope](scope.md) for availability |
-| Which record or service owns the decision? | [Product model](product-model.md), [engineering reference by task](reference.md) and [module boundaries](architecture/README.md) |
-| Can this caller finish when the data grows? | [Work beyond one request](architecture.md#bounded-operations), [growth scenarios](architecture.md#first-release-growth) and [capacity evidence](areas/performance.md#large-data-acceptance) |
-| What would disprove the change? | [Area outcomes](areas/README.md) and [verification](development/verification.md) for the actual route and reader |
-| How do I deliver or revise it? | [Development workflow](development/README.md) and [where each rule belongs](development/documentation.md) |
+- **[Product model](product-model.md)** Which record or service owns this decision?
+- **[Engineering reference](reference.md)** Which contract and entry point serve this task?
+- **[Design for scale](architecture.md#bounded-operations)** Can the same reader finish after one request runs out of work?
+- **[Acceptance](areas/README.md)** What would show that the change failed?
+- **[Development workflow](development/README.md)** How do I deliver a change and record evidence?
+
+Follow a visit in the [product guide](products/index.md). Confirm [release scope](scope.md)
+and [module boundaries](architecture/README.md). Use the [growth scenarios](architecture.md#first-release-growth)
+for design and [large-data acceptance](areas/performance.md#large-data-acceptance) for capacity claims.
 
 For example, a guest can open a shared book list. To change **search within that list**, follow
 [the guest’s query](search/sources.md#search-within-one-collection) to the
@@ -41,8 +43,9 @@ can still compare two labs after the provider is disabled.
 
 ## Work from the repository
 
-Read [AGENTS.md](../AGENTS.md). Given a source path, find nearby documents and the engineering
-owner. Follow the product contract even when a different module supplies the code.
+Read [AGENTS.md](../AGENTS.md). Find the engineering owner for a source path. Follow the
+[product contract](development/documentation.md#owner-documents) even when a different module
+supplies the code. [Verify the actual caller](development/verification.md).
 
 ```sh
 bun run guide --path services/kernel/src/content/benchmark-reports/disclosure.ts
