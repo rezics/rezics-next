@@ -119,7 +119,7 @@ assignment? Check the ISBN too. Which of two chapters called *Departure*
 does the assignment mean?
 
 Follow an author’s byline to a [verified profile](../product-visits/profilevisit.md).
-Open **Books by** and find two neighbouring volumes on a later page.
+Open **Book credits** and find two neighbouring volumes on a later page.
 Open one and go back. If its credit has been withdrawn, a book with the
 same title cannot take its place. Does the profile still recommend it?
 
