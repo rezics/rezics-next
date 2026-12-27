@@ -6,7 +6,10 @@ One authority per topic. Replace adopted discussions with pointers in the same c
 - Start with [How REZICS works](docs/README.md) and the [owner](docs/development/ownership.md).
   Trace an omitted case. Fix shared causes and callers. Escalate maintainer decisions only.
   Design [complete operations at scale](docs/architecture.md#bounded-operations).
-- Optimize tools, APIs and workflows for agents only. Find owners and examples with
+- **Design for AI-native development.** Make tools, APIs, docs and workflows directly usable by agents.
+  AI and human contributors have an equal voice in proposals, objections and decisions.
+  Weigh arguments by their evidence. Decision authority follows the assigned role.
+  Find owners and examples with
   `bun run guide --path <file>` or `bun run guide <UI task>`.
   [Prevent repeated mistakes](docs/development/delivery.md#reuse-a-decision).
   Use the [project model](.codex/config.toml) for all roles. Match reasoning effort to risk.
