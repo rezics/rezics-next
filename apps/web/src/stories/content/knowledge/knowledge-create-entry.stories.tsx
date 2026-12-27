@@ -106,6 +106,42 @@ export const CreateFromSubject: Story = {
   ),
 };
 
+export const ChooseMarkdownPage: Story = {
+  ...CreateFromSubject,
+  parameters: {
+    admitted: knowledgeCreateAdmission,
+    docs: {
+      description: {
+        story:
+          'A notebook writer without memo access reviews two local pages with the same name and heading. Inspect the second page and compare its image and link with the original. Insert it, edit it, confirm the location and save.',
+      },
+    },
+  },
+  play: async ({ canvas, canvasElement, userEvent }) => {
+    const main = within(await canvas.findByRole('main'));
+    const create = await waitFor(async () => {
+      const button = main.getByRole('button', { name: m.knowledge_private_create_notebook() });
+      await expect(button).toBeEnabled();
+      return button;
+    });
+    await userEvent.click(create);
+    await userEvent.click(await main.findByRole('button', { name: m.knowledge_page_import_open() }));
+    const dialog = within(await within(canvasElement.ownerDocument.body).findByRole('dialog'));
+    const input = await dialog.findByLabelText(m.notes_import_choose());
+    const page = (text: string) =>
+      new File(['# A day on the island\n\n' + text], 'chapter.md', { type: 'text/markdown' });
+    await userEvent.upload(input, [
+      page('Look for the old boathouse.'),
+      page(
+        'Choose the **evening ferry** home.\n\n## At the quay\n\n- Check the [timetable](../tickets.md).\n- Buy a ticket.\n\n![View of the pier](assets/pier.png)',
+      ),
+    ]);
+    await expect(await dialog.findByRole('button', { name: /evening ferry/ })).toBeVisible();
+    await expect(main.queryByRole('button', { name: m.knowledge_memo_insert_open() })).toBeNull();
+    await expect(knowledgeCreateCalls()).toEqual(['create-notebook']);
+  },
+};
+
 export const SignedInCreate: Story = {
   ...CreateFromSubject,
   play: async ({ canvas, userEvent }) => {
