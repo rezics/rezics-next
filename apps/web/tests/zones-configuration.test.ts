@@ -132,6 +132,44 @@ test('guest checks follow the saved page through editing and end at the next rev
   expect(markup()).not.toContain(m.zone_guide_copy_public());
 });
 
+test('a stopped guide check cannot authorize copying or finish a later pass over the same page', async () => {
+  const fixture = zoneEditorFixture('unlisted');
+  const author = new ZoneEditorSession(fixture.transport, fixture.initial);
+  author.edit({ configuration: copyStarter('guide')!, mounts: [] });
+  await author.save();
+  const first = Promise.withResolvers<void>();
+  const second = Promise.withResolvers<void>();
+  const visits: string[] = [];
+  const session = new ZoneEditorSession(
+    {
+      ...fixture.transport,
+      preview: async (route) => {
+        const visit = visits.push(route);
+        if (visit === 1) await first.promise;
+        if (visit === 2) await second.promise;
+        if (route === 'guide') fixture.externalChange();
+        const response = await fixture.transport.preview(route);
+        return { ...response, guest: 'open' as const };
+      },
+    },
+    await fixture.transport.load(),
+  );
+  const stopped = session.checkGuide();
+  session.stopGuideCheck();
+  const retry = session.checkGuide();
+  first.resolve();
+  await stopped;
+  expect(visits).toEqual(['', '']);
+  expect(session.snapshot().busy).toBe(true);
+  expect(session.snapshot().guestChecks.size).toBe(0);
+  second.resolve();
+  await retry;
+  expect(visits).toEqual(['', '', 'guide']);
+  expect(session.snapshot().preview).toEqual({ kind: 'changed' });
+  expect(session.snapshot().guestChecks.size).toBe(0);
+  expect(session.snapshot().busy).toBe(false);
+});
+
 test('renaming preserves only saved paths and updates exact local references when an old path is removed', () => {
   const saved = zoneEditorFixture().current();
   const guide = {
