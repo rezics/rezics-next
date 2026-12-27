@@ -1,4 +1,4 @@
-import { compareAtlasEvents, type AtlasDefinition } from '@rezics/document/atlas';
+import type { AtlasDefinition } from '@rezics/document/atlas';
 import { ResponsiveDialog } from '@rezics/ui/responsive-dialog';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -9,7 +9,8 @@ import { m } from '../paraglide/messages.js';
 import { pageSize, usePage } from './exploration-row';
 import { EventLink } from './reader-navigation';
 import type { StudioSelection } from './studio-events';
-import { sheetOptions } from './studio-fields';
+import { studioEvents } from './studio-chronology';
+import { eventLabel, sheetOptions } from './studio-fields';
 import { eventLimit, sheetLimit } from './studio-model';
 
 type Outline = {
@@ -26,11 +27,9 @@ function Results({ definition, active, select, query, timeline }: Outline & { qu
     matches([names.get(sheet.key), sheet.parent && names.get(sheet.parent), sheet.branch]),
   );
   const counts = Map.groupBy(definition.events, (event) => event.sheet);
-  const events = definition.events
-    .filter((event) =>
-      matches([event.title, event.note, event.at ?? m.footprint_undated(), event.branch, names.get(event.sheet)]),
-    )
-    .sort(compareAtlasEvents);
+  const events = studioEvents(definition.events).filter(({ event }) =>
+    matches([event.title, event.note, event.at ?? m.footprint_undated(), event.branch, names.get(event.sheet)]),
+  );
   const count = timeline ? events.length : places.length;
   const { start, controls } = usePage(count);
   if (!count)
@@ -46,12 +45,12 @@ function Results({ definition, active, select, query, timeline }: Outline & { qu
         {timeline
           ? events
               .slice(start, start + pageSize)
-              .map((event) => (
+              .map(({ event, number }) => (
                 <EventLink
                   key={event.key}
                   event={event}
                   sheet={sheets.get(event.sheet)}
-                  author
+                  author={{ label: eventLabel({ event, number }), sheet: names.get(event.sheet)! }}
                   active={event.key === active.event}
                   onOpen={(item) => select({ sheet: item.sheet, marker: item.marker, event: item.key })}
                 />
@@ -129,7 +128,7 @@ export function StudioOutline({
     (jump.current && fields.current?.querySelector<HTMLInputElement>('[data-studio="event"] input[aria-required]')) ||
     trigger.current;
   const sheet = sheetOptions(definition.sheets).find((item) => item.value === active.sheet);
-  const event = definition.events.find((item) => item.key === active.event);
+  const event = studioEvents(definition.events).find((row) => row.event.key === active.event);
   return (
     <>
       <Button
@@ -151,7 +150,7 @@ export function StudioOutline({
           {event ? (
             <>
               {' '}
-              · <bdi>{event.title || m.library_collection_title()}</bdi>
+              · <bdi>{eventLabel(event)}</bdi>
             </>
           ) : null}
         </span>

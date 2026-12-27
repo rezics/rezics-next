@@ -144,7 +144,7 @@ export function EventLink({
   place,
 }: {
   place?: boolean;
-  author?: boolean;
+  author?: { label: string; sheet: string };
   event: AtlasEvent;
   sheet?: AtlasSheet | undefined;
   active: boolean;
@@ -160,18 +160,20 @@ export function EventLink({
       aria-current={active ? 'step' : undefined}
       onClick={() => onOpen(event)}
     >
-      <span
-        className={
-          'shrink-0 text-xs tabular-nums text-muted-foreground' + (place ? ' order-last max-w-[30%] text-end' : '')
-        }
-      >
-        {event.at ?? m.footprint_undated()}
-      </span>
+      {!author && (
+        <span
+          className={
+            'shrink-0 text-xs tabular-nums text-muted-foreground' + (place ? ' order-last max-w-[30%] text-end' : '')
+          }
+        >
+          {event.at ?? m.footprint_undated()}
+        </span>
+      )}
       <span className="min-w-0 flex-1">
-        <bdi>{event.title || m.library_collection_title()}</bdi>
+        <bdi>{author?.label ?? (event.title || m.library_collection_title())}</bdi>
         {sheet ? (
           <span className="block text-xs font-normal text-muted-foreground">
-            {sheetName(sheet)}
+            {author?.sheet ?? sheetName(sheet)}
             {author && event.branch ? (
               <>
                 {' '}

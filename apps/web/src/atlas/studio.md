@@ -59,8 +59,16 @@ details out of independently authored text.
 Link the same Subject to events across sheets. Select one in **Sheets and events**, then
 choose **Subject timeline** beside its Subject. The editor checks the working draft just as
 it does for Preview. Only exact event Subject IDs in that draft match. An inaccessible
-Subject label does not erase the association. The list uses the atlas's own sheet names,
-marker keys and notes. Choose **Edit** to inspect the drawing under ordinary Post access.
+Subject label does not erase the association. The event number counts all events on
+its sheet in date order, including those outside the search results or linked to other
+Subjects. Ties keep draft order. The outline, timeline, Author review and editor agree.
+Changing the date can move the event to a different position.
+
+Check the pin under the sheet name. Choose **Map marker** to inspect a pin on another
+sheet. The marker number follows the source drawing's order and stays the same when
+you reveal spoiler layers. This distinguishes pins even with identical names and layers.
+If the pin is hidden or missing, the editor keeps its saved marker key visible. Choose
+another marker or **Entire sheet** in the event to change that reference.
 
 **Only possible conflicts** starts checked when events share a date at different marked
 places on a common branch. The count is of events. Choose **Compare places** to keep one
@@ -80,11 +88,14 @@ Choosing a different event in the outline starts a new route.
 
 The first missed case was a second place on a different sheet outside the eight visible
 events. The [comparison](../../../../docs/research/product-visits/timeline.md) uses one
-validated definition. For n linked events, sorting costs O(n log n). Each checks at most
+validated definition. For n events, sorting costs O(n log n). Each linked event checks at most
 eight sheet levels and two passes over 200 bindings. Counting counterparts within dates
 costs at most 256 × 256 comparisons. Memory is linear. The list renders eight events
-per page and the comparison shows two at a time. No extra drawings, historical
-revisions or reader journals are requested.
+per page and the comparison shows two at a time. The list reuses the active drawing
+and reads at most one other drawing on request. Comparison reads only the two
+selected places, reusing the active drawing when applicable. Only the active sheet
+can show explicitly revealed layers. Neither route reads reader journals or other
+atlas versions.
 
 ## Sources, saving and return
 
@@ -175,3 +186,7 @@ In **Subject timeline**, open **A five-minute transfer**, then **Subject timelin
 Compare the ledger with both reports, clear the filter and find the undated ticket.
 Change the ledger date to −2 and return to the transfer. The two linked entrances
 remain simultaneous. The conflict clears. Check the driver’s separate call as well.
+
+Search for **The bell rings**. The four events share a date and sheet. Compare the
+two Old Town stations, then inspect the missing marker and the one on a spoiler layer.
+Reveal that layer on the sheet and check the two station numbers again.

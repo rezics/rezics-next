@@ -96,9 +96,11 @@ test('a shared entrance and its alias conflict only with distinct places on a co
     { ...sighting, key: 'alternate', sheet: 'port', marker: 'exit', branch: 'sun' },
     { ...sighting, key: 'unknown', sheet: 'hall', marker: 'steps', at: null, from: 0, until: 0 },
     { ...sighting, key: 'general', sheet: 'hall' },
-    { ...sighting, key: 'namesake', sheet: 'port', marker: 'quay', subjectId: source.revisionId },
+    { ...sighting, key: 'namesake', at: -1, sheet: 'port', marker: 'quay', subjectId: source.revisionId },
   ];
   const rows = subjectChronology(definition, source.postId);
+  // The earlier namesake still occupies the first position on the port sheet.
+  expect(rows.map((row) => row.number)).toEqual([2, 1, 1, 3, 2, 3]);
   expect(rows.map((row) => [row.event.key, row.peers().map((peer) => peer.event.key)])).toEqual([
     ['entrance', ['other']],
     ['alias', ['other']],

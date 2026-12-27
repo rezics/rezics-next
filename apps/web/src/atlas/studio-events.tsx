@@ -1,4 +1,4 @@
-import { atlasPeriod, compareAtlasEvents, type AtlasEvent, type AtlasSheet } from '@rezics/document/atlas';
+import { atlasPeriod, type AtlasEvent, type AtlasSheet } from '@rezics/document/atlas';
 import { FormFields } from '@rezics/ui/form-layout';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
@@ -8,6 +8,7 @@ import { m } from '../paraglide/messages.js';
 import { SubjectSelection } from '../templates/fields';
 import {
   AtlasKeyField,
+  eventLabel,
   fieldStyle,
   NumberField,
   RemoveItem,
@@ -16,6 +17,8 @@ import {
   type DefinitionFields,
   type Option,
 } from './studio-fields';
+import { studioEvents } from './studio-chronology';
+import { markerOptions } from './studio-markers';
 import { changeOptional, eventLimit, newEvent } from './studio-model';
 
 export type StudioSelection = {
@@ -44,15 +47,14 @@ export function SheetEvents({
   returnTo,
 }: ActiveSheet & { markers: Option[] }) {
   const { events, sheets } = definition;
-  const here = events.filter((event) => event.sheet === sheet.key).sort(compareAtlasEvents);
-  const current = here.find((event) => event.key === active.event);
+  const ordered = studioEvents(events);
+  const here = ordered.filter(({ event }) => event.sheet === sheet.key);
+  const chosen = here.find(({ event }) => event.key === active.event);
+  const current = chosen?.event;
   const period = current && atlasPeriod(new Map(sheets.map((item) => [item.key, item])), sheet, current.marker);
-  const previous = events.find((event) => event.key === active.returnEvent);
+  const previous = ordered.find(({ event }) => event.key === active.returnEvent);
   const marker = markers.find((marker) => marker.value === active.marker);
-  const options =
-    current?.marker && !markers.some(({ value }) => value === current.marker)
-      ? [{ value: current.marker, label: m.atlas_studio_hidden() }, ...markers]
-      : markers;
+  const options = markerOptions(markers, current?.marker);
   function add() {
     const event = newEvent(sheet, definition.initial, marker?.value, sheets);
     update({ ...definition, events: [...events, event] });
@@ -89,17 +91,9 @@ export function SheetEvents({
           label={m.geography_events()}
           value={current?.key}
           empty={m.atlas_studio_select_event()}
-          options={here.map((event, i) => ({
-            value: event.key,
-            label:
-              String(i + 1) +
-              '. ' +
-              (event.at === null ? m.footprint_undated() : Number.isFinite(event.at) ? event.at : '…') +
-              ' · ' +
-              (event.title.trim() || m.library_collection_title()),
-          }))}
+          options={here.map((row) => ({ value: row.event.key, label: eventLabel(row) }))}
           change={(key) =>
-            select({ sheet: sheet.key, event: key, marker: here.find((item) => item.key === key)?.marker })
+            select({ sheet: sheet.key, event: key, marker: here.find(({ event }) => event.key === key)?.event.marker })
           }
         />
       ) : null}
@@ -108,13 +102,20 @@ export function SheetEvents({
           type="button"
           variant="ghost"
           className="ui-control h-auto min-w-0 justify-self-start text-start whitespace-normal"
-          onClick={() => returnTo(previous)}
+          onClick={() => returnTo(previous.event)}
         >
           <ArrowLeft aria-hidden className="rtl:rotate-180" />
-          <span className="min-w-0 wrap-anywhere">{m.atlas_chronology_back({ title: previous.title })}</span>
+          <span className="min-w-0 wrap-anywhere">
+            {m.atlas_chronology_back({
+              title: [
+                eventLabel(previous),
+                sheetOptions(sheets).find((item) => item.value === previous.event.sheet)?.label,
+              ].join(' · '),
+            })}
+          </span>
         </Button>
       )}
-      {current ? (
+      {chosen && current ? (
         <div key={current.key} className="grid min-w-0 gap-3">
           <FormFields>
             <label className={fieldStyle}>
@@ -197,7 +198,7 @@ export function SheetEvents({
           <div>
             <RemoveItem
               label={m.atlas_studio_remove_event()}
-              detail={current.title.trim() || m.atlas_studio_remove_event()}
+              detail={eventLabel(chosen)}
               remove={() => {
                 update({ ...definition, events: events.filter((event) => event !== current) });
                 select({ ...active, event: undefined });

@@ -286,7 +286,23 @@ export function StudioEditor({
               update={update}
               chronology={() => void review('chronology')}
               returnTo={openEvent}
-            />
+            >
+              {(markers) => (
+                <SubjectChronology
+                  definition={timeline}
+                  markers={markers}
+                  selected={active.event}
+                  close={() => inspect(null)}
+                  finalFocus={() => {
+                    const selector = editingPeer.current
+                      ? '[data-studio="event"] input[aria-required]'
+                      : '[data-studio="chronology"]';
+                    return fields.current?.querySelector<HTMLElement>(selector) ?? false;
+                  }}
+                  edit={(event) => openEvent(event, event.key === active.event ? active.returnEvent : active.event)}
+                />
+              )}
+            </SheetEditor>
           ) : (
             <div className="grid min-w-0 gap-3 rounded-xl bg-muted/60 p-4 text-sm">
               <p>{m.atlas_visit_first_sheet()}</p>
@@ -416,18 +432,6 @@ export function StudioEditor({
           </Button>
         )}
       </FormActions>
-      <SubjectChronology
-        definition={timeline}
-        selected={active.event}
-        close={() => inspect(null)}
-        finalFocus={() => {
-          const selector = editingPeer.current
-            ? '[data-studio="event"] input[aria-required]'
-            : '[data-studio="chronology"]';
-          return fields.current?.querySelector<HTMLElement>(selector) ?? false;
-        }}
-        edit={(event) => openEvent(event, event.key === active.event ? active.returnEvent : active.event)}
-      />
       {preview ? (
         <StudioPreview
           atlas={preview}
