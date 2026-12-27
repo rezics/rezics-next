@@ -1,7 +1,8 @@
 import { storyKernelOrigin } from '../../../../.storybook/kernel-origin';
+import type { ZonePageTarget } from '../../../zones/appearance';
 
 // Observe the real loader request. A rejected URL can look identical to a denied source.
-export function zoneReadVisit(id: string, interruptGuide = false) {
+export function zoneReadVisit(id: string, read?: (target: ZonePageTarget, index: number) => Response | undefined) {
   const reads: { target: unknown; signedIn: boolean; status: number }[] = [];
   const globalReads: string[] = [];
   function prepare() {
@@ -15,13 +16,7 @@ export function zoneReadVisit(id: string, interruptGuide = false) {
         if (url.pathname !== `/v1/zones/${id}:readPage`) return previous(input, init);
         const request = new Request(input, init);
         const { target } = await request.clone().json();
-        const response =
-          interruptGuide && target.route === 'guide' && !reads.length
-            ? Response.json(
-                { code: 'presentation_not_ready', retryable: true },
-                { status: 503, headers: { 'cache-control': 'no-store', 'retry-after': '1' } },
-              )
-            : await previous(request);
+        const response = read?.(target, reads.length) ?? (await previous(request));
         reads.push({ target, signedIn: request.headers.has('authorization'), status: response.status });
         return response;
       },

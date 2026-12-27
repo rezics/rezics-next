@@ -1,76 +1,59 @@
 import { Open, Reference } from './choice';
-import { useLayoutEffect, useRef, useState } from 'react';
-import { citation, markdown } from '@rezics/web-clipper';
+import { useRef, useState } from 'react';
+import { ClipOptions, defaults, ExportPreview } from './export';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { Button } from '@rezics/ui/shadcn/button';
 import { Input } from '@rezics/ui/shadcn/input';
 import { Textarea } from '@rezics/ui/shadcn/textarea';
-import {
-  ArrowLeft,
-  ArrowUpRight,
-  Check as Saved,
-  Copy,
-  Download,
-  LocateFixed,
-  Save,
-  Share2,
-  Trash2,
-} from 'lucide-react';
-import { Check } from '../controls';
-import { useConversations } from '../conversation-services';
+import { ArrowLeft, ArrowUpRight, Check as Saved, LocateFixed, Save, Trash2 } from 'lucide-react';
 import { useCapture } from './services';
 import type { SavedClip } from './saved';
-import { NewKnowledgeNote, Subjects } from './subjects';
-
-type CopyKind = 'Markdown' | 'citation';
+import { Subjects } from './subjects';
 
 export function Editor({
   initial,
   webOrigin,
   close,
+  libraryOnly,
+  fromReview,
+  openSaved,
 }: {
   initial: SavedClip;
+  libraryOnly?: boolean;
+  fromReview: boolean;
+  openSaved: (clip: SavedClip) => void;
   webOrigin: string;
-  close: (saved?: SavedClip) => void;
+  close: (saved?: SavedClip, deleted?: boolean) => void;
 }) {
-  const { copy: copyText, download } = useConversations();
-  const { updateClip, locate, share } = useCapture();
+  const { updateClip, locate, getClip } = useCapture();
   const [saved, remember] = useState(initial);
   const [value, set] = useState(initial);
   const dirty = !value.revision || value !== saved;
   const backButton = useRef<HTMLButtonElement>(null);
-  const preview = useRef<HTMLTextAreaElement>(null);
-  const [includeUrl, setIncludeUrl] = useState(!/[?#]/.test(initial.url));
-  const [include, includeNote] = useState(false);
+  const [include, setInclude] = useState(() => defaults(initial));
+  const [duplicate, setDuplicate] = useState<SavedClip>();
   const [confirm, ask] = useState<'discard' | 'delete'>();
   const [busy, setBusy] = useState(false);
   const [status, report] = useState('');
-  const [manual, selectManually] = useState<CopyKind>();
   const [error, fail] = useState('');
   const trigger = useRef<HTMLButtonElement | null>(null);
-  useLayoutEffect(() => {
-    if (manual && !busy) preview.current?.focus();
-  }, [manual, busy]);
 
-  function clearResult() {
-    report('');
-    selectManually(undefined);
-  }
   function cancel() {
     ask(undefined);
     trigger.current?.focus();
   }
   function change(fields: Partial<SavedClip>) {
     ask(undefined);
-    if (fields.note !== undefined && !fields.note.trim()) includeNote(false);
-    set({ ...value, ...fields });
-    clearResult();
+    setDuplicate(undefined);
+    if (fields.note !== undefined && !fields.note.trim()) setInclude({ ...include, note: false });
+    set({ ...value, originalTitle: value.originalTitle ?? value.title, ...fields });
+    report('');
   }
   async function run(task: () => Promise<string>) {
     ask(undefined);
     setBusy(true);
     fail('');
-    clearResult();
+    report('');
     try {
       report(await task());
     } catch (error) {
@@ -81,33 +64,17 @@ export function Editor({
   }
 
   async function save() {
-    const next = await updateClip(value);
+    const next = await updateClip(value, duplicate ? 'duplicate' : 'save');
+    if ('duplicate' in next) {
+      setDuplicate(next.duplicate);
+      requestAnimationFrame(() => backButton.current?.focus());
+      return '';
+    }
+    setDuplicate(undefined);
     set(next);
     remember(next);
     requestAnimationFrame(() => backButton.current?.focus({ preventScroll: true }));
     return '';
-  }
-
-  // A query can identify a different page. Keep just the citation text when withholding the URL.
-  const source = includeUrl ? value : { ...value, url: '' };
-  const output = markdown(source, include ? value.note : '');
-  function selectPreview(field: HTMLTextAreaElement) {
-    if (manual !== 'citation') return field.select();
-    const text = citation(source);
-    const start = field.value.indexOf(text);
-    field.setSelectionRange(start, start + text.length);
-  }
-  function copy(kind: CopyKind) {
-    const text = kind === 'Markdown' ? output : citation(source);
-    void run(async () => {
-      try {
-        await copyText(text);
-      } catch {
-        selectManually(kind);
-        return '';
-      }
-      return kind === 'Markdown' ? 'Markdown copied.' : 'Citation copied.';
-    });
   }
 
   function back() {
@@ -138,12 +105,12 @@ export function Editor({
             }}
           >
             <ArrowLeft aria-hidden />
-            {value.revision ? 'Saved clips' : 'Back'}
+            {fromReview ? 'Back to review' : value.revision ? 'Saved clips' : 'Back'}
           </Button>
           {dirty ? (
             <Button size="sm" disabled={busy || !value.title.trim()} onClick={() => void run(save)}>
               <Save aria-hidden />
-              {value.revision ? 'Save changes' : 'Save on device'}
+              {value.revision ? 'Save changes' : duplicate ? 'Save another copy' : 'Save on device'}
             </Button>
           ) : (
             <span className="clip-saved" role="status">
@@ -152,6 +119,28 @@ export function Editor({
             </span>
           )}
         </div>
+        {duplicate && !confirm && (
+          <div className="notice" role="status">
+            <strong>Already saved</strong>
+            <p>
+              The same content from this address is in “{duplicate.title}” from{' '}
+              {new Date(duplicate.captured).toLocaleDateString()}. Saving another copy keeps both.
+            </p>
+            <Button
+              variant="outline"
+              size="sm"
+              disabled={busy}
+              onClick={() =>
+                void run(async () => {
+                  openSaved(await getClip(duplicate.id));
+                  return '';
+                })
+              }
+            >
+              Discard draft and open saved clip
+            </Button>
+          </div>
+        )}
         {confirm && (
           <div
             className="notice stack"
@@ -164,7 +153,7 @@ export function Editor({
             </strong>
             <p>
               {confirm === 'delete'
-                ? 'Delete this clip and annotation from this device?'
+                ? 'Delete this clip and annotation from this device? It will be missing from any research sets.'
                 : 'Leave and discard unsaved changes?'}
             </p>
             <div className="row">
@@ -177,8 +166,8 @@ export function Editor({
                 onClick={() =>
                   confirm === 'delete'
                     ? void run(async () => {
-                        await updateClip(value, true);
-                        back();
+                        await updateClip(value, 'delete');
+                        close(value, true);
                         return '';
                       })
                     : back()
@@ -191,7 +180,6 @@ export function Editor({
         )}
         {!value.title.trim() && !confirm && <p role="alert">Enter a title in Edit citation to save this clip.</p>}
         {error && !confirm && <div role="alert">{error}</div>}
-        {manual && !confirm && <div role="alert">Clipboard unavailable. Copy the selected {manual} manually.</div>}
         {status && !confirm && <p role="status">{status}</p>}
       </header>
       <fieldset disabled={busy} className="stack">
@@ -208,19 +196,23 @@ export function Editor({
               {value.quote.exact}
             </blockquote>
             <div className="row clip-find">
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() =>
-                  void run(async () => {
-                    await locate(value.url, value.quote!);
-                    return 'Passage selected in the current page.';
-                  })
-                }
-              >
-                <LocateFixed aria-hidden />
-                Find passage
-              </Button>
+              {libraryOnly ? (
+                <small>To find this passage, open its source and use Connect in the side panel.</small>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() =>
+                    void run(async () => {
+                      await locate(value.url, value.quote!);
+                      return 'Passage selected in the current page.';
+                    })
+                  }
+                >
+                  <LocateFixed aria-hidden />
+                  Find passage
+                </Button>
+              )}
               <NativeDisclosure label="Surrounding text">
                 <p>
                   {value.quote.prefix}{' '}
@@ -278,85 +270,15 @@ export function Editor({
           </NativeDisclosure>
           {subject && <small dir="auto">{subject}</small>}
           <NativeDisclosure
-            label="Copy for Knowledge, share or download"
+            label="Copy for Notes, share or download"
             onToggle={(event) => {
               if (event.currentTarget.open) event.currentTarget.scrollIntoView({ block: 'nearest' });
             }}
           >
             <div className="stack">
-              <div onChange={clearResult}>
-                <Check checked={includeUrl} set={setIncludeUrl}>
-                  Include the source URL in the citation
-                </Check>
-                {value.note.trim() && (
-                  <Check checked={include} set={includeNote}>
-                    Include my annotation in Markdown
-                  </Check>
-                )}
-                <small>Tags and surrounding text stay on this device.</small>
-              </div>
-              <label className="field">
-                Markdown preview
-                <Textarea
-                  ref={preview}
-                  className="max-h-64"
-                  readOnly
-                  value={output}
-                  onFocus={(e) => selectPreview(e.currentTarget)}
-                />
-              </label>
-              {subject && (
-                <p>
-                  Note for <bdi>{subject}</bdi>
-                </p>
-              )}
-              <div className="row">
-                <Button size="sm" onClick={() => copy('Markdown')}>
-                  <Copy aria-hidden />
-                  Copy Markdown
-                </Button>
-                <NewKnowledgeNote origin={webOrigin} id={value.subjectId} />
-              </div>
-              <p>Opening a note sends no clip. Sign in if needed, then paste and save on the website.</p>
-              <div className="row">
-                <Button variant="outline" size="sm" onClick={() => copy('citation')}>
-                  <Copy aria-hidden />
-                  Copy citation
-                </Button>
-                {share && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() =>
-                      void run(async () => {
-                        try {
-                          await share({ title: value.title, text: output });
-                        } catch (error) {
-                          if (error instanceof DOMException && error.name === 'AbortError') return 'Share cancelled.';
-                          throw Error('Sharing unavailable. Copy Markdown instead.');
-                        }
-                        return 'Sent to the selected app.';
-                      })
-                    }
-                  >
-                    <Share2 aria-hidden />
-                    Share Markdown
-                  </Button>
-                )}
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() =>
-                    download(
-                      'clip-' + value.captured.slice(0, 10) + '.md',
-                      new Blob([output], { type: 'text/markdown;charset=utf-8' }),
-                    )
-                  }
-                >
-                  <Download aria-hidden />
-                  Save .md
-                </Button>
-              </div>
+              <ClipOptions clip={value} include={include} change={setInclude} />
+              <small>Tags and surrounding text stay on this device.</small>
+              <ExportPreview sources={[{ clip: value, include }]} webOrigin={webOrigin} />
             </div>
           </NativeDisclosure>
         </div>

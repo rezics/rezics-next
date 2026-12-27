@@ -58,6 +58,15 @@ export function Open({ href, children }: { href: string; children: string }) {
   );
 }
 
+export function NewKnowledgeNote({ origin, id }: { origin: string; id: string }) {
+  if (id && !uuid.test(id)) return <p>Check the linked Subject before opening a note.</p>;
+  return (
+    <Open href={origin + '/en/knowledge/new' + (id ? '?subjectId=' + id : '')}>
+      {id ? 'New notebook note' : 'New private memo'}
+    </Open>
+  );
+}
+
 export function Choices({
   origin,
   kind,

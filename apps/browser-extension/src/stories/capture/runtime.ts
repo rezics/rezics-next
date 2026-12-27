@@ -1,5 +1,13 @@
 import type { ClipTemplate } from '@rezics/web-clipper';
-import { clipPageSize, matchingEntry, type SavedClip } from '../../capture/saved';
+import {
+  clipPage,
+  matchingEntry,
+  sameCapture,
+  setConflict,
+  setPageSize,
+  type ResearchSet,
+  type SavedClip,
+} from '../../capture/saved';
 import type { CaptureServices } from '../../capture/services';
 import { annotated, discussions, realms, saved, subjects, template } from './fixtures';
 import { createTab } from './tab';
@@ -7,12 +15,16 @@ import { createTab } from './tab';
 interface Options {
   tab?: ReturnType<typeof createTab>;
   clips?: SavedClip[];
+  sets?: ResearchSet[];
+  failReadOnce?: boolean;
   denyOnce?: boolean;
 }
 
 export function createCapture(record: (message: string) => void, options: Options = {}): CaptureServices {
   const { readPage, locate, pickField } = options.tab ?? createTab();
   const clips = new Map((options.clips ?? saved).map((clip) => [clip.id, clip]));
+  const sets = new Map((options.sets ?? []).map((set) => [set.key, set]));
+  let failRead = options.failReadOnce;
   const templates: Record<string, ClipTemplate> = { 'clip-template:coast': template };
   let denied = options.denyOnce;
   function access() {
@@ -24,23 +36,49 @@ export function createCapture(record: (message: string) => void, options: Option
     readPage,
     locate,
     pickField,
-    async listClips(query, start) {
+    async listSets(after) {
+      const ordered = [...sets.values()]
+        .filter(({ key }) => !after || key > after)
+        .sort((a, b) => (a.key < b.key ? -1 : 1));
+      return { sets: ordered.slice(0, setPageSize), more: ordered.length > setPageSize };
+    },
+    async writeSet(change) {
+      const previous = 'remove' in change ? change.remove : change.previous;
+      const key = 'remove' in change ? change.remove.key : change.save.key;
+      const error = setConflict(previous, sets.get(key));
+      if (error) throw Error(error);
+      if ('remove' in change) sets.delete(key);
+      else sets.set(key, change.save);
+    },
+    async readSelection(ids) {
+      if (failRead) {
+        failRead = false;
+        throw Error('Could not read clips.');
+      }
+      return new Map([...clips.entries()].filter(([id]) => ids.includes(id)));
+    },
+    async listClips(query, after, filters) {
       const term = query.trim().toLowerCase();
       const results = [...clips.values()]
-        .sort((a, b) => b.captured.localeCompare(a.captured))
-        .flatMap((clip) => matchingEntry(clip, term) ?? []);
-      return { entries: results.slice(start, start + clipPageSize), more: results.length > start + clipPageSize };
+        .filter(({ captured, id }) => !after || captured < after[0] || (captured === after[0] && id < after[1]))
+        .sort((a, b) => b.captured.localeCompare(a.captured) || (a.id < b.id ? 1 : -1))
+        .flatMap((clip) => matchingEntry(clip, term, filters) ?? []);
+      return clipPage(results);
     },
     async getClip(id) {
       const item = clips.get(id);
       if (!item) throw Error('This clip was deleted. Refresh the list.');
       return item;
     },
-    async updateClip(clip, remove) {
+    async updateClip(clip, action = 'save') {
       if ((clips.get(clip.id)?.revision ?? 0) !== clip.revision)
         throw Error('The saved version changed. Copy your edits and reopen it.');
+      if (!clip.revision && action === 'save') {
+        const duplicate = [...clips.values()].find((item) => sameCapture(item, clip));
+        if (duplicate) return { duplicate };
+      }
       const next = { ...clip, revision: clip.revision + 1 };
-      if (remove) clips.delete(clip.id);
+      if (action === 'delete') clips.delete(clip.id);
       else clips.set(clip.id, next);
       return next;
     },

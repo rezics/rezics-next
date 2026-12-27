@@ -15,7 +15,7 @@ import { useSession } from '../../../session/query';
 import { PageHeading } from '../../../shell/page-heading';
 import { useSubjectCommunityReading } from '../../pages/subject-community-lifetime';
 import { candidateContext } from '../candidate-context';
-import { GalleryCopyLink } from '../subject-gallery/copy-link';
+import { CopyLink } from '../../../media/copy-link';
 import { comparisonHref, type ComparisonSearch, type ComparisonView } from './address';
 import { ComparisonFinder } from './finder';
 import { Reload, useComparison } from './picker';
@@ -180,7 +180,7 @@ function Reading({ locale, search, navigate, current, changing }: Props & { curr
         <PageHeading className="text-2xl sm:text-3xl">{m.subject_compare_title({}, o)}</PageHeading>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {(ready || failed || left || right) && <StartOver locale={locale} />}
-          {ready && <GalleryCopyLink key={href} href={href} />}
+          {ready && <CopyLink key={href} href={href} />}
         </div>
       </div>
       {setup && !selection && (

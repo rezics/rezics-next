@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 import type { ClipTemplate } from '@rezics/web-clipper';
 import { locate, pickField, readPage } from './browser';
 import { choices, listDiscussions, search } from './lookup';
-import { getClip, listClips, updateClip } from './saved';
+import { getClip, listClips, updateClip, readSelection, listSets, writeSet } from './saved';
 
 const browser = {
   readPage,
@@ -10,6 +10,9 @@ const browser = {
   pickField,
   getClip,
   listClips,
+  readSelection,
+  listSets,
+  writeSet,
   updateClip,
   search,
   choices,

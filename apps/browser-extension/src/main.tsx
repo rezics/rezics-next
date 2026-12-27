@@ -27,9 +27,11 @@ function subscribe(receive: (intent: Intent) => void) {
   };
 }
 
+const view = new URL(location.href).searchParams;
 createRoot(document.getElementById('root')!).render(
   <Connect
-    workspace={new URL(location.href).searchParams.has('workspace')}
+    workspace={view.has('workspace')}
+    clipLibrary={!view.has('workspace') && view.has('clips')}
     mark="./mark.svg"
     subscribe={subscribe}
     openWorkspace={() => void chrome.runtime.openOptionsPage()}

@@ -15,11 +15,12 @@ import { disclosedZoneListReturn, parseZoneVisit, zoneVisitHref, type ZoneVisit 
 mock.module('cloudflare:workers', () => ({ env: {} }));
 const { ZoneComposedPage } = await import('../src/zones/page');
 const { default: SavedPreview } = await import('../src/features/zones/editor/preview');
-const { BookPage, bookPageContext } = await import('../src/zones/book-page');
+const { bookPageContext } = await import('../src/zones/book-page');
 const { bookFilterShareHref } = await import('../src/zones/book-filter-share');
 const { mountedReadingEntries } = await import('../src/zones/reading-index');
 const { restoreZoneFocus } = await import('../src/zones/reading-origin');
-const { ZoneReadingSections, readingSections, zoneReadingLayout } = await import('../src/zones/reading-sections');
+const { ZoneReadingPage, ZoneReadingSections, readingSections, zoneReadingLayout } =
+  await import('../src/zones/reading-sections');
 
 const zoneId = '0192f3a0-6c1e-7b2a-9d4e-000000000040';
 const work = '0192f3a0-6c1e-7b2a-9d4e-000000000041';
@@ -1002,7 +1003,7 @@ test('a Books page with no eligible terms retires links and sample portals befor
   try {
     await act(async () => {
       root.render(
-        <BookPage context={context}>
+        <ZoneReadingPage page={scoped} visit={current}>
           <ZoneReadingSections
             page={scoped}
             visit={current}
@@ -1019,7 +1020,7 @@ test('a Books page with no eligible terms retires links and sample portals befor
             </div>
             {createPortal(<p>Old sample</p>, portal)}
           </ZoneReadingSections>
-        </BookPage>,
+        </ZoneReadingPage>,
       );
     });
     const menu = host.querySelector<HTMLDetailsElement>('[data-zone-index] details')!;
@@ -1054,7 +1055,13 @@ test('a Books page with no eligible terms retires links and sample portals befor
 
     // A newly admitted page may show its own rows. The previously frozen children never reappear.
     const fresh = bookPageContext(receiveZonePage({ ...page, classifications: [] })!, first)!;
-    await act(async () => root.render(<BookPage context={fresh}>Current books</BookPage>));
+    await act(async () =>
+      root.render(
+        <ZoneReadingPage page={fresh.page} visit={first}>
+          Current books
+        </ZoneReadingPage>,
+      ),
+    );
     expect(host.textContent).toContain('Current books');
     expect(portal.textContent).toBe('');
   } finally {

@@ -9,7 +9,7 @@ import { useNavigate } from '@tanstack/react-router';
 import { NativeDisclosure } from '@rezics/ui/native-disclosure';
 import { ExternalLink, LockKeyhole, BookOpen } from 'lucide-react';
 import { PageHeading } from '../shell/page-heading';
-import { GalleryCopyLink } from '../features/catalogue/subject-gallery/copy-link';
+import { CopyLink } from '../media/copy-link';
 import { ResourceIdentifier } from '../resource-identifier';
 import { useLoadingFeedback } from '@rezics/ui/loading-feedback';
 import { Button } from '@rezics/ui/shadcn/button';
@@ -277,7 +277,7 @@ function Workspace({ viewer, draft, initial, warning, withdrawn, showWithdrawal 
                       {m.conversation_open()}
                       <ExternalLink className="size-3.5" aria-hidden />
                     </a>
-                    <GalleryCopyLink key={published} href={published} />
+                    <CopyLink key={published} href={published} />
                     <Button
                       type="button"
                       variant="ghost"

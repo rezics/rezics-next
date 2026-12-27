@@ -5,7 +5,7 @@ import { cn } from '@rezics/ui/utils';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowRight, ArrowUpRight, ChevronDown, CircleHelp, LockKeyhole } from 'lucide-react';
 import { useLayoutEffect, useRef, useState } from 'react';
-import { GalleryCopyLink } from '../features/catalogue/subject-gallery/copy-link';
+import { CopyLink } from '../media/copy-link';
 import { getLocale, localizeHref, type Locale } from '../paraglide/runtime.js';
 import { isSignedInPath } from '../session/guard';
 import { useSession } from '../session/query';
@@ -48,7 +48,7 @@ function DirectLink({ locale }: { locale: Locale }) {
         <bdi dir="ltr" className="min-w-0 flex-auto font-mono text-sm wrap-anywhere">
           {href}
         </bdi>
-        <GalleryCopyLink key={href} href={href} />
+        <CopyLink key={href} href={href} />
       </div>
     </div>
   );
@@ -112,7 +112,7 @@ function Website({ origin, product, locale }: { origin: string; product: Product
         <ArrowUpRight aria-hidden className="size-4 shrink-0" />
       </a>
       <div className="min-w-0 max-w-full [@media(scripting:none)]:hidden">
-        <GalleryCopyLink key={href} href={href} />
+        <CopyLink key={href} href={href} />
       </div>
     </div>
   );

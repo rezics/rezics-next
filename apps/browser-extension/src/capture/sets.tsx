@@ -1,0 +1,485 @@
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ArrowDown, ArrowLeft, ArrowUp, FolderOpen, RefreshCw, Trash2, X } from 'lucide-react';
+import { Button } from '@rezics/ui/shadcn/button';
+import { Input } from '@rezics/ui/shadcn/input';
+import { useCapture } from './services';
+import { researchSet, sameCapture, type ResearchSet, type SavedClip } from './saved';
+import { ClipOptions, defaults, ExportPreview, type Inclusion, type Source } from './export';
+
+export function SetList({
+  replace,
+  select,
+  removed,
+}: {
+  replace: boolean;
+  select: (set: ResearchSet) => void;
+  removed: (set: ResearchSet) => void;
+}) {
+  const { listSets, writeSet } = useCapture();
+  const [history, page] = useState<string[]>([]);
+  const [result, show] = useState<Awaited<ReturnType<typeof listSets>>>();
+  const [version, refresh] = useState(0);
+  const [confirm, ask] = useState<{ set: ResearchSet; action: 'replace' | 'remove' }>();
+  const [busy, wait] = useState(false);
+  const [error, fail] = useState('');
+  const trigger = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  useEffect(() => {
+    let active = true;
+    fail('');
+    show(undefined);
+    ask(undefined);
+    void listSets(history.at(-1)).then(
+      (page) => {
+        if (active) show(page);
+      },
+      () => {
+        if (active) fail('Could not load sets. Refresh to try again.');
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [history, listSets, version]);
+
+  async function remove(set: ResearchSet) {
+    wait(true);
+    fail('');
+    try {
+      await writeSet({ remove: set });
+      removed(set);
+      page([]);
+      heading.current?.focus();
+    } catch (error) {
+      fail(error instanceof Error ? error.message : 'Could not delete the set. Refresh to try again.');
+    } finally {
+      wait(false);
+      ask(undefined);
+    }
+  }
+
+  function cancel() {
+    ask(undefined);
+    trigger.current?.focus();
+  }
+
+  return (
+    <aside className="clip-sets">
+      <div className="row justify-between">
+        <h2 tabIndex={-1} ref={heading}>
+          Research sets
+        </h2>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          disabled={busy}
+          aria-label="Refresh research sets"
+          onClick={() => refresh(version + 1)}
+        >
+          <RefreshCw />
+        </Button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {!result && !error && <p role="status">Loading sets…</p>}
+      {result && !result.sets.length && (
+        <p>{history.length ? 'No more sets.' : 'Select clips and choose Review to save an ordered set here.'}</p>
+      )}
+      {result?.sets.map((set) => (
+        <div key={set.revision}>
+          <div className="listing">
+            <Button
+              variant="ghost"
+              className="entry"
+              disabled={busy}
+              onClick={(event) => {
+                if (!replace) return select(set);
+                trigger.current = event.currentTarget;
+                ask({ set, action: 'replace' });
+              }}
+            >
+              <span dir="auto">
+                {set.name}
+                <small>
+                  {set.ids.length} {set.ids.length === 1 ? 'clip' : 'clips'}
+                </small>
+              </span>
+              <FolderOpen aria-hidden />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              disabled={busy}
+              aria-label={'Delete set ' + set.name}
+              onClick={(event) => {
+                trigger.current = event.currentTarget;
+                ask({ set, action: 'remove' });
+              }}
+            >
+              <Trash2 />
+            </Button>
+          </div>
+          {confirm?.set === set && (
+            <div
+              className="notice"
+              onKeyDown={(event) => {
+                if (event.key === 'Escape') cancel();
+              }}
+            >
+              <p>
+                {confirm.action === 'remove'
+                  ? 'Delete this set? The clips will stay on this device.'
+                  : 'Replace your current selection? Unsaved changes will be lost.'}
+              </p>
+              <div className="row">
+                <Button autoFocus variant="outline" size="sm" disabled={busy} onClick={cancel}>
+                  Cancel
+                </Button>
+                {confirm.action === 'remove' ? (
+                  <Button variant="destructive" size="sm" disabled={busy} onClick={() => void remove(set)}>
+                    Delete set
+                  </Button>
+                ) : (
+                  <Button
+                    size="sm"
+                    onClick={() => {
+                      ask(undefined);
+                      select(set);
+                    }}
+                  >
+                    Replace selection
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
+        </div>
+      ))}
+      {(!!history.length || result?.more) && (
+        <div className="row justify-between">
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy || !history.length}
+            onClick={() => page(history.slice(0, -1))}
+          >
+            Previous sets
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={busy || !result?.more}
+            onClick={() => page([...history, result!.sets.at(-1)!.key])}
+          >
+            More sets
+          </Button>
+        </div>
+      )}
+    </aside>
+  );
+}
+
+export type Selection = { ids: string[]; set?: ResearchSet };
+
+export function unchanged({ ids, set }: Selection) {
+  return set && set.ids.length === ids.length && ids.every((id, index) => id === set.ids[index]);
+}
+
+export function SetReview({
+  selection,
+  change,
+  back,
+  open,
+  webOrigin,
+  returnId,
+}: {
+  selection: Selection;
+  returnId?: string;
+  change: (selection: Selection) => void;
+  back: () => void;
+  open: (value: SavedClip) => void;
+  webOrigin: string;
+}) {
+  const { readSelection, writeSet } = useCapture();
+  const { ids, set } = selection;
+  const [snapshot, load] = useState(ids);
+  const [clips, show] = useState<Map<string, SavedClip>>();
+  const [options, update] = useState(new Map<string, Inclusion>());
+  const [error, fail] = useState('');
+  const [editing, edit] = useState(false);
+  const [name, rename] = useState('');
+  const [busy, wait] = useState(false);
+  const [notice, report] = useState('');
+  const previous = useRef<HTMLButtonElement>(null);
+  const create = useRef<HTMLButtonElement>(null);
+  const rows = useRef<HTMLOListElement>(null);
+  const output = useRef<HTMLDivElement>(null);
+  const focus = useRef<number | undefined>(returnId ? ids.indexOf(returnId) : undefined);
+
+  useEffect(() => {
+    let active = true;
+    fail('');
+    show(undefined);
+    update(new Map());
+    void readSelection(snapshot).then(
+      (result) => {
+        if (active) show(result);
+      },
+      () => {
+        if (active) fail('Could not read the selected clips. Your selection is intact.');
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [readSelection, snapshot]);
+
+  useLayoutEffect(() => {
+    if (focus.current === undefined || !clips) return;
+    const item = rows.current?.children[focus.current];
+    if (item instanceof HTMLElement) {
+      item.focus();
+      item.scrollIntoView({ block: 'nearest' });
+    }
+    focus.current = undefined;
+  }, [ids, clips]);
+
+  const sources: Source[] = [];
+  for (const id of ids) {
+    const clip = clips?.get(id);
+    if (clip) sources.push({ clip, include: options.get(id) ?? defaults(clip) });
+  }
+  const complete = sources.length === ids.length;
+
+  async function save(previousSet?: ResearchSet) {
+    wait(true);
+    fail('');
+    report('');
+    try {
+      const next = researchSet(previousSet?.name ?? name, ids);
+      await writeSet({ save: next, previous: previousSet });
+      change({ ids, set: next });
+      edit(false);
+      rename('');
+      report('Set saved on this device.');
+      requestAnimationFrame(() => previous.current?.focus());
+    } catch (error) {
+      fail(error instanceof Error ? error.message : 'Could not save this set. Try again.');
+    } finally {
+      wait(false);
+    }
+  }
+
+  function arrange(index: number, move: -1 | 0 | 1) {
+    const next = ids.slice();
+    const [id] = next.splice(index, 1);
+    if (move) next.splice(index + move, 0, id!);
+    report('');
+    focus.current = Math.min(index + move, next.length - 1);
+    change({ ids: next, set: next.length ? set : undefined });
+    if (!next.length) back();
+  }
+
+  function cancel() {
+    edit(false);
+    fail('');
+    requestAnimationFrame(() => create.current?.focus());
+  }
+
+  return (
+    <section className="stack clip-review">
+      <div className="row justify-between clip-status">
+        <Button ref={previous} autoFocus variant="ghost" size="sm" disabled={busy} onClick={back}>
+          <ArrowLeft aria-hidden /> Back to clips
+        </Button>
+        {!editing && complete && (
+          <div className="row">
+            {set && !unchanged(selection) && (
+              <Button size="sm" disabled={busy} onClick={() => void save(set)}>
+                Update set
+              </Button>
+            )}
+            <Button
+              ref={create}
+              size="sm"
+              variant="outline"
+              disabled={busy}
+              onClick={() => {
+                edit(true);
+                report('');
+                fail('');
+              }}
+            >
+              {set ? 'Save as new' : 'Save set'}
+            </Button>
+          </div>
+        )}
+      </div>
+      <div>
+        <h1 dir="auto">{set?.name ?? 'Review selection'}</h1>
+        <div className="row justify-between">
+          <p>
+            {ids.length} {ids.length === 1 ? 'clip' : 'clips'} in export order
+            {set && !unchanged(selection) && ' · Unsaved changes'}
+          </p>
+          {complete && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="clip-jump"
+              onClick={() => {
+                output.current?.querySelector('textarea')?.focus({ preventScroll: true });
+                output.current?.scrollIntoView({ block: 'start' });
+              }}
+            >
+              Preview <ArrowDown aria-hidden />
+            </Button>
+          )}
+        </div>
+      </div>
+      {editing && complete && (
+        <form
+          className="stack"
+          onKeyDown={(e) => {
+            if (!busy && e.key === 'Escape') cancel();
+          }}
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (!busy && name.trim()) void save();
+          }}
+        >
+          <label className="field">
+            Set name
+            <Input
+              autoFocus
+              required
+              disabled={busy}
+              maxLength={80}
+              value={name}
+              onChange={(e) => rename(e.currentTarget.value)}
+            />
+          </label>
+          <small>Only the name and clip order are saved. Anyone using this profile can read them.</small>
+          <div className="row">
+            <Button type="submit" size="sm" disabled={!name.trim() || busy}>
+              Save on device
+            </Button>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={cancel}>
+              Cancel
+            </Button>
+          </div>
+        </form>
+      )}
+      {notice && <p role="status">{notice}</p>}
+      {error && <p role="alert">{error}</p>}
+      {!clips && !error && <p role="status">Reading selected clips…</p>}
+      {!complete && (clips || error) && (
+        <div className="row">
+          {clips && <p role="alert">Some clips are missing. Retry or remove them before exporting.</p>}
+          <Button size="sm" variant="outline" onClick={() => load([...ids])}>
+            Retry
+          </Button>
+        </div>
+      )}
+      {clips && (
+        <div className="clip-composition">
+          <ol ref={rows} className="clip-order">
+            {ids.map((id, index) => {
+              const clip = clips.get(id);
+              const duplicate =
+                clip &&
+                ids.slice(0, index).findIndex((other) => {
+                  const item = clips.get(other);
+                  return item && sameCapture(item, clip);
+                });
+              return (
+                <li key={id} tabIndex={-1}>
+                  <div className="row justify-between">
+                    <strong>Clip {index + 1}</strong>
+                    <div className="row">
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        title="Move up"
+                        aria-label={'Move clip ' + (index + 1) + ' up'}
+                        disabled={!index || busy}
+                        onClick={() => arrange(index, -1)}
+                      >
+                        <ArrowUp />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        title="Move down"
+                        aria-label={'Move clip ' + (index + 1) + ' down'}
+                        disabled={index === ids.length - 1 || busy}
+                        onClick={() => arrange(index, 1)}
+                      >
+                        <ArrowDown />
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        title="Remove from selection"
+                        aria-label={'Remove clip ' + (index + 1) + ' from selection'}
+                        disabled={busy}
+                        onClick={() => arrange(index, 0)}
+                      >
+                        <X />
+                      </Button>
+                    </div>
+                  </div>
+                  {clip ? (
+                    <>
+                      <h3 dir="auto">{clip.title}</h3>
+                      <small>
+                        {clip.site} · {new Date(clip.captured).toLocaleDateString()}
+                      </small>
+                      <a href={clip.url} dir="ltr" target="_blank" rel="noreferrer noopener">
+                        {clip.url}
+                      </a>
+                      {duplicate !== undefined && duplicate >= 0 && (
+                        <p className="notice">Same source and content as clip {duplicate + 1}. Both will appear.</p>
+                      )}
+                      {clip.quote && (
+                        <blockquote className="clip-passage" tabIndex={0} dir="auto">
+                          {clip.quote.exact}
+                        </blockquote>
+                      )}
+                      <div role="group" aria-label={'Clip ' + (index + 1) + ' · ' + clip.title}>
+                        <ClipOptions
+                          clip={clip}
+                          include={options.get(id) ?? defaults(clip)}
+                          change={(value) => update(new Map(options).set(id, value))}
+                        />
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => {
+                          window.scrollTo({ top: 0 });
+                          open(clip);
+                        }}
+                      >
+                        Open clip {index + 1}
+                      </Button>
+                    </>
+                  ) : (
+                    <p>Missing from this device</p>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+          {complete && (
+            <div ref={output} className="stack clip-preview">
+              <small>Set names, tags and surrounding text stay here. Export choices reset when you leave review.</small>
+              <ExportPreview sources={sources} webOrigin={webOrigin} />
+            </div>
+          )}
+        </div>
+      )}
+    </section>
+  );
+}
