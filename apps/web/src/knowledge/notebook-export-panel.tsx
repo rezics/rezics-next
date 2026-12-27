@@ -172,10 +172,17 @@ function ExportSession(props: Props & { close: () => void; restart: () => void }
         <div className="space-y-3">
           <p>{m.knowledge_out_loss()}</p>
           <ol className="max-h-[38dvh] divide-y overflow-y-auto">
-            {review.rows.map(({ path, omitted, links }) => (
+            {review.rows.map(({ path, excerpt, omitted, links }) => (
               <li className="space-y-1 py-2 wrap-anywhere" key={path}>
                 <bdi className="font-medium">{path}</bdi>
-                <p className="text-muted-foreground">{m.knowledge_out_counts({ links: links.length, omitted })}</p>
+                {excerpt && (
+                  <p className="truncate text-muted-foreground" dir="auto">
+                    {excerpt}
+                  </p>
+                )}
+                {(links.length > 0 || omitted > 0) && (
+                  <p className="text-muted-foreground">{m.knowledge_out_counts({ links: links.length, omitted })}</p>
+                )}
                 {[...new Set(links)].map((link) => (
                   <div className="flex items-start gap-2 text-muted-foreground" key={link}>
                     <Link2 aria-hidden className="mt-0.5 size-4 shrink-0" />

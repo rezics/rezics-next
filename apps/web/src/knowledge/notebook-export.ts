@@ -67,15 +67,17 @@ export function orderedSelection(snapshot: KnowledgeOutlineSnapshot, selected: R
   // Walk only revealed rows. An unchecked parent contributes an ordinal, never its title.
   let ordinal = 0;
   function visit(parent: string | null, prefix: string, depth: number) {
-    if (depth > 30) throw new ExportProblem('size');
+    if (depth > 32) throw new ExportProblem('changed');
     for (const row of snapshot.branches.get(parent)?.rows ?? []) {
       const { placementId, title } = row.placement;
       const include = selected.has(placementId);
+      if (include && depth > 30) throw new ExportProblem('size');
       const child = snapshot.branches.get(placementId);
       if (!include && !child) continue;
       const saved = ordinal;
       const number = String(++ordinal).padStart(3, '0');
-      const base = prefix + number + (include && name(title) ? '-' + name(title) : '');
+      const slug = include ? name(title) : '';
+      const base = prefix + number + (slug ? '-' + slug : '');
       const previous = entries.length;
       if (include) entries.push({ row, path: base + '.md' });
       if (child?.rows.length) visit(placementId, base + '/', depth + 1);
@@ -129,7 +131,7 @@ async function savedPage(job: Job, title: string, { row }: Entry) {
     manualDigest(payload.references) !== manualDigest(head.references ?? [])
   )
     throw new ExportProblem('changed');
-  return { head, stamp: sha256 };
+  return { head, stamp: String(sha256) };
 }
 
 function literal(value: string) {
@@ -137,7 +139,7 @@ function literal(value: string) {
     .replace(/\r\n?/gu, '\n')
     .replace(/[\\\x60*_{}[\]<>#!|~&]/gu, '\\$&')
     .replace(
-      /^(\s*)([-+]|[0-9]{1,9}[.)])(?=\s|$)/gmu,
+      /^([ \t]*)([-+]|[0-9]{1,9}[.)])(?=\s|$)/gmu,
       (_, space, token) => space + token.slice(0, -1) + '\\' + token.at(-1),
     );
 }
@@ -155,12 +157,21 @@ function renderPage(page: Page, pages: Page[]) {
   const { head, path } = page;
   const links: string[] = [];
   let omitted = 0;
+  let excerpt = '';
   function text(node: DocumentNode): string {
     if (node.attrs?.conceal === true || node.marks?.some((mark) => mark.type === 'spoiler')) {
       omitted++;
       return ' … ';
     }
-    if (node.type === 'text') return literal(node.text ?? '');
+    if (node.type === 'text') {
+      const visible = node.text ?? '';
+      if (!excerpt && visible.trim())
+        excerpt = visible
+          .trim()
+          .slice(0, 96)
+          .replace(/[\uD800-\uDBFF]$/u, '');
+      return literal(visible);
+    }
     if (node.type === 'hardBreak') return '  \n';
     const id = componentReferenceId(node);
     if (id) {
@@ -182,7 +193,7 @@ function renderPage(page: Page, pages: Page[]) {
         value = '[' + label + '](' + href + ')';
         links.push(other.path);
       } else omitted++;
-      return node.type === 'extensionBlock' ? '\n\n' + value + '\n\n' : value;
+      return node.type === 'extensionBlock' ? value + '\n\n' : value;
     }
     if (node.type === 'image' || node.type === 'media') {
       omitted++;
@@ -197,10 +208,13 @@ function renderPage(page: Page, pages: Page[]) {
     return ['paragraph', 'heading', 'codeBlock'].includes(node.type) ? children + '\n\n' : children;
   }
   const markdown = '# ' + literal(head.title).replace(/\n/gu, ' ') + '\n\n' + text(head.body.doc).trim() + '\n';
-  return { path, markdown, links, omitted, stamp: page.stamp };
+  return { path, markdown, excerpt, links, omitted, stamp: page.stamp };
 }
 
-export type ExportReview = { name: string; rows: { path: string; stamp: string; links: string[]; omitted: number }[] };
+export type ExportReview = {
+  name: string;
+  rows: { path: string; excerpt: string; stamp: string; links: string[]; omitted: number }[];
+};
 export async function prepareArchive(
   job: Job,
   title: string,
@@ -221,7 +235,7 @@ export async function prepareArchive(
   const folder = '00-' + (name(title) || 'Notes');
   const review: ExportReview = {
     name: folder + '.zip',
-    rows: files.map(({ path, stamp, links, omitted }) => ({ path, stamp, links, omitted })),
+    rows: files.map(({ path, excerpt, stamp, links, omitted }) => ({ path, excerpt, stamp, links, omitted })),
   };
   let file: File;
   try {
