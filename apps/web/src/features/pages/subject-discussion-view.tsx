@@ -11,12 +11,13 @@ import { ContentItem } from '@rezics/ui/content-item';
 import { Button, buttonVariants } from '@rezics/ui/shadcn/button';
 import { cn } from '@rezics/ui/utils';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { CircleHelp, Quote, UsersRound } from 'lucide-react';
+import { CircleHelp, ListFilter, Quote, UsersRound } from 'lucide-react';
 import { m } from '../../paraglide/messages.js';
 import { subjectCompanionHref } from '../../subject/subject-href';
 import { SelectionSearch } from '../../threads/selection-search';
 import { searchSubject } from '../../threads/board-selection-search';
-import { DiscussionActivity } from '../../threads/discussion-activity';
+import { DiscussionActivity, replyLabel } from '../../threads/discussion-activity';
+import { subjectDiscussionSelectionFromParams, subjectReplyStatuses } from '../../threads/subject-discussion-selection';
 import { DiscussionUnread } from '../../threads/discussion-unread';
 import { DiscussionRowActions } from '../../threads/discussion-row-actions';
 import type { VerificationConfig } from '../../report/turnstile';
@@ -62,32 +63,63 @@ function communityWindowHref(address: string, key: SubjectCommunityCursor, curso
   return `${url.pathname}${url.search}#${anchor}`;
 }
 
-function CommunityOrder({ address, locale, questions }: { address: string; locale: string; questions: boolean }) {
+function communitySelectionHref(address: string, key: 'sort' | 'replyStatus', value?: string) {
+  const url = new URL(address, 'https://rezics.invalid');
+  url.searchParams.delete('communityCursor');
+  if (value) url.searchParams.set(key, value);
+  else url.searchParams.delete(key);
+  return url.pathname + url.search;
+}
+
+function CommunityControls({
+  address,
+  locale,
+  selection,
+}: {
+  address: string;
+  locale: string;
+  selection: ReturnType<typeof subjectDiscussionSelectionFromParams>;
+}) {
   const options = { locale: locale as never };
+  const { kind, sort, replyStatus } = selection;
   const labels = {
     newest: m.library_sort_newest({}, options),
     oldest: m.library_sort_oldest({}, options),
-    active: questions ? m.discussion_sort_active({}, options) : m.discussion_sort_active_discussions({}, options),
+    active:
+      kind === 'question' ? m.discussion_sort_active({}, options) : m.discussion_sort_active_discussions({}, options),
   };
-  const url = new URL(address, 'https://rezics.invalid');
-  const sort = url.searchParams.get('sort');
-  const current = sort === 'oldest' || sort === 'active' ? sort : 'newest';
-  function href(order: keyof typeof labels) {
-    if (order === current) return address;
-    const next = new URL(url);
-    next.searchParams.delete('communityCursor');
-    if (order !== 'newest') next.searchParams.set('sort', order);
-    else next.searchParams.delete('sort');
-    return next.pathname + next.search;
+  const anyStatus = m.board_discussion_any_status({}, options);
+  function sortHref(order: keyof typeof labels) {
+    if (order === sort) return address;
+    return communitySelectionHref(address, 'sort', order === 'newest' ? undefined : order);
   }
   return (
-    <SortSelector label={m.library_sort_by({}, options)} current={labels[current]}>
-      {(['newest', 'oldest', 'active'] as const).map((order) => (
-        <SortOption key={order} selected={current === order} link={<a href={href(order)} />}>
-          {labels[order]}
-        </SortOption>
-      ))}
-    </SortSelector>
+    <>
+      <SortSelector label={m.library_sort_by({}, options)} current={labels[sort]}>
+        {(['newest', 'oldest', 'active'] as const).map((order) => (
+          <SortOption key={order} selected={sort === order} link={<a href={sortHref(order)} />}>
+            {labels[order]}
+          </SortOption>
+        ))}
+      </SortSelector>
+      <SortSelector
+        icon={<ListFilter />}
+        label={m.discussion_reply_filter({}, options)}
+        current={replyStatus ? replyLabel(replyStatus) : anyStatus}
+      >
+        {[undefined, ...subjectReplyStatuses].map((status) => (
+          <SortOption
+            key={status ?? 'any'}
+            selected={status === replyStatus}
+            link={
+              <a href={status === replyStatus ? address : communitySelectionHref(address, 'replyStatus', status)} />
+            }
+          >
+            {status ? replyLabel(status) : anyStatus}
+          </SortOption>
+        ))}
+      </SortSelector>
+    </>
   );
 }
 
@@ -280,7 +312,7 @@ function WindowStatus({
   return (
     <>
       {window.items.length === 0 && (
-        <p role="status" className="text-sm text-muted-foreground">
+        <p role="status" className="basis-full text-sm text-muted-foreground">
           {window.next
             ? m.subject_discussion_sparse({}, options)
             : continued
@@ -532,17 +564,14 @@ export function SubjectDiscussionView({
     !selectedRealm || (read.authoring?.kind === 'realm' && read.authoring.id === selectedRealm) ? read.authoring : null;
   const failure =
     read.realmFailure?.state === 'denied' && read.realmFailure.id !== selectedRealm ? undefined : read.realmFailure;
-  const listing = questions
-    ? questionListReturn(
-        new URL(visitHref, 'https://rezics.invalid').searchParams.get('placeReturn'),
-        selectedRealm,
-        locale,
-      )
-    : undefined;
-  const order = new URL(visitHref, 'https://rezics.invalid').searchParams.get('sort');
+  const params = new URL(visitHref, 'https://rezics.invalid').searchParams;
+  const listing = questions ? questionListReturn(params.get('placeReturn'), selectedRealm, locale) : undefined;
+  const selection = subjectDiscussionSelectionFromParams(view, params);
+  const { replyStatus } = selection;
   function questionsHref(realm?: string) {
     const search = new URLSearchParams();
-    if (order) search.set('sort', order);
+    if (params.has('sort')) search.set('sort', selection.sort);
+    if (replyStatus) search.set('replyStatus', replyStatus);
     if (realm) search.set('realm', realm);
     return `${base}/questions${search.size ? '?' + search : ''}`;
   }
@@ -677,7 +706,7 @@ export function SubjectDiscussionView({
         <ViewHeadingActions
           label={title}
           headingClassName="text-2xl sm:text-4xl"
-          order={<CommunityOrder address={visitHref} locale={locale} questions={questions} />}
+          order={<CommunityControls address={visitHref} locale={locale} selection={selection} />}
           actions={
             (publishHref || selectedRealm) && (
               <>
@@ -753,12 +782,15 @@ export function SubjectDiscussionView({
               });
           }}
         >
+          {selection.kind === 'discussion' && (
+            <p className="text-sm text-muted-foreground">{m.subject_discussion_only({}, options)}</p>
+          )}
           {feed.state === 'ready' && missingFrom?.visit === visitHref && (
             <p role="status" className="flex flex-wrap items-center gap-x-3 text-sm text-muted-foreground">
               {missingFrom.question
                 ? m.subject_question_return_missing({}, options)
                 : m.subject_discussion_return_missing({}, options)}
-              {new URL(visitHref, 'https://rezics.invalid').searchParams.has('communityCursor') && (
+              {params.has('communityCursor') && (
                 <a
                   className={destinationClass}
                   href={communityWindowHref(visitHref, 'communityCursor', null, feedAnchor)}
@@ -782,10 +814,7 @@ export function SubjectDiscussionView({
                   data: {
                     ...request.data,
                     subjectId,
-                    selection: {
-                      kind: questions ? 'question' : order === 'active' ? 'discussion' : 'all',
-                      sort: order === 'active' || order === 'oldest' ? order : 'newest',
-                    },
+                    selection,
                   },
                 })
               }
@@ -813,23 +842,32 @@ export function SubjectDiscussionView({
               })}
             </FeedRows>
           )}
-          <WindowStatus
-            window={feed}
-            locale={locale}
-            address={visitHref}
-            cursorKey="communityCursor"
-            anchor={feedAnchor}
-            empty={
-              questions
-                ? m.subject_questions_empty({}, options)
-                : order === 'active'
-                  ? m.board_discussion_search_empty({}, options)
-                  : m.subject_discussion_empty({}, options)
-            }
-            more={questions ? m.subject_questions_more({}, options) : m.subject_community_more({}, options)}
-            unavailable={m.subject_discussion_unavailable({}, options)}
-            onRetry={onRetry}
-          />
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1 empty:hidden">
+            <WindowStatus
+              window={feed}
+              locale={locale}
+              address={visitHref}
+              cursorKey="communityCursor"
+              anchor={feedAnchor}
+              empty={
+                replyStatus
+                  ? m.subject_discussion_status_empty({}, options)
+                  : questions
+                    ? m.subject_questions_empty({}, options)
+                    : selection.kind === 'discussion'
+                      ? m.board_discussion_search_empty({}, options)
+                      : m.subject_discussion_empty({}, options)
+              }
+              more={questions ? m.subject_questions_more({}, options) : m.subject_community_more({}, options)}
+              unavailable={m.subject_discussion_unavailable({}, options)}
+              onRetry={onRetry}
+            />
+            {replyStatus && (feed.state !== 'ready' || !feed.items.length) && (
+              <a className={destinationClass} href={communitySelectionHref(visitHref, 'replyStatus')}>
+                {m.subject_discussion_clear_reply({}, options)}
+              </a>
+            )}
+          </div>
         </section>
         {realms && (
           <section

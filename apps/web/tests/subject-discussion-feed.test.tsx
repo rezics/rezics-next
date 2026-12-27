@@ -96,9 +96,9 @@ test('mixed Subject community deduplicates cards, carries independent continuati
     communityCursor: 'current-feed',
     realmsCursor: 'current-realm',
   });
-  expect(requests.find((request) => request.pathname.endsWith('/community'))?.searchParams.get('cursor')).toBe(
-    'current-feed',
-  );
+  const query = requests.find((request) => request.pathname.endsWith('/community'))!.searchParams;
+  expect(Object.fromEntries(query)).toMatchObject({ kind: 'all', cursor: 'current-feed' });
+  expect(query.has('replyStatus')).toBe(false);
   expect(requests.find((request) => request.pathname.endsWith('/community-realms'))?.searchParams.get('cursor')).toBe(
     'current-realm',
   );
@@ -283,12 +283,18 @@ test('Questions keeps the active window without assuming permission to ask', asy
     locale: 'en',
     view: 'questions',
     sort: 'active',
+    replyStatus: 'answered',
     communityCursor: 'second',
     realm: realm.id,
   });
   const query = requests.find((url) => url.pathname.endsWith('/community'))!.searchParams;
-  expect(Object.fromEntries(query)).toMatchObject({ kind: 'question', sort: 'active', cursor: 'second' });
-  const visitHref = `${address}/questions?sort=active&realm=${realm.id}&communityCursor=second`;
+  expect(Object.fromEntries(query)).toMatchObject({
+    kind: 'question',
+    sort: 'active',
+    replyStatus: 'answered',
+    cursor: 'second',
+  });
+  const visitHref = `${address}/questions?sort=active&replyStatus=answered&realm=${realm.id}&communityCursor=second`;
   const html = renderToStaticMarkup(
     <SubjectDiscussionView
       read={read}
@@ -303,10 +309,10 @@ test('Questions keeps the active window without assuming permission to ask', asy
   expect(html).not.toContain('/publish/');
   expect(html).toContain(`href="/en/posts/${acceptedAnswer.postId}/revisions/${acceptedAnswer.revisionId}"`);
   expect(html).toContain(`post=${latestReply.postId}`);
-  expect(html).toContain(`href="${address}/questions?sort=active&amp;communityCursor=second"`);
+  expect(html).toContain(`href="${address}/questions?sort=active&amp;replyStatus=answered&amp;communityCursor=second"`);
   expect(html).not.toContain(`href="${visitHref.replaceAll('&', '&amp;')}"`);
   expect(html).toContain(
-    `href="${address}/questions?sort=active&amp;realm=${realm.id}&amp;communityCursor=later#subject-community-feed"`,
+    `href="${address}/questions?sort=active&amp;replyStatus=answered&amp;realm=${realm.id}&amp;communityCursor=later#subject-community-feed"`,
   );
   expect(html).toContain(`subjectReturn=${encodeURIComponent(`${visitHref}#subject-question-${question.id}`)}`);
 });
@@ -419,10 +425,10 @@ test('the mixed feed uses protected cards only for the admitted reader', async (
   });
 });
 
-test('an empty activity window can continue or restart independently of the Realm directory', async () => {
-  const visitHref = `${address}/discussion?sort=active&communityCursor=seen&realmsCursor=clubs`;
+test('an empty reply filter window can continue or restart independently of the Realm directory', async () => {
+  const visitHref = `${address}/discussion?sort=oldest&replyStatus=no-replies&communityCursor=seen&realmsCursor=clubs`;
   for (const next of ['more', null]) {
-    const { client } = feedClient({
+    const { client, requests } = feedClient({
       feed: { entries: [], entry, next },
       realms: { realms: [realm], next: null },
     });
@@ -430,9 +436,17 @@ test('an empty activity window can continue or restart independently of the Real
       id: subject.id,
       locale: 'en',
       view: 'discussion',
-      sort: 'active',
+      sort: 'oldest',
+      replyStatus: 'no-replies',
       communityCursor: 'seen',
       realmsCursor: 'clubs',
+    });
+    const query = requests.find((request) => request.pathname.endsWith('/community'))!.searchParams;
+    expect(Object.fromEntries(query)).toMatchObject({
+      kind: 'discussion',
+      sort: 'oldest',
+      replyStatus: 'no-replies',
+      cursor: 'seen',
     });
     const html = renderToStaticMarkup(
       <SubjectDiscussionView
@@ -444,10 +458,34 @@ test('an empty activity window can continue or restart independently of the Real
         locale="en"
       />,
     );
-    expect(html).toContain('sort=active&amp;realmsCursor=clubs#subject-community-feed');
+    expect(html).toContain('sort=oldest&amp;replyStatus=no-replies&amp;realmsCursor=clubs#subject-community-feed');
+    expect(html).toContain(`href="${address}/discussion?sort=oldest&amp;realmsCursor=clubs"`);
+    expect(html).toContain(`href="${address}/questions?sort=oldest&amp;replyStatus=no-replies"`);
     if (next)
-      expect(html).toContain('sort=active&amp;communityCursor=more&amp;realmsCursor=clubs#subject-community-feed');
+      expect(html).toContain(
+        'sort=oldest&amp;replyStatus=no-replies&amp;communityCursor=more&amp;realmsCursor=clubs#subject-community-feed',
+      );
     else expect(html).not.toContain('rel="next"');
+  }
+});
+
+test('a reply filter never claims a match from incomplete activity or an unproven accepted answer', async () => {
+  for (const replyStatus of ['unaccepted', 'answered'] as const) {
+    const { client } = feedClient({
+      feed: {
+        entries: [
+          {
+            ...resultRow('discussion', direct),
+            activity: { replyStatus: replyStatus === 'answered' ? 'answered' : 'unknown' },
+          },
+        ],
+        entry,
+        next: null,
+      },
+      realms: { realms: [], next: null },
+    });
+    const read = await readSubjectDiscussion(client, { id: subject.id, locale: 'en', view: 'discussion', replyStatus });
+    expect(read.feed.state).toBe('unavailable');
   }
 });
 

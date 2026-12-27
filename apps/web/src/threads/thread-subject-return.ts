@@ -3,6 +3,7 @@ import { PAGE_GLOBAL_CONTEXT } from '@rezics/composition';
 import { mixedFeedSubjectId, subjectPublicationReturn } from '../features/pages/subject-community-navigation';
 import { readWithin } from '../kernel/read-deadline';
 import { isPublicationScopeId } from './publication-scope';
+import { subjectDiscussionSelectionFromParams } from './subject-discussion-selection';
 import type { LoadedThreadPage } from './thread-page';
 
 function eligibleRealmOpening(thread: LoadedThreadPage['thread']) {
@@ -59,14 +60,9 @@ export function threadSubjectReturn(
   locale: string,
 ) {
   if (!value || thread.availability !== 'available' || thread.firstPost.availability !== 'available') return;
-  const direct = subjectPublicationReturn(value, thread.subjectIds, locale, thread.id);
-  if (direct) {
-    const { pathname, hash } = new URL(direct, 'https://rezics.invalid');
-    if (!thread.question && (pathname.endsWith('/questions') || hash.startsWith('#subject-question-'))) return;
-    if (thread.question && hash.startsWith('#subject-opening-')) return;
-    return direct;
-  }
+  let origin = subjectPublicationReturn(value, thread.subjectIds, locale, thread.id);
   if (
+    !origin &&
     dedicatedFeed &&
     publicationPlace?.kind === 'realm' &&
     publicationPlace.id === thread.placeId &&
@@ -74,5 +70,17 @@ export function threadSubjectReturn(
     eligibleRealmOpening(thread) &&
     dedicatedFeed.subjectId === mixedFeedSubjectId(value, locale, thread.id)
   )
-    return value;
+    origin = value;
+  if (!origin) return;
+  const { pathname, hash, searchParams } = new URL(origin, 'https://rezics.invalid');
+  if (!thread.question && (pathname.endsWith('/questions') || hash.startsWith('#subject-question-'))) return;
+  if (thread.question && hash.startsWith('#subject-opening-')) return;
+  // A reply can change status while the reader is away. The list rechecks status on return.
+  if (
+    pathname.endsWith('/discussion') &&
+    (thread.question || thread.kind !== 'discussion') &&
+    subjectDiscussionSelectionFromParams('discussion', searchParams).kind === 'discussion'
+  )
+    return;
+  return origin;
 }

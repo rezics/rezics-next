@@ -101,6 +101,14 @@ test('a Realm-only reply returns to its exact mixed list only with the current r
   expect(request.searchParams.get('realmId')).toBe(placeId);
   const loaded = { thread, publicationPlace: { kind: 'realm' as const, id: placeId }, dedicatedFeed };
   expect(threadSubjectReturn(loaded, origin, 'en')).toBe(origin);
+  const selected = origin.replace('?', '?sort=newest&replyStatus=unaccepted&');
+  expect(threadSubjectReturn(loaded, selected, 'en')).toBe(selected);
+  expect(threadSubjectReturn({ ...loaded, thread: { ...thread, kind: 'review' } }, selected, 'en')).toBeUndefined();
+  expect(threadSubjectReturn({ thread: page().thread }, selected, 'en')).toBeUndefined();
+  expect(threadSubjectReturn(loaded, selected.replace('unaccepted', 'unknown'), 'en')).toBeUndefined();
+  expect(
+    threadSubjectReturn(loaded, selected.replace('unaccepted', 'unaccepted&replyStatus=answered'), 'en'),
+  ).toBeUndefined();
   const outside = origin.replace(`#subject-replies-${threadId}`, '#subject-community-feed');
   expect(threadSubjectReturn(loaded, outside, 'en')).toBe(outside);
   expect(threadSubjectReturn(loaded, questions, 'en')).toBeUndefined();
@@ -115,6 +123,10 @@ test('a Realm-only reply returns to its exact mixed list only with the current r
   expect(threadSubjectReturn({ thread }, origin, 'en')).toBeUndefined();
   expect(threadSubjectReturn({ thread: direct }, origin, 'en')).toBe(origin);
   expect(threadSubjectReturn({ thread: direct }, questions, 'en')).toBeUndefined();
+  const directQuestion = { thread: { ...direct, question: true as const } };
+  const filtered = questions.replace('#', `?sort=oldest&replyStatus=answered&realm=${placeId}&communityCursor=window#`);
+  expect(threadSubjectReturn(directQuestion, selected, 'en')).toBeUndefined();
+  expect(threadSubjectReturn(directQuestion, filtered, 'en')).toBe(filtered);
   expect(threadSubjectReturn({ thread: { ...direct, question: true } }, questions, 'en')).toBe(questions);
 });
 
