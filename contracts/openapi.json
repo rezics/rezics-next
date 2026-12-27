@@ -87785,6 +87785,28 @@
                             "type": "array",
                             "uniqueItems": true
                           },
+                          "notes": {
+                            "items": {
+                              "additionalProperties": false,
+                              "properties": {
+                                "memberId": {
+                                  "format": "uuid",
+                                  "type": "string"
+                                },
+                                "note": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "memberId",
+                                "note"
+                              ],
+                              "type": "object"
+                            },
+                            "maxItems": 10,
+                            "minItems": 1,
+                            "type": "array"
+                          },
                           "previewSha256": {
                             "pattern": "^[0-9a-f]{64}$",
                             "type": "string"

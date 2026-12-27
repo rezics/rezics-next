@@ -2929,7 +2929,7 @@ export type ClientKernel = Elysia<'', 'local', DefaultSingleton, { typebox: {}; 
         error: never;
       };
       "post": { // collection.create
-        body: { title: string; description?: string | null; visibility: 'private' | 'public' | 'unlisted'; presentationKind?: string | null; coverMediaId?: string | null; } | { title: string; description?: string | null; visibility: 'private'; copy: { sourceRevision: number; memberIds: string[]; sourceCollectionId: string; previewSha256: string; }; } | { title: string; description?: string | null; visibility: 'private' | 'public' | 'unlisted'; presentationKind?: string | null; coverMediaId?: string | null; membershipKind: 'dynamic'; rule: { filter?: unknown; geo?: unknown; sort?: string; source?: { kind: 'owner'; } | { kind: 'catalogue'; }; }; };
+        body: { title: string; description?: string | null; visibility: 'private' | 'public' | 'unlisted'; presentationKind?: string | null; coverMediaId?: string | null; } | { title: string; description?: string | null; visibility: 'private'; copy: { sourceRevision: number; memberIds: string[]; sourceCollectionId: string; previewSha256: string; notes?: { memberId: string; note: string; }[]; }; } | { title: string; description?: string | null; visibility: 'private' | 'public' | 'unlisted'; presentationKind?: string | null; coverMediaId?: string | null; membershipKind: 'dynamic'; rule: { filter?: unknown; geo?: unknown; sort?: string; source?: { kind: 'owner'; } | { kind: 'catalogue'; }; }; };
         headers: { "idempotency-key": string; };
         params: {};
         query: unknown;
