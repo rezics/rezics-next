@@ -1,6 +1,14 @@
-/** Bind the Fact erasure index and retain the raw route range for physical pruning. */
-export const FACT_ERASURE_KEY_SQL =
-  'route >= $1 * 16 AND route < ($1 + 1) * 16 AND route / 16 = $1 AND erasure_key = $2';
+/** Source lookup and readback bind $1 to the home and $2 to the physical key. */
+export function erasureRecordPredicate(store: string): string {
+  // Keep the raw route range for pruning alongside the indexed home equality.
+  if (store === 'subject' || store === 'revision' || store === 'fact')
+    return 'route >= $1 * 16 AND route < ($1 + 1) * 16 AND route / 16 = $1 AND erasure_key = $2';
+  if (store === 'write_basis') return 'partition_no=$1 AND record_key=$2';
+  if (store.startsWith('identity_epoch_') && !['identity_epoch_mapping', 'identity_epoch_home_gate'].includes(store))
+    return 'partition_no=$1 AND erasure_key=$2';
+  const route = store === 'release_composite' ? 'extension_route' : 'route';
+  return `${route} BETWEEN $1*16 AND $1*16+15 AND erasure_key=$2`;
+}
 
 /** Physical producer inventory. Native roles are captured at source commit, before effect delivery. */
 export const SEMANTIC_ERASURE_STORES = [

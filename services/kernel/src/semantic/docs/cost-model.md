@@ -45,6 +45,13 @@ backoff of up to 100 ms with no attempt-count cap. Fence waits and extra constan
 partition polls remain charged. The default deadline and executor behavior do not
 change.
 
+A fresh Book writes one [erasure index entry](cost-erasure.md#distinct-origins-in-the-erasure-source-directory)
+each for Subject and revision. Combining the former two entries per table adds one four-byte integer
+to each retained key and removes a two-field key per table. A label also avoids one statement retention
+entry. Both a single label and a label with a keyword and word count save three index entries with
+unchanged row counts. Additional statement Facts still pay for retention. These are logical key costs
+before tuple overhead, alignment and page occupancy.
+
 Each [native Source set](lifecycle.md#native-command-record-sources) costs one insert and one UUID
 generation inside its existing trigger. A rolled-back attempt still pays that work. Receipt replay skips
 allocation. The 16-byte incarnation replaces a 4-byte sequence value. The home and transaction primary

@@ -15,7 +15,7 @@ import { withReadTransaction } from './read.ts';
 import { partitionOf, routeOf } from '../route/route.ts';
 import { identityJobPartition, type IdentityJobRef } from './identity-adapters/identity-epoch-contract.ts';
 import {
-  FACT_ERASURE_KEY_SQL,
+  erasureRecordPredicate,
   SEMANTIC_ERASURE_STORES,
   SEMANTIC_RECEIVING_ERASURE_STORES,
 } from './account-erasure-stores.ts';
@@ -310,14 +310,7 @@ async function sourceVersion(
   if (store === 'record_source_set_member') return readSourceMemberVersion(tx, key, owner);
   const table =
     store === 'zone' ? 'zones.zone' : store === 'write_basis' ? 'semantic.erasure_provenance' : `semantic.${store}`;
-  const keyColumn = store === 'write_basis' ? 'record_key' : 'erasure_key';
-  const partitioned =
-    store === 'write_basis' ||
-    (store.startsWith('identity_epoch_') && !['identity_epoch_mapping', 'identity_epoch_home_gate'].includes(store));
-  const home = partitioned
-    ? 'partition_no=$1'
-    : `${store === 'release_composite' ? 'extension_route' : 'route'} BETWEEN $1*16 AND $1*16+15`;
-  const where = store === 'fact' ? FACT_ERASURE_KEY_SQL : `${home} AND ${keyColumn}=$2`;
+  const where = erasureRecordPredicate(store);
   return (
     (await tx.query<{ version: string }>(`SELECT xmin::text AS version FROM ${table} WHERE ${where}`, [partition, key]))
       .rows[0]?.version ?? null

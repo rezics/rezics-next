@@ -27,7 +27,8 @@ export async function nextRecordFragment(tx: CommandTransaction, work: Retention
   else if (store === 'revision')
     predicate = `route=$1 AND subject_id=$2 AND revision=(
     SELECT revision FROM semantic.record_lifecycle WHERE route=$1 AND subject_id=$2 AND candidate_id=$3)`;
-  else predicate = `route=$1 AND subject_id=$2 AND ${store === 'fact' ? 'statement_id' : 'candidate_id'}=$3`;
+  else if (store === 'fact') predicate = 'route=$1 AND subject_id=$2 AND statement_id IS NOT NULL AND statement_id=$3';
+  else predicate = 'route=$1 AND subject_id=$2 AND candidate_id=$3';
   // Parameter 3 remains typed even for the Context/revision branches.
   const found = await tx.query<{ key: string }>(
     `SELECT erasure_key::text AS key FROM semantic.${store}
@@ -58,7 +59,7 @@ export async function minimizeRecordFragment(
   } else if (fragment.store === 'fact') {
     await tx.query(
       `UPDATE semantic.fact SET body='{}',operation='retract',release=NULL
-      WHERE route=$1 AND subject_id=$2 AND statement_id=$3 AND erasure_key=$4`,
+      WHERE route=$1 AND subject_id=$2 AND statement_id IS NOT NULL AND statement_id=$3 AND erasure_key=$4`,
       [work.route, work.owner_id, work.record_id, fragment.key],
     );
   } else if (fragment.store === 'source_candidate') {
