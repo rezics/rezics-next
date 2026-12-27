@@ -108,6 +108,32 @@ the board. In `pages-rank--challenge-disagreements`, inspect Cove and Rowan in t
 Check a missing item, an unplaced one and a tier tie. Reopen a partial answer and
 finish it. Retry a malformed comparison file without replacing the local answer.
 
+### Group comparison
+
+[Club comparisons](../../../../../docs/research/product-visits/rankcircle.md) use the
+current Challenge as the roster. Give duplicate entries distinct labels first.
+The host's answer is optional. Read up to 16 files sequentially through the
+same board validator. Refuse a batch beyond the remaining capacity before
+reading. Report malformed files individually. Compare layout kind and the
+sequence of occurrence keys, identities and levels to reject copies. Independent
+downloads with fresh keys can agree exactly. This cannot establish authorship.
+
+[Count pairs](rank-circle-model.ts) only between active choices uniquely
+placed together in each checked answer. A repeated identity makes just that
+choice ambiguous in that file. A pair is disputed if the observed relations
+include more than one of higher, lower and tied. Equal strict counts with any
+evidence leave it level. Without evidence it is unpaired. Withdrawals affect
+both sides of every relevant pair. Keep the original ranks in the evidence.
+No file adds a Subject preview request. Only the current board supplies titles.
+
+The third answer exceeds the two-board comparison. Repeated two-board reads
+cannot maintain the selected set or account for a pair absent on the host.
+Index at most 17 × 200 entries. Recompute up to 19,900 pairs across 17 answers
+on a change. Store counts per choice and recover one row of peers on demand.
+Search the complete roster. Selection and exclusions last only inside Challenge.
+In `pages-rank--challenge-group` compare Cove with Rowan, uncheck the second
+file and return to that pair. Compare Kestrel with Lark for a gap.
+
 ### Placing one entry
 
 On a phone, putting the last of 200 entries first by stepping takes 199 edits. That outlasts
