@@ -25,6 +25,8 @@ import {
   type ManuscriptReview,
 } from './manuscript-export-job';
 import { returnCopy } from './manuscript-return-copy';
+import { packageProof, type EpubProof } from './manuscript-epub';
+import { epubCopy } from './manuscript-epub-copy';
 import { proofCopy } from './manuscript-proof-copy';
 import { ManuscriptSelection } from './manuscript-export-selection';
 import { ExportStopped, type ExportIssue } from './manuscript-export-text';
@@ -79,7 +81,7 @@ function ExportVisit({ owner, title, binding, current }: Props) {
   const [review, setReview] = useState<ManuscriptReview>();
   const [busy, setBusy] = useState(false);
   const [issue, setIssue] = useState<ExportIssue>();
-  const [delivery, setDelivery] = useState<'requested' | 'failed' | 'printFailed'>();
+  const [delivery, setDelivery] = useState<'requested' | 'failed' | 'printFailed' | 'epubFailed'>();
   const request = useRef<AbortController | null>(null);
   const anchor = useRef<HTMLDivElement>(null);
   const languageHelp = useId();
@@ -112,7 +114,7 @@ function ExportVisit({ owner, title, binding, current }: Props) {
     setDelivery(undefined);
   }
 
-  async function run(attempt: ManuscriptExportJob, ready?: ManuscriptPreview, print?: () => void) {
+  async function run(attempt: ManuscriptExportJob, ready?: ManuscriptPreview, output?: (() => void) | EpubProof) {
     if (!current() || request.current) return;
     const operation = new AbortController();
     const { signal } = operation;
@@ -123,15 +125,26 @@ function ExportVisit({ owner, title, binding, current }: Props) {
     setDelivery(undefined);
     try {
       if (ready) {
-        const file = await attempt.deliver(ready, signal);
+        let epub;
+        if (typeof output === 'object') {
+          try {
+            epub = await packageProof(output, signal);
+          } catch {
+            if (!signal.aborted && current()) setDelivery('epubFailed');
+            return;
+          }
+          if (signal.aborted || !current()) return;
+        }
+        const verified = await attempt.deliver(ready, signal);
+        const file = epub ?? verified;
         if (signal.aborted || !current()) return;
         try {
-          if (print) return print();
+          if (typeof output === 'function') return output();
           if (!('download' in HTMLAnchorElement.prototype)) throw new Error();
           downloadLocalBlob(file.blob, file.filename);
           setDelivery('requested');
         } catch {
-          setDelivery(print ? 'printFailed' : 'failed');
+          setDelivery(typeof output === 'function' ? 'printFailed' : 'failed');
         }
       } else {
         const result = await attempt.prepare(signal, setProgress);
@@ -304,9 +317,13 @@ function ExportVisit({ owner, title, binding, current }: Props) {
             setIssue(undefined);
             setDelivery(undefined);
           }}
-          onDeliver={(file, print) => void run(job, file, print)}
+          onDeliver={(file, output) => void run(job, file, output)}
         >
-          {delivery && <p role="status">{delivery === 'printFailed' ? proofCopy[locale].failed : copy[delivery]}</p>}
+          {delivery === 'epubFailed' ? (
+            <p role="alert">{epubCopy[locale].failed}</p>
+          ) : (
+            delivery && <p role="status">{delivery === 'printFailed' ? proofCopy[locale].failed : copy[delivery]}</p>
+          )}
           {notice}
         </ManuscriptSelection>
       ) : issue === 'denied' ? (

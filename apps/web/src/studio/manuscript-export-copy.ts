@@ -6,7 +6,7 @@ import { englishManuscriptFormat, type ManuscriptFormat } from './manuscript-exp
 const en = {
   entry: 'Export manuscript',
   action: 'Export & print',
-  private: 'Choose a private text file or a paper proof. Nothing is published.',
+  private: 'Private text, EPUB or paper proof. Nothing is published.',
   scope:
     'Includes the saved opening and the versions in your draft outline. Save edits and update the outline first. Unplaced drafts stay in Studio.',
   byline: 'Author or pen name (optional)',
@@ -21,7 +21,7 @@ const en = {
   selected: englishManuscriptFormat.selected,
   settings: 'File settings',
   shortest: 'Shortest first',
-  preview: 'Preview file',
+  preview: 'Preview .txt',
   include: 'Include in file',
   all: 'Select all chapters',
   clear: 'Deselect all',
@@ -52,7 +52,7 @@ export const exportCopy: Record<Locale, typeof en> = {
   'zh-Hans': {
     entry: '导出书稿',
     action: '导出与打印',
-    private: '可选择私人文本文件或打印校样，不会发布。',
+    private: '私人文本、EPUB 或打印校样。不会发布。',
     scope: '包含已保存的开篇和草稿目录中的版本。请先保存修改并更新目录。未加入目录的草稿留在工作室。',
     byline: '作者名或笔名（可选）',
     whole: '完整草稿目录',
@@ -66,7 +66,7 @@ export const exportCopy: Record<Locale, typeof en> = {
     selected: '已选章节',
     settings: '文件设置',
     shortest: '最短优先',
-    preview: '预览文件',
+    preview: '预览 .txt',
     include: '包含在文件中',
     all: '全选章节',
     clear: '清空选择',
@@ -93,7 +93,7 @@ export const exportCopy: Record<Locale, typeof en> = {
   'zh-Hant': {
     entry: '匯出書稿',
     action: '匯出與列印',
-    private: '可選擇私人文字檔或列印校樣，不會發表。',
+    private: '私人文字檔、EPUB 或列印校樣。不會發表。',
     scope: '包含已儲存的開篇和草稿目錄中的版本。請先儲存修改並更新目錄。未加入目錄的草稿會留在工作室。',
     byline: '作者姓名或筆名（選填）',
     whole: '完整草稿目錄',
@@ -107,7 +107,7 @@ export const exportCopy: Record<Locale, typeof en> = {
     selected: '已選章節',
     settings: '檔案設定',
     shortest: '最短優先',
-    preview: '預覽檔案',
+    preview: '預覽 .txt',
     include: '包含在檔案中',
     all: '全選章節',
     clear: '清空選擇',
@@ -134,7 +134,7 @@ export const exportCopy: Record<Locale, typeof en> = {
   ja: {
     entry: '原稿を書き出す',
     action: '書き出しと印刷',
-    private: '非公開のテキストファイルか印刷用の校正刷りを選べます。公開はされません。',
+    private: '非公開のテキスト、EPUB または印刷用の校正刷りです。公開されません。',
     scope:
       '保存済みの冒頭と下書きの目次で指定した版を使います。先に編集内容を保存し、目次を更新してください。目次にない下書きはスタジオに残ります。',
     byline: '著者名またはペンネーム（任意）',
@@ -149,7 +149,7 @@ export const exportCopy: Record<Locale, typeof en> = {
     selected: '選択した章',
     settings: 'ファイル設定',
     shortest: '短い順',
-    preview: 'ファイルをプレビュー',
+    preview: '.txt をプレビュー',
     include: 'ファイルに含める',
     all: 'すべての章を選択',
     clear: '選択を解除',
@@ -177,7 +177,7 @@ export const exportCopy: Record<Locale, typeof en> = {
   ko: {
     entry: '원고 내보내기',
     action: '내보내기 및 인쇄',
-    private: '비공개 텍스트 파일 또는 인쇄용 교정본을 선택하세요. 공개되지 않습니다.',
+    private: '비공개 텍스트, EPUB 또는 인쇄용 교정본입니다. 공개되지 않습니다.',
     scope:
       '저장한 도입부와 초안 목차에 지정한 버전을 사용합니다. 먼저 변경 사항을 저장하고 목차를 업데이트하세요. 목차에 없는 초안은 스튜디오에 남습니다.',
     byline: '작가 이름 또는 필명(선택)',
@@ -192,7 +192,7 @@ export const exportCopy: Record<Locale, typeof en> = {
     selected: '선택한 장',
     settings: '파일 설정',
     shortest: '짧은 순',
-    preview: '파일 미리 보기',
+    preview: '.txt 미리 보기',
     include: '파일에 포함',
     all: '모든 장 선택',
     clear: '선택 해제',
@@ -219,7 +219,7 @@ export const exportCopy: Record<Locale, typeof en> = {
   de: {
     entry: 'Manuskript exportieren',
     action: 'Export und Druck',
-    private: 'Private Textdatei oder Korrekturabzug wählen. Es wird nichts veröffentlicht.',
+    private: 'Private Textdatei, EPUB oder Korrekturabzug. Es wird nichts veröffentlicht.',
     scope:
       'Enthält den gespeicherten Buchanfang und die Fassungen im Entwurfsverzeichnis. Speichere Änderungen und aktualisiere das Verzeichnis zuerst. Nicht eingefügte Entwürfe bleiben in Studio.',
     byline: 'Name oder Pseudonym (optional)',
@@ -234,7 +234,7 @@ export const exportCopy: Record<Locale, typeof en> = {
     selected: 'Ausgewählte Kapitel',
     settings: 'Dateieinstellungen',
     shortest: 'Kürzeste zuerst',
-    preview: 'Dateivorschau',
+    preview: '.txt-Vorschau',
     include: 'In Datei aufnehmen',
     all: 'Alle Kapitel wählen',
     clear: 'Auswahl aufheben',
@@ -264,7 +264,7 @@ export const exportCopy: Record<Locale, typeof en> = {
   fr: {
     entry: 'Exporter le manuscrit',
     action: 'Exporter et imprimer',
-    private: 'Choisissez un fichier texte privé ou une épreuve à imprimer. Rien ne sera publié.',
+    private: 'Texte, EPUB ou épreuve papier à usage privé. Rien ne sera publié.',
     scope:
       'Le fichier inclut le début enregistré et les versions du sommaire du brouillon. Enregistrez vos modifications et actualisez le sommaire au préalable. Les brouillons hors sommaire restent dans Studio.',
     byline: 'Nom de plume ou nom d’auteur (facultatif)',
@@ -279,7 +279,7 @@ export const exportCopy: Record<Locale, typeof en> = {
     selected: 'Chapitres sélectionnés',
     settings: 'Options du fichier',
     shortest: 'Les plus courts en premier',
-    preview: 'Aperçu du fichier',
+    preview: 'Aperçu .txt',
     include: 'Inclure dans le fichier',
     all: 'Tout sélectionner',
     clear: 'Tout désélectionner',
@@ -309,7 +309,7 @@ export const exportCopy: Record<Locale, typeof en> = {
   es: {
     entry: 'Exportar manuscrito',
     action: 'Exportar e imprimir',
-    private: 'Elige un archivo de texto privado o una prueba de imprenta. No se publica nada.',
+    private: 'Texto, EPUB o prueba impresa de uso privado. No se publica nada.',
     scope:
       'Incluye el inicio guardado y las versiones del índice del borrador. Guarda los cambios y actualiza el índice antes de exportar. Los borradores fuera del índice quedan en Studio.',
     byline: 'Nombre o seudónimo (opcional)',
@@ -324,7 +324,7 @@ export const exportCopy: Record<Locale, typeof en> = {
     selected: 'Capítulos seleccionados',
     settings: 'Opciones del archivo',
     shortest: 'Más cortos primero',
-    preview: 'Vista previa del archivo',
+    preview: 'Vista previa .txt',
     include: 'Incluir en el archivo',
     all: 'Seleccionar todos los capítulos',
     clear: 'Borrar selección',
