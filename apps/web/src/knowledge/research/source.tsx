@@ -109,8 +109,8 @@ function SourcePassage({
         <Input
           type="search"
           maxLength={128}
-          placeholder={m.search_label()}
-          aria-label={m.search_label()}
+          placeholder={m.editor_workbench_search_for()}
+          aria-label={m.editor_workbench_search_for()}
           value={filter}
           onChange={(e) => {
             setFilter(e.target.value);
@@ -120,7 +120,7 @@ function SourcePassage({
       )}
       {matches.length > size && (
         <ChoiceField
-          aria-label={m.knowledge_block_citation_choose()}
+          aria-label={m.arc_reader_pages()}
           value={String(start)}
           items={Array.from({ length: Math.ceil(matches.length / size) }, (_, index) => ({
             value: String(index * size),
@@ -138,7 +138,7 @@ function SourcePassage({
       />
       {!matches.length && (
         <p role="status" className="text-sm">
-          {m.knowledge_block_citation_empty()}
+          {m.editor_workbench_no_matches()}
         </p>
       )}
     </div>
@@ -178,7 +178,7 @@ export function ResearchSource({ writable, onRemove, onRetry, onSelect, onAssess
       className="min-w-0 space-y-3 self-start border-t border-border pt-4 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-ring"
     >
       <header className="flex items-start gap-3">
-        <span className="mt-1 text-sm tabular-nums text-muted-foreground">[{number}]</span>
+        <span className="mt-1 shrink-0 text-sm tabular-nums text-muted-foreground">[{number}]</span>
         <div className="min-w-0 grow space-y-1">
           <h3 className="text-lg font-semibold leading-snug">
             {document ? (

@@ -23,7 +23,16 @@ export function VersionTrail({ sources, number, revisionPeers, version, onJump, 
   );
   if (version === undefined && !peers.length) return null;
   const current = version?.state === 'different' ? version : null;
-  const included = current && sources.findIndex((row) => samePassage(row.request, current.request));
+  const unmatched = request.citation?.blockId && current && !current.request.citation?.blockId;
+  // After a missing passage the reader chooses their own location. Keep that choice
+  // as the destination instead of offering the whole version again.
+  const included =
+    current &&
+    sources.findIndex(({ request: candidate }) =>
+      unmatched
+        ? candidate.documentId === current.request.documentId && candidate.revisionId === current.request.revisionId
+        : samePassage(candidate, current.request),
+    );
   return (
     <div className="space-y-1 text-sm">
       {version?.state === 'unknown' && <p>{m.research_version_unknown()}</p>}
@@ -31,7 +40,7 @@ export function VersionTrail({ sources, number, revisionPeers, version, onJump, 
       {current && (
         <div className="space-y-1">
           <p className="font-medium">{m.research_version_changed()}</p>
-          {request.citation?.blockId && !current.request.citation?.blockId && <p>{m.research_version_missing()}</p>}
+          {unmatched && <p>{included === -1 ? m.research_version_missing() : m.knowledge_public_compare_no_text()}</p>}
           {included === -1 && (
             <>
               {current.text && <PassagePreview text={current.text} />}
