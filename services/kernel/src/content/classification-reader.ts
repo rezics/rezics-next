@@ -36,6 +36,7 @@ import type {
   PublicDiscussionResponse,
   PublicDiscussionLabels,
 } from './classification-schemas.ts';
+import { searchSourceInput, type SearchSourceInput } from './selection-search-start.ts';
 import type { ReadContext } from './model.ts';
 import {
   ContentNotFoundError,
@@ -207,10 +208,11 @@ async function readClassificationWindow(
   deps: ClassificationDependencies,
   realmId: string,
   context: ReadContext,
-  query: DiscussionQuery,
+  request: SearchSourceInput<DiscussionQuery>,
   mode: 'private' | 'form' | 'public',
   expectedOpeningRevisionId?: string,
 ) {
+  const { input: query, start } = searchSourceInput(request);
   const { actor, deadline } = context;
   const directory = mode === 'public';
   const form = mode === 'form';
@@ -330,6 +332,7 @@ async function readClassificationWindow(
     after = { published_at: position.after[0], thread_id: position.after[1] };
     through = { through_time: position.after[2], through_id: position.after[3] };
     previousLink = position.after[4];
+    if (start) start.renew = () => encodeListCursor(deps.tokens, binding, position, now);
   }
   // Capture native edits on both paths, including a traversal begun without census authority.
   const link =
@@ -497,7 +500,7 @@ export async function readDiscussionClassifications(
   deps: ClassificationDependencies,
   realmId: string,
   context: ReadContext,
-  query: DiscussionQuery,
+  query: SearchSourceInput<DiscussionQuery>,
   form = false,
 ): Promise<DiscussionResponse> {
   const {
@@ -533,7 +536,7 @@ export async function readPublicDiscussionClassifications(
   deps: ClassificationDependencies,
   realmId: string,
   context: ReadContext,
-  query: PublicDiscussionQuery,
+  query: SearchSourceInput<PublicDiscussionQuery>,
 ): Promise<PublicDiscussionResponse> {
   const { fields, coverage, subjects, available, discussions, nextCursor, supportsAnswerStatus } =
     await readClassificationWindow(deps, realmId, context, query, 'public');

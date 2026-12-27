@@ -67,8 +67,10 @@ Each step reads one directory window, examines at most 24 raw Post keys and retu
 matches. After 2 MiB of input the step stops before starting another document. The final document
 can add at most another 2 MiB. The request deadline can shorten a step. A Thread's last key on
 entry bounds ongoing appends. An opaque cursor binds the visitor, source, selection, search mode
-and normalized phrase to the next directory or raw Post position. If the window changes while
-resuming inside it, restart. Continue past empty windows with a next cursor. Incomplete coverage
+and normalized phrase to the next directory or raw Post position. While scanning within a window,
+the source reader [renews its verified start](selection-search-start.ts) with the same binding,
+epoch and complete position. Each step still checks the ordinary expiry. If the window changes
+while resuming inside it, restart. Continue past empty windows with a next cursor. Incomplete coverage
 persists through continuation and cannot establish absence. Restart to refresh the selection.
 
 See the [route stories](../../../../apps/web/src/stories/realms/readers-across-languages/managed-classification.stories.tsx)

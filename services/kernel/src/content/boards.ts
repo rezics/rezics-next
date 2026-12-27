@@ -33,6 +33,7 @@ import {
 import { withBoardReadSnapshot } from './board-read-connection.ts';
 import { readBoardQuestionStatus, type BoardAnswer, type BoardQuestionStatus } from './board-question-status.ts';
 import { selectBoardPublicReplies, type PublicReplyObservation } from './board-public-replies.ts';
+import { searchSourceInput, type SearchSourceInput } from './selection-search-start.ts';
 import type { ContentRuntime } from './runtime.ts';
 
 // Keep an invalid position distinct from other content input errors at the HTTP boundary.
@@ -137,7 +138,7 @@ export async function listBoardOpeningThreads(
   dependencies: ContentBoardDependencies,
   boardId: string,
   context: ReadContext,
-  input: BoardOpeningPageInput = {},
+  input: SearchSourceInput<BoardOpeningPageInput> = {},
 ): Promise<BoardThreadPage> {
   return listBoardThreadsFromSource(dependencies, boardId, context, { ...input, limit: 20 }, true);
 }
@@ -230,9 +231,10 @@ async function listBoardThreadsFromSource(
   dependencies: ContentBoardDependencies,
   boardId: string,
   context: ReadContext,
-  input: PublicationPageInput,
+  request: SearchSourceInput<PublicationPageInput>,
   openingPage: boolean,
 ): Promise<BoardThreadPage> {
+  const { input, start } = searchSourceInput(request);
   const limit = input.limit ?? 20;
   const sort = input.sort ?? 'newest';
   const query = normalizeBoardQuery(input.query ?? '');
@@ -272,7 +274,11 @@ async function listBoardThreadsFromSource(
         } else {
           const decoded = decodeBoardCursor(dependencies.tokens, binding, input.cursor, partition.epoch, now);
           if (!decoded.ok) invalidCursor = true;
-          else after = { kind: 'created', createdAt: decoded.after.createdAt, threadId: decoded.after.threadId };
+          else {
+            after = { kind: 'created', ...decoded.after };
+            if (start)
+              start.renew = () => encodeBoardCursor(dependencies.tokens, binding, decoded.epoch, decoded.after, now);
+          }
         }
       }
       const candidates: ListedBoardCandidate[] = [];
