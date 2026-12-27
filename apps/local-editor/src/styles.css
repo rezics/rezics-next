@@ -91,6 +91,7 @@
 }
 
 .mode-bar,
+.navigation,
 .file-actions,
 .dialog-actions {
   display: flex;
@@ -127,6 +128,7 @@ button.primary:hover:not(:disabled) {
 }
 
 button:focus-visible,
+.find-tools input:focus-visible,
 .manuscript-outline :is(input, select):focus-visible,
 pre:focus-visible {
   outline: 2px solid var(--ring);
@@ -187,6 +189,7 @@ pre:focus-visible {
 }
 
 .outline-toggle[aria-expanded='true'],
+.find-tools [aria-pressed='true'],
 .outline-list [aria-current] {
   color: var(--accent);
   background: var(--muted);
@@ -203,6 +206,7 @@ pre:focus-visible {
 }
 
 .outline-tools,
+.find-tools,
 .outline-filters,
 .outline-pages,
 .preview-pages {
@@ -230,6 +234,7 @@ pre:focus-visible {
 }
 
 .outline-filters input,
+.find-tools input,
 .outline-filters select {
   min-height: 2.25rem;
   border: 1px solid var(--border);
@@ -238,7 +243,8 @@ pre:focus-visible {
   padding-inline: 0.5rem;
 }
 
-.outline-filters input {
+.outline-filters input,
+.find-tools input {
   min-width: 0;
   flex: 1;
 }
@@ -397,6 +403,74 @@ dialog::backdrop {
   background: #201a1380;
 }
 
+dialog.wide-dialog:has(.find-body) {
+  width: min(100% - 2rem, 48rem);
+  margin-block-start: max(0.5rem, (100dvh - 36rem) / 2);
+}
+
+.find-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+  min-height: 0;
+  flex: 1;
+}
+
+.find-body p,
+.passage-list span {
+  color: var(--muted-foreground);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.passage-list {
+  flex: 1;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border-block: 1px solid var(--border);
+}
+
+.passage-list:empty {
+  display: none;
+}
+
+dialog.wide-dialog:has(.passage-list:empty) {
+  height: auto;
+}
+
+.passage-list button {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  align-items: baseline;
+  width: 100%;
+  gap: 0.5rem;
+  padding: 0.6rem;
+  font-weight: 450;
+  text-align: start;
+  border: none;
+  background: transparent;
+  outline-offset: -2px;
+}
+
+.passage-list mark {
+  background: color-mix(in srgb, var(--ring) 20%, transparent);
+  color: var(--foreground);
+  font-weight: 700;
+}
+
+.passage-list [aria-current] {
+  background: var(--muted);
+  box-shadow: inset 3px 0 var(--ring);
+}
+
+.find-body .dialog-actions {
+  margin-top: 0;
+}
+
+.find-body .next-page {
+  margin-inline-end: auto;
+}
+
 dialog h2 {
   margin-bottom: 0.65rem;
   font-size: 1.25rem;
@@ -547,7 +621,9 @@ dialog h2 {
   .panes[data-outline='true'] .sheets {
     display: none;
   }
+}
 
+@media (width < 1024px) {
   .toolbar {
     gap: 0.4rem;
   }
@@ -566,6 +642,10 @@ dialog h2 {
 
   .toolbar button {
     padding-inline: 0.45rem;
+  }
+
+  .navigation {
+    gap: 0.25rem;
   }
 }
 
@@ -607,6 +687,21 @@ dialog h2 {
     font-size: 0.8125rem;
   }
 
+  .find-body,
+  .find-body .dialog-actions {
+    gap: 0.4rem;
+  }
+
+  .find-body button {
+    font-size: 0.8125rem;
+    padding-inline: 0.5rem;
+  }
+
+  .passage-list button {
+    grid-template-columns: 7rem minmax(0, 1fr);
+    padding-block: 0.4rem;
+  }
+
   .comparison-body button {
     padding-inline: 0.55rem;
   }
@@ -622,5 +717,12 @@ dialog h2 {
 
   .conflict ~ .panes {
     min-height: 5rem;
+  }
+}
+
+@media (width < 480px) {
+  .passage-list button {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.2rem;
   }
 }

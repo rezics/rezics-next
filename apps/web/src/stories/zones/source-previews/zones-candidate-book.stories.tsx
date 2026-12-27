@@ -18,7 +18,7 @@ const meta = {
     layout: 'fullscreen',
     docs: {
       description: {
-        component: `${bookZoneName}. Fictional source responses on the three pages copied from the Books starter.`,
+        component: `${bookZoneName}. Fictional source responses for the Books starter and a reading group’s custom Home.`,
       },
     },
   },
@@ -122,6 +122,26 @@ export const CreateFirstCollection: Story = {
     await userEvent.keyboard('{Enter}');
     const returned = await prince();
     await waitFor(() => expect(returned).toHaveFocus());
+  },
+};
+
+export const Printings: Story = {
+  name: 'Choose a printing beside a filtered list',
+  render: () => <PageStory visitor="Signed Out" path={zonePath(BOOK_CANDIDATE_ZONE_IDS.printings)} previewNewTabs />,
+  play: async ({ canvasElement }) => {
+    await pageReady({ canvasElement });
+    const shelf = within(await within(canvasElement).findByRole('group', { name: 'Winter reading' }));
+    const { winter, illustrated, paperback } = BOOK_CANDIDATE_SUBJECT_IDS;
+    for (const [name, id] of [
+      ['The Mapmaker’s Winter · ' + m.discovery_work_context_kind_work(), winter],
+      [/Illustrated edition \(2023\)/, illustrated],
+      [/Paperback \(2017\)/, paperback],
+    ] as const) {
+      const link = shelf.getByRole('link', { name });
+      const url = new URL(link.getAttribute('href')!, window.location.href);
+      expect(url.pathname).toContain('/subjects/' + id);
+      expect(new URL(url.searchParams.get('via')!, url).searchParams.get('focus')).toBe('winter.' + id);
+    }
   },
 };
 

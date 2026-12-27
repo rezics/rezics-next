@@ -6,7 +6,8 @@ picker to move between levels or follow the arrow on a marker to a linked sheet.
 to the last visit to that ancestor. **Back** retraces the actual route, including portals and event jumps.
 The last 64 visits retain date, branch, layers, marker search, selection, visited filter, zoom and center.
 Returning to a different drawing requests its exact Post again. When the same portal remains available,
-Back returns focus to that portal. A new gesture during the read takes precedence.
+Back returns focus to that portal. After a jump from a place history it returns focus to the
+event row if still available. A new gesture during the read takes precedence.
 
 The [Worlds directory](gallery.md) offers a release preview without a playthrough. Opening the
 selected place there uses the same dated scene as a shared link. A [Studio preview](studio.md)
@@ -30,9 +31,34 @@ visible sheets and authored events. It searches event notes and dates too. Event
 ordered by date, then author order. Undated events follow in author order and use the reader's current
 date for both eligibility and navigation. An event has to be visible now and its destination has to exist on
 the selected branch at the effective date. Opening it selects that date, sheet and marker, clears marker
-search and shows the event note and current Subject. **Events here** traces a selected marker back to
-its events. The [Post map](../threads/subject-boards/maps.md) search also includes disclosed marker
-names, notes and current Subject names on that drawing.
+search and shows the event note and current Subject. The [Post map](../threads/subject-boards/maps.md)
+search also includes disclosed marker names, notes and current Subject names on that drawing.
+
+## Follow one place
+
+At Old Town the city pin and platform entrance share a location ID. The first event assigned to
+the other drawing used to disappear from **Events here**, even as the same private note followed
+the reader. Group the disclosed timeline by [atlasTarget](../../../../packages/document/src/atlas.ts).
+Only an explicit location ID joins appearances. Names, coordinates, portal links and equal marker keys
+on different sheets cannot establish that connection. When events lead to different drawings, show
+their destination sheets. Leave the section out when no events qualify.
+
+Reuse the binding lookup at each event's effective date. Grouping costs linear time and space
+for [at most 256 events](../../../../docs/atlas.md#location-and-time).
+Marker selection now looks up one group instead of scanning every event. A scrollable list keeps
+the entire group reachable in date and author order. It needs no extra source reads, Subject
+lookups or journal data. Each jump still depends on the destination Post and layer controls.
+
+**Reference decisions.** The [World Anvil Chronicles guide](https://www.worldanvil.com/learn/chronicles/chronicles)
+describes moving from an event to a location and using different maps over time.
+[Kanka's marker guide](https://docs.kanka.io/en/latest/entries/maps/markers.html) describes showing a
+linked entry beside a selected marker and controlling marker visibility. In
+[Leaflet.markercluster 1.5.3](https://github.com/Leaflet/Leaflet.markercluster/blob/v1.5.3/src/MarkerClusterGroup.js),
+`zoomToShowLayer` waits for the marker to become visible before completing a move. These references
+inform the two-way journey and the timing of focus. REZICS keeps the history beside the selection,
+uses an explicit jump and waits for a fresh drawing before restoring focus. Automatically opening
+layers or fetching the other maps to build previews would bypass reader choices or add unrelated
+access requests.
 
 ## What opens
 
@@ -61,9 +87,11 @@ unavailable, select the address in the recovery field. **Copy version link** in 
 opens the version at its default starting point. A Realm link still needs an admitted viewer.
 The recipient's browser keeps its own account and journal for the destination site.
 
-A pinned sheet link with a date opens with events up to and including that date. The same
-limit applies to **Events here**, search, reveal prompts, previous and next. Earlier dates and portals
-keep it. Choose **Show full timeline** to include later and undated events and use the full calendar.
+A pinned sheet link with a date opens with events up to and including that date. Otherwise
+**Hide later and undated events** sets the same limit at the current date before the reader opens
+the timeline. It removes later stops from the Back trail so a return cannot bypass the limit. It
+lasts only in the mounted reader. The limit applies to **Events here**, search, reveal prompts,
+previous and next. Earlier dates and portals keep it. Choose **Show full timeline** to include later and undated events and use the full calendar.
 **Return to shared view** restores the opening sheet, date, branch, ordinary layers and marker with manual
 reveals cleared. The link selects a place and time, even when several events coincide there. Opening
 from the gallery, resuming a playthrough and reading an embedded map keep their usual timeline.
@@ -79,6 +107,12 @@ enabled layers before search or hiding visited items. Filtering and travel leave
 mode has no playthrough, note editor or sharing action.
 
 ## Acceptance
+
+From [Public directory](../stories/community/authoring/world-atlas.stories.tsx), go to the second
+page and preview Lantern Bay at midnight. Limit events to −5, search for Platform 6 and select
+Old Town. Check that the signal and transfer appear together. The tram stop with the same name,
+the midnight gates, the undated ticket and the hidden call must stay out. Open the transfer,
+check Main entrance and go Back. Repeat in the reader with a saved note and with a missing station plan.
 
 Open [Steps to the ferry](../stories/community/authoring/world-atlas.stories.tsx) at −5. Check the
 selection, copy the link with a private note saved and reopen it as another reader. The +2 ferry event

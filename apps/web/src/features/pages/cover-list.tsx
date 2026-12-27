@@ -76,6 +76,7 @@ export function ItemCard({
   creditLinkLabel,
   openExactEdition = false,
   compactRow = false,
+  titleDetail,
   discovery = false,
   catalogue,
   inspect,
@@ -98,6 +99,7 @@ export function ItemCard({
   creditLinkLabel?: string | undefined;
   openExactEdition?: boolean;
   compactRow?: boolean;
+  titleDetail?: ReactNode;
   discovery?: boolean;
   catalogue?: CatalogueRowContext;
   inspect?: (trigger: HTMLButtonElement) => void;
@@ -213,9 +215,14 @@ export function ItemCard({
                 }
                 href={href}
                 lang={item.label.lang}
-                className="focus-visible:outline-2 focus-visible:outline-ring"
+                className={
+                  titleDetail
+                    ? 'block focus-visible:outline-2 focus-visible:outline-ring'
+                    : 'focus-visible:outline-2 focus-visible:outline-ring'
+                }
               >
                 {title}
+                {titleDetail}
               </ContentItemTitleLink>
             )}
           </ContentItemHeading>
@@ -329,9 +336,7 @@ export function CoverList({
   label: string;
   headingLevel?: 2 | 3;
   /** Optional per-row destination and disclosed assertion focus for bounded visit adapters. */
-  itemVisit?: (
-    item: Item,
-  ) =>
+  itemVisit?: (item: Item) =>
     | {
         link?: RowValue['link'];
         holder?: string;
@@ -339,6 +344,7 @@ export function CoverList({
         href?: string;
         rowId?: string;
         linkLabel?: string;
+        titleDetail?: ReactNode;
       }
     | undefined;
   preview?: boolean;
@@ -464,6 +470,7 @@ export function CoverList({
           : {})}
         openExactEdition={openExactEditions}
         compactRow={compactRows}
+        titleDetail={visit?.titleDetail}
         discovery={!!discovery}
         {...(memberCatalogue && Object.hasOwn(memberCatalogue, item.id) ? { catalogue: memberCatalogue[item.id] } : {})}
         {...(listPresentationFor ? { listPresentationFor } : {})}
