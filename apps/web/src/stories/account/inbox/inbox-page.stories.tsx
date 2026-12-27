@@ -284,6 +284,51 @@ export const WithdrawnReply: Story = {
   },
 };
 
+async function openReply(canvasElement: HTMLElement) {
+  const link = noticeLink(await inboxNoticeList(canvasElement), recordedThread.thread.title);
+  await expect(link).toHaveAttribute('href', recordedPostHref());
+  await userEvent.click(link);
+  const canvas = within(canvasElement);
+  await canvas.findByRole('button', { name: m.inbox_notice_back() });
+  await expect(canvasElement.querySelector('[id^="post-"]')).toBeNull();
+  await expect(canvas.queryByText(recordedThread.thread.title)).toBeNull();
+  await expect(canvas.queryByRole('link', { name: m.thread_page_restart() })).toBeNull();
+}
+
+export const DiscussionLost: Story = {
+  name: 'The discussion is no longer available from Inbox',
+  tags: ['interaction'],
+  render: () => <InboxVisit fixture="mixed" opening="discussion-lost" />,
+  play: async ({ canvasElement, canvas }) => {
+    await openReply(canvasElement);
+    await expect(canvas.getByRole('heading', { name: m.thread_post_notice_discussion_unavailable() })).toHaveFocus();
+    await expect(canvas.queryByRole('link', { name: m.thread_reading_position_restart() })).toBeNull();
+    await expect(canvas.queryByRole('button', { name: m.status_retry() })).toBeNull();
+  },
+};
+
+export const InterruptedReply: Story = {
+  name: 'Retry an interrupted discussion read from Inbox',
+  tags: ['interaction'],
+  render: () => <InboxVisit fixture="mixed" opening="interrupted" />,
+  play: async ({ canvasElement, canvas }) => {
+    await openReply(canvasElement);
+    await expect(canvas.getByText(m.thread_post_notice_retry())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.status_retry() })).toBeEnabled();
+  },
+};
+
+export const ExpiredReplyPosition: Story = {
+  name: 'Find the same reply after its position expires',
+  tags: ['interaction'],
+  render: () => <InboxVisit fixture="mixed" opening="expired-position" />,
+  play: async ({ canvasElement, canvas }) => {
+    await openReply(canvasElement);
+    await expect(canvas.getByText(m.thread_post_notice_position_expired())).toBeVisible();
+    await expect(canvas.getByRole('button', { name: m.status_retry() })).toBeEnabled();
+  },
+};
+
 export const FirstUnread: Story = {
   tags: ['interaction'],
   parameters: largeInboxDescription,

@@ -107,6 +107,12 @@ Use [built-in visibility rules](../../../../docs/library/collections.md) when ch
 
 ## Create a Collection
 
+Start with [a private reading list](https://storybook.rezics.com/?path=/story/pages-library-collections--create-private-draft).
+Before entry, a permission failure offers Retry only if the check was inconclusive. Neither entry state
+offers a form. After a [definite refusal](https://storybook.rezics.com/?path=/story/pages-library-collections--create-refused)
+the draft remains editable in the original visit. If delivery is uncertain, only the original request can be
+retried. Switching readers clears the form and feedback.
+
 | Route | Decision | Viewer | Story |
 | --- | --- | --- | --- |
 | apps/web/src/routes/library/collections.tsx | Find the first create link in an empty directory | Signed-in member | apps/web/src/stories/library/collections/library-collections.stories.tsx#NoCollections |
@@ -117,11 +123,11 @@ Use [built-in visibility rules](../../../../docs/library/collections.md) when ch
 | apps/web/src/routes/collections/new.tsx | Submit a short public title and reach the recorded destination | Signed-in member | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateValid |
 | apps/web/src/routes/collections/new.tsx | Prevent a second submit while creation is pending | Signed-in member | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreatePending |
 | apps/web/src/routes/collections/new.tsx | Review departure when delivery is uncertain | Signed-in member | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateFailed |
-| apps/web/src/routes/collections/new.tsx | Review a long title and description before submission | Signed-in member | missing |
-| apps/web/src/routes/collections/new.tsx | Recover the draft after a definite refusal | Signed-in member | missing |
-| apps/web/src/routes/collections/new.tsx | Keep a previous reader’s draft out of the new session | Replacement member | missing |
-| apps/web/src/routes/collections/new.tsx | Show a closed page when creation is denied | Signed-in member | missing |
-| apps/web/src/routes/collections/new.tsx | Offer retry when creation permission cannot be checked | Signed-in member | missing |
+| apps/web/src/routes/collections/new.tsx | Review a long title and description before submission | Signed-in member | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreatePrivateDraft |
+| apps/web/src/routes/collections/new.tsx | Review the retained private draft after a definite refusal | Signed-in member | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateRefused |
+| apps/web/src/routes/collections/new.tsx | Start blank on the same page and block submission of the previous draft | Replacement member | apps/web/src/stories/library/collections/library-collections.stories.tsx#ReplaceDraftReader |
+| apps/web/src/routes/collections/new.tsx | Show a closed page when creation is denied | Signed-in member | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateDenied |
+| apps/web/src/routes/collections/new.tsx | Offer retry when creation permission cannot be checked | Signed-in member | apps/web/src/stories/library/collections/library-collections.stories.tsx#CreateUnavailable |
 
 [CreateValid’s fixture](../../src/kernel/fake/collection-page-stories.ts) returns a fixed ID. The destination
 uses a recorded title. It cannot demonstrate readback of the submitted title.

@@ -1,4 +1,4 @@
-import { createFileRoute, useRouter } from '@tanstack/react-router';
+import { createFileRoute, type ParsedLocation, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { m } from '../../paraglide/messages.js';
@@ -17,6 +17,30 @@ import type { QuestionManagementFocusTicket } from '../../ratings/question-manag
 const idPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 type Search = { selectedQuestionId?: string; cursor?: string; invalidAddress?: true };
+
+// Only this transition may carry focus across the route remount. An identical
+// URL reached later (including Back) has a different location object.
+const creationFocus = new WeakMap<
+  ParsedLocation,
+  { observation: BrowserObservationSnapshot; realmId: string; questionId: string; locale: string }
+>();
+
+function observeFocusMovement(interruptFocus: () => void) {
+  const keyDown = (event: KeyboardEvent) => {
+    if (event.key === 'Tab') interruptFocus();
+  };
+  const focusIn = (event: FocusEvent) => {
+    if (event.target !== document.body && event.target !== document.documentElement) interruptFocus();
+  };
+  window.addEventListener('pointerdown', interruptFocus, true);
+  window.addEventListener('keydown', keyDown, true);
+  window.addEventListener('focusin', focusIn, true);
+  return () => {
+    window.removeEventListener('pointerdown', interruptFocus, true);
+    window.removeEventListener('keydown', keyDown, true);
+    window.removeEventListener('focusin', focusIn, true);
+  };
+}
 
 const sourceIds = new WeakMap<object, number>();
 let nextSourceId = 0;
@@ -109,12 +133,13 @@ function QuestionManagementRoute() {
   const focusId = useRef(0);
   const focusTicketRef = useRef<QuestionManagementFocusTicket | null>(null);
   const [focusTicket, setFocusTicket] = useState<QuestionManagementFocusTicket | null>(null);
-  const pendingSelection = useRef<string | null>(null);
+  const pendingSelection = useRef<{ questionId: string; created?: true } | null>(null);
   const updateFocusTicket = (ticket: QuestionManagementFocusTicket | null) => {
     focusTicketRef.current = ticket;
     setFocusTicket(ticket);
   };
   const interruptFocus = () => {
+    creationFocus.delete(router.state.location);
     focusEpoch.current++;
     pendingSelection.current = null;
     if (focusTicketRef.current) updateFocusTicket(null);
@@ -127,23 +152,15 @@ function QuestionManagementRoute() {
     return true;
   };
   useLayoutEffect(() => {
-    const pointerDown = () => interruptFocus();
-    const keyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Tab') interruptFocus();
-    };
-    const focusIn = (event: FocusEvent) => {
-      if (event.target !== document.body && event.target !== document.documentElement) interruptFocus();
-    };
-    window.addEventListener('pointerdown', pointerDown, true);
-    window.addEventListener('keydown', keyDown, true);
-    window.addEventListener('focusin', focusIn, true);
+    const stop = observeFocusMovement(interruptFocus);
     const unsubscribe = router.subscribe('onBeforeNavigate', ({ toLocation }) => {
       const nextSearch = toLocation.search as Search;
       const target = toLocation.pathname
         .replace(/^\/(?:en|zh-Hant|zh-Hans|ja|ko|de|fr|es)(?=\/|$)/, '')
         .replace(/\/$/, '');
+      const sameRealm = target === `/realms/${initial.realmId}/questions` && !('invalidAddress' in nextSearch);
       windows.moving(
-        target === `/realms/${initial.realmId}/questions` && !('invalidAddress' in nextSearch)
+        sameRealm
           ? {
               selectedQuestionId: nextSearch.selectedQuestionId ?? null,
               cursor: nextSearch.cursor ?? null,
@@ -152,22 +169,53 @@ function QuestionManagementRoute() {
       );
       if (windows.focus?.region === 'directory') return;
       const pending = pendingSelection.current;
-      if (pending && nextSearch.selectedQuestionId === pending) {
+      if (pending && nextSearch.selectedQuestionId === pending.questionId) {
         pendingSelection.current = null;
+        if (pending.created && sameRealm && nextSearch.cursor === undefined)
+          creationFocus.set(toLocation, {
+            observation: sessionObservation,
+            realmId: initial.realmId,
+            questionId: pending.questionId,
+            locale,
+          });
         return;
       }
       interruptFocus();
     });
     return () => {
-      window.removeEventListener('pointerdown', pointerDown, true);
-      window.removeEventListener('keydown', keyDown, true);
-      window.removeEventListener('focusin', focusIn, true);
+      stop();
       unsubscribe();
     };
   }, [router, windows]);
-  const navigateSearch = (next: { selectedQuestionId?: string; cursor?: string }) => {
+  const consumeCreationFocus = () => {
+    const location = router.state.location;
+    const request = creationFocus.get(location);
+    return (
+      !!request &&
+      request.observation === sessionObservation &&
+      request.realmId === initial.realmId &&
+      request.locale === locale &&
+      request.questionId === address?.selectedQuestionId &&
+      request.questionId === initial.selectedQuestionId &&
+      address.cursor === null &&
+      creationFocus.delete(location)
+    );
+  };
+  const navigateSearch = (next: { selectedQuestionId?: string; cursor?: string }, createdFocusEpoch?: number) => {
+    if (
+      next.selectedQuestionId &&
+      createdFocusEpoch === focusEpoch.current &&
+      currentSessionObservation() &&
+      addressOrigin.isCurrent()
+    ) {
+      pendingSelection.current = { questionId: next.selectedQuestionId, created: true };
+      // A slow opening can show the router's pending UI with neither route mounted.
+      const stop = observeFocusMovement(() => creationFocus.delete(router.state.location));
+      return navigate({ search: next }).finally(stop);
+    }
     const pending = pendingSelection.current;
-    if ((!pending || next.selectedQuestionId !== pending) && windows.focus?.region !== 'directory') interruptFocus();
+    if ((!pending || next.selectedQuestionId !== pending.questionId) && windows.focus?.region !== 'directory')
+      interruptFocus();
     return navigate({ search: next });
   };
   const selectQuestion = (questionId: string) => {
@@ -178,7 +226,7 @@ function QuestionManagementRoute() {
       focusEpoch: focusEpoch.current,
       afterRead: 0,
     } satisfies QuestionManagementFocusTicket;
-    pendingSelection.current = alreadySelected ? null : questionId;
+    pendingSelection.current = alreadySelected ? null : { questionId };
     updateFocusTicket(ticket);
     if (!alreadySelected) navigateSearch({ selectedQuestionId: questionId });
   };
@@ -197,7 +245,7 @@ function QuestionManagementRoute() {
       focusEpoch: expectedEpoch,
       afterRead,
     } satisfies QuestionManagementFocusTicket;
-    pendingSelection.current = address?.selectedQuestionId === questionId ? null : questionId;
+    pendingSelection.current = address?.selectedQuestionId === questionId ? null : { questionId };
     updateFocusTicket(ticket);
   };
   return (
@@ -226,6 +274,7 @@ function QuestionManagementRoute() {
       focusTicket={focusTicket}
       isFocusTicketCurrent={isFocusTicketCurrent}
       consumeFocusTicket={consumeFocusTicket}
+      consumeCreationFocus={consumeCreationFocus}
       captureFocusEpoch={captureFocusEpoch}
       acknowledgeFocus={acknowledgeFocus}
     />

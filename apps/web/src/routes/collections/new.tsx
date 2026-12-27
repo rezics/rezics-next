@@ -22,9 +22,19 @@ function NewCollectionPage() {
   const loaded = Route.useLoaderData();
   const { state, subject, csrfToken } = useSession();
   const admission = useOperationAdmission('collection.create');
-  if (admission === 'denied') return <RouteState kind="closed" />;
+  if (admission === 'denied')
+    return (
+      <RouteState kind="closed" heading={m.library_collection_new()} message={m.library_collection_create_denied()} />
+    );
   if (admission === 'unavailable' || (admission === 'available' && (!subject || !csrfToken)))
-    return <RouteState kind="unavailable" heading={m.library_collection_new()} onRetry={() => window.location.reload()} />;
+    return (
+      <RouteState
+        kind="unavailable"
+        heading={m.library_collection_new()}
+        message={m.library_collection_create_unavailable()}
+        onRetry={() => window.location.reload()}
+      />
+    );
 
   return (
     <article className="mx-auto w-full min-w-0 max-w-2xl space-y-5 text-foreground">

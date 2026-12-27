@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { expect, userEvent, waitFor, within } from 'storybook/test';
+import { ratingCounts } from '../../../features/pages/rating-counts';
 import { bookEditions } from '../../../kernel/fixtures/book-showcase';
 import { m } from '../../../paraglide/messages.js';
 import { bookReady, BookStory, visit as openView } from '../../support/book-showcase-story';
@@ -81,11 +82,13 @@ export const InterruptedAndWithdrawn: Story = {
     visit.withdraw();
     const refresh = panel.getByRole('button', { name: m.home_question_refresh() });
     await userEvent.click(refresh);
-    await waitFor(() => expect(column(1).getByText(m.work_rating_count({ count: '4 / 5' }))).toBeVisible());
+    const counts = ratingCounts(getLocale());
+    await waitFor(() => expect(column(1).getByText(counts.total(4))).toBeVisible());
+    await expect(column(1).getByText(counts.remaining(1))).toBeVisible();
     await expect(column(1).queryByText(mean)).toBeNull();
     await expect(panel.queryByRole('figure')).toBeNull();
     await chooseSelectOptionByName(question, /place names/);
-    await waitFor(() => expect(column(0).getByText(m.work_rating_count({ count: '0' }))).toBeVisible());
+    await waitFor(() => expect(column(0).getByText(counts.total(0))).toBeVisible());
     await expect(column(0).queryByText('0')).toBeNull();
     await chooseSelectOptionByName(question, /wording/);
     await waitFor(() => expect(column(0).getByText('0')).toBeVisible());
