@@ -23,6 +23,7 @@ import { patchedTerms, type TermsPatch } from '../../features/catalogue/subject-
 import { GREGORIAN_CALENDAR } from '../../subject/time-presentation';
 import type { DocumentImagePresentation } from '../../threads/document-media';
 import type { FakeRoute } from '../fake-modules';
+import { notebooks } from './software-alternatives';
 import { createShowcaseSubjectPlan } from './showcase-subject-plan';
 import preferences from '../recorded/settings-preferences.json';
 import { storyAccountId } from './identities';
@@ -194,7 +195,13 @@ function subjectRead(target: Item, locale: string): SubjectRead {
   const labels = saved?.labels ?? (rich ? { en: target.label, ja: '野帳ノート' } : { en: target.label });
   const label = pickText(labels, locale);
   const base = 'https://fieldnotes.example';
-  const releaseSource = release ? `${base}/releases/${release.version}` : undefined;
+  const notebook = notebooks.find((item) => item.id === target.id);
+  const app = notebook?.application ?? fieldnotes;
+  const releaseSource = notebook
+    ? 'https://notebooks.example/' + notebook.id
+    : release
+      ? `${base}/releases/${release.version}`
+      : undefined;
   const build = release ? [fieldnotesPreview, ...builds].indexOf(release) : -1;
   const winterDescription =
     release === fieldnotesPatch
@@ -203,7 +210,8 @@ function subjectRead(target: Item, locale: string): SubjectRead {
         ? winterNotes.get(release)
         : undefined;
   const serial =
-    release === fieldnotesPatch ? 410 : build >= 0 ? 100 + build * 4 : release === fieldnotesCurrent ? 40 : 50;
+    notebook?.serial ??
+    (release === fieldnotesPatch ? 410 : build >= 0 ? 100 + build * 4 : release === fieldnotesCurrent ? 40 : 50);
   const statements = rich
     ? [
         assertion(20, 'schema:image', fieldnotesIcon),
@@ -249,7 +257,7 @@ function subjectRead(target: Item, locale: string): SubjectRead {
       ]
     : release && releaseSource
       ? [
-          assertion(serial, releaseOfSoftware, fieldnotes.id, {
+          assertion(serial, releaseOfSoftware, app.id, {
             source: releaseSource,
           }),
           assertion(serial + 1, softwareVersion, release.version, {
@@ -270,6 +278,11 @@ function subjectRead(target: Item, locale: string): SubjectRead {
           ),
         ]
       : [];
+  if (notebook?.sparse) statements.splice(1, 2);
+  if (notebook?.listed)
+    statements.push(
+      assertion(serial + 4, 'rezics:distributedOn', fieldnotesPlatform.id, { source: releaseSource + '/listing' }),
+    );
   if (target === walkthrough)
     statements.push(assertion(76, 'rezics:watchUrl', 'https://www.youtube.com/watch?v=FNPreview24'));
   if (pairMode && release && buildsByRelease.has(release)) {
@@ -391,23 +404,25 @@ function subjectRead(target: Item, locale: string): SubjectRead {
             'zh-Hant': '把野外觀察整理成桌面筆記，依日期、地點與相片回顧每一趟旅程。',
             ja: '野外での観察記録をまとめるデスクトップ用ノートです。日付、場所、写真を記録できます。',
           }
-        : winterDescription
-          ? { en: winterDescription }
-          : release === fieldnotesCurrent
-            ? {
-                en: 'Fieldnotes 2.4 brings a new notebook archive, a winter map palette and Traditional Chinese menus. Star an observation to find it again on your next walk.',
-                'zh-Hant':
-                  'Fieldnotes 2.4 新增筆記封存庫、冬季地圖配色與繁體中文選單。為觀察紀錄加上星號，下次散步時就能輕鬆找到。',
-              }
-            : target === fieldnotesNotes
+        : notebook
+          ? { en: notebook.description }
+          : winterDescription
+            ? { en: winterDescription }
+            : release === fieldnotesCurrent
               ? {
-                  en: 'The new archive groups observations by season. Export keeps captions with photos. Fixed a problem that could hide notes made offline.',
+                  en: 'Fieldnotes 2.4 brings a new notebook archive, a winter map palette and Traditional Chinese menus. Star an observation to find it again on your next walk.',
+                  'zh-Hant':
+                    'Fieldnotes 2.4 新增筆記封存庫、冬季地圖配色與繁體中文選單。為觀察紀錄加上星號，下次散步時就能輕鬆找到。',
                 }
-              : build >= 0 && release
-                ? { en: release.version + ' · Preview of the offline notebook editor.' }
-                : fileChoices || target === paperClock
-                  ? (saved?.descriptions ?? pairDescriptions[target.id] ?? fileDescriptions[target.id] ?? {})
-                  : {},
+              : target === fieldnotesNotes
+                ? {
+                    en: 'The new archive groups observations by season. Export keeps captions with photos. Fixed a problem that could hide notes made offline.',
+                  }
+                : build >= 0 && release
+                  ? { en: release.version + ' · Preview of the offline notebook editor.' }
+                  : fileChoices || target === paperClock
+                    ? (saved?.descriptions ?? pairDescriptions[target.id] ?? fileDescriptions[target.id] ?? {})
+                    : {},
       statements: grouped,
       relationCounts: Object.fromEntries(
         Object.entries(grouped)
@@ -426,7 +441,7 @@ function subjectRead(target: Item, locale: string): SubjectRead {
       ...(rich && !winterHistory && currentMode !== 'withheld'
         ? { [fieldnotesCurrent.id]: { type: softwareReleaseType, labels: { en: fieldnotesCurrent.label } } }
         : {}),
-      ...(release ? { [fieldnotes.id]: { type: softwareApplicationType, labels: { en: fieldnotes.label } } } : {}),
+      ...(release ? { [app.id]: { type: softwareApplicationType, labels: { en: app.label } } } : {}),
       ...(grouped['wdt:P3575'] ? { [byte]: { type: 'schema:Thing', labels: { en: 'byte' } } } : {}),
     },
     summary: {
@@ -454,6 +469,8 @@ function subjectRead(target: Item, locale: string): SubjectRead {
 const products = [fieldnotes, paperClock, fieldnotesCurrent, olderRelease];
 const items: Item[] = [
   ...products,
+  ...notebooks,
+  ...notebooks.map((item) => item.application),
   ...creditTargets,
   ...releaseTargets,
   ...pairFiles,
