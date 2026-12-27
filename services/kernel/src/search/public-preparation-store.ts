@@ -316,8 +316,13 @@ export async function retireScrubbedBookRankWindow(
   return result.rows[0]?.retired === true;
 }
 
-/** Resolve exact expired serving custody. A completed unadopted abort has no remaining copies to close. */
-export async function readExpiredPreparedRepair(pool: Pool, job: PublicFilterConsumerJob, deadline: number) {
+/** Resolve exact expiry or confirmed closure. An empty set retires only the wake-up. */
+export async function readExpiredPreparedRepair(
+  pool: Pool,
+  job: PublicFilterConsumerJob,
+  deadline: number,
+  bookFacet?: BookFacetProperty,
+) {
   const match = /^(0|[1-9][0-9]{0,3}):(bootstrap:)?(.+)$/.exec(job.job);
   if (!match) return;
   const bootstrap = match[2] ? decodeURIComponent(match[3]!) : undefined;
@@ -349,17 +354,21 @@ export async function readExpiredPreparedRepair(pool: Pool, job: PublicFilterCon
           queried: string;
           consumer_work: string;
           bootstrap: string;
+          before_expiry: boolean;
         }>(
-          `SELECT o.queried,o.consumer_work,o.consumer_bootstrap AS bootstrap FROM search.public_filter_observation o
+          `SELECT o.queried,o.consumer_work,o.consumer_bootstrap AS bootstrap,o.expires_at>$3 AS before_expiry
+     FROM search.public_filter_observation o
      JOIN search.public_filter_prepared p ON (p.partition_no,p.registration,p.build,p.generation)=
        (o.partition_no,o.registration,o.prepared_build,o.prepared_generation)
      JOIN semantic.public_filter_bootstrap b ON (b.partition_no,b.queried)=(o.partition_no,o.observation)
        AND b.bootstrap=split_part(o.consumer_bootstrap,':',2)::uuid
      WHERE o.partition_no=$1 AND o.${bootstrap === undefined ? 'observation' : 'consumer_bootstrap'}=$2
-       AND o.expires_at<=$3 AND o.prepared_build=o.consumer_bootstrap AND o.consumer_work IS NOT NULL
+       AND (o.expires_at<=$3 OR ($4::boolean AND o.state='closed' AND p.segment_state='facet'
+         AND b.state IN ('aborting','aborted') AND semantic.public_filter_native_json(b.consumer::jsonb)=$5::jsonb))
+       AND o.prepared_build=o.consumer_bootstrap AND o.consumer_work IS NOT NULL
        AND p.population_job IS NULL AND b.publication_job IS NULL AND b.coverage_publication IS NULL
        AND b.snapshot_kind='prepared' AND b.state IN ('adopted','aborting','aborted')`,
-          [Number(match[1]), bootstrap ?? job.job, Date.now()],
+          [Number(match[1]), bootstrap ?? job.job, Date.now(), !!bootstrap && !!bookFacet, job.consumer],
         ),
       lifetimeOptions,
     )
@@ -369,6 +378,7 @@ export async function readExpiredPreparedRepair(pool: Pool, job: PublicFilterCon
   const work = decode<{
     bootstrap: { id: string };
     adopted: boolean;
+    facetPopulation?: string;
     queried: PublicFilterQueriedObservation;
     materializing: PublicFilterQueriedObservation | null;
   }>(row.consumer_work);
@@ -382,6 +392,9 @@ export async function readExpiredPreparedRepair(pool: Pool, job: PublicFilterCon
   )
     return;
   const input = work.materializing;
+  // A reader can close the original before the next value batch. Only drop
+  // its obsolete wake-up when Search and Source both attest retirement.
+  if (row.before_expiry) return input === null && work.facetPopulation === bookFacet ? [] : undefined;
   if (input && (input.snapshot.kind !== 'pit' || encode(input.consumer) !== encode(job.consumer))) return;
   return input ? [input, queried] : [queried];
 }

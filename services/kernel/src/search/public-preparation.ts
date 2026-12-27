@@ -493,7 +493,12 @@ export function createPublicPreparation(options: PublicPreparationOptions) {
                 record.locator.bookFacet,
               );
               if (!mixed && 'reason' in outcome && outcome.reason !== 'deadline') {
-                const expired = await readExpiredPreparedRepair(options.pool, record.locator.job, context.deadline);
+                const expired = await readExpiredPreparedRepair(
+                  options.pool,
+                  record.locator.job,
+                  context.deadline,
+                  record.locator.bookFacet,
+                );
                 if (expired) {
                   for (const queried of expired) await options.runtime.closeRetainedObservation(queried, context);
                   await store.advance(record, null, 0, context.deadline);

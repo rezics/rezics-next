@@ -107,9 +107,11 @@ This applies only to the unscoped, text-free Book type filter with the single ma
 name order. The same durable locator records the property. It carries no viewer, text, cursor or result.
 Each batch reopens the original adopted observation, verifies the active generation and release, and
 starts a current execution. The worker resumes the stored frontier, even after the reader leaves or a
-process restarts. A stale job cannot open a replacement observation. Other facet plans retain the
-request-driven builder. A fresh read still checks the complete generation and every START and FINAL
-condition before supplying any values.
+process restarts. A stale job cannot open a replacement observation. When a concurrent reader
+withdraws its descriptor, confirmed Search closure and Source retirement cancel the obsolete job.
+Other facet plans retain the request-driven builder. A fresh read still checks the complete
+generation and every START and FINAL condition before supplying any values.
+
 The selected resolver is Source's `PublicFilterSourceBinding.resolve/join`, never another reader. The sole Semantic finite
 population factory is `createFacetPopulationSource(config: Parameters<PublicFilterSourceFactory>[0])`, with
 `readFacetPopulationPage({population,frontier,inputLimit,subjectLimit,capture})` and types in `facet-population-contract.ts`.
