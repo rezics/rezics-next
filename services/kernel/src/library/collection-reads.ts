@@ -65,6 +65,8 @@ import {
   collectionDirectoryRowPlan,
 } from './collection-directory-bounds.ts';
 import memberContext from './collection-reads-member-context.sql';
+import { readingDay, readingTarget } from '@rezics/operations/resource';
+import calendarPage from './collection-reads-calendar.sql';
 import memberPage from './collection-reads-members.sql';
 import copySelectionMembers from './collection-private-copy-selection.sql';
 import copiedFromCollection from './collection-copied-from.sql';
@@ -366,6 +368,7 @@ export function createCollectionReads(
     listCollections,
     listAccountCollections,
     listMembers,
+    listReadings,
     readSharedMember,
     readSharedMemberContext,
     listMemberApplications,
@@ -1737,6 +1740,82 @@ export function createCollectionReads(
       (position) => encodeCursor(tokens, binding, position),
       (cursor) => decodeCursor(tokens, binding, cursor),
     );
+  }
+
+  // The index selects candidate headers only. Charge malformed and withheld entries to the raw page.
+  async function listReadings(
+    viewer: Actor,
+    collectionId: string,
+    readingFrom: string,
+    options: { cursor?: string | null; limit?: number } = {},
+    deadline: number = deadlineFor(WORK_STEP_DEADLINE_MS),
+    languages?: readonly string[],
+  ) {
+    if (!readingDay(readingFrom)) throw new ProblemError('invalid_request');
+    const { cursor, limit } = pageRequest(options, ['cursor', 'limit']);
+    const binding = { operation: 'library.collection.members', parameters: { collectionId, readingFrom, limit } };
+    const route = routeOf(collectionId);
+    if (route === null) throw notFound();
+    const capture = async () => {
+      const source = await withReadableCollection(viewer, collectionId, deadline, async (client, collection) => {
+        if (!isPublicCuratedCopySource(collection)) return null;
+        const position = unseal(cursorToken(cursor), binding);
+        // The empty ordinal sorts before every stored placement, including on the first day.
+        const [day = readingFrom, ordinal = '', member = collectionId] = position?.after ?? [];
+        if (position) {
+          if (
+            position.after.length !== 3 ||
+            typeof day !== 'string' ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(day) ||
+            day < readingFrom ||
+            typeof ordinal !== 'string' ||
+            !isOrdinalKey(ordinal) ||
+            typeof member !== 'string' ||
+            routeOf(member) !== route
+          )
+            throw invalidCursor();
+          if (position.epoch !== collection.revision) throw new ProblemError('stale_cursor');
+        }
+        const rows = await calendarPage.run(client, {
+          route,
+          collection_id: collectionId,
+          after_day: String(day),
+          after_ordinal_key: String(ordinal),
+          after_member_id: String(member),
+          limit: limit + 1,
+        });
+        return { collection, rows };
+      });
+      if (!source) throw notFound();
+      return source;
+    };
+    const original = await capture();
+    const revalidate = async () => {
+      if (JSON.stringify(await capture()) !== JSON.stringify(original)) throw new ProblemError('stale_cursor');
+    };
+    const considered = original.rows.slice(0, limit);
+    const routeKey = dependencies.routeKey;
+    if (languages && !routeKey) throw new ProblemError('dependency_unavailable');
+    const members = await discloseOccurrences(
+      dependencies,
+      viewer,
+      considered.filter((row) => readingTarget(row.note)),
+      deadline,
+      false,
+      languages && routeKey ? { routeKey, languages, revalidate } : undefined,
+    );
+    if (!languages) await revalidate();
+    const last = considered.at(-1);
+    return {
+      members,
+      next:
+        last && original.rows.length > limit
+          ? encodeCursor(tokens, binding, {
+              epoch: original.collection.revision,
+              after: [last.readingDay!, last.ordinalKey, last.id],
+            })
+          : null,
+    };
   }
 
   async function readSharedMember(
